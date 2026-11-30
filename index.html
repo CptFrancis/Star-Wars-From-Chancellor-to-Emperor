@@ -26,6 +26,22 @@ svg{display:block;width:100%;background:#000}
 #eyes{filter:drop-shadow(0 0 3px #e0b020)}
 .hl{animation:p 3s infinite alternate}@keyframes p{to{opacity:.25}}
 @media(prefers-reduced-motion:reduce){.hl{animation:none}}
+.campaign-progress{margin-bottom:9px}
+.campaign-progress summary{cursor:pointer}
+.campaign-progress ul{margin:.35em 0}
+.campaign-progress details ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.12em 1em;padding-left:1.15em;font-size:.88em}
+body.imperial{background:radial-gradient(ellipse at top,#28141c,#0a0b11 60%);color:#e6d8dc}
+.imperial h1,.imperial h2,.imperial h3,.imperial h4{color:#e3a2ad}
+.imperial .pan{background:#16131c;border-color:#422732}
+.imperial .top{background:#1c141d;border-color:#68404d}
+.imperial button,.imperial select{background:#211824;border-color:#653a4a;color:#f2e2e7}
+.imperial button:hover,.imperial button.on{background:#4a2636;border-color:#ce8291}
+.imperial .cat{color:#e9a2b4}
+.end-campaign{max-width:730px;margin:4vh auto}
+button:disabled{opacity:.55;cursor:default}
+.transfer-dialog{width:min(640px,calc(100% - 28px));color:inherit}
+.transfer-dialog::backdrop{background:#000b}
+.transfer-dialog textarea{display:block;width:100%;margin:.6em 0;background:#11131d;color:#ece5e7;border:1px solid #805866}
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -112,7 +128,7 @@ const EV=[
 {t:'Separatistische Mittel in die Republik umleiten.',e:'res-400 kas+700 doo-4 mis+7'},
 {t:'Das Angebot ausschlagen und Spuren verwischen.',e:'ver-3 mis-3'}]},
 {id:'end',pr:1,c:'Geheime Operationen',t:'Die Stunde der Entscheidung',x:'Der Krieg hat beide Seiten erschöpft und die Klone gehorchen dir. Der Moment, die Maske abzulegen, ist gekommen.',w:g=>g.r>=22&&g.R.sen>=55&&g.R.klo>=70&&g.ver<=35&&g.S.doo>=40&&g.R.wir>=35&&g.S.wirs>=35&&g.fro>20&&g.fro<80,ch:[
-{t:'Das Galaktische Imperium ausrufen.',z:'imp'},
+{t:'Die Machtübernahme vorbereiten.',z:'imp'},
 {t:'Noch warten und die Fäden weiterspinnen.',e:'sen+3 inf+4'}]}];
 const FB={id:'fb',c:'Routine',t:'Eine ruhige Stunde',x:'Keine Krise erschüttert Coruscant – Zeit, die Fäden zu ordnen.',ch:[
 {t:'In die Wirtschaft beider Seiten investieren.',e:'wir+3 wirs+3 kas-200 res-200'},
@@ -182,7 +198,7 @@ function ap(s){const m=DF[g.d].m;String(s||'').replace(/([a-z]+)([+-]\d+)/g,(_,k
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
 function neu(){clearInterval(debateTimer);MS=MT=MC='';PS=0;g={d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);VH='';inG=1;round()}
-function round(){if(g.r&&g.m!=='rep')return;g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
+function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;ap(x.e);const l=x.l||'Alte Entscheidungen holen dich ein.';g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  g.gu=g.gu||[];const U=new Set(g.gu),cand=[];for(let i=0;i<(g.im.on?0:GN);i++)if(!U.has(i)&&gok(i))cand.push(i);
@@ -195,12 +211,12 @@ function round(){if(g.r&&g.m!=='rep')return;g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[
  for(let i=0;i<40&&q.length<2;i++){let e=null;if(pool.length&&(Math.random()<.3||!cand.length))e=pool[RI(pool.length)];else if(cand.length)e=gen(cand[RI(cand.length)]);if(e&&!q.includes(e)&&!q.some(x=>x.c==e.c)){q.push(e);if(e.id[0]=='g')g.gu.push(+e.id.slice(1))}}
  if(g.r>=g.nd&&!g.im.on)q.unshift(EVM.deb);if(!q.length)q.push(g.im.on?EVM.imf:FB);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
-function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];g.u[e.id]=g.r;
+function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];g.u[e.id]=g.r;
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${PP(e.t)}</h2><p>${PP(e.x)}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(c.t)}</button>`).join(''))}
 function pick(i){
  if(g.m!=='ev')return;
  const e=ev(g.q[g.qi]);
- if(!e||e.deb)return;
+ if(!e||e.deb||e.special)return;if(g.im.on)return empirePick(i,e);
  if(e.seconds){
   const visit=g.office;
   if(!visit||visit.id!==e.id)return;
@@ -213,7 +229,7 @@ function pick(i){
  if(c.p!=null&&Math.random()>c.p){fx=c.f;t='<p class="dn">Dein Plan scheitert – die Lage verschärft sich.</p>'}else if(c.k)g.f[c.k]=1;
  ap(fx);if(c.h&&!t)c.h();if(c.d&&!t)g.p.push({t:g.r+c.d[0],e:c.d[1],l:c.d[2]});
  g.h.push({r:g.r,e:PP(e.t),c:PP(c.t)});if(g.h.length>100)g.h.shift();g.n++;log(PP(e.t)+' → '+PP(c.t));rememberEvent(e.id,PP(e.t)+' · '+PP(c.t));
- if(c.z=='imp')return imp(0);if(c.z){g.ov=c.z;return over()}
+ if(c.z=='imp')return chancellorCoup();if(c.z){g.ov=c.z;return over()}
  g.m='fx';g.fx=`<h3>Folgen</h3>${t}${dif(s0)}<button class="ch" onclick="nx()">Weiter</button>`;
  auto();
  if(e.seconds)go();else view(g.fx);
@@ -247,7 +263,7 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,L
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
-function over(){clearInterval(debateTimer);LS.set('sc_auto','');inG=1;const e=EN[g.ov];
+function over(){clearInterval(debateTimer);LS.set('sc_auto','');inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
  A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3><p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="home()">Hauptmenü</button></div>`}
 
 /* ===== OBERFLÄCHE ===== */
@@ -259,12 +275,12 @@ function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
  if(Q)Q.innerHTML='<h3>Separatisten-Allianz</h3>'+bars(SS,g.S,'#e0883a')+`<div class="st"><span>Ressourcen</span><b>${g.S.res}</b></div>`;
  if(cs)cs.innerHTML=bars([['ver','Verdacht der Jedi']],g,'#c33')+bars([['th','Politische Bedrohung – Padmé &amp; Bail']],{th:thr()},'#c33')+`<div class="st"><span>Frontlage</span><b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b></div><div class="bar"><i style="width:${g.fro}%;background:linear-gradient(90deg,#e0883a,#4a86d8)"></i></div>`;
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
-function go(){inG=1;if(g.ov)return over();if(g.sitting)return deb();if(g.office)tab='lage';
- A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div><div class="nav">${TB.map(([k,n])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';go()">${n}</button>`).join('')}<button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="home()">Menü</button></div><div id="mn"></div>`;
+function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
+ A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div>${campaignProgress()}<div class="nav">${TB.map(([k,n])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';go()">${n}</button>`).join('')}<button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="home()">Menü</button></div><div id="mn"></div>`;
  upd();tabv()}
 function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&g.fx)||VH||(g.rep+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
-function tabv(){if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
+function tabv(){if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='rep')Q('<h3>Republik-Übersicht</h3>'+bars(RS,R,'#4a86d8')+`<p>Staatskasse: <b>${R.kas}</b> Mio. Credits<br>Letzte Runde: +${g.st.inc} / −${g.st.exp}</p>`);
  else if(tab=='sep')Q('<h3>Separatisten-Übersicht</h3>'+bars(SS,S,'#e0883a')+`<p>Ressourcen: <b>${S.res}</b><br>Letzte Runde: +${g.st.si} / −${g.st.se}</p>`);
  else if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${g.st.inc}, Ausgaben ${g.st.exp}, Kasse ${R.kas}<br>Separatisten: Einnahmen ${g.st.si}, Ausgaben ${g.st.se}, Ressourcen ${S.res}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
@@ -274,16 +290,20 @@ function tabv(){if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q
  else Q(`<h3>Spielstatistiken</h3><p>Runde: ${g.r}<br>Entscheidungen: ${g.n}<br>Schwierigkeit: ${DF[g.d].n}<br>Verdacht der Jedi: ${g.ver}<br>Vertrauen von Dooku: ${S.doo}<br>Frontlage: ${g.fro} von 100</p>`)}
 
 /* ===== MENÜS & SPEICHERN ===== */
-function home(){clearInterval(debateTimer);inG=0;const c=LS.get('sc_auto');
- A.innerHTML=`<div class="mid"><h1>Star Wars:</h1><h2 style="text-align:center">From Chancellor to Emperor</h2><p style="font-style:italic">Zwei Masken. Ein Krieg. Eine Galaxis.</p><button onclick="neu()">Neues Spiel</button>${c?`<button onclick="ld('a')">Spiel fortsetzen</button>`:''}<button onclick="slots(1)">Spielstand laden</button><button onclick="opt()">Einstellungen</button><button onclick="bye()">Spiel beenden</button></div>`}
+function home(){clearInterval(debateTimer);document.body.classList.remove('imperial');inG=0;const c=LS.get('sc_auto');
+ A.innerHTML=`<div class="mid"><h1>Star Wars:</h1><h2 style="text-align:center">From Chancellor to Emperor</h2><p style="font-style:italic">The Road to Absolute Power</p><button onclick="neu()">Neues Spiel</button>${c?`<button onclick="ld('a')">Spiel fortsetzen</button>`:''}<button onclick="slots(1)">Spielstand laden</button><button onclick="opt()">Einstellungen</button><button onclick="saveTransfer()">Spielstand importieren</button><button onclick="bye()">Spiel beenden</button></div>`}
 function opt(){A.innerHTML=`<div class="mid"><h2>Einstellungen</h2><p>Schwierigkeit (für neue Spiele)<br><select onchange="cfg.d=+this.value;cf()">${DF.map((d,i)=>`<option value="${i}" ${cfg.d==i?'selected':''}>${d.n}</option>`).join('')}</select></p><p><label><input type="checkbox" ${cfg.a?'checked':''} onchange="cfg.a=+this.checked;cf()"> Automatisch speichern</label></p><button onclick="if(confirm('Alle Spielstände löschen?')){['a',1,2,3].forEach(i=>LS.set(i=='a'?'sc_auto':'sc'+i,''))}">Alle Spielstände löschen</button><button onclick="${inG?'go()':'home()'}">Zurück</button></div>`}
 function bye(){window.close();A.innerHTML='<div class="mid"><h2>Bis bald</h2><p>Du kannst diesen Browser-Tab jetzt schließen.</p><button onclick="home()">Zurück</button></div>'}
 function slots(m){const row=i=>{let t='leer';try{const x=JSON.parse(LS.get(i=='a'?'sc_auto':'sc'+i));t='Runde '+x.r+' · '+DF[x.d].n}catch(e){}return`<button onclick="${m?'ld':'sv'}('${i}')">${i=='a'?'Autospeicher':'Platz '+i}: ${t}</button>`};
  A.innerHTML=`<div class="mid"><h2>${m?'Spielstand laden':'Speichern'}</h2>${(m?['a',1,2,3]:[1,2,3]).map(row).join('')}<button onclick="${inG?'go()':'home()'}">Zurück</button></div>`}
 function sv(i){alert(LS.set('sc'+i,JSON.stringify(g))?'Gespeichert.':'Speichern nicht möglich: Der Browser blockiert den lokalen Speicher.');go()}
-function ld(i){let x;try{x=JSON.parse(LS.get(i=='a'?'sc_auto':'sc'+i));if(!x||!x.R)throw 0}catch(e){alert('Kein gültiger Spielstand.');return inG?go():home()}
- clearInterval(debateTimer);g=mig(x);inG=1;VH='';MS=MT=MC='';PS=0;tab='lage';
- if(g.m==='fx'&&!g.fx){nextEvent();return;}go()}
+function ld(i){
+ let x;
+ try{x=readSaveText(LS.get(i==='a'?'sc_auto':'sc'+i));}
+ catch{alert('Kein gültiger Spielstand.');if(inG)go();else home();return;}
+ loadGameData(x);
+}
+
 /* ===== ERWEITERUNG v2: Opposition (Padmé & Bail) und Live-Senatsdebatten ===== */
 Object.assign(LB,{sup:'Opposition · Rückhalt im Senat',cr:'Opposition · Glaubwürdigkeit',oi:'Opposition · Informationen',al:'Opposition · Allianzen',inv:'Opposition · Ermittlungen',th:'Politische Bedrohung (Padmé &amp; Bail)'});
 TB.splice(6,0,['opp','Opposition']);
@@ -294,7 +314,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.operations=(x.operations||[]).filter(o=>AC[o.k]);
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
  if(x.im.on)restorePlanets(x);
- return x}
+ return campaignMigrate(x)}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -431,19 +451,19 @@ function deb(){
  const s=g.sitting, [title,,,motion]=sessionTypes[s.type];
  const heading=stage=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${title}</b><span>${stage}</span></div>`;
  if(s.stage==='intro'){
-  A.innerHTML=heading('Beginn')+chamber('')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
+  A.innerHTML=campaignProgress()+heading('Beginn')+chamber('')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
   return;
  }
  const q=DQ[s.question];
  if(s.stage==='answer'){
-  A.innerHTML=heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${s.result}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
+  A.innerHTML=campaignProgress()+heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${s.result}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
   return;
  }
  if(s.stage==='vote'){
-  A.innerHTML=heading('Abstimmung')+chamber('')+`<div class="pan">${s.result}<button class="ch" onclick="dend()">Weiter</button></div>`;
+  A.innerHTML=campaignProgress()+heading('Abstimmung')+chamber('')+`<div class="pan">${s.result}<button class="ch" onclick="dend()">Weiter</button></div>`;
   return;
  }
- A.innerHTML=heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${q.a[index][0]}</button>`).join('')}</div>`;
+ A.innerHTML=campaignProgress()+heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${q.a[index][0]}</button>`).join('')}</div>`;
  runCountdown(s.deadline,questionTime(),()=>dans(-1));
 }
 function countdownMarkup(seconds){
@@ -604,30 +624,16 @@ function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  [['cg','mils-6 fro-3','Grievous führt eigenmächtig einen Vernichtungsfeldzug.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
 /* Order 66 */
 const o6r=()=>[['Kontrolle über die Klonarmee ≥ 75',g.R.klo>=75],['Politischer Einfluss ≥ 60',g.R.inf>=60],['Geheimhaltung: Verdacht der Jedi ≤ 30',g.ver<=30],['Vertrauen der Jedi ≥ 50 (in Sicherheit gewiegt)',g.R.jed>=50],['Befehlsstruktur gesichert',!!g.f.chip],['Geeigneter Zeitpunkt: ab Runde 18, Front ausgeglichen',g.r>=18&&g.fro>=35&&g.fro<=70],['Vorbereitung abgeschlossen (100)',g.o6.p>=100],['Militärische Einsatzbereitschaft',(g.o6.drill||g.R.mil>=65)&&g.pn[1].s===0]];
-XT.o66=()=>{const r=o6r(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button>${ok&&!g.im.on?`<p>Geschätzte Erfolgschance: ${Math.round(orderChance()*100)} %</p>`:''}<p><i>Gelingt Order 66, beginnt das Imperium. Scheitert sie, überleben Jedi, die Klonarmee spaltet sich und der Verdacht explodiert.</i></p>`)};
+XT.o66=()=>{const r=orderEligibility(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button>${ok&&!g.im.on?`<p>Günstigkeit der Ausgangslage: ${Math.round(orderChance()*100)} %</p>`:''}<p><i>Gelingt Order 66, beginnt das Imperium. Entscheidungen während der Ausführung bestimmen das Überleben der Jedi und das Schicksal der Separatisten.</i></p>`)};
 const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.cv.ca-50)/300,.1,.9);
-function o6x(){if(g.im.on||!o6r().every(x=>x[1]))return;const p=orderChance();
- g.h.push({r:g.r,e:'Order 66',c:'ausgeführt'});g.n++;
- if(Math.random()<p){ap('jed-100 sen+10');g.cv.cw=0;g.cv.co=0;log('Order 66 gelingt: Die Jedi werden von den Klontruppen ausgelöscht.');imp(1)}
- else{ap('ver+45 klo-25 sen-20 jed-30 sup+20 cr+20 al+20');g.o6.p=0;g.o6.drill=false;delete g.f.chip;auto();log('Order 66 scheitert: Jedi überleben und fliehen.');MS='<b>Order 66 scheitert!</b> Jedi überleben, die Klonarmee ist gespalten, der Verdacht explodiert.';MC='dn';MT=tab;if(chkEnd())return;tabv()}}
-/* Imperium */
-function imp(o){const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+S.res),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
- g.h.push({r:g.r,e:'Machtübernahme',c:o?'Order 66':'Staatsstreich'});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
- restorePlanets(g);g.sitting=g.office=null;g.fx='';g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Senat ist aufgelöst, doch Padmé, Bail und ihre Verbündeten sammeln den Widerstand'+(o?'.':' und die Jedi leben noch.')+' Verwalte Wirtschaft, Flotte und Gouverneure im Tab „Imperium“, bevor die Rebellion wächst.</p>';VH='';tab='imp';auto();go()}
-XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Du erreichst es durch den Staatsstreich („Die Stunde der Entscheidung“) oder durch erfolgreich ausgeführte Order 66. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
+function o6x(){launchOrder();}
+function legacyFoundEmpire(o){const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+S.res),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
+ g.h.push({r:g.r,e:'Machtübernahme',c:'Order 66 · '+g.campaign.order});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
+ restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
+XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Es beginnt nach der von dir ausgelösten Order 66. Unter „Klonarmee / Order 66“ stehen alle Voraussetzungen. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
  Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${m.ik}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${m.i1}, Ausgaben ${m.i2}</p><button onclick="tab='map';go()">Imperiale Planeten verwalten</button>${acl('im')}${g.m=='rep'?NB:''}`)};
-function iEnd(){const m=g.im,L=[],inc=Math.round(m.iw*9+m.pl*3)+imperialWorlds(L),exp=Math.round(m.fl*5+m.ss*4+m.gv*2);m.ik+=inc-exp;m.i1=inc;m.i2=exp;
- if(m.ik<0){ap('iw-3 st-3 gv-2');L.push('Die leere Staatskasse lähmt das Imperium.')}
- ap('rb'+sg(1+(m.pl<45?2:0)+(m.st<45?2:0)+(g.R.jed>20?1:0)+Math.round(g.o.al/40)-(m.ss>60?1:0)-(m.pk>70?1:0)+(g.d==2?1:g.d==0?-1:0)));
- ap('pl'+sg(m.gv<40?-2:-1)+' st'+sg(m.rb>60?-2:0)+' pk'+sg(m.gv<40?-2:0));
- if(m.rb>50&&RI(3)==0){ap('fl-4 ss-3');L.push('Rebellen schlagen eine imperiale Garnison.')}
- if(m.gv<35&&RI(3)==0){ap('st-6 pl-4');L.push('Ein Gouverneur erklärt sich für unabhängig.')}
- L.forEach(l=>log(l));
- g.rep=`<h3>Lagebericht – Imperium, Runde ${g.r}</h3><p>Einnahmen <b>${inc}</b>, Ausgaben <b>${exp}</b>, Staatskasse ${m.ik}<br>Rebellion: ${m.rb} von 100 · Stabilität: ${m.st} von 100</p>`+L.map(l=>`<p class="dn">${l}</p>`).join('');
- g.m='rep';if(chkEnd())return;auto();view(g.rep+NB)}
-function iChk(){const m=g.im;let k='';
- if(m.rb>=100)k='irb';else if(m.ik<-1500||m.iw<=0)k='ieco';else if(m.fl<=0)k='ifl';else if(m.st<=0||m.gv<=0)k='ist';else if(g.r-m.r0>=40&&m.st>=60&&m.rb<=30)k='iwin';
- if(k){g.ov=k;over();return 1}return 0}
+function iEnd(){imperialEnd();}
+function iChk(){return campaignCheck();}
 /* Neue Ereignisse (Charaktere, Klonarmee, Galaxis, Imperium) */
 EV.push(
 {id:'cg1',c:'Separatisten & Dooku',t:'Grievous verlangt freie Hand',x:'General Grievous fordert den Oberbefehl über alle Droidenflotten und droht, sonst auf eigene Faust loszuschlagen.',w:g=>g.cv.cg<65,ch:[
@@ -1002,11 +1008,11 @@ function imperialWorlds(L){
    world.uprising=C(world.uprising+(world.loyalty<40?4:1)+(g.im.rb>60?2:0)-(p.t>=50?3:0),0,100);
    world.loyalty=C(world.loyalty+(world.governor?0:-2)-(world.uprising>=65?3:0),0,100);
    if(world.uprising>=85){
-    world.control='Widerstand';world.governor='';p.t=Math.max(15,p.t-22);
+    world.control=g.im.c.rebels.organized?'Rebellenallianz':'umkämpft';world.governor='';world.presence=24;p.t=Math.max(15,p.t-22);
     L.push(PD[i][0]+' fällt an den Widerstand.');
    }else revenue+=planetIncome(p,i);
   }
-  if(world.control==='Widerstand')unrest++;
+  if(world.control==='Rebellenallianz'||world.control==='umkämpft')unrest++;
   loyal+=world.loyalty;
   if(p.b>0)p.b--;
   if(p.route>0)p.route--;
@@ -1022,7 +1028,7 @@ function adjustImperialWorld(world,loyalty,unrest){
  local.uprising=C(local.uprising+unrest,0,100);
 }
 const troubledWorld=x=>x.pn.find(p=>p.imperial.control==='Imperium'&&p.imperial.uprising>=50);
-const breakawayWorld=x=>x.pn.find(p=>p.imperial.control==='Widerstand');
+const breakawayWorld=x=>x.pn.find(p=>p.imperial.control==='Rebellenallianz'||p.imperial.control==='umkämpft');
 const imperialEvents=[
  {id:'imp5',im:1,c:'Planetare Verwaltung',t:'Ein imperialer Gouverneur verliert die Kontrolle',
   x:'Nach einem Generalstreik stellt ein Gouverneur ein Ultimatum. Sein Sektor droht sich dem Widerstand anzuschließen.',
@@ -1048,5 +1054,1348 @@ const imperialEvents=[
   ]}];
 for(const event of imperialEvents)EV.push(EVM[event.id]=event);
 
+/* Kampagnenfortschritt und Migration. Die alten Speicherschlüssel bleiben gültig. */
+const epochs=['Der Oberste Kanzler','Order 66 und der Untergang der Republik','Das frühe Imperium','Der Aufstieg der Rebellion','Der Galaktische Bürgerkrieg','Die endgültige Herrschaft'];
+function recordCampaign(title,choice){
+ g.h.push({r:g.r,e:title,c:choice});
+ if(g.h.length>100)g.h.shift();
+ g.n++;log(title+' – '+choice);
+ const events=g.campaign.history;
+ events.push({r:g.r,title,choice});
+ if(events.length>160)events.shift();
+}
+function campaignMigrate(x){
+ const prior=x.campaign;
+ const imperial=!!x.im.on;
+ const pastOrder=(x.h||[]).some(h=>h.e==='Machtübernahme'&&h.c==='Order 66')||(x.lg||[]).some(s=>s.includes('Order 66 gelingt:'));
+ x.campaign=prior||{epoch:imperial?3:1,order:pastOrder?'vollständig':'offen',founded:imperial,history:[],archive:{},orderAttempts:0,legacyImperium:imperial&&!pastOrder};
+ x.campaign.timeline=x.campaign.timeline||[{epoch:x.campaign.epoch,r:x.r,date:imperial?'19 VSY':'22 VSY'}];
+ x.v=5;
+ if(imperial){
+  if(x.ov==='iwin')x.ov='';
+  initImperiumCampaign(x);
+  if(!prior&&x.m==='ev'&&!(x.q||[]).slice(x.qi).some(id=>EVM[id]?.im)){x.m='rep';x.fx='';}
+ }
+ return x;
+}
+function campaignDate(x=g){
+ if(!x.im.on)return x.campaign.epoch===2?'19 VSY · Untergang der Republik':x.r<8?'22 VSY':x.r<14?'21 VSY':x.r<18?'20 VSY':'19 VSY';
+ const elapsed=imperialAge(x), year=19-elapsed;
+ return year>0?year+' VSY':year===0?'Schlachtjahr von Yavin':Math.abs(year)+' NSY';
+}
+const imperialAge=x=>Math.floor((x.im.c?.turn||0)/3);
+const alive=p=>!!p&&p.status!=='Verstorben';
+const settled=p=>p.status==='Verstorben'||p.status==='Vollständig bekehrt';
+const honorBound=v=>v.status==='Dauerhaft gebunden'&&v.loyal>=78&&v.dark>=78&&v.oath>=4;
+function rebellionBroken(x){
+ const r=x.im.c?.rebels;
+ return !!r&&r.organized&&r.commandNeutral&&r.command<=5&&r.fleet<=6&&r.forces<=7&&r.cells.length===0&&!r.bases.length&&r.quiet>=4&&!x.pn.some(p=>p.imperial.control==='Rebellenallianz');
+}
+function campaignGoals(x=g){
+ const f=x.im.c?.figures;
+ return [
+  ['Order 66 erfolgreich abgeschlossen',['vollständig','teilweise'].includes(x.campaign.order)],
+  ['Galaktisches Imperium gegründet',x.campaign.founded&&!!x.im.on],
+  ['Rebellenallianz dauerhaft besiegt',rebellionBroken(x)],
+  ['Luke ausgeschaltet oder vollständig bekehrt',!!f&&settled(f.luke)],
+  ['Leia ausgeschaltet oder vollständig bekehrt',!!f&&settled(f.leia)],
+  ['Vader ausgeschaltet oder dauerhaft gebunden',!!f&&(f.vader.status==='Verstorben'||honorBound(f.vader))]
+ ];
+}
+function ultimateVictory(x=g){return campaignGoals(x).every(([,ok])=>ok);}
+function campaignProgress(){
+ const progress=campaignGoals(),n=progress.filter(([,ok])=>ok).length;
+ return `<div class="pan campaign-progress"><strong>Epoche ${g.campaign.epoch} von 6 · ${epochs[g.campaign.epoch-1]}</strong> · ${campaignDate()} · Runde ${g.r}<details open><summary>Kampagnenziele · ${n}/6 erfüllt</summary>${goalList(progress)}</details></div>`;
+}
+function goalList(progress=campaignGoals()){
+ return '<ul>'+progress.map(([label,ok])=>`<li class="${ok?'up':'cat'}">${ok?'✓':'○'} ${label}</li>`).join('')+'</ul>';
+}
+function setEpoch(value,notice){
+ if(g.campaign.epoch===value)return;
+ g.campaign.epoch=value;
+ g.campaign.timeline.push({epoch:value,r:g.r,date:campaignDate()});
+ if(notice){log(notice);g.nt.push(notice);}
+}
+const orderStages=[
+ ['Anakins Entscheidung','Der Jedi-Rat schließt Anakin von den Beratungen aus. Er sucht im Kanzlerbüro nach Antworten.',[
+  ['Anakin den Schutz der Familie versprechen.',2,'ca+10 cw-5 ver+3','vader'],
+  ['Ihm die Wahl zwischen dem Rat und seinem Aufstieg lassen.',1,'ca+4 inf+4 eg+2','vader'],
+  ['Nur Kommandanten einweihen und Anakin verschonen.',0,'eg-4 jed+3','']]],
+ ['Die Klonkommandanten','Aufträge für die Garnisonen sind vorbereitet. Mehrere Kommandanten verlangen eine letzte Bestätigung.',[
+  ['Nur geprüfte Kommandanten einsetzen.',2,'klo+5 kas-220 eg-3',''],
+  ['Alle Kräfte gleichzeitig in Marsch setzen.',1,'mil+4 eg+6 ver+4',''],
+  ['Mehrere Frontkommandos ausnehmen.',0,'ver-4 jed+4 klo-3','']]],
+ ['Der Widerstand der Jedi','Windu mobilisiert den Rat. Auf mehreren Welten erkennen Jedi die ungewöhnlichen Bewegungen der Klone.',[
+  ['Fluchtwege überwachen und Decknamen sichern.',2,'mil-4 ver-4 inf+2',''],
+  ['Anakin um Unterstützung bitten.',1,'ca+6 eg+4 jed-5','vader'],
+  ['Die Garnisonen zurückrufen und Flucht zulassen.',0,'klo-5 jed+5 sen+3','']]],
+ ['Der letzte Befehl an die Separatisten','Dooku und Grievous fordern neue Befehle. Der Separatistenrat sucht bereits einen Ausweg aus dem Krieg.',[
+  ['Den Rat entwaffnen und seine Kommandeure ausschalten.',2,'res-230 mis-4','leaders'],
+  ['Dooku absetzen und Grievous festsetzen lassen.',1,'doo-8 cg-8','prison'],
+  ['Die Führung gegen die Kapitulation entkommen lassen.',0,'sen+4 sys-6','fugitives']]],
+ ['Die Entscheidung des Senats','Die Fronten schweigen. Senatoren warten darauf, wie du die gewaltsamen Veränderungen begründest.',[
+  ['Das Imperium vor dem Senat mit einem Übergangsmandat ausrufen.',2,'sen+6 inf-4 vol+4','charter'],
+  ['Die neue Ordnung mit Sondervollmachten begründen.',1,'inf+8 vol-5 sup+4','edict'],
+  ['Den Senat offen unter militärische Aufsicht stellen.',0,'sen-8 klo+5 sup+7','occupation']]]
+];
+function orderEligibility(){
+ return [...o6r(),['Vorbereitete Klonkommandanten',!!g.o6.drill||g.R.klo>=85],['Opposition unter Kontrolle',thr()<=66&&g.R.sen>=38]];
+}
+function launchOrder(){
+ if(g.im.on||g.campaign.transition||g.sitting||g.office||!orderEligibility().every(([,ok])=>ok))return;
+ g.campaign.transition={step:0,score:0,flags:{},baseline:orderChance(),answers:[]};
+ setEpoch(2,'Order 66 wird ausgelöst.');recordCampaign('Order 66','Ausführung bewusst begonnen');
+ auto();go();
+}
+function orderPanel(){
+ const state=g.campaign.transition;
+ const [title,message,choices]=orderStages[state.step];
+ A.innerHTML=campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong></div><section class="pan">${SC}<h3>${title}</h3><p>${message}</p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
+}
+function orderDecision(choice,step){
+ const t=g.campaign.transition;
+ if(!t||t.step!==step||!orderStages[step]?.[2][choice])return;
+ const [title,,choices]=orderStages[step],[label,weight,effect,flag]=choices[choice];
+ t.step++;t.score+=weight;t.answers.push(label);
+ if(flag)t.flags[flag]=true;
+ ap(effect);recordCampaign(title,label);
+ if(t.step<orderStages.length){auto();go();return;}
+ g.campaign.transition=null;
+ g.campaign.orderAttempts++;
+ const score=t.score+t.baseline*3+(g.cv.ca>=75?1:0);
+ if(score<5.2){
+  g.campaign.order='gescheitert';ap('ver+29 klo-18 sen-12 jed-13 sup+13');
+  g.o6.p=45;g.o6.drill=false;delete g.f.chip;
+  setEpoch(1,'Die Jedi widerstehen. Du kannst die Klonarmee neu vorbereiten.');
+  g.m='rep';g.fx='';VH='';g.rep='<p>Order 66 ist gescheitert. Die Republik bleibt bestehen.</p>';tab='lage';
+  if(!chkEnd()){auto();go();}return;
+ }
+ const complete=score>=9.5;
+ g.campaign.order=complete?'vollständig':'teilweise';
+ g.campaign.founded=true;
+ g.campaign.legacyImperium=false;
+ const archive=g.campaign.archive;
+ archive.padme=['Padmé Amidala','Verstorben','Starb während des Zusammenbruchs der Republik. Ihre Kinder wurden in Sicherheit gebracht.'];
+ archive.dooku=['Count Dooku',t.flags.leaders?'Verstorben':t.flags.prison?'Gefangen':'Untergetaucht','Die Separatistenführung zerfiel mit dem Ende der Klonkriege.'];
+ archive.grievous=['General Grievous',t.flags.leaders?'Verstorben':t.flags.prison?'Gefangen':'Untergetaucht','Die Droidenflotte verlor den Oberbefehl.'];
+ archive.gunray=['Nute Gunray',t.flags.leaders?'Verstorben':'Ausgeschieden','Der Separatistenrat wurde entmachtet.'];
+ archive.windu=['Mace Windu',complete?'Verstorben':'Vermisst','Der Jedi-Rat zerbrach während Order 66.'];
+ g.campaign.foundingFlags={...t.flags,anakin:g.cv.ca,escaped:complete?2:5};
+ const report=complete?'Order 66 gelingt vollständig. Einzelne Jedi entkommen.':'Order 66 gelingt teilweise. Mehrere Jedi entkommen mit ihren Verbündeten.';
+ recordCampaign('Order 66',report);
+ g.R.jed=complete?0:25;
+ legacyFoundEmpire(complete?1:0);
+}
+function chancellorCoup(){
+ if(orderEligibility().every(([,ok])=>ok)){launchOrder();return;}
+ ap('sen+4 inf+4');g.m='fx';g.fx='<h3>Die Machtübernahme ist vorbereitet</h3><p>Vollende die Voraussetzungen im Menü „Klonarmee / Order 66“, um die Ausführung selbst zu starten.</p><button class="ch" onclick="nx()">Weiter</button>';VH='';auto();go();
+}
+function legacyOrderResolution(){
+ const c=g.im.c;
+ if(!g.campaign.legacyImperium||c.legacySeal||c.turn<1||c.jedi>2||c.intel<55||g.im.ik<450)return;
+ g.im.ik-=450;c.legacySeal=true;
+ g.campaign.order='teilweise';g.campaign.legacyImperium=false;recordCampaign('Verbliebene Klonkommandos','Die erhaltenen Befehlsstrukturen wurden eingesetzt und die erfassten Jedi-Netze aufgelöst.');
+ afterImperialChange();
+}
+Object.assign(EN,{
+  absolute:['Der absolute Triumph der Sith','Die Allianz kann sich nicht neu formieren. Die Skywalker-Familie kann deine Herrschaft nicht mehr brechen.'],
+  vader:['Vaders Staatsstreich','Dein Schüler hat Kräfte und Verbündete gegen dich gesammelt. Sein Ehrgeiz war größer als seine Bindung.'],
+  luke:['Der letzte Jedi','Luke vereinte seine Ausbildung mit dem Rückhalt der Allianz und besiegte dich.'],
+  family:['Die Skywalker erheben sich','Vader entschied sich für seine Familie. Gemeinsam mit den Zwillingen beendete er deine Herrschaft.'],
+  coup:['Aufstand des Offizierskorps','Das Offizierskorps verweigerte dir den Gehorsam und übernahm die Regierung.'],
+  control:['Der Zerfall der imperialen Regierung','Die Sektoren erklärten sich unabhängig. Die Zentralregierung verlor ihre Autorität.'],
+  sith:['Krieg im Schatten','Die Rivalität innerhalb deiner eigenen Sith-Strukturen brachte dich zu Fall.']
+});
+function campaignEnding(){
+ const [title,summary]=EN[g.ov];
+ const c=g.im.c,f=c.figures,r=c.rebels;
+ A.innerHTML=`<main class="pan end-campaign"><h1>${title}</h1><p>${summary}</p><p>${campaignDate()} · Runde ${g.r} · ${g.n} Entscheidungen · Epoche ${g.campaign.epoch}</p>
+ <h2>Kampagnenbilanz</h2>${goalList()}<p>Order 66: ${g.campaign.order}. Durchläufe: ${g.campaign.orderAttempts}.</p>
+ <p>Vader: ${f.vader.status} · Luke: ${f.luke.status} · Leia: ${f.leia.status}. Verbliebene Rebellenzellen: ${r.cells.length}. Stützpunkte: ${r.bases.length}.</p>
+ <h2>Epochen der Kampagne</h2><ol>${g.campaign.timeline.map(h=>`<li>${h.date} · Runde ${h.r}: ${epochs[h.epoch-1]}</li>`).join('')}</ol>
+ <h2>Letzte Entscheidungen</h2><ol>${g.campaign.history.slice(-14).map(h=>`<li>Runde ${h.r}: ${h.title} · ${h.choice}</li>`).join('')}</ol>
+ <button onclick="saveTransfer()">Kampagne exportieren</button> <button onclick="home()">Hauptmenü</button></main>`;
+}
+
+const imperialTabs=[
+ ['throne','Imperiale Hauptübersicht'],['gov','Imperiale Regierung'],['economy','Wirtschaft'],['army','Militär'],['fleet','Imperiale Flotte'],['map','Galaktische Karte'],['governors','Gouverneure'],['people','Charaktere'],['rebels','Rebellenallianz'],['isb','ISB'],['intel','Imperialer Geheimdienst'],['inq','Inquisitorius'],['vader','Darth Vader'],['sky','Skywalker-Familie'],['death','Todesstern'],['aud','Audienzen'],['goals','Kampagnenziele'],['archive','Historisches Archiv'],['log','Protokoll']
+];
+const throneScene=`<svg viewBox="0 0 720 250" role="img" aria-label="Imperator Palpatine im imperialen Thronsaal"><defs><radialGradient id="space"><stop stop-color="#26344d"/><stop offset="1" stop-color="#070910"/></radialGradient><linearGradient id="floor"><stop stop-color="#080910"/><stop offset=".55" stop-color="#2c1720"/><stop offset="1" stop-color="#070910"/></linearGradient></defs><path fill="#090b11" d="M0 0h720v250H0z"/><circle cx="360" cy="97" r="93" fill="url(#space)" stroke="#545c70" stroke-width="9"/><path d="M360 8V185M268 98h184m-159-66 134 134m-134 0L427 32" fill="none" stroke="#424858" stroke-width="3"/><path fill="url(#floor)" d="M0 250 250 165h220l250 85z"/><path d="M65 217V42m40 154V66m550 151V42m-40 154V66" stroke="#ab3345" stroke-width="5" opacity=".75"/><path d="M270 184l30-76h120l30 76z" fill="#171925" stroke="#3e4052" stroke-width="3"/><path d="M316 177l11-59 16-15 17-8 20 10 15 14 12 58z" fill="#06060a"/><path d="M340 119q20-38 41 0l-10 17-23-2z" fill="#17151c"/><path d="M349 120q10-6 22 0l-3 13-7 5-8-5z" fill="#b5a1a6"/><path d="M351 122h6m7 0h5" stroke="#faa85b" stroke-width="1.7"/><path d="M254 182h212l31 11H223zm-56 20h324l28 12H170z" fill="#3d3b4b"/><path d="M83 216l6-78 13-11 12 11 6 78m482 0 6-78 13-11 12 11 6 78" fill="#81182b"/></svg>`;
+const unitPlans=[
+ ['storm','Sturmtruppen',170,4,3,8,1,0,0],['garrison','Imperiale Garnisonen',215,2,4,9,1,0,0],['tie','TIE-Jäger',240,3,5,7,1,1,0],['interceptor','TIE-Abfangjäger',330,2,7,9,2,2,1],['bomber','TIE-Bomber',370,2,8,10,2,2,1],['destroyer','Sternenzerstörer',700,1,12,24,2,2,3],['super','Supersternzerstörer',1450,1,24,48,3,4,5],['atat','AT-AT',390,2,9,13,2,1,2],['atst','AT-ST',250,3,6,10,1,1,1],['shipyard','Schiffswerften',620,1,10,17,2,0,0],['base','Militärbasen',350,1,8,10,1,0,0]
+];
+const commandOfficers=[['tarkin','Großmoff Tarkin'],['thrawn','Großadmiral Thrawn'],['piett','Admiral Piett'],['ozzel','Admiral Ozzel'],['vader','Darth Vader']];
+const capitalIndexes=[0,1,4,5,6,9];
+const worldNames=['Imperium','Rebellenallianz','autonom','unabhängig','umkämpft'];
+const worldColors={'Imperium':'#d5898e','Rebellenallianz':'#e3a756','autonom':'#8491a7','unabhängig':'#68a89c','umkämpft':'#ac86ba'};
+function initImperiumCampaign(x){
+ if(x.im.c)return;
+ const m=x.im, archive=x.campaign.archive, flags=x.campaign.foundingFlags||{};
+ const oldAge=x.campaign.epoch>=3?Math.max(0,x.r-(m.r0??x.r)):0;
+ const initialUnits={storm:Math.max(4,Math.round(m.ss/8)),garrison:2,tie:Math.max(4,Math.round(m.fl/8)),interceptor:0,bomber:0,destroyer:Math.max(1,Math.round(m.fl/28)),super:0,atat:0,atst:1,shipyard:1,base:1};
+ m.c={
+  turn:oldAge, authority:C(m.pk??53,0,100),fear:flags.occupation?62:35,corruption:15,officers:C(m.gv??58,25,90),sith:42,raw:35,
+  senate:true,tax:1,defense:1,research:0,infrastructure:1,security:1,isb:20,intel:C(20+x.o.ij/4,20,46),inq:18,jedi:flags.escaped??(x.R.jed>20?5:2),
+  builds:[],units:initialUnits,flotillas:{},fleetLoadouts:{},cloneCohorts:Math.max(2,Math.round(x.R.klo/10)),missions:[],used:{},budget:{inc:0,exp:0,items:[]},lossSignals:{},
+  rebels:{forces:9,fleet:5,members:18,funds:24,supply:22,politics:C(15+x.o.al/3,15,45),public:C(20+x.o.sup/4,20,45),morale:38,stealth:55,command:24,commandNeutral:false,organized:false,cells:[],bases:[],quiet:0,plan:'Untergrund',infiltration:0,dispersed:0},
+  death:{number:1,phase:0,damage:0,usedAt:-1,finished:0,lost:0},
+  figures:createFigures(x,flags),audience:null,dueAudience:3,patrol:0
+ };
+ restorePlanets(x);
+ for(const [i,p] of x.pn.entries()){
+  const w=p.imperial;
+  w.control=w.control==='Widerstand'?(m.c.turn>=30?'Rebellenallianz':'umkämpft'):w.control;
+  w.presence=p.s===0?Math.max(35,p.t):12;
+  w.ore=Math.round((PD[i][3]+PD[i][4])/3)+2;
+  w.stock=p.route>0?2:0;
+  w.industry=capitalIndexes.includes(i)?2:1;
+ }
+ for(const [id,name,status,note] of [
+  ['padme','Padmé Amidala','Verstorben','Die Kanzlerschaft endete. Ihre Kinder wuchsen getrennt auf.'],
+  ['dooku','Count Dooku','Ausgeschieden','Die Separatisten führten nach den Klonkriegen keine gemeinsame Regierung mehr.'],
+  ['grievous','General Grievous','Ausgeschieden','Der Oberbefehl der Droiden ging unter.'],
+  ['gunray','Nute Gunray','Ausgeschieden','Der Separatistenrat verlor seine Macht.'],
+  ['windu','Mace Windu','Vermisst','Der Jedi-Rat wurde zerschlagen.'],
+  ['chuchi','Riyo Chuchi','Ausgeschieden','Die frühere Senatorin wirkt außerhalb des inneren imperialen Zirkels.']
+ ])if(!archive[id])archive[id]=[name,status,note];
+}
+function empireBar(keys,source,color='#cc8390'){
+ return bars(keys.map(([key,label])=>[key,label]),source,color);
+}
+function spendEmpire(cost){
+ if(g.im.ik<cost){campaignNotice('Die Staatskasse reicht für diese Maßnahme nicht aus.');return false;}
+ g.im.ik-=cost;return true;
+}
+function campaignNotice(message){
+ MS=message;MT=tab;MC='';
+ if($('#mn'))tabv();
+}
+function afterImperialChange(){
+ updateEpoch();
+ if(campaignCheck())return;
+ auto();tabv();
+}
+function takeImperialAction(id,cost,apply,note){
+ const c=g.im.c;
+ if(c.used[id]===g.r||!spendEmpire(cost))return;
+ c.used[id]=g.r;apply();recordCampaign('Imperiale Maßnahme',note);
+ MS=note;MT=tab;MC='';afterImperialChange();
+}
+const decrees=[
+ ['Zivile Versorgung sichern',350,()=>{ap('pl+5 st+3');ce('pub-5 fear-3');}],
+ ['Propagandakampagne finanzieren',300,()=>ce('auth+6 morale-5 corrupt+2')],
+ ['Politische Gegner überwachen',260,()=>ce('isb+5 intel+3 fear+3 stealth-4')],
+ ['Verwaltung und Gerichte ausbauen',410,()=>{ce('corrupt-7 auth+4');g.im.c.infrastructure=Math.min(6,g.im.c.infrastructure+1);}],
+ ['Militärische Besatzung anordnen',400,()=>{ce('fear+8 morale-6 auth+3');ap('ss+3 pl-4');g.pn.filter(p=>p.imperial.control==='Imperium').forEach(p=>p.imperial.presence=C(p.imperial.presence+6,0,100));}],
+ ['Wirtschaftliche Zugeständnisse machen',320,()=>{ce('fear-5 pub-8');ap('iw+4 pl+4 gv-2');}],
+ ['Offizierskorps prüfen',380,()=>ce('officers+8 isb+3 corrupt-4')],
+ ['Verwaltungskorruption bekämpfen',280,()=>ce('corrupt-10 officers-3 auth+4')]
+];
+function decree(i){const d=decrees[i];if(d)takeImperialAction('decree',d[1],d[2],d[0]);}
+function setEconomy(key,value){
+ if(!['tax','defense'].includes(key)||![0,1,2].includes(value))return;
+ takeImperialAction(key,0,()=>{g.im.c[key]=value;},(key==='tax'?'Steuern':'Verteidigungsausgaben')+' auf '+BN[value]+' gesetzt');
+}
+function investImperium(key){
+ if(!['research','security','infrastructure'].includes(key)||g.im.c[key]>=6)return;
+ takeImperialAction('investment',360+g.im.c[key]*70,()=>{g.im.c[key]++;},({research:'Forschung',security:'Sicherheit',infrastructure:'Infrastruktur'})[key]+' ausgebaut');
+}
+function dissolveSenate(){
+ const c=g.im.c;
+ if(!c.senate||c.authority<55||c.turn<9)return;
+ takeImperialAction('senate',0,()=>{c.senate=false;ce('auth+7 fear+8 pub+7');ap('gv+3 st-4');c.dueAudience=Math.min(c.dueAudience,c.turn+1);},'Der Imperiale Senat wurde aufgelöst. Der Führungsrat übernimmt.');
+}
+function governmentPanel(){
+ const m=g.im,c=m.c;
+ Q2(`<h3>Imperiale Regierung</h3>${empireBar([['authority','Autorität'],['fear','Angst der Bevölkerung'],['corruption','Korruption'],['officers','Loyalität der Offiziere'],['sith','Sith-Herrschaft']],c)}
+ ${empireBar([['st','Stabilität'],['pl','Öffentliche Loyalität'],['gv','Loyalität der Gouverneure']],m)}
+ <p>Imperialer Senat: <b>${c.senate?'tagt':'aufgelöst'}</b>. ${c.senate?'Eine Auflösung ist ab Autorität 55 und neun imperialen Runden möglich.':'Audienzen und der Führungsrat übernehmen die Beratungen.'}</p>
+ ${c.senate?`<button onclick="dissolveSenate()" ${c.authority<55||c.turn<9?'disabled':''}>Imperialen Senat auflösen</button>`:''}
+ <h4>Dekrete · eines pro Runde</h4>${decrees.map(([n,k],i)=>`<button class="ch" ${c.used.decree===g.r?'disabled':''} onclick="decree(${i})">${n} (${k})</button>`).join('')}`);
+}
+function economyPanel(){
+ const c=g.im.c;
+ const controls=['tax','defense'].map(key=>`<p>${key==='tax'?'Steuern':'Verteidigungsausgaben'}: ${BN.map((n,i)=>`<button class="${c[key]===i?'on':''}" onclick="setEconomy('${key}',${i})">${n}</button>`).join(' ')}</p>`).join('');
+ Q2(`<h3>Imperiale Wirtschaft</h3><p>Staatskasse: <strong>${g.im.ik}</strong> · Rohstoffvorrat: ${c.raw} · Wirtschaftskraft: ${g.im.iw}</p>${controls}
+ <p>Vorige Runde: ${c.budget.inc} Einnahmen, ${c.budget.exp} Ausgaben.</p><ul>${c.budget.items.map(([n,v])=>`<li>${n} · ${v}</li>`).join('')}</ul>
+ ${[['research','Forschung'],['infrastructure','Infrastruktur'],['security','Sicherheitsapparat']].map(([k,n])=>`<button class="ch" ${c[k]>=6||c.used.investment===g.r?'disabled':''} onclick="investImperium('${k}')">${n} · Stufe ${c[k]}/6 · Ausbau ${360+c[k]*70}</button>`).join('')}`);
+}
+function economyTurn(L){
+ const m=g.im,c=m.c,owned=g.pn.filter(p=>p.imperial.control==='Imperium');
+ const incomeWorld=imperialWorlds(L);
+ const taxes=Math.round((410+m.iw*9+m.pl*2+owned.length*12)*[.84,1,1.18][c.tax]);
+ const production=incomeWorld+owned.reduce((s,p)=>s+p.imperial.industry*12,0);
+ const trade=owned.reduce((s,p)=>s+(p.route>0?24:0),c.infrastructure*22);
+ const loss=Math.round((taxes+production+trade)*c.corruption*.0026);
+ const forces=Math.round((m.fl*3+m.ss*2+unitPlans.reduce((s,d)=>s+c.units[d[0]]*(d[4]+1),0))*[.77,1,1.28][c.defense]);
+ const occupied=owned.reduce((s,p)=>s+Math.round(p.imperial.presence/10),0);
+ const construction=c.death.task?60+c.death.phase*19:0;
+ const institutes=c.research*14+c.security*13+c.infrastructure*10+c.missions.length*10+c.builds.length*12+58;
+ const inc=taxes+production+trade,exp=forces+occupied+construction+institutes+loss;
+ m.ik=Math.min(16000,m.ik+inc-exp);m.i1=inc;m.i2=exp;
+ c.budget={inc,exp,items:[['Steuern',taxes],['Planetare Produktion',production],['Handelsrouten',trade],['Militär, Werften und Rekrutierung',-forces],['Besatzung',-occupied],['Forschung, Infrastruktur und Geheimdienste',-institutes],['Todesstern',-construction],['Korruptionsverluste',-loss]]};
+ c.raw=C(c.raw+Math.round(owned.reduce((s,p)=>s+p.imperial.ore,0)/3)-c.defense-c.builds.length,0,160);
+ if(c.tax===2){ap('pl-2');ce('pub+2 corrupt+1');}
+ if(c.tax===0){ap('pl+1');ce('pub-1');}
+ if(c.defense===2){ap('fl+1 ss+1');ce('officers+1');}
+ if(c.defense===0&&c.turn%3===0){ap('fl-1');ce('officers-1');}
+ if(m.ik<0){ap('iw-3 st-4 gv-3');ce('officers-4 pub+3');L.push('Zahlungsrückstände: Offiziere und Garnisonen drohen zu desertieren.');}
+ if(m.ik<200||exp>inc*1.12)L.push('Die laufenden Ausgaben belasten die imperiale Staatskasse.');
+ c.corruption=C(c.corruption+(c.authority<40?2:0)+(c.infrastructure>3?-1:0),0,100);
+}
+function buildUnit(i){
+ const c=g.im.c,d=unitPlans[i];
+ if(!d)return;
+ const [k,n,cost,quantity,ore,,turns,level,yards]=d;
+ if(c.used.production===g.r||c.raw<ore||c.units[k]>=45||c.builds.length>=4||c.research<level||c.units.shipyard<yards||!spendEmpire(cost))return;
+ c.raw-=ore;c.used.production=g.r;c.builds.push({k,quantity,due:c.turn+turns});
+ recordCampaign('Imperiale Produktion',n+' in Auftrag gegeben');afterImperialChange();
+}
+function militaryPanel(){
+ const c=g.im.c;
+ Q2(`<h3>Imperiales Militär und Werften</h3><p>Rohstoffe: ${c.raw}. Forschung: ${c.research}. Produktionsplätze: ${c.builds.length}/4.</p><p>Verbliebene Klonkohorten: ${c.cloneCohorts}. Die alternden Kohorten werden nach und nach durch Sturmtruppen ersetzt.</p>
+ <button onclick="retireClones()" ${!c.cloneCohorts||c.used.clones===g.r?'disabled':''}>Klonkohorte ablösen und Rekruten versorgen (240)</button>
+ <ul>${c.builds.map(order=>`<li>${unitPlans.find(d=>d[0]===order.k)[1]} · fertig in ${order.due-c.turn} Runden</li>`).join('')}</ul>
+ ${unitPlans.map(([k,n,cost,q,ore,,turns,level,yards],i)=>`<button class="ch" onclick="buildUnit(${i})" ${c.used.production===g.r||c.raw<ore||g.im.ik<cost||c.research<level||c.units.shipyard<yards||c.builds.length>=4||c.units[k]>=45?'disabled':''}>${n} · Bestand ${c.units[k]} · +${q} in ${turns} Rd. für ${cost} Credits / ${ore} Rohstoffe${level||yards?' · Forschung '+level+', Werften '+yards:''}</button>`).join('')}`);
+}
+function retireClones(){
+ const c=g.im.c;
+ if(c.cloneCohorts<=0)return;
+ takeImperialAction('clones',240,()=>{c.cloneCohorts--;c.units.storm=Math.min(48,c.units.storm+3);ap('pl+2 ss+1');},'Klonkohorte abgelöst und Sturmtruppen übernommen');
+}
+function productionTurn(L){
+ const c=g.im.c;
+ if(c.cloneCohorts>0&&c.turn%8===0){c.cloneCohorts--;ap('ss-2');L.push('Eine alternde Klonkohorte scheidet aus dem Dienst aus.');}
+ c.builds=c.builds.filter(job=>{
+  if(job.due>c.turn)return true;
+  c.units[job.k]=Math.min(48,c.units[job.k]+job.quantity);
+  const name=unitPlans.find(d=>d[0]===job.k)[1];
+  if(['storm','atat','atst'].includes(job.k))ap('ss+2');else if(!['base','shipyard','garrison'].includes(job.k))ap('fl+2');
+  L.push(name+': Produktion abgeschlossen.');return false;
+ });
+}
+function assignFleet(i,formation){
+ const c=g.im.c, [id,name]=commandOfficers[i]||[],p=c.figures[id];
+ if(!figureActive(p)||p.faction!=='Imperium'||!Number.isInteger(formation)||formation<0||formation>2||Object.entries(c.flotillas).some(([k,v])=>Number(k)!==formation&&v===id))return;
+ takeImperialAction('command'+formation,80,()=>{c.flotillas[formation]=id;},name+' führt nun Flotte '+(formation+1));
+}
+function fleetPower(formation){
+ const c=g.im.c, officer=c.figures[c.flotillas[formation]];
+ const assets=fleetUnits.reduce((s,k)=>s+Math.min(c.units[k],c.fleetLoadouts[formation]?.[k]||0)*unitPlans.find(d=>d[0]===k)[5],0);
+ return Math.round(g.im.fl*.4+Math.min(46,assets/2.5)+(figureActive(officer)?officer.power/4:0));
+}
+const fleetUnits=['tie','interceptor','bomber','destroyer','super'];
+function reserveCount(key){
+ const c=g.im.c;
+ return Math.max(0,c.units[key]-Object.values(c.fleetLoadouts).reduce((sum,units)=>sum+(units[key]||0),0));
+}
+function allocateFleet(formation,index,delta){
+ const c=g.im.c,key=fleetUnits[index];
+ if(!key||![0,1,2].includes(formation)||![-1,1].includes(delta))return;
+ const group=c.fleetLoadouts[formation]||(c.fleetLoadouts[formation]={});
+ const assigned=group[key]||0;
+ if(assigned+delta<0||delta===1&&reserveCount(key)<1)return;
+ group[key]=assigned+delta;auto();tabv();
+}
+function imperialFleetPanel(){
+ const c=g.im.c;
+ const select=`<label>Zielsystem <select onchange="selectPlanet(+this.value)">${PD.map((d,i)=>`<option value="${i}" ${i===PS?'selected':''}>${d[0]}</option>`).join('')}</select></label>`;
+ Q2(`<h3>Imperiale Flotte</h3><p>Flottenstärke ${g.im.fl} · Rebellenflotte ${c.rebels.fleet}.</p>${select}
+ ${[0,1,2].map(i=>`<div class="pan"><h4>Flotte ${i+1} · ${c.figures[c.flotillas[i]]?.name||'Reserve'}</h4><p>Einsatzstärke ${fleetPower(i)} · Gefechte hängen auch von Aufklärung und Rückhalt vor Ort ab.</p>
+ <select aria-label="Kommandant für Flotte ${i+1}" onchange="assignFleet(+this.value,${i})"><option value="-1">Kommandant wählen</option>${commandOfficers.map(([id,n],k)=>figureActive(c.figures[id])&&c.figures[id].faction==='Imperium'?`<option value="${k}">${n}</option>`:'').join('')}</select>
+ <ul>${fleetUnits.map((key,k)=>`<li>${unitPlans.find(plan=>plan[0]===key)[1]} · zugeteilt ${c.fleetLoadouts[i]?.[key]||0} · Reserve ${reserveCount(key)}
+ <button aria-label="Einheit zuteilen" onclick="allocateFleet(${i},${k},1)" ${!reserveCount(key)?'disabled':''}>+</button>
+ <button aria-label="Einheit in die Reserve versetzen" onclick="allocateFleet(${i},${k},-1)" ${!c.fleetLoadouts[i]?.[key]?'disabled':''}>−</button></li>`).join('')}</ul>
+ <button onclick="fleetAction(${i},0)">Rebellenflotte angreifen</button> <button onclick="fleetAction(${i},1)">Stützpunkt angreifen</button> <button onclick="fleetAction(${i},2)">Blockade errichten</button>
+ </div>`).join('')}`);
+}
+function fleetAction(division,action){
+ if(!Number.isInteger(division)||division<0||division>2||![0,1,2].includes(action))return;
+ const c=g.im.c,r=c.rebels,p=g.pn[PS],base=r.bases.find(b=>b.world===PS&&b.known);
+ if(action===1&&!base){campaignNotice('In diesem System ist kein Stützpunkt identifiziert.');return;}
+ if(c.used.fleet===g.r||g.im.fl<10||!spendEmpire([310,390,180][action]))return;
+ c.used.fleet=g.r;
+ const offense=fleetPower(division)+c.intel*.22+g.im.ss*.07;
+ const opposition=(action===0?r.fleet*.62:(base?.strength||12)*.7)+r.stealth*.22+p.imperial.uprising*.16;
+ const win=offense+RI(15)>=opposition+8;
+ if(action===2){p.b=3;ce('supply-12 pub+5');p.imperial.uprising=C(p.imperial.uprising+8,0,100);}
+ else if(win){
+  ce(action===0?'rf-22 forces-8 morale-10':'forces-10 morale-12 supply-13');
+  if(base&&action===1)r.bases=r.bases.filter(b=>b!==base);
+  ap('fl-2');c.patrol=3;
+ }else{
+  ap('fl-9 st-2');ce('morale+8 officers-4');
+  const group=c.fleetLoadouts[division];
+  if(c.units.tie>0&&(reserveCount('tie')>0||group?.tie>0)){c.units.tie--;if(group?.tie>0)group.tie--;}
+ }
+ const label=action===2?'Blockade errichtet':win?(action===0?'Rebellenflotte zurückgedrängt':'Stützpunkt ausgeschaltet'):'Imperiale Flotte erleidet Verluste';
+ recordCampaign(PD[PS][0],label);MS=label;MT=tab;afterImperialChange();
+}
+
+const empireStats={auth:'authority',fear:'fear',corrupt:'corruption',officers:'officers',sith:'sith',raw:'raw',isb:'isb',intel:'intel',inq:'inq',jedi:'jedi'};
+const rebelStats={forces:'forces',rf:'fleet',members:'members',funds:'funds',supply:'supply',politics:'politics',pub:'public',morale:'morale',stealth:'stealth',command:'command',infiltration:'infiltration'};
+const figureStats={va:['vader','loyal'],vt:['vader','trust'],vd:['vader','dark'],vf:['vader','fear'],vh:['vader','hate'],vb:['vader','bond'],vp:['vader','power'],ve:['vader','ambition'],ll:['luke','light'],ldk:['luke','dark'],lt:['luke','trust'],lp:['luke','power'],lel:['leia','light'],led:['leia','dark'],let:['leia','trust'],lep:['leia','power']};
+function ce(effects){
+ const c=g.im.c;
+ for(const [,key,amount] of effects.matchAll(/([a-z]+)([+-]\d+)/g)){
+  const link=figureStats[key];
+  if(link){const [id,k]=link,p=c.figures[id];if(alive(p))p[k]=C(p[k]+Number(amount),0,100);}
+  else if(empireStats[key]){const k=empireStats[key];c[k]=C(c[k]+Number(amount),0,key==='raw'?160:key==='jedi'?24:100);}
+  else if(rebelStats[key]){const k=rebelStats[key];c.rebels[k]=C(c.rebels[k]+Number(amount),0,100);}
+  else ap(key+amount);
+ }
+}
+function addCell(world){
+ const r=g.im.c.rebels;
+ if(r.cells.length>=8||r.cells.some(cell=>cell.world===world))return;
+ r.cells.push({world,power:18+RI(12),known:false});
+}
+function addBase(world){
+ const r=g.im.c.rebels;
+ if(r.bases.length>=4||r.bases.some(base=>base.world===world))return;
+ r.bases.push({world,strength:22+RI(15),known:false});
+}
+function rebelTurn(L){
+ const c=g.im.c,r=c.rebels;
+ const pressure=Math.round((r.forces+r.fleet+r.public+r.morale)/4);
+ g.im.rb=C(Math.round(g.im.rb*.52+pressure*.38+r.cells.length*2+r.bases.length*2),0,100);
+ const targets=g.pn.map((p,i)=>[i,p.imperial.uprising+p.imperial.ore+(p.imperial.control==='Imperium'?-p.imperial.presence/4:12)]).sort((a,b)=>b[1]-a[1]);
+ const safe=targets.find(([i])=>!r.cells.some(cell=>cell.world===i))?.[0]??targets[0][0];
+ if(!r.organized&&imperialAge(g)>=5&&c.turn>=17){
+  r.organized=true;r.commandNeutral=false;r.command=Math.max(38,r.command);r.fleet=Math.max(15,r.fleet);
+  addCell(safe);addBase(safe);L.push('Widerstandsgruppen bilden die Rebellenallianz. Lokale Zellen teilen ihre Versorgung.');
+ }
+ if(!r.organized){
+  if(c.turn%5===0&&r.public>=32){addCell(safe);L.push('Eine neue Widerstandszelle nimmt Kontakt mit anderen Systemen auf.');}
+  r.public=C(r.public+(c.fear>=62?2:c.tax===0?-1:1),5,100);
+  return;
+ }
+ const disarmed=r.commandNeutral&&r.command<=5;
+ if(disarmed){
+  r.quiet=r.bases.length===0&&r.cells.length===0&&r.fleet<=6&&r.forces<=7?Math.min(10,r.quiet+1):0;
+  ce('funds-2 morale-2 politics-1');
+  if(r.quiet>=4){r.plan='Zersplittert';return;}
+ }else{
+  r.quiet=0;
+  ce(g.im.pl>=65?'pub-1':'pub+1');
+  if(c.fear>=62)ce('pub+2');
+  ce('funds+'+(2+Math.round(r.public/30))+' supply+2 members+2');
+ }
+ if(c.patrol>0){c.patrol--;ce('rf-1 forces-1');}
+ if(c.turn%2!==0)return;
+ const [world]=targets[0],p=g.pn[world],w=p.imperial;
+ if(disarmed&&!r.cells.length&&!r.bases.length){ce('forces-2 rf-2');return;}
+ const candidates=[
+  ['Rekrutierung',70-r.members,()=>{ce('members+8 forces+4 morale+2 funds-4');}],
+  ['Nachschub und Schmuggel',72-r.supply+(c.tax===2?14:0),()=>{ce('funds+8 supply+14');if(!disarmed&&r.funds>=30&&r.cells.length>=2)addBase(safe);}],
+  ['Sabotage',r.cells.length*9+(c.death.task?16:0)-c.isb*.15,()=>{ce('supply-6 infiltration+5 morale+3');g.im.ik-=95;if(c.death.phase>=2&&c.death.phase<8&&c.death.damage<100)c.death.damage=C(c.death.damage+8,0,100);}],
+  ['Politische Verbündete',80-r.politics+c.fear*.2,()=>{ce('politics+9 pub+6');w.uprising=C(w.uprising+8,0,100);if(!disarmed&&r.members>=23)addCell(safe);}],
+  ['Offensive',r.fleet*.7+r.forces*.5+(w.uprising>=52?22:0)-c.intel*.2,()=>{
+   ce('supply-9');ap('fl-3 ss-2');w.uprising=C(w.uprising+12,0,100);
+   w.presence=C(w.presence-13,0,100);
+   if(w.uprising>=65&&w.presence<43&&w.control!=='autonom'){w.control='Rebellenallianz';w.governor='';if(!disarmed)addBase(world);}
+   else if(w.uprising>=64&&w.control==='autonom')w.control='umkämpft';
+  }],
+  ['Spionage und Infiltration',r.stealth*.7+(c.officers<45?18:0),()=>{
+   if(c.isb+r.infiltration*.3<80){ce('infiltration+7 intel-3 officers-2 stealth+2');}
+   else{ce('stealth-5 morale-3');}
+  }]
+ ];
+ if(!disarmed&&r.cells.length===0)addCell(safe);
+ if(!disarmed&&r.bases.length===0&&r.supply>=35)addBase(safe);
+ const choice=candidates.map(([name,value,doIt])=>[name,value+RI(18)-(name===r.plan?12:0),doIt]).sort((a,b)=>b[1]-a[1])[0];
+ r.plan=choice[0];choice[2]();
+ if(!disarmed&&r.supply>=25){ce('rf+2 forces+2 command+1');}
+ if(r.commandNeutral&&r.command>5)r.command=5;
+ L.push('Rebellenaktivität: '+r.plan+(r.plan==='Offensive'?' bei '+PD[world][0]:'')+'.');
+}
+function rebelPanel(){
+ const r=g.im.c.rebels;
+ Q2(`<h3>Rebellenallianz</h3><p>${r.organized?'Die Allianz koordiniert ihre Zellen.':'Der Widerstand besteht noch aus lokalen Gruppen.'} Aktuelle Strategie: ${r.plan}.</p>
+ ${empireBar([['forces','Militärstärke'],['fleet','Flottenstärke'],['members','Mitglieder'],['funds','Finanzierung'],['supply','Ressourcen'],['politics','Politische Unterstützung'],['public','Öffentlicher Rückhalt'],['morale','Moral'],['stealth','Geheimhaltung'],['command','Stärke der Führung']],r)}
+ <p>Zellen: ${r.cells.length} · Stützpunkte: ${r.bases.length} · Kontrollierte Systeme: ${g.pn.filter(p=>p.imperial.control==='Rebellenallianz').length} · Runden ohne Reorganisation: ${r.quiet}/4.</p>
+ <p>Führung: ${r.commandNeutral?'Netzwerk zerschlagen':'aktiv oder im Aufbau'}.</p>
+ <ul>${r.cells.map(cell=>`<li>Zelle · ${cell.known?PD[cell.world][0]:'Standort unbekannt'}</li>`).join('')}${r.bases.map(base=>`<li>Stützpunkt · ${base.known?PD[base.world][0]:'Standort unbekannt'}</li>`).join('')}</ul>
+ <button onclick="tab='intel';tabv()">Geheimdienst beauftragen</button>`);
+}
+function campaignMap(governors=false){
+ const p=g.pn[PS],w=p.imperial,d=PD[PS],r=g.im.c.rebels;
+ const marks=g.pn.map((row,i)=>`<circle cx="${PD[i][6]*400}" cy="${PD[i][7]*200+10}" r="${6+PD[i][3]}" fill="${worldColors[row.imperial.control]}" stroke="${i===PS?'#fff':row.b?'#f39':'#111'}" stroke-width="2" style="cursor:pointer" onclick="selectPlanet(${i})"/><text x="${PD[i][6]*400}" y="${PD[i][7]*200+29+PD[i][3]}" fill="#f3e5e8" font-size="9" text-anchor="middle">${PD[i][0]}</text>`).join('');
+ const selector=`<label>System <select onchange="selectPlanet(+this.value)">${PD.map((d,i)=>`<option value="${i}" ${i===PS?'selected':''}>${d[0]}</option>`).join('')}</select></label>`;
+ const localBase=r.bases.find(base=>base.world===PS&&base.known);
+ Q2(`<h3>${governors?'Sektoren und Gouverneure':'Imperiale Galaxiskarte'}</h3>${selector}${governors?'':`<svg viewBox="0 0 400 230">${marks}</svg><p>${worldNames.join(' · ')}</p>`}
+ <h4>${d[0]} · ${w.control}</h4><p>Gouverneur: ${w.governor||'keiner'} · Garnison: ${p.t} · Präsenz: ${w.presence} · Loyalität: ${w.loyalty} · Widerstand: ${w.uprising}.</p>
+ <p>Strategie ${d[4]}/10 · Wirtschaft ${d[3]}/10 · Rohstoffe ${w.ore} · Industrie ${w.industry} · ${p.b?'Blockade':'Handelsweg offen'}.</p>
+ <p>${localBase?'Rebellenstützpunkt identifiziert':w.uprising>=40?'Ein Stützpunkt wird vermutet':'Keine Hinweise auf einen Stützpunkt'}.</p>
+ ${['Gouverneur ernennen (240)','Gouverneur entlassen (100)','Truppen stationieren (215)','Wiederaufbau und Ressourcen verteilen (295)','System zurückerobern (410)','Unabhängigkeit verhandeln (270)'].map((label,i)=>`<button class="ch" onclick="sectorAction(${i})" ${w.last===g.r||(w.control!=='Imperium'&&i<4)||(i===1&&!w.governor)||(i>=4&&w.control==='Imperium')?'disabled':''}>${label}</button>`).join('')}`);
+}
+function sectorAction(i){
+ const p=g.pn[PS],w=p.imperial,c=g.im.c,r=c.rebels,owned=w.control==='Imperium';
+ if(w.last===g.r||![0,1,2,3,4,5].includes(i)||(i<4&&!owned)||(i>=4&&owned)||i===1&&!w.governor||i===2&&c.units.storm<2||!spendEmpire([240,100,215,295,410,270][i]))return;
+ w.last=g.r;
+ let note;
+ if(i===0){w.governor=['Pryce','Tarkin','Motti','Yularen'][(g.r+PS)%4];adjustImperialWorld(p,8,-4);ap('gv+3');note=w.governor+' übernimmt die Verwaltung.';}
+ if(i===1){w.governor='';adjustImperialWorld(p,4,2);ce('corrupt-4 officers-2');note='Die Aufsichtsbehörde übernimmt den Sektor vorläufig.';}
+ if(i===2){c.units.storm-=2;p.t=C(p.t+21,0,100);w.presence=C(w.presence+12,0,100);adjustImperialWorld(p,-2,-11);note='Zwei Sturmtruppen-Kontingente wurden stationiert.';}
+ if(i===3){w.industry=Math.min(6,w.industry+1);p.route=4;adjustImperialWorld(p,13,-11);ce('raw-4 pub-3');note='Der Wiederaufbau verbessert Industrie und Loyalität.';}
+ if(i===4){
+  const power=g.im.ss*.62+g.im.fl*.22+c.intel*.31+c.units.atat*2+c.units.atst;
+  if(power+RI(14)>=w.uprising*.56+r.forces*.27+19){
+   w.control='Imperium';w.governor='Verwaltungskommissar';p.t=32;w.presence=49;adjustImperialWorld(p,4,-25);ce('forces-9 morale-5');note='Das Imperium gewinnt die Kontrolle zurück.';
+  }else{ap('ss-8 st-3');adjustImperialWorld(p,-5,8);note='Die Rückeroberung scheitert. Das Militär erleidet Verluste.';}
+ }
+ if(i===5){w.control='unabhängig';w.presence=15;adjustImperialWorld(p,7,-14);ce('politics-5 supply-4');note='Das System akzeptiert seine Unabhängigkeit und verlässt die Allianz.';}
+ recordCampaign(PD[PS][0],note);MS=note;MT=tab;afterImperialChange();
+}
+
+const figureRoster=[
+ ['vader','Darth Vader','Sith-Schüler und Vollstrecker','Imperium',0,'Kampfgruppe','Anerkennung, Macht und seine Familie',72],
+ ['tarkin','Großmoff Tarkin','Gouverneur und Flottenkommandant','Imperium',0,'Coruscant','Abschreckung und Kontrolle',72],
+ ['thrawn','Großadmiral Thrawn','Flottenstratege','Imperium',7,'Äußerer Rand','Die Schwachstellen der Allianz erkennen',74],
+ ['piett','Admiral Piett','Flottenoffizier','Imperium',11,'Flottenkommando','Verluste begrenzen und die Flotte zusammenhalten',62],
+ ['ozzel','Admiral Ozzel','Flottenoffizier','Imperium',8,'Kernwelten','Einen unabhängigen Oberbefehl erlangen',55],
+ ['krennic','Direktor Orson Krennic','Leiter des Todesstern-Projekts','Imperium',0,'Werften','Das Großprojekt unter eigener Leitung abschließen',64],
+ ['grand','Großinquisitor','Leiter des Inquisitorius','Imperium',0,'Festung des Inquisitorius','Überlebende Jedi aufspüren',55],
+ ['reva','Dritte Schwester','Inquisitorin','Imperium',2,'Äußerer Rand','Zugang zu Vaders innerem Zirkel gewinnen',44],
+ ['kallus','Agent Kallus','Aufklärungsagent','Imperium',3,'Sektorhauptquartier','Erfolg nachweisen und zivile Verluste beurteilen',45],
+ ['pryce','Gouverneurin Pryce','Sektorverwaltung','Imperium',2,'Verwaltungssektor','Rohstofflieferungen und ihre Position sichern',45],
+ ['motti','Admiral Motti','Leiter der Flottensicherung','Imperium',9,'Werften','Flottenmacht unabhängig vom Inquisitorius stärken',49],
+ ['amedda','Mas Amedda','Großwesir','Imperium',0,'Coruscant','Die Regierung funktionsfähig halten',53],
+ ['mon','Mon Mothma','Politische Sprecherin','Allianz',0,'Chandrila','Eine zivile Alternative zum Imperium aufbauen',70],
+ ['bail','Bail Organa','Senator und Förderer des Widerstands','Allianz',0,'Alderaan','Leia schützen und unabhängige Systeme verbinden',64],
+ ['leia','Leia Organa','Diplomatin und Anführerin','Allianz',18,'Unbekannt','Die Allianz zusammenhalten und ihre Familie verstehen',55],
+ ['luke','Luke Skywalker','Machtsensitiver Pilot','Allianz',18,'Unbekannt','Seine Herkunft verstehen und den Jedi helfen',66],
+ ['han','Han Solo','Pilot und Schmuggler','Allianz',17,'Unbekannt','Seine Freiheit und loyale Verbündete bewahren',48],
+ ['chewie','Chewbacca','Pilot und Verbündeter','Allianz',17,'Kashyyyk','Freunde und seine Heimat schützen',47],
+ ['lando','Lando Calrissian','Unternehmer und Flottenverbündeter','Unabhängig',16,'Unbekannt','Handel und Unabhängigkeit bewahren',50],
+ ['ackbar','Admiral Ackbar','Flottenkommandant der Allianz','Allianz',13,'Unbekannt','Die Flotte der Allianz einsatzfähig machen',66],
+ ['dodonna','General Dodonna','Planer der Allianz','Allianz',10,'Unbekannt','Stützpunkte verteidigen und Schwächen nutzen',60],
+ ['obi','Obi-Wan Kenobi','Überlebender Jedi','Jedi',0,'Unbekannt','Anakins Sohn schützen',68],
+ ['yoda','Yoda','Überlebender Jedi-Meister','Jedi',0,'Unbekannt','Das Wissen des Jedi-Ordens erhalten',77],
+ ['jedi','Jedi im Exil','Verstreute ehemalige Ratsmitglieder','Jedi',0,'Unbekannt','Verfolgung überleben',42]
+];
+function createFigures(x,flags){
+ const f={};
+ for(const [id,name,role,faction,since,where,goal,power] of figureRoster){
+  const own=faction==='Imperium';
+  f[id]={name,role,faction,since,where,goal,power,loyal:own?C(52+x.R.inf/5,0,100):15,trust:own?51:16,influence:power,light:own?22:76,dark:own?49:8,threat:own?27:54,status:since?'Noch nicht aktiv':own?'Loyal':faction==='Jedi'?'Untergetaucht':'Feindlich',past:[],lastMove:0};
+ }
+ Object.assign(f.vader,{loyal:C(flags.anakin??x.cv.ca,35,88),trust:flags.vader?66:52,dark:flags.vader?68:56,ambition:48,fear:48,hate:51,bond:44,relations:{luke:25,leia:25},oath:0,exposure:0});
+ for(const id of ['luke','leia'])Object.assign(f[id],{status:'Unbekannt',discovery:0,conversion:0,trust:10,light:82,dark:7,loyal:6,bond:42,relations:{vader:25,[id==='luke'?'leia':'luke']:30},exposure:0});
+ return f;
+}
+function figureActive(f){return alive(f)&&!['Noch nicht aktiv','Unbekannt','Gefangen','Vermisst'].includes(f.status);}
+function archiveFigure(id,status,reason){
+ const f=g.im.c.figures[id];
+ if(!alive(f))return;
+ f.status=status;
+ g.campaign.archive[id]=[f.name,status,reason];
+ figureMemory(id,reason);
+}
+function figureMemory(id,note){
+ const p=g.im.c.figures[id];
+ p.past.unshift({when:campaignDate(),note});
+ if(p.past.length>6)p.past.pop();
+}
+function activationTurn(L){
+ const c=g.im.c,r=c.rebels,age=imperialAge(g);
+ for(const [id,p] of Object.entries(c.figures)){
+  if(!alive(p)||age<p.since||!['Unbekannt','Noch nicht aktiv'].includes(p.status))continue;
+  if(id==='luke'||id==='leia'){p.status='Untergetaucht';L.push(p.name+' wird erstmals in Berichten als erwachsene Person erwähnt.');}
+  else{p.status=p.faction==='Imperium'?'Loyal':p.faction==='Jedi'?'Untergetaucht':'Aktiv';L.push(p.name+' tritt in der Kampagne in Erscheinung.');}
+ }
+ if(!c.senate&&c.figures.mon.status==='Feindlich'&&r.organized)c.figures.mon.role='Führende Vertreterin der Rebellenallianz';
+ if(r.commandNeutral&&r.quiet>=4){
+  for(const id of ['mon','bail','ackbar','dodonna'])if(figureActive(c.figures[id]))archiveFigure(id,'Gefangen','Die organisierte Führung der Allianz wurde zerschlagen.');
+ }
+}
+function characterTurnImperial(L){
+ const c=g.im.c,f=c.figures,v=f.vader;
+ activationTurn(L);
+ if(alive(v)&&v.status!=='Gefangen'){
+  if(v.loyal<46&&v.ambition>=58&&c.turn-v.lastMove>=4){
+   ce('va-4 ve+4 officers-3');
+   v.exposure=Math.min(5,v.exposure+1);v.lastMove=c.turn;
+   figureMemory('vader','Vader verweigert einen Befehl und sammelt eigene Offiziere.');L.push('Vader verweigert einen Befehl. Seine Gefolgsleute werden stärker.');
+  }else if(v.loyal>=55&&c.turn-v.lastMove>=5&&c.jedi>0){
+   ce('jedi-1 vd+2 vb+1');v.lastMove=c.turn;
+   figureMemory('vader','Vader führt eine eigene Jedi-Mission.');L.push('Vader löst eigenmächtig eine Jedi-Zelle auf.');
+  }
+  if(v.loyal<70||v.dark<72){v.oath=Math.max(0,v.oath-1);if(v.status==='Dauerhaft gebunden')v.status='Misstrauisch';}
+  else if(v.oath>0&&v.oath<4){
+   v.oath++;
+   if(v.oath>=4){v.status='Dauerhaft gebunden';figureMemory('vader','Vader hat seine Bindung über mehrere Runden bewiesen.');L.push('Vader hat seine dauerhafte Bindung an Palpatine bestätigt.');}
+  }
+  if(v.bond>=72&&v.dark<=40&&age>=18&&v.status!=='Übergelaufen'){
+   v.status='Übergelaufen';v.faction='Allianz';ce('va-18 morale+8');L.push('Vader stellt sich auf die Seite seiner Familie.');
+  }
+ }
+ const actors=[
+  ['tarkin',()=>c.fear<50,'fear+2 auth+2','Tarkin verschärft die Kontrollen.'],
+  ['thrawn',()=>c.rebels.fleet>=25,'intel+4 rf-2','Thrawn erkennt ein Muster in den Flottenbewegungen.'],
+  ['kallus',()=>c.fear>=63,'officers-3 pub+4','Kallus meldet Übergriffe und verliert Vertrauen.'],
+  ['pryce',()=>c.corruption>=35,'corrupt+2 raw+3','Pryce lenkt Rohstoffe in ihren Sektor um.'],
+  ['mon',()=>c.rebels.organized&&!c.rebels.commandNeutral,'politics+3 pub+2','Mon Mothma gewinnt Zusagen neutraler Systeme.'],
+  ['ackbar',()=>c.rebels.organized&&!c.rebels.commandNeutral,'rf+3 supply-2','Ackbar verlegt die Rebellenflotte.'],
+  ['yoda',()=>c.jedi>0&&['Aufgespürt','Feindlich'].includes(f.luke.status),'ll+3 lp+4','Ein überlebender Meister bestärkt Luke.'],
+  ['leia',()=>c.rebels.organized&&f.leia.status==='Feindlich','pub+3 lep+2','Leia gewinnt Unterstützung für die Allianz.'],
+  ['luke',()=>f.luke.status==='Feindlich','lp+3 ll+2','Luke setzt seine Ausbildung eigenständig fort.']
+ ];
+ const candidates=actors.filter(([id,can])=>figureActive(f[id])&&!settled(f[id])&&c.turn-f[id].lastMove>=6&&can());
+ if(c.turn%3===0&&candidates.length){
+  const [id,,effects,note]=candidates[RI(candidates.length)];
+  ce(effects);f[id].lastMove=c.turn;figureMemory(id,note);L.push(note);
+ }
+ if(c.turn%3===0){
+  for(const p of Object.values(f)){
+   if(p.faction!=='Imperium'||!['Loyal','Misstrauisch'].includes(p.status))continue;
+   p.loyal=C(p.loyal+(p===v?0:c.officers<45?-2:c.officers>=68?1:0),0,100);
+   p.status=p.loyal<42||p.trust<36?'Misstrauisch':'Loyal';
+  }
+ }
+ if(figureActive(f.kallus)&&c.fear>=80&&f.kallus.loyal<28&&f.kallus.faction==='Imperium'){
+  f.kallus.status='Übergelaufen';f.kallus.faction='Allianz';ce('intel-5 infiltration+8');L.push('Agent Kallus ist zur Allianz übergelaufen.');
+ }
+ for(const id of ['luke','leia']){
+  const p=f[id];
+  if(!alive(p)||p.status==='Unbekannt'||p.status==='Untergetaucht')continue;
+  if(p.status==='Gefangen'||p.status==='Teilweise bekehrt'||p.status==='In Versuchung geführt'){
+   if((p.trust<30&&p.light>70&&c.rebels.infiltration>=70&&c.turn%5===0)){
+    p.status='Feindlich';p.where='Unbekannt';p.conversion=Math.max(0,p.conversion-20);ce('morale+5');L.push(p.name+' entkommt mit Unterstützung der Allianz.');
+   }
+  }else if(p.status!=='Vollständig bekehrt'&&p.status!=='Verstorben'){
+   p.power=C(p.power+(c.turn%3===0?2:0),0,100);
+  }
+  if(p.status==='Vollständig bekehrt'&&(p.dark<70||p.trust<55)){p.status='Teilweise bekehrt';p.conversion=76;L.push(p.name+' zweifelt an der dunklen Seite.');}
+ }
+}
+function characterCampaignPanel(){
+ const f=g.im.c.figures,age=imperialAge(g);
+ Q2('<h3>Figuren des Imperiums und seiner Gegner</h3>'+Object.values(f).filter(p=>p.since<=age&&p.status!=='Verstorben'&&p.status!=='Unbekannt').map(p=>
+  `<article class="pan"><h4>${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
+  <p>Ziel: ${p.goal}. Verhältnis zu Palpatine: ${p.trust>=65?'vertraut':p.trust>=35?'distanziert':'misstrauisch'}.</p>
+  ${empireBar([['loyal','Loyalität'],['trust','Vertrauen'],['influence','Einfluss'],['power','Macht'],['threat','Bedrohung']],p)}
+  ${p.past.length?'<ul>'+p.past.slice(0,3).map(h=>`<li>${h.when} · ${h.note}</li>`).join('')+'</ul>':''}</article>`).join(''));
+}
+function archivePanel(){
+ Q2('<h3>Historisches Charakterarchiv</h3>'+Object.values(g.campaign.archive).map(([name,status,reason])=>`<p><strong>${name} · ${status}</strong><br>${reason}</p>`).join(''));
+}
+const vaderRisk=v=>C(Math.round((v.ambition+v.power+v.bond-(v.loyal+v.trust+v.dark)*.56+20)/2),0,100);
+const vaderActions=[
+ ['Vader in den inneren Zirkel aufnehmen',250,'va+9 vt+9 ve+2'],
+ ['Sith-Unterweisung vertiefen',300,'vd+9 vp+3 vh+4'],
+ ['Vaders Befehlsspielraum begrenzen',180,'ve-8 vf+6 vt-5'],
+ ['Dunkles Vermächtnis und Familie gegeneinander ausspielen',270,'vb-10 vd+6 va-2'],
+ ['Vader mit dem Oberbefehl betrauen',300,'va+5 vt+5 ve+5 officers+4'],
+ ['Vader in den Eid der Sith aufnehmen',430,'va+2 vd+2'],
+ ['Vader im Duell ausschalten',650,'sith+8']
+];
+function vaderAction(index){
+ const v=g.im.c.figures.vader,a=vaderActions[index];
+ if(!alive(v)||!a)return;
+ if(index===5&&(v.oath||v.loyal<76||v.dark<76||v.trust<62||imperialAge(g)<15||v.status==='Übergelaufen'))return;
+ if(index===6&&(v.loyal>55||g.im.c.sith<68||g.im.c.intel<55))return;
+ takeImperialAction('vader',a[1],()=>{
+  ce(a[2]);figureMemory('vader',a[0]);
+  if(index===5)v.oath=1;
+  if(index===6)archiveFigure('vader','Verstorben','Palpatine hat Vader nach einer gezielten Konfrontation besiegt.');
+ },a[0]);
+}
+function vaderPanel(){
+ const v=g.im.c.figures.vader;
+ Q2(`<h3>Darth Vader · ${v.status}</h3><p>${v.where} · Verratsrisiko ${vaderRisk(v)} % · bestätigter Eid ${v.oath}/4.</p>
+ ${empireBar([['loyal','Loyalität'],['dark','Dunkle Seite'],['ambition','Ehrgeiz'],['trust','Vertrauen'],['fear','Angst'],['hate','Hass'],['power','Macht'],['bond','Familienbindung']],v)}
+ ${alive(v)?vaderActions.map(([n,k],i)=>`<button class="ch" onclick="vaderAction(${i})" ${g.im.c.used.vader===g.r||(i===5&&(v.oath||v.loyal<76||v.dark<76||v.trust<62||imperialAge(g)<15||v.status==='Übergelaufen'))||(i===6&&(v.loyal>55||g.im.c.sith<68||g.im.c.intel<55))?'disabled':''}>${n} (${k})</button>`).join(''):''}
+ <p>Für den Eid sind Loyalität und dunkle Bindung von je 76, Vertrauen von 62 und vier Runden Bewährung nötig. Für ein Duell musst du erst die Sith-Herrschaft und deine Aufklärung stärken.</p>`);
+}
+const skyOffers=[
+ ['Vertrauliches Gespräch anbieten',200,11,'trust',8],
+ ['Familiengeschichte offenlegen',270,15,'bond',8],
+ ['Macht anbieten und Zweifel prüfen',330,22,'dark',12],
+ ['Bindung an die dunkle Seite besiegeln',380,0,'dark',6],
+ ['Nach Verhör hinrichten lassen',300,0,'dark',0]
+];
+function familyEligible(p,i,c){
+ if(!alive(p)||settled(p)||imperialAge(g)<18)return false;
+ const captive=['Gefangen','In Versuchung geführt','Teilweise bekehrt'].includes(p.status);
+ if(i===3)return captive&&p.conversion>=88&&p.dark>=70&&p.trust>=57&&p.light<=46&&p.exposure>=3;
+ if(i===4)return captive&&p.exposure>=1&&c.isb>=38;
+ return captive||(i===0&&p.status==='Aufgespürt');
+}
+function familyAction(id,i){
+ const c=g.im.c,p=c.figures[id],v=c.figures.vader,row=skyOffers[i];
+ if(!['luke','leia'].includes(id)||!row||!familyEligible(p,i,c))return;
+ takeImperialAction(id,row[1],()=>{
+  if(i===4){archiveFigure(id,'Verstorben','Nach der Gefangennahme auf Palpatines Befehl hingerichtet.');ce('morale+8 pub+4 vb-5');return;}
+  if(i===3){p.status='Vollständig bekehrt';p.faction='Imperium';p.loyal=88;p.conversion=100;p.dark=Math.max(80,p.dark);p.trust=Math.max(65,p.trust);figureMemory(id,'Die Bindung an die dunkle Seite ist vollständig.');return;}
+  p[row[3]]=C(p[row[3]]+row[4],0,100);
+  p.light=C(p.light-(i===2?13:7),0,100);
+  p.trust=C(p.trust+(i===2?-1:7),0,100);
+  p.dark=C(p.dark+(i===2?10:6),0,100);
+  p.conversion=C(p.conversion+row[2]+(honorBound(v)?4:0),0,99);p.exposure++;
+  if(i===1){
+   const sibling=id==='luke'?'leia':'luke';
+   p.relations[sibling]=C(p.relations[sibling]+7,0,100);
+   p.relations.vader=C(p.relations.vader+9,0,100);
+   v.relations[id]=C(v.relations[id]+6,0,100);v.bond=C(v.bond+2,0,100);
+  }
+  if(p.status!=='Aufgespürt')p.status=p.conversion>=52?'Teilweise bekehrt':'In Versuchung geführt';
+  figureMemory(id,row[0]);
+ },p.name+': '+row[0]);
+}
+function familyPanel(){
+ const c=g.im.c,f=c.figures,age=imperialAge(g);
+ Q2('<h3>Skywalker-Familie</h3><p>Vader, Luke und Leia sind für den endgültigen Sieg entscheidend. Eine vorläufige Bekehrung reicht nicht.</p><p>Für eine vollständige Bekehrung sind mindestens 88 Fortschritt, 70 dunkle Bindung, 57 Vertrauen, höchstens 46 helle Bindung und mehrere persönliche Gespräche nötig.</p>'+['vader','luke','leia'].map(id=>{
+  const p=f[id],phase=id==='vader'?'Erwachsen':age<2?'Säugling':age<12?'Kind':age<18?'Jugendliche Person':'Erwachsen';
+  return `<section class="pan"><h4>${p.name} · ${p.status}</h4><p>${phase} · ${p.where} · Familienbindung ${p.bond}.</p><p>${Object.entries(p.relations).map(([other,degree])=>f[other].name+' '+degree+'/100').join(' · ')}</p>
+  ${empireBar([['loyal','Loyalität'],['light','Helle Seite'],['dark','Dunkle Seite'],['power','Bedrohung']],p)}
+  ${id==='vader'?'<button onclick="tab=\'vader\';tabv()">Zu Vaders Beziehungen</button>':
+  `<p>Ermittlung ${p.discovery}/100 · Bekehrung ${p.conversion}/100 · Vertrauen ${p.trust} · Persönliche Gespräche ${p.exposure}.</p>
+  ${age>=18&&alive(p)?skyOffers.map(([n,k],i)=>`<button class="ch" onclick="familyAction('${id}',${i})" ${c.used[id]===g.r||!familyEligible(p,i,c)?'disabled':''}>${n} (${k})</button>`).join(''):''}`}</section>`;
+ }).join(''));
+}
+
+const missions=[
+ ['isb','Lokale Zellen aufspüren',190,1,58,'isb+5 stealth-5','infiltration+5 pub+3',()=>{
+  const r=g.im.c.rebels;r.cells.filter(c=>!c.known).slice(0,2).forEach(c=>{c.known=true;});}],
+ ['isb','Bekannte Widerstandszellen auflösen',300,2,66,'forces-11 members-9 morale-8','pub+8 forces+4',()=>{
+  const r=g.im.c.rebels;let removed=0;r.cells=r.cells.filter(c=>!c.known||removed++>=2);},()=>g.im.c.rebels.cells.some(c=>c.known)],
+ ['isb','Offiziere und Verräter überprüfen',260,2,65,'officers+9 isb+4 infiltration-13','officers-5 infiltration+5'],
+ ['isb','Bekannte Führung der Allianz festsetzen',530,3,58,'command-40 politics-12 morale-11','pub+9 infiltration+5',()=>{
+  const c=g.im.c,r=c.rebels;
+  if(r.command<=5){r.commandNeutral=true;r.quiet=0;
+   for(const id of ['mon','bail','ackbar','dodonna'])if(figureActive(c.figures[id]))archiveFigure(id,'Gefangen','Bei der gemeinsamen Aktion gegen die Führung der Allianz festgesetzt.');
+  }},()=>{const c=g.im.c;return c.rebels.organized&&!c.rebels.commandNeutral&&c.intel>=42&&c.rebels.command<=46;}],
+ ['intel','Rebellenstützpunkte lokalisieren',240,2,63,'intel+7 stealth-8','intel-4 stealth+8',()=>{
+  const r=g.im.c.rebels;const unknown=r.bases.find(b=>!b.known);if(unknown)unknown.known=true;else if(r.cells.length)r.cells[0].known=true;}],
+ ['intel','Aufklärung der Rebellenführung',285,2,65,'intel+8 command-19 funds-7','infiltration+5 stealth+5',null,()=>g.im.c.rebels.organized&&!g.im.c.rebels.commandNeutral],
+ ['intel','Versorgungslinien infiltrieren',320,2,62,'supply-16 rf-9 funds-12','supply+8 officers-4'],
+ ['intel','Vader beobachten',250,2,71,'intel+6 ve-8 vh+2 vt-2','va-6 vt-7',()=>figureMemory('vader','Der Geheimdienst hat Vaders Kontakte aufgeklärt.'),()=>alive(g.im.c.figures.vader)],
+ ['intel','Luke Skywalker suchen',275,2,72,'intel+3','stealth+6',()=>traceSky('luke'),()=>skySearchable('luke')],
+ ['intel','Leia Organa überwachen',275,2,72,'intel+3','pub+6',()=>traceSky('leia'),()=>skySearchable('leia')],
+ ['isb','Luke Skywalker gefangen nehmen',430,2,64,'morale-8','morale+8 lp+5',()=>captureSky('luke'),()=>skyCapturable('luke')],
+ ['isb','Leia Organa gefangen nehmen',430,2,64,'politics-8','politics+8 lep+5',()=>captureSky('leia'),()=>skyCapturable('leia')],
+ ['inq','Überlebende Jedi aufspüren',230,2,67,'inq+5 jedi-2 sith+4','jedi+1 pub+4'],
+ ['inq','Vader mit einer Jedi-Mission beauftragen',310,2,70,'jedi-3 vd+5 va+3','vp-4 va-4',()=>figureMemory('vader','Palpatine übertrug Vader die Jagd auf überlebende Jedi.'),()=>{const v=g.im.c.figures.vader;return figureActive(v)&&v.loyal>=48&&v.faction==='Imperium';}],
+ ['inq','Sith-Rivalen im Inquisitorius untersuchen',275,2,67,'inq+5 sith+7 ve-5','sith-3 ve+6'],
+ ['intel','Geheime Desinformation gegen die Allianz',340,2,62,'politics-7 morale-11 command-8','stealth+9 intel-6'],
+ ['isb','Sicherheit des Todesstern-Projekts prüfen',290,2,70,'isb+7 infiltration-8','intel-4 stealth+6',()=>{
+  const d=g.im.c.death;if(d.damage<100)d.damage=Math.max(0,d.damage-15);},()=>g.im.c.death.phase>0]
+];
+function skySearchable(id){
+ const p=g.im.c.figures[id];
+ return imperialAge(g)>=18&&alive(p)&&['Untergetaucht','Aufgespürt','Feindlich','Unbekannt'].includes(p.status)&&p.discovery<100;
+}
+function skyCapturable(id){
+ const p=g.im.c.figures[id];
+ return alive(p)&&imperialAge(g)>=18&&p.discovery>=72&&['Aufgespürt','Feindlich'].includes(p.status);
+}
+function traceSky(id){
+ if(!skySearchable(id))return;
+ const p=g.im.c.figures[id];
+ p.discovery=C(p.discovery+38,0,100);
+ if(p.discovery>=38){p.status='Aufgespürt';p.where=id==='luke'?'Äußerer Rand':'Diplomatische Route';}
+ figureMemory(id,'Der imperiale Geheimdienst hat eine glaubhafte Spur gefunden.');
+}
+function captureSky(id){
+ if(!skyCapturable(id))return;
+ const p=g.im.c.figures[id];
+ p.status='Gefangen';p.where='Imperialer Gewahrsam';p.exposure=0;
+ figureMemory(id,'Nach mehreren Aufklärungsmissionen gefangen genommen.');
+ g.im.c.dueAudience=Math.min(g.im.c.dueAudience,g.im.c.turn+1);
+}
+function missionChance(row){
+ const c=g.im.c,r=c.rebels;
+ return C(Math.round(row[4]+(c[row[0]]-35)*.6+c.security*2-r.stealth*.12+(1-g.d)*6),25,96);
+}
+function missionRisk(row){
+ const c=g.im.c;
+ return C(Math.round(22+c.rebels.infiltration*.3-c.security*3+(g.d-1)*4+(row[2]>=400?7:0)),6,69);
+}
+function assignMission(i){
+ const c=g.im.c,row=missions[i];
+ if(!row||c.used['mission'+row[0]]===g.r||c.missions.length>=7||c.missions.some(m=>m.i===i)||row[8]&&!row[8]()||!spendEmpire(row[2]))return;
+ c.used['mission'+row[0]]=g.r;
+ c.missions.push({i,due:c.turn+row[3],chance:missionChance(row),risk:missionRisk(row)});
+ recordCampaign('Geheime Mission',row[1]+' beauftragt');afterImperialChange();
+}
+function missionsTurn(L){
+ const c=g.im.c;
+ c.missions=c.missions.filter(job=>{
+  if(job.due>c.turn)return true;
+  const row=missions[job.i];
+  if(row[8]&&!row[8]()){L.push(row[1]+': Auftrag gegenstandslos.');return false;}
+  const win=RI(100)<job.chance,exposed=RI(100)<job.risk;
+  ce(win?row[5]:row[6]);
+  if(win&&row[7])row[7]();
+  if(exposed)ce('infiltration+4 stealth+3 pub+2');
+  const note=row[1]+': '+(win?'Erfolg':'Fehlschlag')+(exposed?' · bekannt geworden':'');
+  recordCampaign('Missionsbericht',note);L.push(note);return false;
+ });
+}
+function agencyPanel(agency){
+ const c=g.im.c,names={isb:'Imperiales Sicherheitsbüro (ISB)',intel:'Imperialer Geheimdienst',inq:'Inquisitorius'};
+ Q2(`<h3>${names[agency]}</h3><p>Leistungsfähigkeit: ${c[agency]} · überlebende Jedi-Netze: ${c.jedi} · erkannte Infiltration: ${c.rebels.infiltration}.</p>
+ <ul>${c.missions.filter(job=>missions[job.i][0]===agency).map(job=>`<li>${missions[job.i][1]} · noch ${job.due-c.turn} Runden</li>`).join('')}</ul>
+ ${missions.map((row,i)=>row[0]===agency?`<button class="ch" onclick="assignMission(${i})" ${c.used['mission'+agency]===g.r||c.missions.some(m=>m.i===i)||c.missions.length>=7||row[8]&&!row[8]()?'disabled':''}>${row[1]} · ${row[2]} Credits · ${row[3]} Runden · Erfolg ${missionChance(row)} % · Entdeckungsrisiko ${missionRisk(row)} %</button>`:'').join('')}
+ <button onclick="takeAgencyTraining('${agency}')">Personal ausbilden (260)</button>`);
+}
+function takeAgencyTraining(agency){
+ if(!['isb','intel','inq'].includes(agency))return;
+ takeImperialAction('agency'+agency,260,()=>ce(agency+'+6'),'Personal ausgebildet');
+}
+const deathProgram=[
+ ['Planung',360,6,1,0],['Forschung',480,10,2,1],['Ressourcenbeschaffung',620,17,2,1],['Konstruktion',880,25,3,2],['Superlaser',1080,28,3,3],['Testphase',730,18,2,3],['Fertigstellung',920,21,2,3],['Einsatzbereitschaft',480,10,1,3]
+];
+function deathReady(d){return d.phase>=deathProgram.length&&d.damage<80;}
+function deathBuild(){
+ const c=g.im.c,d=c.death,row=deathProgram[d.phase];
+ if(!row||d.task||d.damage>=100||c.research<row[4]||c.raw<row[2]||!spendEmpire(row[1]))return;
+ c.raw-=row[2];d.task={due:c.turn+row[3],phase:d.phase};
+ recordCampaign('Todesstern',row[0]+' begonnen');afterImperialChange();
+}
+function deathRepair(){
+ const d=g.im.c.death;
+ if(d.damage<=0||d.damage>=100)return;
+ takeImperialAction('deathRepair',440,()=>{d.damage=Math.max(0,d.damage-27);},'Todesstern instand gesetzt');
+}
+function deathSecond(){
+ const c=g.im.c,d=c.death;
+ if(d.number!==1||(!deathReady(d)&&d.damage<100)||imperialAge(g)<14||c.research<3||!spendEmpire(1350))return;
+ d.first={finished:deathReady(d),damage:d.damage};d.number=2;d.phase=0;d.damage=0;d.task=null;
+ recordCampaign('Todesstern II','Zweiter Bauplatz freigegeben');afterImperialChange();
+}
+function deathStrike(){
+ const c=g.im.c,d=c.death,r=c.rebels,b=r.bases.find(b=>b.world===PS&&b.known);
+ if(!deathReady(d)||!b||c.turn-d.usedAt<4)return;
+ takeImperialAction('deathStrike',500,()=>{
+  d.usedAt=c.turn;r.bases=r.bases.filter(o=>o!==b);ce('rf-8 forces-13 morale-14 pub+15 fear+10 auth-5');
+  const p=g.pn[PS];p.imperial.industry=Math.max(0,p.imperial.industry-2);adjustImperialWorld(p,-16,10);
+  d.damage=C(d.damage+12,0,100);
+ },'Todesstern gegen den Stützpunkt bei '+PD[PS][0]+' eingesetzt');
+}
+function deathTurn(L){
+ const c=g.im.c,d=c.death,r=c.rebels;
+ if(d.task&&d.task.due<=c.turn){
+  if(d.damage<80){d.phase++;L.push('Todesstern: '+deathProgram[d.task.phase][0]+' abgeschlossen.');if(deathReady(d)){d.finished++;ce('fear+7 pub+6');}}
+  else L.push('Todesstern: Die Projektphase scheitert an den Schäden.');
+  d.task=null;
+ }
+ if(d.phase>2&&d.damage<100&&r.organized&&!r.commandNeutral&&c.turn%4===0&&r.infiltration+RI(30)>c.isb+c.security*5+22){
+  d.damage=C(d.damage+16+(r.fleet>=45?12:0),0,100);
+  L.push(d.damage>=100?'Die Allianz hat den Todesstern zerstört.':'Aufständische beschädigen den Todesstern.');
+  if(d.damage===100){d.lost++;d.task=null;ce('auth-9 morale+8');ap('fl-5');}
+ }
+}
+function deathPanel(){
+ const c=g.im.c,d=c.death,row=deathProgram[d.phase];
+ Q2(`<h3>Todesstern ${d.number===2?'II':'I'}</h3><p>${d.damage>=100?'Zerstört':deathReady(d)?'Einsatzbereit':'In Entwicklung'} · Schäden ${d.damage}/100 · Rohstoffe ${c.raw} · Forschung ${c.research}.</p>
+ ${d.first?`<p>Erste Station: ${d.first.finished?'einsatzbereit bei Freigabe der zweiten Station':'zerstört'}.</p>`:''}
+ <ol>${deathProgram.map(([n,k,o,t,level],i)=>`<li class="${i<d.phase?'up':''}">${n} · ${i<d.phase?'abgeschlossen':k+' Credits, '+o+' Rohstoffe, '+t+' Rd., Forschung '+level}</li>`).join('')}</ol>
+ ${d.task?`<p>Projektphase läuft. Noch ${d.task.due-c.turn} Runden.</p>`:row&&d.damage<100?`<button onclick="deathBuild()" ${c.research<row[4]||c.raw<row[2]?'disabled':''}>${row[0]} starten</button>`:''}
+ <button onclick="deathRepair()" ${!d.damage||d.damage>=100?'disabled':''}>Instand setzen (440)</button>
+ <button onclick="deathSecond()" ${d.number!==1||(!deathReady(d)&&d.damage<100)||imperialAge(g)<14||c.research<3?'disabled':''}>Todesstern II freigeben (1350)</button>
+ <p>Zielsystem: ${PD[PS][0]}. Ziel kann im Menü „Galaktische Karte“ gewählt werden.</p>
+ <button onclick="deathStrike()" ${!deathReady(d)||!c.rebels.bases.some(b=>b.world===PS&&b.known)||c.turn-d.usedAt<4?'disabled':''}>Bekannten Stützpunkt angreifen (500)</button>`);
+}
+
+const hearings=[
+ ['senate',null,'Imperialer Senat','Delegierte fordern eine Erklärung für die neuen Sektorverordnungen.',['Eine zivile Prüfung zulassen.','auth-4 st+5 pub-4','Dem Senat feste Grenzen setzen.','auth+5 fear+5 pub+4','Die Abstimmung vertagen und vermitteln.','gv-3 st+3 politics-3','Die Entscheidung dem Führungsrat überlassen.','officers+4 pub+5']],
+ ['council',null,'Sitzung des Führungsrats','Die Sektoren verlangen mehr Entscheidungsfreiheit. Der Führungsrat erwartet eine Antwort.',['Gouverneure an gemeinsame Vorgaben binden.','auth+6 gv-3','Die lokale Verwaltung ausbauen.','gv+5 corrupt+4','Mittel für einen Ausgleich gewähren.','ik-200 st+4 pub-4','Delegationen nacheinander anhören.','st+3 officers-2']],
+ ['vader','vader','Audienz mit Darth Vader','Vader verlangt Einblick in einen Bericht über seine eigenen Aktivitäten.',['Ihm die Unterlagen freiwillig zeigen.','vt+7 va+4 intel-3','Über die Grenzen seiner Macht sprechen.','ve-6 vf+5 vt-3','Ihm einen eigenen Auftrag anbieten.','vd+5 va+4 ve+5','Seine Familienbindung zur Sprache bringen.','vb+8 vd-4']],
+ ['tarkin','tarkin','Treffen mit Großmoff Tarkin','Tarkin verteidigt den Einsatz der Flotte zur Abschreckung.',['Abschreckung auf militärische Ziele beschränken.','st+4 fear-3','Ihm das Kommando bestätigen.','officers+6 fear+6','Auf einen Geheimdienstbericht warten.','intel+5 auth-2','Zivile Verhandlungen bevorzugen.','pub-7 officers-3']],
+ ['thrawn','thrawn','Strategiebesprechung mit Thrawn','Thrawn hält die wiederholten Angriffe an derselben Front für eine Finte.',['Eine Reserve abziehen und den Transport prüfen.','intel+6 fl-2','Die Rebellenflotte direkt stellen.','rf-8 fl-5','Die Versorgung unbemerkt verfolgen.','supply-10 stealth+3','Die Flotte geschlossen halten.','fl+3 forces+3']],
+ ['crisis',null,'Militärische Krisensitzung','Mehrere Garnisonen rufen gleichzeitig Verstärkung. Nur eine kann sofort versorgt werden.',['Zivile Evakuierung und Versorgung priorisieren.','pub-7 ss-4','Einsatzkräfte an die Front ziehen.','ss+5 st-4','Ein verlässliches System mit Schiffen sichern.','fl-3 forces-8','Lokale Kommandanten entscheiden lassen.','officers+6 auth-4']],
+ ['governor',null,'Anhörung der Gouverneure','Eine Delegation meldet, dass lokale Abgaben unterschlagen werden.',['Eine externe Prüfung beauftragen.','corrupt-9 gv-4','Über die Verteilung der Abgaben verhandeln.','gv+5 iw-3','Belege vor dem Rat offenlegen.','auth+5 st-2','Die Untersuchung dem ISB übertragen.','isb+5 infiltration-5']],
+ ['rebel','mon','Verhör einer Gefangenen','Mon Mothma schweigt über die politischen Verbündeten der Allianz.',['Einen Gefangenenaustausch anbieten.','pub-6 politics+3','Vorliegende Informationen gegenprüfen.','intel+6 command-4','Vor dem Führungsrat aussagen lassen.','auth+5 morale+3','Politischen Verbündeten Amnestie bieten.','politics-7 fear-3']],
+ ['luke','luke','Konfrontation mit Luke','Luke fragt, was tatsächlich mit seinem Vater geschehen ist.',['Ihm das Schicksal seines Vaters erklären.','lt+9 ll-5','Vaders Vergangenheit als Warnung darstellen.','ldk+9 lt-3','Ihm Zeit für eine eigene Entscheidung geben.','lt+7 lp+3','Seine Ausbildung infrage stellen.','ll-6 ldk+5']],
+ ['leia','leia','Konfrontation mit Leia','Leia verlangt Aufklärung über die Verschwundenen auf einer besetzten Welt.',['Ein unabhängiges Verzeichnis öffnen.','let+9 pub-4','Zivile Zugeständnisse an Loyalität knüpfen.','led+8 let+2','Ihr die Fehler der alten Regierung zeigen.','lel-8 led+4','Ihren politischen Einfluss anerkennen.','let+5 politics+4']],
+ ['jedi','obi','Konfrontation mit einem überlebenden Jedi','Kenobi versucht, die Aufmerksamkeit des Rates auf zivile Verluste zu lenken.',['Den Rat mit überprüfbaren Zahlen konfrontieren.','intel+5 pub-4','Ein Angebot zum Rückzug unterbreiten.','jedi-1 st+4','Den Inquisitorius eingeschaltet lassen.','inq+6 fear+4','Die Frage an die Gouverneure weitergeben.','gv+5 auth-3']],
+ ['plot',null,'Verrat im Offizierskorps','Ein Teil der Kommandanten hat eigene Befehle vorbereitet. Der Rat ist gespalten.',['Den Loyalen Schutz und klare Aufgaben geben.','officers+9 ik-250','Die Befehle ohne öffentliche Anklage entziehen.','officers+6 corrupt+3','Die Nachrichten mit dem ISB auswerten.','isb+7 infiltration-9','Den Rivalen öffentlich Gelegenheit zur Verteidigung geben.','st+6 auth-4']]
+];
+function hearingOptions(){
+ const c=g.im.c,f=c.figures;
+ return hearings.filter(([id,actor])=>{
+  if(id==='senate')return c.senate;
+  if(id==='council')return !c.senate;
+  if(id==='plot')return c.officers<58;
+  if(id==='crisis')return c.rebels.fleet>=20||g.im.fl<55;
+  if(id==='rebel')return f.mon.status==='Gefangen';
+  if(id==='luke'||id==='leia')return alive(f[id])&&!settled(f[id])&&['Aufgespürt','Gefangen','In Versuchung geführt','Teilweise bekehrt','Feindlich'].includes(f[id].status)&&imperialAge(g)>=18;
+  if(id==='jedi')return c.jedi>0&&figureActive(f.obi);
+  return !actor||figureActive(f[actor]);
+ });
+}
+function openAudience(queued=false){
+ const c=g.im.c;
+ if(c.audience){renderAudience();return;}
+ if(c.turn<c.dueAudience&&!queued)return;
+ const options=hearingOptions(),last=c.lastAudience;
+ const novel=options.filter(row=>row[0]!==last);
+ const chosen=(novel.length?novel:options)[RI((novel.length?novel:options).length)];
+ c.audience={id:chosen[0],queued,step:0,stage:'intro',answers:[],weighted:false};
+ auto();renderAudience();
+}
+function renderAudience(){
+ const a=g.im.c.audience,row=hearings.find(([id])=>id===a.id);
+ document.body.classList.add('imperial');
+ const title=row[2],opening=campaignProgress()+`<section class="pan"><h2>${title}</h2>${a.stage==='intro'?throneScene:''}`;
+ if(a.stage==='intro'){A.innerHTML=opening+`<p>${row[3]}</p><button class="ch" onclick="startAudienceQuestion()">Audienz beginnen</button></section>`;return;}
+ if(a.stage==='answer'){A.innerHTML=opening+`<p>${a.result}</p><button class="ch" onclick="${a.step<2?'startAudienceQuestion()':'closeAudience()'}">Weiter</button></section>`;return;}
+ const followUp=a.weighted?'Die Runde bleibt skeptisch und bittet um eine verbindliche Entscheidung.':'Die Runde fragt, welche Konsequenz aus der ersten Antwort folgt.';
+ A.innerHTML=opening+`<p>${a.step===0?row[3]:followUp}</p>${countdownMarkup(questionTime())}
+ ${a.order.map(i=>`<button class="ch" onclick="audienceAnswer(${i})">${row[4][i*2]}</button>`).join('')}</section>`;
+ runCountdown(a.deadline,questionTime(),()=>audienceAnswer(-1));
+}
+function startAudienceQuestion(){
+ const a=g.im.c.audience;
+ if(!a||!['intro','answer'].includes(a.stage)||a.step>=2)return;
+ a.stage='question';a.deadline=Date.now()+questionTime()*1000;
+ a.order=a.step===0?[0,1,2,3]:[2,0,3,1].filter(i=>i!==a.previous);
+ if(a.step>0&&a.previous>=0)a.order.push(a.previous);
+ auto();renderAudience();
+}
+function audienceAnswer(i){
+ const c=g.im.c,a=c.audience;
+ if(!a||a.stage!=='question'||![-1,0,1,2,3].includes(i))return;
+ if(Date.now()>=a.deadline)i=-1;
+ clearInterval(debateTimer);
+ const row=hearings.find(([id])=>id===a.id);
+ const label=i<0?'Die Frist verstreicht. Der Rat deutet dein Schweigen als Schwäche.':row[4][i*2];
+ ce(i<0?row[0]==='vader'?'va-6 vt-5':'auth-4 officers-3':row[4][i*2+1]);
+ if(a.step===1){
+  if(i===a.previous)ce('auth-2');
+  else if(a.weighted&&i>=0)ce('st+2');
+ }
+ if(row[1]&&alive(c.figures[row[1]]))figureMemory(row[1],label);
+ a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step++;a.result=label;a.stage='answer';
+ recordCampaign(row[2],label);
+ if(campaignCheck())return;auto();renderAudience();
+}
+function closeAudience(){
+ const c=g.im.c,a=c.audience;
+ if(!a||a.stage!=='answer'||a.step!==2)return;
+ c.lastAudience=a.id;c.dueAudience=c.turn+4+RI(3);c.audience=null;
+ if(a.queued){nextEvent();return;}
+ auto();go();
+}
+function audiencePanel(){
+ const c=g.im.c;
+ Q2(`<h3>Audienzen</h3><p>${c.senate?'Der Imperiale Senat, interne Audienzen und der Führungsrat beraten über die Regierung.':'Der Führungsrat und persönliche Audienzen haben den Senat abgelöst.'}</p>
+ <p>Nächste Sitzung in ${Math.max(0,c.dueAudience-c.turn)} Runden.</p><button onclick="openAudience()" ${c.turn<c.dueAudience?'disabled':''}>Audienz einberufen</button>`);
+}
+function updateEpoch(){
+ if(!g.im.on)return;
+ const c=g.im.c,r=c.rebels,age=imperialAge(g);
+ if(g.campaign.epoch===3&&r.organized)setEpoch(4,'Die Rebellenallianz entsteht aus koordinierten Widerstandsgruppen.');
+ if(g.campaign.epoch===4&&age>=14&&r.organized)setEpoch(5,'Die lokalen Konflikte werden zum Galaktischen Bürgerkrieg.');
+ if(g.campaign.epoch===5&&age>=18&&r.command<=28&&r.fleet<=24)setEpoch(6,'Die Allianz ist geschwächt. Die letzten Bedingungen für deine Herrschaft bleiben offen.');
+}
+function campaignSignals(){
+ const c=g.im.c,f=c.figures,r=c.rebels,v=f.vader;
+ return {
+  family:v.status==='Übergelaufen'&&!settled(f.luke)&&!settled(f.leia)&&f.luke.power>=77&&f.leia.power>=67,
+  vader:alive(v)&&v.faction==='Imperium'&&v.loyal<=27&&v.ambition>=75&&v.exposure>=2,
+  luke:figureActive(f.luke)&&!settled(f.luke)&&f.luke.power>=93&&r.morale>=68&&c.sith<45,
+  irb:g.im.rb>=87&&r.forces>=72&&r.fleet>=55&&g.pn.filter(p=>p.imperial.control==='Rebellenallianz').length>=4,
+  ieco:g.im.ik<=-850||g.im.iw<=3,
+  coup:c.officers<=15&&c.authority<=50,
+  ifl:g.im.fl<=7&&r.fleet>=36,
+  control:c.authority<=12||g.im.st<=6||g.pn.every(p=>p.imperial.control!=='Imperium'),
+  sith:c.sith<=15&&c.inq>=55&&alive(v)&&v.ambition>=64
+ };
+}
+const signalText={family:'Die Skywalker planen einen gemeinsamen Angriff.',vader:'Vader sammelt Kräfte für einen Staatsstreich.',luke:'Luke ist stark genug für eine direkte Konfrontation.',irb:'Die Allianz droht die imperiale Zentralregierung zu stürzen.',ieco:'Dem Imperium droht der wirtschaftliche Zusammenbruch.',coup:'Teile des Offizierskorps planen einen Putsch.',ifl:'Die Flotte steht vor der entscheidenden Niederlage.',control:'Die Regierung steht vor dem Kontrollverlust.',sith:'Sith-Rivalen im Inquisitorius drohen die Führung zu übernehmen.'};
+function campaignCheck(atRound=false,L=[]){
+ const c=g.im.c;
+ if(g.ov){over();return true;}
+ if(ultimateVictory()){setEpoch(6);g.ov='absolute';over();return true;}
+ for(const [k,active] of Object.entries(campaignSignals())){
+  if(!active){delete c.lossSignals[k];continue;}
+  if(!atRound)continue;
+  const prior=c.lossSignals[k]||0;
+  c.lossSignals[k]=prior+1;
+  if(prior>=1){g.ov=k;recordCampaign('Ende der Kampagne',EN[k][0]);over();return true;}
+  L.push(signalText[k]+' Eine Runde bleibt zum Eingreifen.');
+ }
+ return false;
+}
+function imperialRound(){
+ const c=g.im.c;
+ g.r++;c.turn++;g.m='ev';g.qi=0;g.nt=[];g.fx='';VH='';g.pl='';tab='throne';
+ productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);
+ if(g.operations.length)resolveOperations();
+ g.p=g.p.filter(job=>{
+  if(job.t>g.r)return true;
+  if(job.campaign||/^(?:fl|pl|gv|st|rb|iw|pk|ss|ik)[+-]/.test(job.e))ce(job.e);
+  else{ce('intel+2');if(/(?:oi|inv|ver)[+]/.test(job.e))ce('infiltration+3');}
+  if(job.l)g.nt.push(job.l);
+  return false;
+ });
+ updateEpoch();
+ const choices=EV.filter(e=>e.im&&(!e.w||e.w(g))&&(g.u[e.id]==null||(e.pr&&g.r-g.u[e.id]>=16)));
+ const unused=choices.filter(e=>g.u[e.id]==null);
+ const pool=unused.length?unused:choices;
+ const scores=pool.map(e=>[e,RI(100)+(e.pr?16:0)+(e.epoch===g.campaign.epoch?14:0)+(e.c===c.lastCategory?-24:0)]).sort((a,b)=>b[1]-a[1]);
+ const queue=[];
+ if(c.turn>=c.dueAudience)queue.push('caudience');
+ if(scores.length){
+  queue.push(scores[0][0].id);c.lastCategory=scores[0][0].c;
+  if(c.turn%3===0){const second=scores.find(([e])=>e.c!==c.lastCategory);if(second)queue.push(second[0].id);}
+ }
+ if(!queue.length)queue.push('imf');
+ g.q=queue;
+ if(!campaignCheck()){auto();go();}
+}
+function imperialEnd(){
+ const c=g.im.c,m=g.im,L=[];
+ economyTurn(L);rebelTurn(L);characterTurnImperial(L);
+ if(c.fear>69){ap('pl-2');ce('pub+2');}
+ if(c.rebels.infiltration>60)ce('officers-2 corrupt+1');
+ if(c.jedi===0)ce('sith+1');
+ const loyalWorlds=g.pn.filter(p=>p.imperial.control==='Imperium').length;
+ if(loyalWorlds<3)ce('auth-2');else if(loyalWorlds>=5&&m.pl>=55)ce('auth+1');
+ if(c.senate&&c.authority>=55&&c.turn%4===0){ap('st+2');ce('politics-1');}
+ updateEpoch();
+ if(campaignCheck(true,L))return;
+ L.forEach(note=>log(note));
+ g.rep=`<h3>Imperialer Lagebericht · ${campaignDate()}</h3><p>Einnahmen: ${m.i1} · Ausgaben: ${m.i2} · Staatskasse: ${m.ik}.</p><p>Rebellenbedrohung ${m.rb}/100 · Stabilität ${m.st}/100.</p>`+L.map(note=>`<p>${note}</p>`).join('');
+ g.m='rep';VH='';auto();
+}
+function campaignThrone(){
+ const c=g.im.c,m=g.im;
+ $('#mn').innerHTML=`<div class="grid campaign-grid"><section class="pan"><h3>Imperium</h3><p>Staatskasse <strong>${m.ik}</strong> · Rohstoffe ${c.raw}</p>${empireBar([['iw','Wirtschaftskraft'],['fl','Flotte'],['ss','Militärische Kontrolle'],['st','Stabilität']],m)}</section>
+ <div><div class="pan" style="padding:0">${throneScene}</div><div id="ev" class="pan"></div></div>
+ <section class="pan"><h3>Bedrohungen</h3>${empireBar([['rb','Rebellenbedrohung'],['pl','Öffentliche Loyalität']],m)}<p>Jedi-Netze: ${c.jedi} · Vader: ${c.figures.vader.status}</p></section></div>`;
+ if(g.m==='ev')show();else $('#ev').innerHTML=g.m==='fx'?g.fx:g.rep+NB;
+}
+function empireEventShow(e){
+ if(e.special){openAudience(true);return;}
+ if(e.w&&!e.w(g)){nextEvent();return;}
+ g.u[e.id]=g.r;
+ if(!g.pl)g.pl=PL[RI(PL.length)];
+ const reports=g.nt.map(note=>`<p class="cat">${note}</p>`).join('');
+ $('#ev').innerHTML=`${g.qi===0?reports:''}<div class="cat">${e.c}</div><h3>${PP(e.t)}</h3><p>${PP(e.x)}</p>
+ ${e.ch.map((choice,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(choice.t)}</button>`).join('')}`;
+}
+function empirePick(i,e){
+ if(e.w&&!e.w(g)){nextEvent();return;}
+ const ch=e.ch[i];
+ if(!ch)return;
+ ce(ch.e);if(ch.h)ch.h();
+ if(ch.d)g.p.push({t:g.r+ch.d[0],e:ch.d[1],l:ch.d[2],campaign:true});
+ if(e.actor)figureMemory(e.actor,ch.t);
+ recordCampaign(e.t,ch.t);g.m='fx';
+ g.fx=`<h3>Folgen</h3><p>${ch.result||'Die Entscheidung ist in den Lage- und Strategieberichten berücksichtigt.'}</p><button class="ch" onclick="nx()">Weiter</button>`;
+ if(!campaignCheck()){auto();campaignThrone();}
+}
+EVM.caudience={id:'caudience',im:1,special:true};
+const campaignPanels={
+ throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,fleet:imperialFleetPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
+ rebels:rebelPanel,isb:()=>agencyPanel('isb'),intel:()=>agencyPanel('intel'),inq:()=>agencyPanel('inq'),vader:vaderPanel,sky:familyPanel,death:deathPanel,aud:audiencePanel,
+ goals:()=>Q2('<h3>Ziele der Kampagne</h3>'+goalList()+(g.campaign.legacyImperium?`<p>Der alte Spielstand weist keinen erfolgreichen Abschluss von Order 66 nach. Nötig sind Aufklärung 55, höchstens zwei Jedi-Netze und 450 Credits.</p><button onclick="legacyOrderResolution()">Verbliebene Klonkommandos einsetzen</button>`:'')),archive:archivePanel,
+ log:()=>Q2('<h3>Ereignisprotokoll</h3>'+g.lg.slice(-45).reverse().map(note=>`<p>${note}</p>`).join(''))
+};
+function imperialGo(){
+ document.body.classList.add('imperial');
+ if(g.im.c.audience){renderAudience();return;}
+ if(!campaignPanels[tab])tab='throne';
+ A.innerHTML=`<div class="top"><strong>Star Wars: From Chancellor to Emperor</strong><span>The Road to Absolute Power</span></div>
+ ${campaignProgress()}<nav class="nav">${imperialTabs.map(([k,label])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';go()">${label}</button>`).join('')}
+ <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="home()">Menü</button></nav><div id="mn"></div>`;
+ tabv();
+}
+
+function loadGameData(x){
+ clearInterval(debateTimer);
+ g=mig(x);inG=1;VH='';MS=MT=MC='';PS=0;tab=g.im.on?'throne':'lage';
+ if(g.m==='fx'&&!g.fx){nextEvent();return;}
+ auto();go();
+}
+function saveTransfer(){
+ if(document.querySelector('.transfer-dialog[open]'))return;
+ const inGame=inG&&g;
+ const overlay=document.createElement('dialog');
+ overlay.className='pan transfer-dialog';
+ overlay.innerHTML=`<h2>Spielstand exportieren oder importieren</h2>
+ <p>${inGame?'Kopiere den Spielstand in eine Textdatei oder lade ihn herunter.':'Füge einen exportierten Spielstand ein oder wähle eine Datei aus.'} Ein Import ersetzt das aktuell geöffnete Spiel.</p>
+ <label>Spielstand als Text<textarea rows="9" spellcheck="false" aria-label="Spielstand als Text"></textarea></label>
+ <p><label>Datei zum Importieren <input type="file" accept=".json,application/json,text/plain"></label></p>
+ <p aria-live="polite" class="transfer-status"></p>
+ <div class="nav">${inGame?'<button class="transfer-select">Text markieren</button><button class="transfer-download">JSON herunterladen</button>':''}<button class="transfer-import">Spielstand importieren</button><button class="transfer-close">Schließen</button></div>`;
+ const area=overlay.querySelector('textarea'),status=overlay.querySelector('.transfer-status');
+ const dismiss=()=>{overlay.close();overlay.remove();};
+ if(inGame)area.value=JSON.stringify(g);
+ overlay.querySelector('input').onchange=async event=>{
+  const file=event.target.files[0];
+  if(!file)return;
+  if(file.size>1500000){status.textContent='Die Datei ist zu groß.';return;}
+  try{area.value=await file.text();status.textContent='Datei eingelesen. Bestätige den Import.';}catch{status.textContent='Die Datei konnte nicht gelesen werden.';}
+ };
+ if(inGame){
+  overlay.querySelector('.transfer-select').onclick=()=>{area.focus();area.select();};
+  overlay.querySelector('.transfer-download').onclick=()=>{
+   const link=document.createElement('a'),url=URL.createObjectURL(new Blob([area.value],{type:'application/json'}));
+   link.href=url;link.download='chancellor-to-emperor-runde-'+g.r+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   status.textContent='Falls Downloads im Frame gesperrt sind, markiere den Text und kopiere ihn manuell.';
+  };
+ }
+ overlay.querySelector('.transfer-import').onclick=()=>{
+  try{const x=readSaveText(area.value);loadGameData(x);dismiss();}
+  catch{status.textContent='Ungültiger oder inkompatibler Spielstand. Das laufende Spiel wurde nicht verändert.';}
+ };
+ overlay.querySelector('.transfer-close').onclick=dismiss;
+ overlay.addEventListener('close',()=>overlay.remove(),{once:true});
+ document.body.append(overlay);overlay.showModal();
+}
+function readSaveText(text){
+ if(typeof text!=='string'||!text.trim()||text.length>1500000)throw Error('Ungültiger Export');
+ const x=JSON.parse(text,(k,v)=>k==='__proto__'||k==='constructor'||k==='prototype'?undefined:v);
+ if(!x||![0,1,2].includes(x.d)||!Number.isInteger(x.r)||x.r<1||![undefined,1,2,3,4,5].includes(x.v)||!['ev','fx','rep'].includes(x.m)||!x.R||!x.S||!x.st||
+  !Number.isFinite(x.ver)||!Number.isFinite(x.fro)||!Number.isFinite(x.R.kas)||!Number.isFinite(x.S.res)||RS.some(([k])=>!Number.isFinite(x.R[k]))||SS.some(([k])=>!Number.isFinite(x.S[k]))||
+  !Array.isArray(x.b)||!Array.isArray(x.lg)||!Array.isArray(x.h)||!Array.isArray(x.p)||!x.f||!x.u||!Array.isArray(x.q)||!Number.isInteger(x.qi)||
+  x.q.some(id=>typeof id!=='string'||!EVM[id]&&!(/^g\d+$/.test(id)&&Number(id.slice(1))<GN))||
+  x.m==='ev'&&!(x.qi>=0&&x.qi<x.q.length)||
+  x.pn&&(!Array.isArray(x.pn)||x.pn.length!==PD.length||x.pn.some(p=>!p||!Number.isFinite(p.t)||![0,1,2].includes(p.s))))throw Error('Unvollständiger Spielstand');
+ if(x.campaign&&(!Number.isInteger(x.campaign.epoch)||x.campaign.epoch<1||x.campaign.epoch>6||!x.campaign.archive||!Array.isArray(x.campaign.history)))throw Error('Unvollständige Kampagne');
+ if(x.im?.c){
+  const c=x.im.c;
+  if(!Number.isInteger(c.turn)||c.turn<0||!c.rebels||!Array.isArray(c.rebels.cells)||!Array.isArray(c.rebels.bases)||!c.figures||!c.death||!c.units||!Array.isArray(c.missions)||!Array.isArray(c.builds)||
+    figureRoster.some(([id])=>!c.figures[id]||typeof c.figures[id].status!=='string'||!Array.isArray(c.figures[id].past))||
+    [...c.rebels.cells,...c.rebels.bases].some(item=>!item||!PD[item.world])||c.missions.some(item=>!item||!missions[item.i])||
+    !x.pn?.every(p=>p.imperial&&worldNames.includes(p.imperial.control)))throw Error('Unvollständiges Imperium');
+  if(c.audience&&!hearings.some(([id])=>id===c.audience.id))throw Error('Ungültige Audienz');
+ }
+ if(x.campaign?.transition&&!orderStages[x.campaign.transition.step])throw Error('Ungültige Order 66');
+ const trustedMarkup=new Set(['rep','fx','result']);
+ const scrub=object=>{
+  for(const [key,value] of Object.entries(object)){
+   if(value&&typeof value==='object')scrub(value);
+   else if(typeof value==='string'&&/[<>]/.test(value))object[key]=trustedMarkup.has(key)?cleanSaveMarkup(value):value.replaceAll('<','‹').replaceAll('>','›');
+  }
+ };
+ scrub(x);
+ if(x.ov&&!EN[x.ov])throw Error('Unbekanntes Ende');
+ return x;
+}
+function cleanSaveMarkup(html){
+ const doc=new DOMParser().parseFromString(html,'text/html');
+ const allowed=new Set(['P','H3','B','I','UL','LI','BR','STRONG','BUTTON']);
+ for(const node of [...doc.body.querySelectorAll('*')]){
+  if(!allowed.has(node.tagName)){node.replaceWith(doc.createTextNode(node.textContent));continue;}
+  for(const attr of [...node.attributes]){
+   const command=node.tagName==='BUTTON'&&attr.name==='onclick'&&['nx()','round()'].includes(attr.value);
+   if(!command&&!(attr.name==='class'&&/^(dn|up|ch|cat)$/.test(attr.value)))node.removeAttribute(attr.name);
+  }
+ }
+ return doc.body.innerHTML;
+}
+
+/* Jede Zeile beschreibt ein eigenes Ereignis mit eigenem Konflikt und drei Entscheidungen. */
+const imperialStories={
+ politik:[
+ ['Die erste imperiale Charta','Die Delegationen wollen wissen, ob alte Freiheitsrechte unter der neuen Charta weiter gelten.','Rechte ausdrücklich bestätigen','st+4 auth-4','Verfassung nur für Kernwelten garantieren','gv+4 pub+5','Das Militär zum Garanten ernennen','officers+4 fear+6'],
+ ['Sektorgrenzen neu ziehen','Zwei Gouverneure beanspruchen denselben Transitkorridor und drohen jeweils mit einer Zollstation.','Einen neutralen Korridor einrichten','iw+4 gv-3','Den stärkeren Gouverneur stützen','gv+6 corrupt+4','Grenzkommission einsetzen','ik-160 st+4'],
+ ['Unterschriften gegen die Dienstpflicht','Ein Bündnis aus Arbeiterverbänden fordert Ausnahmen für den Wiederaufbau.','Baupersonal befreien','pl+5 ss-3','Einen Ersatzdienst schaffen','iw+3 ik-170','Das Begehren zurückweisen','auth+3 pub+5'],
+ ['Eine Versammlung im Senatsflügel','Delegierte wollen zivile Polizeiaufsicht. Das ISB beansprucht dieselben Zuständigkeiten.','Den Antrag zulassen','st+4 isb-3','Dem ISB Vorrang geben','isb+6 fear+3','Befugnisse aufschlüsseln','gv+4 auth-3','senate'],
+ ['Die Liste der Eingebürgerten','Behörden in Grenzsystemen erkennen tausende neue Ausweise nicht an.','Ausweise zentral anerkennen','st+4 pub-5','Gouverneure entscheiden lassen','gv+5 corrupt+3','Nur Handelspapiere freigeben','iw+3 pl-3'],
+ ['Senatoren unter Interdikt','Die Senatswache verweigert Delegierten nach einer Abstimmung die Ausreise.','Verfügung zurücknehmen','auth-3 pl+5','Wache dem ISB unterstellen','isb+5 fear+4','Freilassung an eine Anhörung knüpfen','st+3 politics+3','senate'],
+ ['Ein Einspruch aus Alderaan','Alderaan weigert sich, das neue Meldewesen auf zivile Reisen auszudehnen.','Einen zivilen Kompromiss schließen','pub-6 auth-2','Die Abweichung genehmigen','gv+4 st-3','Kontrollen zentral übernehmen','isb+5 politics+5'],
+ ['Schutz für lokale Gerichte','Imperiale Offiziere wollen lokale Gerichte bei Beschlagnahmungen umgehen.','Gerichte schützen','st+6 officers-5','Eine eigene Militärkammer einrichten','officers+4 corrupt+4','Zuständigkeiten schriftlich abgrenzen','auth+3 ik-150'],
+ ['Der Großwesir verlangt Akteneinsicht','Mas Amedda vermutet, dass Verwaltungskosten in vertraulichen Militärhaushalten verschwinden.','Unterlagen öffnen','corrupt-5 officers-4','Die Ausgaben nachträglich genehmigen','officers+5 auth-3','Ausgaben deckeln','ik+180 gv-4','amedda'],
+ ['Anspruch auf Bergungsrechte','Ein Gouverneur erhebt die Überreste alter Kriegsschiffe zum Staatseigentum.','Bergung versteigern','ik+340 corrupt+3','Ersatzteile ans Militär geben','raw+10 pl-3','Eigentumstitel prüfen','st+4 ik-160'],
+ ['Rat ohne Quorum','Mehrere Kommandanten verlassen die Führungsratssitzung vor der Entscheidung.','Den Beschluss trotzdem eintragen','auth+5 officers-5','Die Ressorts neu besetzen','officers+5 st-4','Auf Zustimmung warten','st+4 auth-3','council'],
+ ['Friedliche Proteste am Raumhafen','Hafenarbeiter verweigern Abfertigungen, bis der Gouverneur über Löhne verhandelt.','Das Gespräch erzwingen','pl+6 iw-3','Garnisonen zur Öffnung schicken','fear+7 pub+5','Fracht umleiten','ik-200 gv-3'],
+ ['Die zivile Rettungsordnung','Ein Gouverneur hält Rettungsschiffe bereit, verweigert ihnen aber ohne Sonderbefehl den Einsatz.','Hilfsorganisationen freie Fahrt geben','pl+5 gv-3','Militärische Nachweise verlangen','officers+4 pub+4','Einen gemeinsamen Leitstand schaffen','st+4 ik-180'],
+ ['Entlassung nach der Anhörung','Ein Statthalter verweigert die Herausgabe seiner Rechnungsbücher.','Einen Kommissar einsetzen','corrupt-7 gv-4','Gegen eine Bürgschaft belassen','ik+230 corrupt+4','Den Sektor unter Aufsicht stellen','auth+3 isb+3 fear+3'],
+ ['Ein Denkmal für die Republik','Familien wollen ein Denkmal für die Opfer der Klonkriege erhalten.','Es als Mahnmal bestehen lassen','pl+6 sith-3','Es zur imperialen Gedenkstätte erklären','auth+6 pub+4','Eine Wanderausstellung genehmigen','st+5 ik-160'],
+ ['Protokoll eines verwaisten Sitzes','Der Senat verhandelt darüber, wer eine nicht mehr vertretene Kolonie sprechen darf.','Einen Beobachter aufnehmen','st+4 politics-4','Den Sitz dem Sektor zuschlagen','gv+4 pub+3','Die Entscheidung dokumentieren und vertagen','auth-2 pl+4','senate'],
+ ['Gerüchte über die Thronfolge','Mehrere Hofämter verbreiten widersprüchliche Ansprüche auf eine künftige Regentschaft.','Die Zuständigkeiten veröffentlichen','st+4 auth-2','Konkurrierende Ämter zusammenlegen','auth+7 corrupt+3','Rivalen getrennt anhören','isb+4 officers-3'],
+ ['Ehemalige Separatisten als Beamte','Einige Welten können die Verwaltung nur mit Personal aus der alten Konföderation aufbauen.','Ehemalige Beamte überprüfen und behalten','iw+5 isb-2','Aus den Kernwelten Personal entsenden','ik-240 gv+5','Die Gemeinden selbst verwalten lassen','pl+5 auth-4'],
+ ['Sicherheitsauflagen für den Rat','Die Gouverneure machen die Fortsetzung einer Audienz vom Ende der ständigen Überwachung abhängig.','Die Überwachung abziehen','gv+6 intel-3','Einen begrenzten Prüfauftrag lassen','isb+4 corrupt-3','Die Beschwerde dokumentieren','st-3 auth+4','council'],
+ ['Vergabe der Siegelringe','Einige Sektoren verwenden alte Hoheitszeichen in Verträgen und schaffen widersprüchliche Eigentumstitel.','Neue Siegel samt Übergangsfrist einführen','ik-150 st+5','Vergangenheit vollständig anerkennen','pl+5 auth-4','Zweifelhafte Titel unverzüglich sperren','iw-3 corrupt-6']
+ ],wirtschaft:[
+ ['Konvoi mit verderblicher Fracht','Ein verspäteter Kühlkonvoi verliert Waren, wenn er die nächste Sicherheitsprüfung abwartet.','Verladung beschleunigen','pl+5 isb-2','Fracht auf zwei Routen aufteilen','ik-140 iw+3','Den Konvoi durchsuchen','intel+5 pub+4'],
+ ['Zinsen der Tion-Banken','Gläubiger bieten Schuldenerleichterung gegen den Vorrang bei neuen Werften.','Kurzfristige Liquidität akzeptieren','ik+420 corrupt+6','Tilgung aus Steuern zusagen','pl-4 iw+5','Vertrag neu verhandeln','ik-160 corrupt-5'],
+ ['Ein unzuverlässiger Erzvertrag','Die Qualität reservierter Erze genügt nur für zivile Bauvorhaben.','Zivilen Wiederaufbau beliefern','iw+5 raw-8','Das Erz nachbearbeiten','ik-240 raw+12','Den Vertrag kündigen','ik+100 gv-4'],
+ ['Stromrationierung in Werften','Werften und Wohnbezirke wollen gleichzeitig zusätzliche Energie.','Private Haushalte priorisieren','pl+6 iw-4','Wartungsfenster vorziehen','fl-3 raw+8','Zusatzkapazität kaufen','ik-320 iw+4'],
+ ['Doppelte Zolllisten','Eine alte und eine neue Zollordnung berechnen unterschiedlichen Tribut.','Einheitlichen Zoll einführen','iw+5 gv-4','Die niedrigere Abgabe gelten lassen','ik-200 pub-6','Die falsche Liste verfolgen','isb+4 corrupt-4'],
+ ['Fehlbestand im Vorratslager','Der Lagermeister meldet, dass die Lieferungen zwar bezahlt, aber nie angekommen sind.','Sofort Ersatz kaufen','ik-260 raw+9','Die Zahlungen unter Vorbehalt sperren','corrupt-6 iw-2','Den Vorgang als Versorgungsbetrug untersuchen','isb+5 officers-4'],
+ ['Arbeitskräfte für Schiffswerften','Werften werben Personal aus planetaren Kraftwerken ab.','Ausbildungsplätze finanzieren','ik-240 iw+5','Werften bei Fuhrwerken entlasten','raw-7 fl+4','Die Abwerbung deckeln','pl+4 fl-3'],
+ ['Streckenversicherung am Rand','Versicherer halten neutrale Handelswege für zu gefährlich.','Ein begrenztes Pfand stellen','ik-220 iw+5','Garnisonen für Begleitschutz abziehen','ss-4 iw+4','Selbstversicherung erlauben','corrupt+4 raw+7'],
+ ['Neue Lebensmittelmarken','Unterschiedliche Rationen verhindern, dass Familien zwischen Sektoren umziehen können.','Marken übertragbar machen','st+5 ik-160','Zentrale Rationen ausgeben','auth+4 pub+4','Vergünstigte zivile Vorräte bereitstellen','raw-9 pl+6'],
+ ['Grenzhandel ohne Transitgenehmigung','Ein neutrales System erleichtert es Händlern, an imperialen Verträgen vorbei zu liefern.','Eine legale Zone eröffnen','iw+5 corrupt+4','Sanktionen erlassen','auth+5 iw-4','Gouverneure vermitteln lassen','gv+4 funds-5'],
+ ['Konsortium für Reaktorkerne','Der günstigste Anbieter verlangt eine langfristige Abnahmegarantie.','Vertrag mit Lieferquote geben','raw+12 corrupt+4','Forschung auf Ersatzteile lenken','ik-270 iw+5','Nur einen Prototyp bestellen','ik-110 raw+5'],
+ ['Der offene Lohnzettel','Arbeiter veröffentlichen niedrige Löhne, während Berater Sonderzulagen erhalten.','Zulagen streichen','corrupt-6 pl+5 gv-3','Lohnfonds befristet aufstocken','ik-270 pl+6','Berater an Leistung binden','iw+4 st-3'],
+ ['Fehlbeträge im Besatzungshaushalt','Ungeplante Garnisonskosten könnten die Wiederaufbaumittel erschöpfen.','Die Besatzung verkleinern','ss-4 ik+240','Versorgung gemeinsam einkaufen','iw+3 corrupt+3','Investitionen für eine Runde aussetzen','ik+250 pl-5'],
+ ['Löschgebühren in Kashyyyk','Werftarbeiter verlangen eine Sonderabgabe für beschädigte Hafenausrüstung.','Die Ausrüstung ersetzen','ik-270 iw+6','Die Abgabe für eine Saison zulassen','pl+4 ik-120','Transport per Militär organisieren','fl-3 fear+4'],
+ ['Schwarzmarkt für Werkzeuge','Subventionierte Industrieausrüstung erscheint in zivilen Kleinanzeigen.','Werkzeugverkauf legalisieren','iw+4 corrupt-3','Die Händler als Informanten gewinnen','intel+5 corrupt+3','Die Werkzeuge zurückholen','raw+9 pub+4']
+ ],militaer:[
+ ['Die fehlende Ersatzstaffel','Ein Kommandant verlangt sofort Verstärkung, obwohl seine Schiffe turnusmäßig gewartet werden.','Eine Reserve übernehmen lassen','fl+3 officers-3','Wartung absagen','fl+6 raw-11','Den Einsatz begrenzen','st+3 rf+4'],
+ ['Zwei Garnisonen, ein Transport','Nur eine der angeforderten Truppentransportflotten ist einsatzbereit.','Kernwelt priorisieren','auth+4 forces+3','Randwelt zuerst versorgen','ss+4 fl-3','Frachter anmieten','ik-280 officers+4'],
+ ['TIE-Staffel ohne Ortung','Ein neues Sensorsystem produziert in dichtem Verkehr Fehlalarme.','Schulung verlängern','ik-190 fl+5','Das System zurückstellen','raw+7 fl-3','Nur erfahrene Staffeln einsetzen','officers+4 auth-2'],
+ ['Belagerung eines Bahnkreuzes','Aufständische schneiden planetare Nachschubzüge von einer Garnison ab.','Ersatzroute sichern','fl-3 supply-10','Die Garnison entsetzen','ss-4 forces-9 morale+3','Zurückziehen und verhandeln','pub-6 auth-4'],
+ ['Offiziersprüfung auf Kamino','Junge Offiziere wollen Beförderungen, frühere Klonkommandanten verlangen Anerkennung.','Kriterien gemeinsam festlegen','officers+6 st+2','Erfahrung bevorzugen','ss+5 officers-3','Die Stellen befristet besetzen','auth+4 corrupt+3'],
+ ['Vorfall am Sperrring','Ein Ziviltransporter ignoriert die Signale einer imperialen Blockade.','Kontrolliert passieren lassen','pub-6 stealth+3','Die Ladung überprüfen','intel+4 iw-3','Den gesamten Ring schließen','supply-9 fear+5'],
+ ['Werftkapazität für die Großkampfschiffe','Die Werft kann entweder einen Zerstörer überholen oder mehrere kleine Schiffe ausrüsten.','Großschiff überholen','raw-12 fl+7','Kleine Flotte ausrüsten','raw-7 rf-6','Die Werft zivil nutzen','iw+5 officers-4'],
+ ['Ein Prototyp ohne Geländetest','Ein AT-AT soll vor seinem ersten vollständigen Test an die Front.','Zuerst im Hinterland erproben','ss+4 ik-240','Die Frontentscheidung überlassen','officers+5 ss-3','Nur die verfügbaren AT-ST einsetzen','raw-6 forces-7'],
+ ['Beschädigte Hangartore','Nach einem Alarm bleiben mehrere Hangars geschlossen. Die Flotte fordert einen unabhängigen Bericht.','Die Tore nachrüsten','ik-200 fl+4','Die Staffel verlegen','fl-2 officers+5','Eine Sabotageprüfung anordnen','isb+6 infiltration-4'],
+ ['Kommandant ohne Befehle','Eine Patrouille wartet seit Tagen auf Weisungen und fordert eine eigene Einsatzfreigabe.','Befristete Vollmacht erteilen','officers+6 auth-4','Den Befehl widerrufen','auth+5 fl-2','Alle Befehle im Rat prüfen','st+4 rf+3'],
+ ['Piett setzt auf kleine Verbände','Piett will leichte Staffeln einsetzen, um die großen Schiffe aus einem riskanten Korridor zu halten.','Pietts Vorschlag genehmigen','fl+4 rf-5','Kampfschiffe als Reserve lassen','officers+3 raw-5','Den Korridor ganz meiden','supply+5 fl+2','piett'],
+ ['Ozzel meldet einen leichten Sieg','Ein Gefechtsbericht zählt leere Treibstofftanks als ausgeschaltete Rebellenjäger.','Den Bericht unabhängig prüfen','intel+5 officers-4','Den Erfolg öffentlich verkünden','auth+5 infiltration+3','Eine Reserve zum Nachweis entsenden','fl-3 rf-5','ozzel'],
+ ['Thrawns Karte des Konvois','In einer Handelsroute entdeckt Thrawn ein Muster, das die wahren Bewegungen der Rebellenflotte verrät.','Das Muster in Ruhe überprüfen','intel+8 rf-4','Die nächste Abfahrt blockieren','supply-10 pub+5','Den vermeintlichen Konvoi passieren lassen','stealth-7 fl+2','thrawn'],
+ ['AT-ST in dichtem Gelände','Späher warnen, dass schwere Fahrzeuge auf einem Waldplaneten Beweglichkeit verlieren.','Leichte Patrouillen einsetzen','ss+4 raw-5','Aufklärungsdrohnen leihen','ik-190 intel+5','Schwere Fahrzeuge dennoch entsenden','forces-8 ss-6'],
+ ['Rückkehr verwundeter Rekruten','Garnisonsärzte haben nicht genügend Plätze für heimkehrende Sturmtruppen.','Zivile Kliniken entschädigen','ik-260 pl+5 ss+3','Fronttruppen zur Versorgung abziehen','ss-3 officers+5','Heimtransporte zusammenlegen','fl-3 fear+4'],
+ ['Versorgungsknoten der Rebellen','Die Flotte entdeckt ein Depot, das auch Hilfslieferungen für Zivilisten enthält.','Nur militärische Ware sichern','supply-10 pub-4','Das Depot vollständig sperren','supply-16 fear+7','Eine Übergabe aushandeln','politics-6 officers-3'],
+ ['Supersternzerstörer als Symbol','Die Admiralität streitet über Mittel für ein einziges Flaggschiff oder mehrere Sektorkommandos.','Ein Flaggschiff priorisieren','fl+6 raw-16','Sektorkommandos stärken','officers+6 gv+3','Ein Teilprogramm erproben','ik-320 fl+3'],
+ ['Reserve in einer alten Droidenbasis','Ein Depot der Klonkriege eignet sich für eine imperiale Garnison, ist aber noch nicht geräumt.','Ein Bergungsteam einsetzen','raw+8 ik-150','Die Basis umgehend übernehmen','ss+5 pub+4','Nur den Zugang überwachen','intel+5 auth-3'],
+ ['Militärische Seegrenzen','Die Flotte behandelt Hilfsschiffe aus neutralen Systemen uneinheitlich.','Gemeinsame Regeln veröffentlichen','st+4 pub-4','Den Offizieren Freiheit geben','officers+5 fear+4','Neutrale Beobachter einladen','intel-3 politics-7'],
+ ['Die verstreuten Flottengruppen','Bei einem Doppelangriff kann nur eines der beiden Kommandos geschützt werden.','Das stärkere Kommando konzentrieren','fl+5 forces+3','Beiden dieselben Reserven geben','raw-9 officers+5','Eine Seite bewusst zurückziehen','fl-4 rf-6']
+ ],rebellen:[
+ ['Die ersten gemeinsamen Kennzeichen','Unabhängige Zellen beginnen, dieselben Zeichen auf Frachtbriefen zu verwenden.','Die Empfänger heimlich verfolgen','intel+6 stealth-4','Die Lieferungen beschlagnahmen','supply-8 pub+5','Ein ziviles Gespräch unter Vermittlung führen','politics-6 auth-3'],
+ ['Kredite aus einem Grenzsystem','Eine neutrale Bank leitet kleine Beträge an mehrere Widerstandsgruppen.','Den Zahlungsweg dokumentieren','intel+5 command-4','Gezielte Konten sperren','funds-12 pub+3','Eine legale Kreditlinie anbieten','politics-6 ik-220'],
+ ['Der verschwundene Frachter','Eine Hilfsorganisation meldet Verlust, während Zellen dieselbe Fracht zum Kauf anbieten.','Beweisstücke diskret sichern','isb+5 supply-6','Die Ware gegen Aussagen zurückkaufen','ik-200 intel+7','Öffentlich Entschädigung leisten','pub-7 funds+4'],
+ ['Eine Übertragung am Feiertag','Die Allianz nutzt dieselbe Sendezeit wie imperiale Feiertagsreden.','Zivile Fragen direkt beantworten','pub-7 auth-3','Die Sender aufspüren','intel+5 stealth-7','Weniger Sendeauflagen zulassen','fear-5 politics-4'],
+ ['Prominente Desertion','Ein auf einem Grenzposten stationierter Kommandant bietet der Allianz sein Schiff an.','Die Besatzung vor Verfolgung schützen','officers+6 rf+4','Getrennte Befehle zur Rückkehr geben','rf-8 morale+5','Seine Beschwerden untersuchen','corrupt-6 pub-4'],
+ ['Der entlastende Zeuge','Ein ehemaliger Rebellenkurier widerspricht den Vorwürfen gegen seine Gemeinde.','Den Zeugen öffentlich anhören','pub-7 morale+2','Das Institut für interne Prüfung einsetzen','isb+5 officers-4','Die Ermittlungen geografisch eingrenzen','intel+5 fear-3'],
+ ['Ein zweiter Kommandokanal','Die Allianz nutzt Zivilbehörden zur Abstimmung, ohne Nachrichten direkt zu verschicken.','Verbindungsleute überprüfen','command-7 corrupt-3','Die Behörden schließen','pub+7 command-11','Ressourcen für zivile Ämter bereitstellen','ik-260 politics-6'],
+ ['Die Räumung eines Krankenhauses','Eine Garnison hält das Krankenhaus für Deckung eines Rebellenstützpunkts.','Verwundete zuerst evakuieren','pub-8 ss-3','Bewaffnete Personen getrennt überprüfen','intel+5 fear+4','Den Gouverneur vermitteln lassen','gv+5 morale-4'],
+ ['Gefälschte Einberufungsbefehle','Rebellen verteilen falsche Befehle, um den imperialen Nachwuchs zu verwirren.','Die Registrierung vereinfachen','ss+4 infiltration-6','Die Haushalte überprüfen','isb+6 fear+5','Eine zivile Hotline einrichten','ik-160 pub-6'],
+ ['Verhandlungen im neutralen Dock','Ein neutraler Hafen bietet an, imperiale und rebellische Versorgung zu trennen.','Neutralität vertraglich schützen','politics-7 gv-3','Transportdaten verlangen','intel+7 pub+4','Mit Blockade drohen','supply-8 fear+6'],
+ ['Fluchtroute durch ein Asteroidenfeld','Aufklärer melden eine aktive Ausweichroute der Rebellenflotte.','Einen Umweg für unbeteiligte Schiffe markieren','pub-5 rf-3','Einen Hinterhalt für die fiktive Flotte genehmigen','rf-11 fl-4','Die Route beobachten lassen','intel+7 supply-5'],
+ ['Der Befreite wird Gouverneur','Ein bekannter Rebell übernimmt in einer umkämpften Welt die zivile Verwaltung.','Kommunalabkommen vorschlagen','politics-7 auth-3','Imperiale Hilfsgüter anbieten','ik-280 pub-8','Die Verwaltung unter Druck setzen','fear+7 morale+6'],
+ ['Zellenspaltung nach Lieferausfall','Zwei Gruppen werfen sich gegenseitig den Verlust eines Depots vor.','Ein politisches Ausstiegsangebot machen','members-8 politics-5','Eine Gruppe heimlich beliefern','ik-160 command-8','Beide Kanäle weiter beobachten','intel+6 stealth-4'],
+ ['Die reparierte Rebellensonde','Eine aufgegebene Sonde meldet erneut imperiale Bewegungen.','Die Signale umleiten','intel+6 infiltration-6','Die Sonde stilllegen','stealth-8 rf-3','Die Route der Sonde auswerten','supply-7 auth-3'],
+ ['Steuern im befreiten Sektor','Die Allianz führt zunächst freiwillige Beiträge ein und streitet über die Finanzierung ihrer Flotte.','Günstige Handelswege anbieten','iw+3 funds-8','Staatseigentum zurückfordern','politics-6 pub+6','Den Streit intern abwarten','command-5 morale-4'],
+ ['Zivilisten als Vermittler','Ein Zusammenschluss von Gemeinden will die Entwaffnung kleiner Zellen organisieren.','Garantien schriftlich geben','forces-7 pl+5','Beweise verlangen','intel+5 members-3','Die Vereinbarung militärisch überprüfen','isb+4 pub+5'],
+ ['Kurierin mit falschem Namen','Eine Kurierschleuse meldet dieselbe Person unter zwei unabhängigen Identitäten.','Die Frachtwege vergleichen','intel+7 stealth-6','Nur das irreguläre Konto sperren','funds-8 politics-3','Die Spur öffentlich machen','auth+5 morale+5'],
+ ['Eine ausrangierte Fregatte','Widerstandsgruppen verschieben eine alte Fregatte von Werft zu Werft.','Ersatzteile mit Auflagen verkaufen','ik+200 rf-5','Den nächsten Transport abfangen','rf-12 fl-5','Zivile Bergung genehmigen','pub-5 supply-6'],
+ ['Versammlung ohne Sprecherin','Die politischen Verbündeten der Allianz sind sich über Kriegsziele uneinig.','Einzelne Systeme direkt ansprechen','politics-10 command-3','Eine gemeinsame öffentliche Antwort geben','auth+4 morale+4','Ein Grenzabkommen gezielt anbieten','ik-210 pub-6'],
+ ['Mon Mothmas Botschaft','Mon Mothma widerspricht imperialen Berichten über die Rückkehr einer Randwelt.','Unabhängige Nachweise veröffentlichen','pub-8 auth-2','Ihre Zusagen tadeln','auth+5 politics+5','Ein konkretes Hilfsprojekt anbieten','ik-230 pub-6','mon'],
+ ['Ackbars Reserven','Ackbar lässt einen älteren Flottenverband überraschend im Hinterland.','Die Reserve isolieren','rf-9 fl-3','Den Nachschub verfolgen','intel+5 supply-10','Den Verband vorerst beobachten','stealth-5 morale+4','ackbar'],
+ ['Dodonnas beschädigter Stützpunkt','Dodonna ordnet die Evakuierung eines bedrohten Stützpunkts an.','Evakuierungsroute kontrollieren','intel+5 forces-8','Nur Material sichern','supply-10 pub-3','Gefangenenübergabe anbieten','morale-5 politics-4','dodonna'],
+ ['Schmuggler ohne Abnehmer','Eine Gilde verlangt Schutz, weil die Allianz mehrere Lieferungen storniert hat.','Lizenzierte Lieferungen anbieten','iw+4 supply-7','Die Lager durchsuchen','isb+4 funds-9','Alternative Abnehmer vermitteln','pl+4 raw-6'],
+ ['Feier eines symbolischen Sieges','Die Allianz feiert die eines evakuierten Außenpostens wegen eines imperialen Rückzugs.','Die zivile Lage transparent machen','pub-6 st+4','Bei den ursprünglichen Berichten bleiben','auth+4 morale+6','Eine neue Garnison aufbauen','ss+6 ik-330'],
+ ['Letzte Räte der Zellen','Kleine Zellen beraten, ob sie ohne gemeinsame Führung noch kämpfen sollen.','Amnestie für Entwaffnung anbieten','members-10 morale-8','Politische Zusagen kontrollieren','politics-7 command-4','Mit einer neuen Strafmaßnahme drohen','fear+6 pub+5','late']
+ ]
+};
+Object.assign(imperialStories,{
+ vader:[
+ ['Der erste persönliche Befehl','Vader will eine Aufgabe, die nicht über den normalen militärischen Dienstweg erteilt wird.','Eine separate Zuständigkeit erteilen','va+7 ve+4','Den Befehl vom Rat prüfen lassen','officers+5 vt-4','Einen begrenzten Auftrag übertragen','vt+6 vp+2'],
+ ['Die Rüstung wird gewartet','Vaders Ärzte benötigen Zeit, während Flottenkommandanten seine persönliche Anwesenheit fordern.','Die Behandlung schützen','vt+8 fl-3','Eine Stellvertretung einsetzen','officers+6 va-4','Vader selbst entscheiden lassen','ve+5 vt+4'],
+ ['Vaders verschlossener Bericht','Vader hält einen Teil seiner Beobachtungen in einem privaten Bericht zurück.','Den Bericht vertraulich anfordern','vt-3 intel+6','Seine Privatsphäre anerkennen','vt+7 ve+4','Externe Zeugen befragen','isb+6 vh+3'],
+ ['Zwei rivalisierende Kommandos','Imperiale Admiräle bezweifeln, dass Vader allein über ihre Reserven verfügen sollte.','Vader den Vorrang lassen','va+6 officers-5','Das gemeinsame Kommando beibehalten','officers+5 ve-4','Entscheidungen an Meldepflicht knüpfen','intel+5 vt-3'],
+ ['Ein Name aus den Klonkriegen','Ein Veteran spricht Vader beiläufig mit dem Namen seiner Vergangenheit an.','Die Begegnung vertraulich lassen','vt+6 vb+5','Den Veteranen versetzen','vf+5 vb-5','Vader nach seiner Vergangenheit fragen','vb+8 vt+3'],
+ ['Ein vermisster Inquisitor','Vader hält einen vermissten Inquisitor für einen Rivalen, nicht für einen Deserteur.','Nur mit überprüfbaren Berichten handeln','intel+5 ve-3','Vader freie Hand geben','va+5 vd+5','Den Fall intern abtrennen','inq+6 vt-4'],
+ ['Furcht in der Besatzung','Vaders Besatzung meldet, dass erfahrene Piloten freiwillig andere Schiffe suchen.','Einen Personalwechsel zulassen','officers+6 va-3','Vader zur Zurückhaltung bewegen','vf-5 vt+5','Die schwächeren Offiziere ersetzen','vp+3 vh+5'],
+ ['Die private Sammlung','Ein Höfling findet Hinweise, dass Vader Relikte aus den Klonkriegen sammelt.','Ihm die Sammlung lassen','vt+7 vb+7','Ein dunkles Artefakt hinzufügen','vd+7 vp+4','Relikte an ein Archiv geben','vb-6 va-5'],
+ ['Vaders Strafbefehl','Vader verlangt nach einem verlorenen Einsatz sofortige Disziplinarmaßnahmen.','Eine gerichtliche Prüfung anordnen','officers+5 ve-4','Die Maßnahmen genehmigen','va+6 fear+5','Schiffskommandanten direkt anhören','vt-4 corrupt-5'],
+ ['Eine Spur seiner Familie','Ein ehemaliger Vertrauter behauptet, etwas über Vaders Familie zu wissen.','Den Hinweis mit Vader teilen','vb+9 vt+8','Die Quelle erst überprüfen','intel+6 vb-3','Den Bericht geheim halten','vd+5 vt-6','mature'],
+ ['Vaders Bitte um eigene Agenten','Vader will Agenten anwerben, die ihm persönlich Meldung erstatten.','Den Dienst auf zwei Agenten begrenzen','va+4 ve+4','Die Dienste organisatorisch trennen','intel+5 vt-5','Die Berichte gemeinsam auswerten','vt+8 officers-3'],
+ ['Ein alter Jedi als Zeuge','Vader fordert Zugang zu Aussagen eines untergetauchten Jedi aus seiner Jugend.','Den vertraulichen Zugang gewähren','vb+7 va+4','Den Inquisitorius zuerst hören','inq+6 vf+5','Nur militärische Teile freigeben','vp+4 vt-4','jedi'],
+ ['Ein Schwur ohne Publikum','Vader will eine öffentliche Auszeichnung ablehnen und verlangt stattdessen ein persönliches Gespräch.','Persönliche Verbundenheit bestätigen','va+7 vt+6','An seine Sith-Pflichten erinnern','vd+8 vf+4','Eine militärische Aufgabe nennen','vp+5 ve+5'],
+ ['Der verschwiegene Rückzug','Vader hat seine Flotte zurückgezogen, um eine unbestätigte Spur zu verfolgen.','Strategischen Rückzug akzeptieren','vt+7 rf+4','Neues Ziel durchsetzen','va-4 officers+6','Ihn auf die Spur befragen','intel+5 vb+5','mature'],
+ ['Streit im Inquisitorius','Ein Inquisitor behauptet, Vader verhindere unabhängige Untersuchungen.','Vaders Oberaufsicht bestätigen','va+6 inq-3','Den Vorwurf untersuchen','inq+5 vt-4','Interne Grenzen schriftlich regeln','sith+5 ve-4'],
+ ['Vaders Botschaft an die Familie','Vader bittet um Zugang zu einem unbestätigten Signal aus dem Umfeld der Zwillinge.','Eine begrenzte Nachricht zulassen','vb+10 vd-4','Die Kommunikation blockieren','va-4 vf+6','Gemeinsames Gespräch unter Aufsicht','vt+6 intel+5','mature'],
+ ['Ein Ausbildungserfolg','Vader demonstriert eine gefährliche neue Fähigkeit und verlangt Anerkennung.','Seine Rolle als Schüler betonen','vd+6 ve-4','Ihn öffentlich aufwerten','va+6 ve+6','Eine anspruchsvolle Prüfung auferlegen','vp+6 vf+4'],
+ ['Das Duell im Trainingssaal','Vader fordert eine Übung ohne Wachen. Einige Berater sehen darin ein Warnzeichen.','Die Übung als Lehrstunde führen','vp+5 vd+6','Zusätzliche Kontrolle anordnen','vf+5 va-4','Ein Gespräch anbieten','vt+7 vh-4'],
+ ['Ein eigener Beraterkreis','Vader versammelt Offiziere, die sich vom Führungsrat übergangen fühlen.','Den Kreis in den Rat einbinden','officers+5 ve-5','Vertraute neu verteilen','ve-8 vt-4','Vader einen eigenen Zuständigkeitsbereich geben','va+7 auth-4'],
+ ['Angebot der Rückkehr','Vader fragt, welche Zukunft ihm bliebe, wenn er auf alte Bindungen verzichtet.','Seine Stellung dauerhaft bestätigen','va+8 vd+6','Ihn auf seine Taten festlegen','vh+6 vb-7','Seinen persönlichen Zweifel zulassen','vt+8 vb+7','mature']
+ ],luke:[
+ ['Ein Pilot mit unbekannter Herkunft','Flugdaten zeigen, dass ein junger Pilot Risiken ungewöhnlich gut einschätzt.','Flugberichte vergleichen','intel+6 lp-3','Den Kontakt als Zufall behandeln','lp+5 stealth+3','Handelsrouten gezielt kontrollieren','isb+5 pub+3'],
+ ['Botschaft eines alten Lehrers','Luke erhält einen Hinweis auf jemanden, der die Geschichte der Jedi kennt.','Die Quelle diskret verfolgen','intel+6 jedi-1','Den Fund öffentlich anzweifeln','ll+5 lt-4','Eine alternative Geschichte anbieten','ldk+6 lt+3'],
+ ['Die Nachricht vom Heimatplaneten','Luke hat Berichte über die Verwaltung seines Heimatortes gesehen.','Zivile Rechnungen offenlegen','lt+7 pub-4','Fehler den lokalen Behörden zuschreiben','gv-3 ldk+4','Das Gespräch verschieben','lp+5 ll+4'],
+ ['Vom Piloten zum Symbol','Die Allianz nutzt Lukes Erfolge für ihre eigene Rekrutierung.','Unabhängige Verhandlungen anstoßen','lt+6 morale-4','Lukes Rolle kleinreden','ll+5 auth+4','Den Flottenbericht überprüfen','intel+6 rf-4'],
+ ['Reise zu einem entlegenen Lehrer','Aufklärer melden einen Rückzug Lukes auf der Suche nach einem Lehrer.','Flugpläne beobachten','intel+6 lp-3','Den Inquisitorius suchen lassen','inq+5 jedi-1','Die Spur zunächst liegen lassen','lp+6 ll+3'],
+ ['Ein Bericht aus einem Gefecht','Luke schützt bei einem Hinterhalt zivile Transporte der Allianz.','Ein neutrales Abkommen anbieten','lt+7 pub-6','Nur militärische Schiffe kontrollieren','rf-6 morale+3','Die Nachricht militärisch beantworten','lp+5 fl-3'],
+ ['Lukes Forderung nach Namen','Er will wissen, wer beim Ende des Jedi-Ordens die entscheidenden Befehle gab.','Eigene Verantwortung einräumen','lt+9 ll+4','Die Jedi-Führung verantwortlich machen','ldk+6 lt-4','Alte Befehle öffnen','intel-3 lt+7'],
+ ['Der Ruf nach einem persönlichen Treffen','Luke sendet eine Nachricht und bittet, den Konflikt getrennt von der Flotte zu klären.','Ein neutrales Treffen annehmen','lt+8 vb+4','Eine Audienz unter Aufsicht anbieten','isb+5 ldk+4','Auf formellen Nachrichten bestehen','lp+5 auth+3'],
+ ['Traditionen aus einem zerstörten Archiv','Luke findet Fragmente eines alten Lehrarchivs, dessen Deutung umstritten ist.','Ein unvollständiges Gegenarchiv zeigen','ldk+6 lt+4','Die Funde öffentlich anerkennen','lt+7 ll+5','Die Quellen über den Inquisitorius prüfen','inq+5 lp-3'],
+ ['Grenzen der Geduld','Nach einem gescheiterten Gespräch droht Luke, weitere Verhandlungen aufzugeben.','Seine eigenen Bedingungen zulassen','lt+10 ldk-3','Erneut Macht anbieten','ldk+8 lt-3','Vader um seine Einschätzung bitten','vb+7 lt+3'],
+ ['Schuld nach einem Flottenverlust','Luke zweifelt, ob seine Entscheidungen zum Tod seiner Kameraden beigetragen haben.','Die Verantwortung der Flottenführung zeigen','lt+7 morale-5','Seinen Zorn gegen die Allianz lenken','ldk+8 ll-5','Die Opfer würdigen','lt+6 pub-4'],
+ ['Lukes zweites Angebot','Luke will für Schutz der Händler in den Grenzsystemen verhandeln.','Vorübergehende Erleichterung gewähren','lt+8 politics-4','Eine bindende Zusage verlangen','ldk+7 lt-3','Keine politische Verbindung eingehen','lp+5 ll+4'],
+ ['Fragen über seine Schwester','Luke sucht nach Hinweisen auf eine Verbindung zu Leia.','Familiengeschichte vorsichtig offenlegen','lt+6 vb+8','Die Information zurückhalten','ll-4 ldk+6','Mit Leia getrennt verhandeln','let+5 lt-2'],
+ ['Eine Grenze in der Ausbildung','Luke muss zwischen einem schnellen Machtgewinn und seiner bisherigen Ausbildung wählen.','Den schnellen Gewinn in Aussicht stellen','ldk+10 lt-3','Eine kontrollierte Übung anbieten','ldk+6 lp+3','Seine Zweifel ernst nehmen','lt+9 ll+3'],
+ ['Ein persönliches Versprechen','Luke erinnert an eine Zusage, die der Hof als unverbindlich behandelt.','Die Zusage einlösen','ik-230 lt+9','Sie von Loyalität abhängig machen','ldk+7 lt-4','Eine neue Vereinbarung anbieten','lt+6 st+3']
+ ],leia:[
+ ['Eine junge Gesandte von Alderaan','Leia verbindet humanitäre Abkommen mit einer deutlichen Kritik an den Besatzungskosten.','Über zivile Kosten verhandeln','let+7 pub-6','Alderaan öffentlich unter Druck setzen','politics+6 lep+3','Nur den Hilfsteil genehmigen','let+4 ik-150'],
+ ['Leias geheime Abstimmungsliste','Der Geheimdienst findet Hinweise auf ein Netzwerk unabhängiger Delegationen.','Die Liste mit Rechnungen abgleichen','intel+6 politics-4','Die Delegationen einzeln anhören','gv+4 let+4','Die Liste vorlegen lassen','led+6 let-4'],
+ ['Hilfsschiffe in der falschen Umlaufbahn','Leia wartet auf die Freigabe ziviler Hilfe in einem umkämpften System.','Fracht gemeinsam überprüfen','let+7 intel+3','Die Hilfe freigeben','pub-7 politics+3','Eine neutrale Übergabe vereinbaren','gv+4 led+4'],
+ ['Eine verschwiegene Botschaft','Boten behaupten, Leia habe ihrer Heimat ein ausbleibendes Signal versprochen.','Eine neutrale Verbindung erlauben','let+8 stealth+3','Die Verbindung durch Aufsicht ersetzen','isb+5 let-4','Nur bestätigte Botschaften weiterleiten','led+6 politics-3'],
+ ['Delegierte ohne Gefolge','Leia bringt eine unerwartet kleine Delegation in ein Vermittlungsgespräch.','Wie Gleichberechtigte verhandeln','let+8 auth-3','Leias alleinige Verantwortung betonen','led+6 let-3','Öffentliche Bedingungen veröffentlichen','pub-6 politics+4'],
+ ['Ein offener Brief über Gefangene','Leia fordert Listen über versetzte und gefangene Personen aus mehreren Sektoren.','Auskunft gewähren','let+9 auth-4','Nur bestätigte Namen nennen','let+5 isb+3','Die Forderung an den Rat abgeben','politics+5 lel+4'],
+ ['Der Preis eines neutralen Hafens','Leia warnt, ein Verbündeter könne die Behandlung neutraler Handelsschiffe nicht länger verteidigen.','Einen Hafen unter Schutz stellen','let+6 iw+3','Ein kontrolliertes Zollabkommen anbieten','led+6 pub-4','Keine Sonderregeln zulassen','politics+5 lel+4'],
+ ['Die Geschichte ihrer Mutter','Leia erhält einen persönlichen Hinweis auf Padmés letzte Monate.','Eine vertrauliche Chronik überlassen','let+8 vb+6','Die Bedeutung des Fundes bestreiten','let-6 led+6','Eine historische Untersuchung zulassen','intel-3 let+8'],
+ ['Eine Rettungsinitiative ohne Unterstützung','Leia startet eine Hilfsmission, obwohl ihre politischen Partner sich zurückhalten.','Neutrale Rettungskräfte unterstützen','ik-250 let+8','Imperiale Hilfe unter Aufsicht anbieten','led+6 pub-4','Ihre Partner direkt ansprechen','politics-6 lel+4'],
+ ['Ein Kondolenzschreiben an die Front','Leia verlangt, dass zivile Opfer in den Kriegslisten auftauchen.','Zahlungen und Anerkennung zusagen','ik-230 let+8 pub-4','Die Verantwortung nur teilweise einräumen','led+5 let-3','Eine gemeinsame Liste erstellen lassen','let+6 intel-3'],
+ ['Rückfrage zur Familienakte','Leia findet Widersprüche in den Angaben zu ihrem Geburtsort.','Die Herkunft offen ansprechen','let+8 vb+7','Ihr Zeit lassen und den Kontakt halten','let+6 lel-3','Die Akte als Druckmittel behalten','led+8 let-6'],
+ ['Ein alternativer Friedensvertrag','Leia bietet einen Vertrag an, der allen beteiligten Welten Schutz vor Vergeltung verspricht.','Garantien in den Vertrag aufnehmen','let+7 pub-5','Den Schutz mit Loyalität verknüpfen','led+9 let-3','Souveräne Vermittlung zulassen','politics-5 lel+5'],
+ ['Leias Zweifel an einer Flottenoffensive','Leia hält einen geplanten Angriff wegen der Gefahr für Flüchtlinge zurück.','Einen sicheren Korridor organisieren','let+8 morale-4','Die Verzögerung ausnutzen','rf-8 lel+4','Den Flüchtlingsrat beteiligen','pub-7 let+4'],
+ ['Alderaans öffentliches Vermächtnis','Leia will einer neuen Generation erklären, warum ihre Heimat sich der Zentralisierung widersetzte.','Zivile Archivierung schützen','let+7 pub-5','Politische Gründe als Schwäche auslegen','led+8 let-4','Mehrere Berichte gleichberechtigt zeigen','let+6 politics-3'],
+ ['Leias Angebot zur persönlichen Aussprache','Leia verlangt belastbare Worte über ihre Familie und die Zukunft der befreiten Systeme.','Seine Verantwortung anerkennen','let+10 lel-5','Einfluss gegen ein Versprechen anbieten','led+9 let-3','Ein gemeinsames ziviles Projekt anfangen','ik-280 let+7']
+ ],dienst:[
+ ['Widersprüchliche Melderegister','Das ISB findet dieselbe Person in zwei amtlichen Verzeichnissen.','Den Fall intern abgleichen','isb+5 corrupt-4','Den zivilen Schutz der Identität sichern','pub-6 intel-2','Die Akten unter Aufsicht neu prüfen','intel+6 infiltration-4'],
+ ['Der Inquisitor ohne Bericht','Der Großinquisitor meldet eine abgeschlossene Mission, obwohl die beteiligten Sektoren anderer Meinung sind.','Einen vollständigen Bericht verlangen','inq+4 sith+4','Einen unabhängigen Inquisitor schicken','ik-180 intel+5','Die Sitzung vertraulich schließen','inq-3 fear-4','grand'],
+ ['Ein Erbe des Jedi-Archivs','Überlebende Teile eines Archivs sollen in getrennten Sammlungen aufbewahrt werden.','Schriftstücke getrennt sichern','inq+4 jedi-1','Schutz für Zivilpersonal zusagen','pub-6 sith-2','Historische Herkunft prüfen','intel+6 corrupt-3'],
+ ['Die Rechnung des informellen Netzwerks','Informanten verlangen Geld für Hinweise, die teilweise frei zugänglich waren.','Zahlungen nach Prüfung freigeben','ik-170 intel+7','Unechte Quellen abkoppeln','intel-3 infiltration-7','Den Dienst in Sektoren verankern','isb+4 corrupt+4'],
+ ['Dritte Schwester unter Verdacht','Reva hat vor dem Bericht eine eigene Reise unternommen und meldet widersprüchliche Ziele.','Revas Bericht schriftlich verlangen','inq+5 sith+3','Den Reiseauftrag bestätigen','inq+6 corrupt+4','Agenten getrennt befragen','intel+5 infiltration-5','reva'],
+ ['Kallus entdeckt falsche Ziele','Kallus meldet, dass vermeintliche Unterstützer der Allianz nicht an der Operation beteiligt waren.','Die Liste berichtigen','pub-7 isb-2','Zusätzliche Aufklärung anordnen','intel+6 infiltration-4','Die Namen vertraulich sperren','st+4 officers-3','kallus'],
+ ['Doppelrolle am Grenzposten','Ein Vermittler arbeitet offenbar für beide Seiten, ohne seine Kontakte offenzulegen.','Seine Berichte getrennt überprüfen','intel+6 stealth-5','Den Zugang zur Verwaltung schließen','isb+4 infiltration-7','Bewusst nur harmlose Papiere zeigen','politics-4 corrupt+3'],
+ ['Verlorene Suche in den Außenwelten','Ein Inquisitorius-Trupp meldet falsche Hinweise. Der echte Aufenthaltsort bleibt unbekannt.','Zivilen Zeugen Schutz anbieten','pub-5 intel+4','Die Suche zeitlich begrenzen','inq+6 raw-4','Den Auftrag abbrechen und auswerten','sith+5 infiltration-4'],
+ ['Offiziersberichte ohne Unterschrift','Ein Offizier liefert verlässliche Daten, weigert sich aber, eine Beschwerde zu unterschreiben.','Den vertraulichen Hinweis nutzen','intel+5 officers+4','Eine formelle Aussage verlangen','isb+6 officers-4','Die Akten unabhängig prüfen lassen','corrupt-6 infiltration-4'],
+ ['Aufteilung der geheimen Zuständigkeiten','ISB und militärischer Geheimdienst möchten denselben Sektor zugleich übernehmen.','Die Aufgaben nach Zielen teilen','isb+4 intel+4','Der Aufklärung Vorrang gewähren','intel+8 officers-4','Inquisitorius nur auf Jedi ansetzen','inq+6 sith+4']
+ ],todesstern:[
+ ['Das erste Modell des Großprojekts','Die technischen Berater einigen sich auf ein Modell, streiten aber über dessen militärische Relevanz.','Eine unabhängige Entwurfsprüfung verlangen','ik-150 intel+5','Krennic mit dem Zeitplan betrauen','fear+3 raw+6','Ein ziviles Vorprojekt finanzieren','iw+4 ik-160','krennic'],
+ ['Engpass beim Transport schwerer Bauteile','Die erste sichere Route gehört einem System, das keinen militärischen Sondervertrag akzeptiert.','Neutralen Transit bezahlen','ik-240 raw+9','Bauteile in getrennten Konvois senden','fl-3 raw+8','Material vor Ort ersetzen','raw+4 corrupt+4'],
+ ['Schutz der Konstruktionsdaten','Planer wollen die Daten zentral aufbewahren. Sicherheitsbeauftragte warnen vor einem einzigen Zugang.','Separate Zugriffsrechte erzwingen','isb+6 infiltration-7','Die Zentralstelle schützen','intel+6 corrupt+3','Teilpläne parallel prüfen','ik-180 raw+5'],
+ ['Unerklärliche Schwingungen am Reaktor','Bei einem Belastungstest weichen die Messwerte deutlich von der Simulation ab.','Messungen wiederholen','ik-210 isb+4','Weitere Materialproben anfordern','raw-8 intel+6','Die Baufolge ändern','iw-3 raw+9','project'],
+ ['Krennic fordert mehr Personal','Der Direktor will qualifizierte Techniker aus Flotte und Verwaltung abziehen.','Eine eigene Ausbildungsstelle schaffen','ik-260 iw+4','Die Techniker aus der Flotte abziehen','fl-4 raw+9','Den Bauauftrag begrenzen','officers+4 fear-3','krennic'],
+ ['Die unmarkierte Ersatzlieferung','Ein Zulieferer schickt Baugruppen ohne Herstellerzeichen.','Die Lieferung prüfen','isb+5 infiltration-6','Das Material sofort verwenden','raw+10 infiltration+5','Die Lieferung zurückweisen','ik+170 raw-5','project'],
+ ['Die Beschwerde der Baukolonien','Familien auf einem Bauplaneten verlangen Informationen über versetzte Arbeiter.','Herausgabe der zivilen Listen','pl+6 pub-5','Sektorgouverneure vermitteln lassen','gv+5 corrupt+3','Informationen weiter einschränken','isb+6 fear+5','project'],
+ ['Ein Probelauf zieht Beobachter an','Neutrale Schiffe melden ungewöhnliche Reaktionen auf einen militärischen Test.','Öffentliche Sicherheitsdaten freigeben','pub-7 intel-3','Den Test als Sperrübung erklären','auth+5 fear+5','Nur militärische Beobachter zulassen','isb+6 politics+4','project'],
+ ['Reparatur einer Versorgungstrasse','Die Bauwerft verliert wiederholt Strom und lebenswichtige Versorgungsgüter.','Eine neue Trasse bauen','ik-350 raw+8','Bau und Werften abwechselnd versorgen','fl-3 iw+3','Einen lokalen Vertrag schließen','corrupt+4 raw+12','project'],
+ ['Widerspruch in der Einsatzplanung','Mehrere Kommandanten möchten das Großprojekt auch bei unbestätigten Zielmeldungen einsetzen.','Einsatznachweise vorschreiben','intel+6 officers-4','Begrenzte Vollmachten erlauben','fear+7 pub+4','Die Einsatzentscheidung beim Rat lassen','st+4 auth-3','project']
+ ]
+});
+
+const imperialStoryRules={
+ politik:['Imperiale Politik',0,3],wirtschaft:['Wirtschaft',0,3],militaer:['Militär',1,5],rebellen:['Rebellenallianz',5,4],
+ vader:['Darth Vader',0,3],luke:['Luke Skywalker',18,5],leia:['Leia Organa',18,5],dienst:['Inquisitorius und Geheimdienst',0,4],todesstern:['Todesstern-Programm',0,5]
+};
+function storyGate(x,cat,tag,age){
+ const c=x.im.c;
+ if(imperialAge(x)<age)return false;
+ if(cat==='rebellen'&&(!c.rebels.organized||c.rebels.quiet>=4))return false;
+ const actor=cat==='vader'||cat==='luke'||cat==='leia'?cat:null;
+ if(actor&&(!figureActive(c.figures[actor])&&!(actor!=='vader'&&['Gefangen','In Versuchung geführt','Teilweise bekehrt'].includes(c.figures[actor].status))||settled(c.figures[actor])))return false;
+ if((actor==='luke'||actor==='leia')&&c.figures[actor].discovery===0)return false;
+ if(!tag)return true;
+ if(tag==='senate')return c.senate;
+ if(tag==='council')return !c.senate;
+ if(tag==='late')return c.rebels.commandNeutral;
+ if(tag==='mature')return imperialAge(x)>=18;
+ if(tag==='jedi')return c.jedi>0;
+ if(tag==='project')return c.death.phase>0&&c.death.damage<100;
+ return figureActive(c.figures[tag])&&!settled(c.figures[tag])&&(tag!=='kallus'||c.figures.kallus.faction==='Imperium');
+}
+for(const [cat,rows] of Object.entries(imperialStories)){
+ const [category,age,epoch]=imperialStoryRules[cat];
+ rows.forEach(([title,premise,a,ae,b,be,c,ceffect,tag],index)=>{
+  const id='cp'+cat+index;
+  const actor=['vader','luke','leia'].includes(cat)?cat:figureRoster.some(row=>row[0]===tag)?tag:null;
+  const followup={politik:['auth-2','Die Sektoren prüfen den Präzedenzfall.'],wirtschaft:['iw+2','Der Vertrag wirkt sich auf die Produktion aus.'],militaer:['officers+2','Der Befehlsweg wird überprüft.'],rebellen:['stealth-2','Die Überwachung deckt Kontakte im Umfeld des Vorfalls auf.'],vader:['vd+2','Vader zieht aus der Entscheidung eigene Schlüsse.'],luke:['lt+2','Luke denkt über die Begegnung nach.'],leia:['let+2','Leia prüft, ob die Zusage eingehalten wird.'],dienst:['intel+2','Weitere Berichte treffen ein.'],todesstern:['raw+3','Die technische Aufarbeitung liefert Ersatzmaterial.']}[cat];
+  const choices=[{t:a,e:ae,result:a+' wurde als Weisung an die zuständigen Stellen weitergegeben.'},{t:b,e:be,result:b+' wurde zur laufenden Maßnahme.'},{t:c,e:ceffect,result:c+' wurde im Protokoll festgehalten.',d:[2+index%3,followup[0],followup[1]]}];
+  const e={id,c:category,t:title,x:premise,im:1,epoch,actor,w:x=>storyGate(x,cat,tag,age),ch:choices};
+  EV.push(EVM[id]=e);
+ });
+}
+
+CD.push(
+ {n:'Yoda',p:'Jedi-Meister und Mitglied des Rates',col:'#548961',r:'Vertraut auf die Unabhängigkeit des Jedi-Ordens',z:'Die Jedi vor politischer Vereinnahmung schützen.',m:{chip:'Er prüft die ungewöhnlichen Befehlswege der Klone.'},v:g=>[g.R.jed,100-g.ver,78]},
+ {n:'Captain Rex',p:'Klonkommandant der Republik',col:'#5874a2',r:'Loyal gegenüber seinen Soldaten',z:'Seine Einheit und die Zivilisten an der Front schützen.',m:{chip:'Änderungen der Befehlskette fallen ihm auf.'},v:g=>[g.R.klo,g.cv.ca,48]});
+characterMoves.push(
+ ['Yoda','Yoda bittet den Rat um eine unabhängige Prüfung.',x=>x.ver>20,'ij+3 jed-2'],
+ ['Rex','Rex beantragt Nachschub und Schonung seiner Einheit.',x=>x.R.mil<54,'klo+3 mil-2 vol+2']);
+EVM.im1.w=x=>figureActive(x.im.c.figures.tarkin);
 home();
 </script></body></html>
