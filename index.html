@@ -2464,7 +2464,7 @@ function imperialGo(){
 
 function loadGameData(x){
  clearInterval(debateTimer);
- g=mig(x);saveLanguage(settingsLanguage||(supportedLanguage(g.language)?g.language:gameLanguage));g.language=gameLanguage;rememberLoadedQuestions();inG=1;VH='';MS=MT=MC='';PS=0;tab=g.im.on?'throne':'lage';
+ g=mig(x);displayLanguage(settingsLanguage||(supportedLanguage(g.language)?g.language:preferredLanguage||gameLanguage));g.language=gameLanguage;rememberLoadedQuestions();inG=1;VH='';MS=MT=MC='';PS=0;tab=g.im.on?'throne':'lage';
  if(g.m==='fx'&&!g.fx){nextEvent();return;}
  auto();go();
 }
@@ -3867,13 +3867,16 @@ const LANGUAGE_KEY='sc_language';
 const SETTINGS_LANGUAGE_KEY='sc_settings_language';
 const supportedLanguage=value=>value==='de'||value==='en';
 const storedSettingsLanguage=LS.get(SETTINGS_LANGUAGE_KEY);
+const storedLanguage=LS.get(LANGUAGE_KEY);
 let settingsLanguage=supportedLanguage(storedSettingsLanguage)?storedSettingsLanguage:'';
-let gameLanguage=settingsLanguage||(LS.get(LANGUAGE_KEY)==='de'?'de':'en');
+let preferredLanguage=settingsLanguage||(supportedLanguage(storedLanguage)?storedLanguage:'');
+let gameLanguage=preferredLanguage||'en';
 const displayLanguage=language=>{
  gameLanguage=language==='de'?'de':'en';
  document.documentElement.lang=gameLanguage;
 };
 function saveLanguage(language){
+ preferredLanguage=language;
  displayLanguage(language);
  LS.set(LANGUAGE_KEY,gameLanguage);
 }
@@ -3893,6 +3896,11 @@ function changeSettingsLanguage(language){
  $('#settings-language').focus();
 }
 function chooseGameLanguage(){
+ if(preferredLanguage){
+  if(gameLanguage!==preferredLanguage){displayLanguage(preferredLanguage);home();}
+  chooseGameTutorial();
+  return;
+ }
  const modal=makeGuideDialog('Choose language / Sprache wählen','guide-choice');
  if(!modal)return;
  const {dialog}=modal;
@@ -3901,7 +3909,6 @@ function chooseGameLanguage(){
  <button type="button" lang="de" data-untranslated data-language="de">Deutsch</button>
  <button type="button" data-language-cancel data-untranslated>Cancel / Zurück</button></div>`;
  for(const button of dialog.querySelectorAll('[data-language]'))button.onclick=()=>{
-  settingsLanguage='';LS.set(SETTINGS_LANGUAGE_KEY,'');
   modal.close();saveLanguage(button.dataset.language);home();chooseGameTutorial();
  };
  dialog.querySelector('[data-language-cancel]').onclick=modal.close;
