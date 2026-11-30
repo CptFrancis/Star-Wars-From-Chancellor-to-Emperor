@@ -128,6 +128,13 @@ button:disabled{opacity:.55;cursor:default}
  .guide-reading{padding:.65rem .75rem}
 }
 
+.campaign-scene{width:100%;height:auto}
+.coruscant-flight{animation:coruscant-cross 22s linear infinite}
+.coruscant-flight-back{animation-name:coruscant-return;animation-duration:30s}
+.coruscant-flight-slow{animation-duration:35s}
+@keyframes coruscant-cross{from{transform:translateX(0)}to{transform:translateX(720px)}}
+@keyframes coruscant-return{from{transform:translateX(0)}to{transform:translateX(-720px)}}
+@media(prefers-reduced-motion:reduce){.coruscant-flight{animation:none}}
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -276,7 +283,62 @@ function gen(id){const[p,s,a,v,l]=dec(id),T=GP[p],A=GA[a],k=[.7,1,1.6][v],m={...
  return{id:'g'+id,c:T.c,t:tx(T.t),x:GV[v]+' '+tx(T.x)+' '+[`Beteiligt ist ${A[0]}.`,`Im Hintergrund zieht ${A[0]} die Fäden.`,`Auch ${A[0]} mischt mit.`][l%3],ch:T.h.map(c=>({t:tx(c[0]),e:fx(c[1]+' '+(c[2]==1?A[2]:c[2]==2?A[1]:'')),d:c[3]&&[c[3][0],fx(c[3][1]),tx(c[3][2])]}))}}
 
 /* ===== GRAFIK ===== */
-const SC=`<svg viewBox="0 0 400 160"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1236"/><stop offset="1" stop-color="#4a2436"/></linearGradient></defs><rect width="400" height="160" fill="url(#sk)"/><g fill="#090b13"><rect x="8" y="40" width="34" height="120"/><rect x="48" y="75" width="24" height="85"/><rect x="326" y="28" width="38" height="132"/><rect x="370" y="62" width="26" height="98"/></g><g fill="#f0c860" opacity=".75"><rect x="15" y="52" width="3" height="3"/><rect x="26" y="70" width="3" height="3"/><rect x="15" y="96" width="3" height="3"/><rect x="336" y="44" width="3" height="3"/><rect x="350" y="70" width="3" height="3"/><rect x="338" y="104" width="3" height="3"/><rect x="378" y="80" width="3" height="3"/></g><path d="M150 160L158 92Q200 58 242 92L250 160Z" fill="#15121d"/><path d="M168 86Q200 38 232 86Q200 72 168 86Z" fill="#0b0a11"/><ellipse cx="200" cy="84" rx="15" ry="19" fill="#b9a899"/><path d="M185 76Q200 68 215 76L215 80Q200 74 185 80Z" fill="#0b0a11"/><g id="eyes" opacity=".2"><circle cx="194" cy="82" r="2" fill="#f2c230"/><circle cx="206" cy="82" r="2" fill="#f2c230"/></g><path d="M194 98Q200 102 206 98" stroke="#5a4a44" fill="none"/><rect x="80" y="118" width="240" height="42" fill="#2a1d12"/><rect x="80" y="115" width="240" height="5" fill="#c9a24a"/><ellipse class="hl" cx="200" cy="113" rx="24" ry="5" fill="#4aa3ff" opacity=".55"/></svg>`;
+const coruscantTowers=[
+ [3,216,36,117],[41,172,26,161],[68,211,37,122],[92,146,34,187],[126,194,53,139],
+ [164,163,32,170],[187,230,51,103],[213,137,19,196],[236,185,40,148],[266,210,35,123],
+ [300,165,23,168],[327,205,49,128],[371,186,31,147],[391,220,72,113],[436,161,28,172],
+ [466,190,33,143],[500,141,33,192],[530,203,37,130],[550,160,29,173],[579,190,47,143],
+ [617,129,21,204],[641,172,41,161],[681,208,37,125],[715,153,23,180]
+];
+const coruscantSkyline=coruscantTowers.map(([x,y,w,h],i)=>{
+ const tower=`M${x},333 V${y+10} L${x+w*.21},${y+10} L${x+w*.28},${y} H${x+w*.68} L${x+w*.78},${y+10} H${x+w} V333Z`;
+ const windows=Array.from({length:Math.floor(h/13)},(_,row)=>{
+  const yy=y+19+row*11;
+  return `<path d="M${x+5},${yy}h${Math.max(3,Math.floor(w-10))}" opacity="${(row+i)%3===0?.85:.35}"/>`;
+ }).join('');
+ return `<path d="${tower}" fill="${['#49394c','#5a4150','#3d3549','#634857'][i%4]}"/><g stroke="#eeb578" stroke-width="2" stroke-dasharray="3 4">${windows}</g>${i%4===0?`<path d="M${x+w*.49} ${y}v-18" stroke="#674a5a"/><circle cx="${x+w*.49}" cy="${y-18}" r="2" fill="#ffad85"/>`:''}`;
+}).join('');
+const SC=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" aria-label="Kanzler Palpatine an seinem Schreibtisch im Senatsbezirk von Coruscant, hinter ihm Hochhäuser und fliegende Gleiter">
+ <defs>
+  <linearGradient id="officeSky" x2="0" y2="1"><stop stop-color="#251e4b"/><stop offset=".48" stop-color="#855578"/><stop offset="1" stop-color="#edaa79"/></linearGradient>
+  <linearGradient id="officeWood"><stop stop-color="#24151e"/><stop offset=".45" stop-color="#673529"/><stop offset=".7" stop-color="#422321"/><stop offset="1" stop-color="#1b151e"/></linearGradient>
+  <linearGradient id="officeRobe"><stop stop-color="#261d2a"/><stop offset=".45" stop-color="#754244"/><stop offset="1" stop-color="#331c2c"/></linearGradient>
+  <linearGradient id="officeFace"><stop stop-color="#f0c1a0"/><stop offset=".72" stop-color="#b38173"/><stop offset="1" stop-color="#94636b"/></linearGradient>
+  <radialGradient id="officeHaze" cx=".49" cy=".87" r=".65"><stop stop-color="#ffbf8d" stop-opacity=".8"/><stop offset="1" stop-color="#c57885" stop-opacity="0"/></radialGradient>
+  <clipPath id="officeWindow"><path d="M36 232V44Q380 -7 724 44V232Z"/></clipPath>
+ </defs>
+ <path fill="#20141e" d="M0 0h760v322H0z"/>
+ <g clip-path="url(#officeWindow)">
+  <path fill="url(#officeSky)" d="M0 0h760v260H0z"/><path fill="url(#officeHaze)" d="M0 0h760v260H0z"/>
+  <circle cx="542" cy="112" r="37" fill="#ffcf9f" opacity=".37"/>
+  <path d="M0 154h93l144 16h222l133-18h168M0 192l260-11h277l223 10" stroke="#f4b39b" stroke-width="1" opacity=".48" fill="none"/>
+  <path d="M0 231V201h24v-37h9v37h42v-38h14v38h33v-24h25v-35h8v35h36v-28h18v28h22v-19h24v25h34v-29h16v31h28v-22h20v42h37v-33h12v-28h6v28h29v-38h12v38h35v-35h12v35h42v-19h21v-36h6v36h40v-39h12v39h26v-31h25v31h17v63Z" fill="#9e6676" opacity=".73"/>
+  ${coruscantSkyline}
+  <path d="M0 117C140 107 236 114 342 128s233 25 418 11M0 176c151-8 244 2 357 13s243 25 403 4" stroke="#ffd99b" stroke-dasharray="2 12" opacity=".45" fill="none"/>
+  <g transform="translate(73 113)"><g class="coruscant-flight"><path d="M-19 4l29-5 12 3 2 3-29 3z" fill="#382a41"/><path d="m-4 3 10-6 10 2-1 3" fill="#f3bf97"/><path d="M-29 6h13" stroke="#ffd19e" stroke-width="2"/></g></g>
+  <g transform="translate(580 91)"><g class="coruscant-flight coruscant-flight-back"><path d="m-18 4 12-6 22 1 11 4-10 5-27-1z" fill="#352840"/><path d="M24 5h16" stroke="#ffd69c" stroke-width="2"/><path d="m-8 2 10-3 8 2" stroke="#d88483"/></g></g>
+  <g transform="translate(459 149)"><g class="coruscant-flight coruscant-flight-slow"><path d="m-28 4 26-4 18 2 18 2-12 5h-37z" fill="#2b2838"/><path d="m-6 1 7-5 11 1 7 6" fill="#ae8195"/><path d="M-43 7h15m-4 4h13" stroke="#ffc883" stroke-width="2"/></g></g>
+  <path d="m185 139 9 2-10 2-7-1zm93-31 13 1-3 4-11-1zm355 45 14-1 8 3-19 2z" fill="#ffe2b7"/>
+ </g>
+ <path d="M0 0h760v22Q380 -15 0 31zm0 28 40-2 17 211H0zm760-1-40 1-16 207h56z" fill="url(#officeWood)"/>
+ <path d="M37 41Q380 -10 723 41M47 229h666" fill="none" stroke="#a46750" stroke-width="5"/>
+ <path d="M119 28l10 204m505-204-10 204" stroke="#56373c" stroke-width="8"/>
+ <path d="M129 29l8 197m497-197-7 196" stroke="#d69770" opacity=".44" stroke-width="2"/>
+ <path d="M0 230h760v92H0z" fill="#39242c"/><path d="M38 31 53 217M722 31l-15 186" stroke="#e9a47d" opacity=".67" stroke-width="3"/>
+ <path d="M318 245v-70q9-36 38-42h53q28 4 36 42v70" fill="#39222d" stroke="#8b5248" stroke-width="4"/>
+ <path d="m309 243 12-39 14-17 28-11 38 1 31 17 18 50z" fill="url(#officeRobe)" stroke="#2b1d2b" stroke-width="3"/>
+ <path d="M352 181l28 61 24-62-17 8-13-1z" fill="#252235"/><path d="m351 184 28 48 26-46" fill="none" stroke="#b37b71" stroke-width="3"/>
+ <path d="m369 163-1 19 14 12 12-14-1-17z" fill="#bd8a75"/>
+ <path d="M356 133q1-24 25-23 23 0 26 21l-6 29-8 14-13 6-14-8-7-15z" fill="url(#officeFace)"/>
+ <path d="M356 146q-9-21 2-37 12-14 32-9 22 7 20 34l-7 13-3-19-9-11-14-3-16 8-2 21z" fill="#c6b7b2"/>
+ <path d="M353 123q12-25 34-18 15 3 20 15m-46-5q14-12 29-6m-17 38q6-3 11-1m6-1 8 1m-15 1-4 10 5 1m-13 7q9 2 17-1" fill="none" stroke="#805d66" stroke-width="2" stroke-linecap="round"/>
+ <g id="eyes" opacity=".2" fill="#f3c575"><circle cx="373" cy="147" r="1.7"/><circle cx="393" cy="147" r="1.7"/></g>
+ <path d="M70 270 157 237h445l91 33-38 52H100z" fill="url(#officeWood)"/>
+ <path d="M70 270 157 237h445l91 33z" fill="#6a403c" stroke="#ae7760" stroke-width="3"/>
+ <path d="m309 236 27-9 13 3-4 7-25 6zm141 0-27-9-13 3 4 7 25 6z" fill="#daa586" stroke="#9e716d" stroke-width="2"/>
+ <path d="M83 281h594M122 300h516" stroke="#8e5450" stroke-width="2"/>
+ <path d="m553 251 34-6 27 7-34 7z" fill="#1e303d" stroke="#609ab0" stroke-width="2"/><path class="hl" d="m565 250 22-4 15 4-21 4z" fill="#79c5dc"/>
+</svg>`;
 
 /* ===== SPIELLOGIK ===== */
 const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(cfg.a&&!g.ov)LS.set('sc_auto',JSON.stringify(g))},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
@@ -1329,7 +1391,51 @@ function campaignEnding(){
 const imperialTabs=[
  ['throne','Imperiale Hauptübersicht'],['gov','Imperiale Regierung'],['economy','Wirtschaft'],['army','Militär'],['fleet','Imperiale Flotte'],['map','Galaktische Karte'],['governors','Gouverneure'],['people','Charaktere'],['rebels','Rebellenallianz'],['isb','ISB'],['intel','Imperialer Geheimdienst'],['inq','Inquisitorius'],['vader','Darth Vader'],['sky','Skywalker-Familie'],['death','Todesstern'],['aud','Audienzen'],['goals','Kampagnenziele'],['archive','Historisches Archiv'],['log','Protokoll']
 ];
-const throneScene=`<svg viewBox="0 0 720 250" role="img" aria-label="Imperator Palpatine im imperialen Thronsaal"><defs><radialGradient id="space"><stop stop-color="#26344d"/><stop offset="1" stop-color="#070910"/></radialGradient><linearGradient id="floor"><stop stop-color="#080910"/><stop offset=".55" stop-color="#2c1720"/><stop offset="1" stop-color="#070910"/></linearGradient></defs><path fill="#090b11" d="M0 0h720v250H0z"/><circle cx="360" cy="97" r="93" fill="url(#space)" stroke="#545c70" stroke-width="9"/><path d="M360 8V185M268 98h184m-159-66 134 134m-134 0L427 32" fill="none" stroke="#424858" stroke-width="3"/><path fill="url(#floor)" d="M0 250 250 165h220l250 85z"/><path d="M65 217V42m40 154V66m550 151V42m-40 154V66" stroke="#ab3345" stroke-width="5" opacity=".75"/><path d="M270 184l30-76h120l30 76z" fill="#171925" stroke="#3e4052" stroke-width="3"/><path d="M316 177l11-59 16-15 17-8 20 10 15 14 12 58z" fill="#06060a"/><path d="M340 119q20-38 41 0l-10 17-23-2z" fill="#17151c"/><path d="M349 120q10-6 22 0l-3 13-7 5-8-5z" fill="#b5a1a6"/><path d="M351 122h6m7 0h5" stroke="#faa85b" stroke-width="1.7"/><path d="M254 182h212l31 11H223zm-56 20h324l28 12H170z" fill="#3d3b4b"/><path d="M83 216l6-78 13-11 12 11 6 78m482 0 6-78 13-11 12 11 6 78" fill="#81182b"/></svg>`;
+const deathStarViewport=Array.from({length:10},(_,i)=>
+ `<path d="M383 22v31m0 63v15" transform="rotate(${i*36} 383 130)" stroke="#485568" stroke-width="7"/>`
+).join('');
+const throneScene=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" aria-label="Imperator Palpatine sitzt auf seinem Thron in der Beobachtungskammer des Todessterns">
+ <defs>
+  <radialGradient id="deathStarLight" cx=".5" cy=".35" r=".7"><stop stop-color="#364c63"/><stop offset=".7" stop-color="#121827"/><stop offset="1" stop-color="#080912"/></radialGradient>
+  <radialGradient id="deathStarSpace"><stop stop-color="#171e38"/><stop offset=".75" stop-color="#0d1122"/><stop offset="1" stop-color="#05080f"/></radialGradient>
+  <linearGradient id="deathStarFloor" x2="0" y2="1"><stop stop-color="#272b39"/><stop offset="1" stop-color="#090b14"/></linearGradient>
+  <linearGradient id="deathStarSeat"><stop stop-color="#2e384b"/><stop offset=".5" stop-color="#161b29"/><stop offset="1" stop-color="#3b4658"/></linearGradient>
+  <linearGradient id="deathStarRobe"><stop stop-color="#080711"/><stop offset=".56" stop-color="#303041"/><stop offset="1" stop-color="#0a0a13"/></linearGradient>
+  <clipPath id="deathStarWindow"><circle cx="383" cy="130" r="104"/></clipPath>
+ </defs>
+ <path d="M0 0h760v322H0z" fill="url(#deathStarLight)"/>
+ <path d="M0 16h141l83 80v177L0 317zm760 0H620l-83 80v177l223 44z" fill="#141a27" stroke="#424c5c" stroke-width="3"/>
+ <path d="M0 26h122l75 82v134L0 274m760-248H638l-75 82v134l197 32" fill="#202738" stroke="#323b4d" stroke-width="4"/>
+ <path d="M0 62h89l64 63v81L0 236M760 62h-89l-64 63v81l153 30" fill="#131623" stroke="#343c4d" stroke-width="3"/>
+ <path d="M31 70v143m26-130v125m26-111v104m25-85v75m560-94v104m25-118v125m26-138v143m-77-97v75" fill="none" stroke="#465061" stroke-width="3" opacity=".8"/>
+ <path d="m0 168 86-11 60-10m614 21-86-11-60-10" fill="none" stroke="#c34d64" stroke-width="5" opacity=".75"/>
+ <path d="m0 169 143-20m617 20-143-20" stroke="#ffa4a6" stroke-width="1" opacity=".8"/>
+ <circle cx="383" cy="130" r="116" fill="#0c101b" stroke="#566174" stroke-width="5"/>
+ <circle cx="383" cy="130" r="104" fill="url(#deathStarSpace)" stroke="#8292a3" stroke-width="2"/>
+ <g clip-path="url(#deathStarWindow)">
+  <path d="M284 155q87-59 201-63m-204 73q88-48 205-62" stroke="#41455f" fill="none" opacity=".4"/>
+  <g fill="#e1e9fa"><circle cx="328" cy="73" r="2"/><circle cx="305" cy="118" r="1"/><circle cx="416" cy="56" r="1.5"/><circle cx="378" cy="51" r="1"/><circle cx="453" cy="93" r="1"/><circle cx="462" cy="151" r="2"/><circle cx="314" cy="167" r="2"/><circle cx="355" cy="96" r="1"/><circle cx="429" cy="118" r="1.4"/><circle cx="472" cy="128" r="1"/><circle cx="347" cy="173" r="1.5"/><circle cx="402" cy="90" r="1"/></g>
+  ${deathStarViewport}
+  <circle cx="383" cy="130" r="77" fill="none" stroke="#566175" stroke-width="5"/>
+  <circle cx="383" cy="130" r="73" fill="none" stroke="#202937" stroke-width="1"/>
+ </g>
+ <path d="M0 307 254 204h253l253 103v15H0z" fill="url(#deathStarFloor)"/>
+ <path d="m151 322 139-119m317 119L470 203M100 291h560m-488-36h413M62 310h636" stroke="#48515e" stroke-width="2" opacity=".64"/>
+ <path d="M0 307 250 207m510 100L505 207" stroke="#ba475f" stroke-width="3" opacity=".8"/>
+ <path d="m271 259 36-32h148l37 32z" fill="#242a37" stroke="#4c566a" stroke-width="3"/>
+ <path d="m248 279 24-20h221l24 20zm-20 21 20-21h270l20 21z" fill="#1e2231" stroke="#3b465b" stroke-width="2"/>
+ <path d="M283 264h198m-213 20h228" stroke="#798193" stroke-width="2" opacity=".65"/>
+ <path d="M332 224v-78l13-27 21-15h36l24 16 11 25v79z" fill="url(#deathStarSeat)" stroke="#69778a" stroke-width="4"/>
+ <path d="m344 224-3-69 11-27 22-13h20l24 15 9 25-2 69z" fill="#171c2b" stroke="#292f3e" stroke-width="2"/>
+ <path d="M346 203v-25l-26-1-8 12 4 25 25 12h83l26-12 5-24-9-13-24 1v25" fill="url(#deathStarSeat)" stroke="#758093" stroke-width="3"/>
+ <path d="M352 219q3-28 15-52 15-15 33 0 12 18 15 52l12 15h-86z" fill="url(#deathStarRobe)" stroke="#10111e" stroke-width="3"/>
+ <path d="M361 161q0-34 23-37 23 8 24 39l-15 11-20-4z" fill="url(#deathStarRobe)" stroke="#454459" stroke-width="2"/>
+ <path d="M371 151q12-15 25 0l-2 14-10 9-9-6z" fill="#bba7b6"/>
+ <path d="M370 151q12-12 28 1m-21 7 6-1m5 0 5 1m-14 7 7 2 5-3" stroke="#686175" stroke-width="2" stroke-linecap="round" fill="none"/>
+ <path d="m352 184-18 7-5 5 12 3 14-5m59-10 18 7 5 5-12 3-14-5" fill="#ab9aab" stroke="#373141" stroke-width="2"/>
+ <path d="m369 180 13 30 14-30m-25 34-4 18m23-18 5 18" stroke="#514d62" stroke-width="2" opacity=".79" fill="none"/>
+ <path d="M336 235h95M348 241h70" stroke="#404a5b" stroke-width="3"/>
+</svg>`;
 const unitPlans=[
  ['storm','Sturmtruppen',170,4,3,8,1,0,0],['garrison','Imperiale Garnisonen',215,2,4,9,1,0,0],['tie','TIE-Jäger',240,3,5,7,1,1,0],['interceptor','TIE-Abfangjäger',330,2,7,9,2,2,1],['bomber','TIE-Bomber',370,2,8,10,2,2,1],['destroyer','Sternenzerstörer',700,1,12,24,2,2,3],['super','Supersternzerstörer',1450,1,24,48,3,4,5],['atat','AT-AT',390,2,9,13,2,1,2],['atst','AT-ST',250,3,6,10,1,1,1],['shipyard','Schiffswerften',620,1,10,17,2,0,0],['base','Militärbasen',350,1,8,10,1,0,0]
 ];
