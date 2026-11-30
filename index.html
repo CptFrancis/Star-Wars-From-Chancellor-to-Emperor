@@ -11,6 +11,13 @@ button{cursor:pointer;text-align:left}button:hover,button:focus-visible{backgrou
 button.on{border-color:#c9a24a;color:#c9a24a}
 #app{max-width:1120px;margin:0 auto;padding:10px}
 .nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.campaign-tools{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 12px;padding:8px 0 3px;border-top:1px solid #3b3422;margin-bottom:8px}
+.campaign-tools-label{color:#c3b698;font-size:.81em;padding:.35rem 0}
+.campaign-tools-actions{display:flex;flex-wrap:wrap;gap:5px}
+.campaign-tools-actions button{padding:.32em .65em;font-size:.875em}
+.imperial .campaign-tools{border-top-color:#653a4a}
+.imperial .campaign-tools-label{color:#d4b9c4}
+@media(max-width:520px){.campaign-tools-label{flex-basis:100%;padding:0}}
 .top{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between;padding:8px 12px;background:#0b0f18;border:1px solid #2b2719;margin-bottom:8px}
 .grid{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px}
 @media(max-width:860px){.grid{grid-template-columns:1fr}}
@@ -354,8 +361,14 @@ function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
  if(Q)Q.innerHTML='<h3>Separatisten-Allianz</h3>'+bars(SS,g.S,'#e0883a')+`<div class="st"><span>Ressourcen</span><b>${g.S.res}</b></div>`;
  if(cs)cs.innerHTML=bars([['ver','Verdacht der Jedi']],g,'#c33')+bars([['th','Politische Bedrohung – Padmé &amp; Bail']],{th:thr()},'#c33')+`<div class="st"><span>Frontlage</span><b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b></div><div class="bar"><i style="width:${g.fro}%;background:linear-gradient(90deg,#e0883a,#4a86d8)"></i></div>`;
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
+function campaignNavigation(tabs){
+ return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${label}</button>`).join('')}</nav>
+ <nav class="campaign-tools" aria-labelledby="campaign-tools-label"><span id="campaign-tools-label" class="campaign-tools-label">Spielverwaltung</span><div class="campaign-tools-actions">
+ <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button><button onclick="home()">Menü</button>
+ </div></nav>`;
+}
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
- A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div>${campaignProgress()}<div class="nav">${TB.map(([k,n])=>`<button class="${tab==k?'on':''}" data-guide-tab="${k}" onclick="tab='${k}';go()">${n}</button>`).join('')}<button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button><button onclick="home()">Menü</button></div><div id="mn"></div>`;
+ A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div>${campaignProgress()}${campaignNavigation(TB)}<div id="mn"></div>`;
  upd();tabv()}
 function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&g.fx)||VH||(g.rep+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
@@ -2197,8 +2210,7 @@ function imperialGo(){
  if(g.im.c.audience){renderAudience();return;}
  if(!campaignPanels[tab])tab='throne';
  A.innerHTML=`<div class="top"><strong>Star Wars: From Chancellor to Emperor</strong><span>The Road to Absolute Power</span></div>
- ${campaignProgress()}<nav class="nav">${imperialTabs.map(([k,label])=>`<button class="${tab===k?'on':''}" data-guide-tab="${k}" onclick="tab='${k}';go()">${label}</button>`).join('')}
- <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button><button onclick="home()">Menü</button></nav><div id="mn"></div>`;
+ ${campaignProgress()}${campaignNavigation(imperialTabs)}<div id="mn"></div>`;
  tabv();
 }
 
@@ -2506,7 +2518,7 @@ const guideChapters=[
   ['Zeit und Schwierigkeit',()=>`<p>Das Datum steht neben der aktuellen Epoche. Im Imperium vergehen drei Runden pro Jahr. Das Schicksal deiner Kampagne hängt von den Spielzuständen ab, die du erreichst.</p>
   <div class="guide-table"><table><caption>Antwortzeit pro Frage in Senat und Audienzen</caption><thead><tr><th scope="col">Schwierigkeit</th><th scope="col">Sekunden</th></tr></thead><tbody>${DF.map((difficulty,i)=>`<tr><th scope="row">${difficulty.n}</th><td>${QUESTION_SECONDS[i]}</td></tr>`).join('')}</tbody></table></div>
   <p>Die Schwierigkeit stellst du vor einer neuen Kampagne in den Einstellungen ein. Sie beeinflusst auch die Stärke nachteiliger Effekte und die Chancen bei manchen Aufträgen. Persönliche Konfrontationen im Kanzlerbüro können eine eigene Frist anzeigen.</p>`],
-  ['Speichern, laden und übertragen',`<p>Die Kampagnenmenüs bieten manuelle Speicherplätze und den Autospeicher. „Spiel fortsetzen“ im Hauptmenü lädt den Autospeicher. Mit „Export / Import“ kannst du eine JSON-Datei herunterladen oder den Spielstand als Text kopieren. Importiere ihn über denselben Dialog oder über „Spielstand importieren“ im Hauptmenü. Ein Import ersetzt die aktuell geöffnete Kampagne.</p><p>Das Tutorial ist Teil des Spielstands. Wenn der Autospeicher ausgeschaltet ist, sichere deinen Fortschritt über einen Speicherplatz oder den Export. Bei einer laufenden Sitzung bleibt die gespeicherte Frist beim Laden bestehen.</p>`]]},
+  ['Speichern, laden und übertragen',`<p>Unter „Spielverwaltung“ findest du die Schaltflächen für manuelle Speicherplätze, Export und Import. „Spiel fortsetzen“ im Hauptmenü lädt den Autospeicher. Mit „Export / Import“ kannst du eine JSON-Datei herunterladen oder den Spielstand als Text kopieren. Importiere ihn über denselben Dialog oder über „Spielstand importieren“ im Hauptmenü. Ein Import ersetzt die aktuell geöffnete Kampagne.</p><p>Das Tutorial ist Teil des Spielstands. Wenn der Autospeicher ausgeschaltet ist, sichere deinen Fortschritt über einen Speicherplatz oder den Export. Bei einer laufenden Sitzung bleibt die gespeicherte Frist beim Laden bestehen.</p>`]]},
  {id:'chancellor',title:'Die Kanzlerphase',sections:[
   ['Republik und Separatisten verwalten',`<p>Die Republik braucht Senatsvertrauen, öffentlichen Rückhalt und eine tragfähige Staatskasse. Die Separatisten brauchen Ressourcen für ihre Droidenproduktion, militärische Stärke und Rückhalt ihrer Führung. Die beiden Seitenleisten der Hauptübersicht zeigen ihre wichtigsten Werte. Die Bilanz beider Seiten findest du unter „Wirtschaft“, ihre Beziehungen unter „Beziehungen“.</p><p>In „Wirtschaft“ kannst du das Militärbudget beider Seiten einstellen. Ein hohes Budget stärkt Streitkräfte, belastet aber die Kassen. Schulden können Wirtschaft und Politik schwächen. Planetenkontrolle liefert zusätzliche Einnahmen.</p>`],
   ['Macht und Kriegslage',`<p>Politischer Einfluss beschreibt deinen Handlungsspielraum. Senatsvertrauen misst den Rückhalt als Kanzler. Notstandsvollmachten erweitern deine Macht, können aber Opposition und Nachfragen auslösen. Achte außerdem auf die Kontrolle über die Klonarmee. Sie ist ein eigener Wert neben militärischer Stärke.</p><p>Die Frontlage liegt zwischen den Vorteilen beider Seiten. Eine entscheidende Niederlage oder ein entscheidender Sieg einer Fraktion kann die Kanzlerkampagne beenden. Das Ziel dieser Phase ist ein kontrollierter Krieg bis zur eigenen Machtübernahme.</p>`]]},
