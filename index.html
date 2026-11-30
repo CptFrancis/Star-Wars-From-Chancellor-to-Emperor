@@ -181,24 +181,54 @@ const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.l
 function ap(s){const m=DF[g.d].m;String(s||'').replace(/([a-z]+)([+-]\d+)/g,(_,k,v)=>{v=+v;const t=k in g.R?g.R:k in g.S?g.S:k in g.o?g.o:k in g.im?g.im:k in g.cv?g.cv:g,w=(k=='ver'||k=='mis'||k=='rb'||k in g.o)?v>0:(v<0&&k!='fro');if(w)v=Math.round(v*m);t[k]+=v;if(k!='kas'&&k!='res'&&k!='ik')t[k]=C(t[k],0,100);return''})}
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
-function neu(){g={d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);VH='';inG=1;round()}
-function round(){g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];
+function neu(){clearInterval(debateTimer);MS=MT=MC='';PS=0;g={d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);VH='';inG=1;round()}
+function round(){if(g.r&&g.m!=='rep')return;g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;ap(x.e);const l=x.l||'Alte Entscheidungen holen dich ein.';g.nt.push(l);log('Nachwirkung: '+l);return 0});
+ resolveOperations();
  g.gu=g.gu||[];const U=new Set(g.gu),cand=[];for(let i=0;i<(g.im.on?0:GN);i++)if(!U.has(i)&&gok(i))cand.push(i);
  const ok=EV.filter(e=>!!g.im.on==!!e.im&&(!e.w||e.w(g))&&(g.u[e.id]==null||(e.pr&&g.r-g.u[e.id]>=12))),q=[],pr=ok.filter(e=>e.pr),pool=ok.filter(e=>!e.pr);
- if(pr.length)q.push(pr[RI(pr.length)]);
+  if(pr.length)q.push(pr[RI(pr.length)]);
+ if(!g.im.on&&g.r%2===0){
+  const relevant=pool.filter(e=>/^(pb|po|io|pe)/.test(e.id)&&!q.some(s=>s.c===e.c));
+  if(relevant.length)q.push(relevant[RI(relevant.length)]);
+ }
  for(let i=0;i<40&&q.length<2;i++){let e=null;if(pool.length&&(Math.random()<.3||!cand.length))e=pool[RI(pool.length)];else if(cand.length)e=gen(cand[RI(cand.length)]);if(e&&!q.includes(e)&&!q.some(x=>x.c==e.c)){q.push(e);if(e.id[0]=='g')g.gu.push(+e.id.slice(1))}}
  if(g.r>=g.nd&&!g.im.on)q.unshift(EVM.deb);if(!q.length)q.push(g.im.on?EVM.imf:FB);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
-function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.deb)return deb();if(!g.pl)g.pl=PL[RI(PL.length)];g.u[e.id]=g.r;
+function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];g.u[e.id]=g.r;
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${PP(e.t)}</h2><p>${PP(e.x)}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(c.t)}</button>`).join(''))}
-function pick(i){const e=ev(g.q[g.qi]),c=e.ch[i],s0=snap();let fx=c.e,t='';
+function pick(i){
+ if(g.m!=='ev')return;
+ const e=ev(g.q[g.qi]);
+ if(!e||e.deb)return;
+ if(e.seconds){
+  const visit=g.office;
+  if(!visit||visit.id!==e.id)return;
+  if(Date.now()>=visit.deadline)i=-1;
+ }
+ const c=i===-1&&e.seconds?{t:'Keine Antwort vor Ablauf der Frist',e:'sen-5 inv+5 cr+4 al+3'}:e.ch[i];
+ if(!c)return;
+ clearInterval(debateTimer);g.office=null;
+ const s0=snap();let fx=c.e,t='';
  if(c.p!=null&&Math.random()>c.p){fx=c.f;t='<p class="dn">Dein Plan scheitert – die Lage verschärft sich.</p>'}else if(c.k)g.f[c.k]=1;
  ap(fx);if(c.h&&!t)c.h();if(c.d&&!t)g.p.push({t:g.r+c.d[0],e:c.d[1],l:c.d[2]});
- g.h.push({r:g.r,e:PP(e.t),c:PP(c.t)});if(g.h.length>100)g.h.shift();g.n++;log(PP(e.t)+' → '+PP(c.t));
+ g.h.push({r:g.r,e:PP(e.t),c:PP(c.t)});if(g.h.length>100)g.h.shift();g.n++;log(PP(e.t)+' → '+PP(c.t));rememberEvent(e.id,PP(e.t)+' · '+PP(c.t));
  if(c.z=='imp')return imp(0);if(c.z){g.ov=c.z;return over()}
- g.m='fx';view(`<h3>Folgen</h3>${t}${dif(s0)}<button class="ch" onclick="nx()">Weiter</button>`)}
-function nx(){g.qi++;g.m='ev';if(g.qi<g.q.length){auto();show()}else endRound()}
+ g.m='fx';g.fx=`<h3>Folgen</h3>${t}${dif(s0)}<button class="ch" onclick="nx()">Weiter</button>`;
+ auto();
+ if(e.seconds)go();else view(g.fx);
+}
+function nx(){if(g.m==='fx')nextEvent();}
+function nextEvent(){
+ g.qi++;g.m='ev';g.fx='';VH='';tab='lage';
+ if(g.qi<g.q.length){auto();go();return;}
+ g.m='rep';endRound();if(!g.ov)go();
+}
+function office(e){
+ if(!g.office||g.office.id!==e.id){g.office={id:e.id,deadline:Date.now()+e.seconds*1000};g.u[e.id]=g.r;auto();}
+ A.innerHTML=`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><span>Runde ${g.r}</span></div><div class="pan">${SC}<h2>${e.t}</h2><p>${e.x}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${c.t}</button>`).join('')}</div>`;
+ runCountdown(g.office.deadline,e.seconds,()=>pick(-1));
+}
 function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,L=[];
  const ri=Math.round(R.wir*10+R.vol*2),re=Math.round(R.mil*12*BM[b[0]])+(R.kas<0?Math.round(-R.kas*.05):0),si=Math.round(S.wirs*10+S.sys*2),se=Math.round((S.mils*7+S.dro*5)*BM[b[1]])+(S.res<0?Math.round(-S.res*.05):0);
  R.kas+=ri-re;S.res+=si-se;g.st={inc:ri,exp:re,si:si,se:se};
@@ -211,13 +241,13 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,L
  if(S.doo<35)L.push('Dooku wird zunehmend eigenmächtig.');
  let sn=d.sn;if(R.kas<0)sn-=2;if(R.vol<35)sn--;if(R.vol>65)sn++;if(g.fro>60)sn++;ap('sen'+sg(sn));
  if(R.jed<45)ap('ver+1');else if(R.jed>75&&g.ver>0)ap('ver-1');if(g.mis>10)ap('mis-1');
- const th0=thr();opp();mapr(L);chd(L);ivr(L);if(thr()>=60&&th0<60)L.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');L.forEach(l=>log(l));
- g.rep=`<h3>Lagebericht – Runde ${g.r}</h3><p>Republik: Einnahmen <b>${ri}</b>, Ausgaben <b>${re}</b>, Kasse ${R.kas}<br>Separatisten: Einnahmen <b>${si}</b>, Ausgaben <b>${se}</b>, Ressourcen ${S.res}<br>${g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'}.</p>`+L.map(l=>`<p class="dn">${l}</p>`).join('');
+ const th0=thr();opp();mapr(L);chd(L);characterTurn(L);ivr(L);if(thr()>=60&&th0<60)L.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');L.forEach(l=>log(l));
+ g.rep=`<h3>Lagebericht – Runde ${g.r}</h3><p>Republik: Einnahmen <b>${g.st.inc}</b>, Ausgaben <b>${re}</b>, Kasse ${R.kas}<br>Separatisten: Einnahmen <b>${g.st.si}</b>, Ausgaben <b>${se}</b>, Ressourcen ${S.res}<br>${g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'}.</p>`+L.map(l=>`<p class="dn">${l}</p>`).join('');
  g.rep+=`<p>Politische Bedrohung (Padmé &amp; Bail): <b>${thr()}</b> von 100</p>`;g.m='rep';if(chkEnd())return;auto();view(g.rep+NB)}
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
-function over(){LS.set('sc_auto','');inG=1;const e=EN[g.ov];
+function over(){clearInterval(debateTimer);LS.set('sc_auto','');inG=1;const e=EN[g.ov];
  A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3><p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="home()">Hauptmenü</button></div>`}
 
 /* ===== OBERFLÄCHE ===== */
@@ -229,10 +259,10 @@ function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
  if(Q)Q.innerHTML='<h3>Separatisten-Allianz</h3>'+bars(SS,g.S,'#e0883a')+`<div class="st"><span>Ressourcen</span><b>${g.S.res}</b></div>`;
  if(cs)cs.innerHTML=bars([['ver','Verdacht der Jedi']],g,'#c33')+bars([['th','Politische Bedrohung – Padmé &amp; Bail']],{th:thr()},'#c33')+`<div class="st"><span>Frontlage</span><b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b></div><div class="bar"><i style="width:${g.fro}%;background:linear-gradient(90deg,#e0883a,#4a86d8)"></i></div>`;
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
-function go(){inG=1;if(g.ov)return over();
+function go(){inG=1;if(g.ov)return over();if(g.sitting)return deb();if(g.office)tab='lage';
  A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div><div class="nav">${TB.map(([k,n])=>`<button class="${tab==k?'on':''}" onclick="tab='${k}';go()">${n}</button>`).join('')}<button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="home()">Menü</button></div><div id="mn"></div>`;
  upd();tabv()}
-function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=VH||(g.rep+NB)}
+function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&g.fx)||VH||(g.rep+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
 function tabv(){if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='rep')Q('<h3>Republik-Übersicht</h3>'+bars(RS,R,'#4a86d8')+`<p>Staatskasse: <b>${R.kas}</b> Mio. Credits<br>Letzte Runde: +${g.st.inc} / −${g.st.exp}</p>`);
@@ -240,11 +270,11 @@ function tabv(){if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q
  else if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${g.st.inc}, Ausgaben ${g.st.exp}, Kasse ${R.kas}<br>Separatisten: Einnahmen ${g.st.si}, Ausgaben ${g.st.se}, Ressourcen ${S.res}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil')Q(`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
- else if(tab=='opp')Q(`<h3>Opposition: Padmé &amp; Bail</h3>${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p><p>Nächste Senatssitzung: Runde ${g.nd}</p>`);else if(tab=='log')Q('<h3>Ereignisprotokoll</h3>'+g.lg.slice(-40).reverse().map(l=>`<p>${l}</p>`).join(''));
+ else if(tab=='opp')Q(`<h3>Opposition: Padmé &amp; Bail</h3>${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${senateVotes().against} von 56 · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`);else if(tab=='log')Q('<h3>Ereignisprotokoll</h3>'+g.lg.slice(-40).reverse().map(l=>`<p>${l}</p>`).join(''));
  else Q(`<h3>Spielstatistiken</h3><p>Runde: ${g.r}<br>Entscheidungen: ${g.n}<br>Schwierigkeit: ${DF[g.d].n}<br>Verdacht der Jedi: ${g.ver}<br>Vertrauen von Dooku: ${S.doo}<br>Frontlage: ${g.fro} von 100</p>`)}
 
 /* ===== MENÜS & SPEICHERN ===== */
-function home(){inG=0;const c=LS.get('sc_auto');
+function home(){clearInterval(debateTimer);inG=0;const c=LS.get('sc_auto');
  A.innerHTML=`<div class="mid"><h1>Star Wars:</h1><h2 style="text-align:center">From Chancellor to Emperor</h2><p style="font-style:italic">Zwei Masken. Ein Krieg. Eine Galaxis.</p><button onclick="neu()">Neues Spiel</button>${c?`<button onclick="ld('a')">Spiel fortsetzen</button>`:''}<button onclick="slots(1)">Spielstand laden</button><button onclick="opt()">Einstellungen</button><button onclick="bye()">Spiel beenden</button></div>`}
 function opt(){A.innerHTML=`<div class="mid"><h2>Einstellungen</h2><p>Schwierigkeit (für neue Spiele)<br><select onchange="cfg.d=+this.value;cf()">${DF.map((d,i)=>`<option value="${i}" ${cfg.d==i?'selected':''}>${d.n}</option>`).join('')}</select></p><p><label><input type="checkbox" ${cfg.a?'checked':''} onchange="cfg.a=+this.checked;cf()"> Automatisch speichern</label></p><button onclick="if(confirm('Alle Spielstände löschen?')){['a',1,2,3].forEach(i=>LS.set(i=='a'?'sc_auto':'sc'+i,''))}">Alle Spielstände löschen</button><button onclick="${inG?'go()':'home()'}">Zurück</button></div>`}
 function bye(){window.close();A.innerHTML='<div class="mid"><h2>Bis bald</h2><p>Du kannst diesen Browser-Tab jetzt schließen.</p><button onclick="home()">Zurück</button></div>'}
@@ -252,12 +282,19 @@ function slots(m){const row=i=>{let t='leer';try{const x=JSON.parse(LS.get(i=='a
  A.innerHTML=`<div class="mid"><h2>${m?'Spielstand laden':'Speichern'}</h2>${(m?['a',1,2,3]:[1,2,3]).map(row).join('')}<button onclick="${inG?'go()':'home()'}">Zurück</button></div>`}
 function sv(i){alert(LS.set('sc'+i,JSON.stringify(g))?'Gespeichert.':'Speichern nicht möglich: Der Browser blockiert den lokalen Speicher.');go()}
 function ld(i){let x;try{x=JSON.parse(LS.get(i=='a'?'sc_auto':'sc'+i));if(!x||!x.R)throw 0}catch(e){alert('Kein gültiger Spielstand.');return inG?go():home()}
- g=mig(x);inG=1;VH='';tab='lage';if(g.m=='fx'){g.qi++;g.m='ev';if(g.qi>=g.q.length){go();return endRound()}}go()}
+ clearInterval(debateTimer);g=mig(x);inG=1;VH='';MS=MT=MC='';PS=0;tab='lage';
+ if(g.m==='fx'&&!g.fx){nextEvent();return;}go()}
 /* ===== ERWEITERUNG v2: Opposition (Padmé & Bail) und Live-Senatsdebatten ===== */
 Object.assign(LB,{sup:'Opposition · Rückhalt im Senat',cr:'Opposition · Glaubwürdigkeit',oi:'Opposition · Informationen',al:'Opposition · Allianzen',inv:'Opposition · Ermittlungen',th:'Politische Bedrohung (Padmé &amp; Bail)'});
 TB.splice(6,0,['opp','Opposition']);
-const thr=()=>Math.round(C(g.o.sup*.3+g.o.cr*.2+g.o.oi*.15+g.o.al*.2+g.o.inv*.15,0,100));
-function mig(x){x.v=3;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:0,eb:0,ec:0,ed:0,ee:0,ef:0,eg:0},x.o);if(!x.nd)x.nd=x.r+3;x.pn=x.pn||PD.map(d=>({s:d[2],t:d[5],b:0}));x.cv=Object.assign({cg:55,cn:50,cm:70,cc:55,cw:40,co:45,ca:75},x.cv);x.o6=x.o6||{p:0};x.im=x.im||{};x.ac=x.ac||{};x.dt=x.dt||0;x.dl=x.dl||0;return x}
+const thr=()=>Math.round(C(g.o.sup*.3+g.o.cr*.2+g.o.oi*.15+g.o.al*.2+(g.o.inv*.11)+C((g.o.sup+g.o.al-35)*.04,0,4),0,100));
+function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:0,eb:0,ec:0,ed:0,ee:0,ef:0,eg:0},x.o);if(!x.nd)x.nd=x.r+3;x.pn=x.pn||PD.map(d=>({s:d[2],t:d[5],b:0}));x.cv=Object.assign({cg:55,cn:50,cm:70,cc:55,cw:40,co:45,ca:75},x.cv);x.o6=x.o6||{p:0};x.im=x.im||{};x.ac=x.ac||{};x.dt=x.dt||0;x.dl=x.dl||0;
+ x.delegates=delegates.map((_,i)=>Object.assign({favor:0,allied:false,last:-1,until:0,note:''},x.delegates?.[i]));
+ x.people=characterMoves.map((_,i)=>x.people?.[i]||[]);
+ x.operations=(x.operations||[]).filter(o=>AC[o.k]);
+ x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
+ if(x.im.on)restorePlanets(x);
+ return x}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -326,32 +363,167 @@ m1:{w:'Mas Amedda',t:'Kanzler, der Senat erwartet Ihr Schlusswort, bevor wir abs
 ['Ich erinnere an die Opfer unserer Klonsoldaten.','sen+3 vol+4 klo+2','s'],
 ['Misstrauen Sie mir, trete ich zurück.','sen+6 inf-4 sup+2 cr+2','h'],
 ['Der Senat sollte sich seiner Verantwortung bewusst sein.','sen-3 inf+4 sup+3 al+2 cr+2','h']]}};
-let TM=0,DL=0,TT=1,DK=1,DB=null;
 function chamber(sp){const n=Math.round(56*g.o.sup/100);let s='<svg viewBox="0 0 400 170"><rect width="400" height="170" fill="#150f1f"/><path d="M20 168Q200 -40 380 168" fill="none" stroke="#3a2f4a"/>';
  for(let r=0;r<4;r++)for(let i=0;i<14;i++)s+=`<circle cx="${48+i*23+(r%2)*11}" cy="${36+r*20}" r="6" fill="${(r*14+i)*37%56<n?'#a33':'#556'}"/>`;
- return s+`<circle cx="70" cy="134" r="8" fill="#e8a0b0" opacity="${sp=='Padmé Amidala'?1:.4}"/><circle cx="330" cy="134" r="8" fill="#6fa8e8" opacity="${sp=='Bail Organa'?1:.4}"/><rect x="165" y="134" width="70" height="34" fill="#2a1d12"/><path d="M185 134L190 110Q200 100 210 110L215 134Z" fill="#15121d"/><circle cx="200" cy="108" r="6" fill="#b9a899"/></svg>`}
-const dtop=(r)=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${DB.ty}</b><span>${r}</span></div>`;
-function deb(){const R=g.R,ty=(R.sen<40&&thr()>55)?'Misstrauensantrag':g.f.nots?'Anhörung zu den Notstandsvollmachten':R.kas<600?'Untersuchung der Kriegsausgaben':'Reguläre Senatsdebatte';
- const f=ty[0]=='A'?DQ.p1:ty[0]=='U'?DQ.p2:[DQ.p1,DQ.p2,DQ.s1][RI(3)];DB={ty,k:0,tn:0,us:[f],f};
- A.innerHTML=dtop('Beginn')+chamber('')+`<div class="pan"><p>Der Senat tagt. Du musst dich persönlich verantworten: vier Fragen, danach stimmt der Senat ab. Pro Frage hast du <b>${[25,15,10][g.d]} Sekunden</b>. Die Zeit lässt sich nicht anhalten.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`}
-function nq(){const k=DB.k;if(k==0)return DB.f;if(k==1)return DB.tn>0?DQ.b1:DQ.b2;if(k==3)return DQ.m1;const l=[DQ.p1,DQ.p2,DQ.s1].filter(q=>!DB.us.includes(q));return l[RI(l.length)]}
-function dq(){const q=nq(),T=[25,15,10][g.d];DB.q=q;DB.us.push(q);DK=0;TT=T*1000;DL=Date.now()+TT;DB.a=q.a.slice().sort(()=>Math.random()-.5);
- A.innerHTML=dtop('Frage '+(DB.k+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p><div class="st"><span>Verbleibende Zeit</span><b id="tn">${T}</b></div><div class="bar" style="height:10px"><i id="tb" style="width:100%;background:#c9a24a"></i></div>${DB.a.map((x,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${x[0]}</button>`).join('')}</div>`;
- clearInterval(TM);TM=setInterval(tick,100)}
-function tick(){const r=DL-Date.now(),b=$('#tb');if(DK||!b){clearInterval(TM);return}if(r<=0){dans(-1);return}b.style.width=(r/TT*100)+'%';$('#tn').textContent=Math.ceil(r/1000);if(r<4000)b.style.background='#d33'}
-function dans(i){if(DK)return;DK=1;clearInterval(TM);const q=DB.q,s0=snap();let h;
- if(i<0){ap(TO[q.w]||'sen-4 inf-3 vol-2');h='<p class="dn">Die Zeit ist abgelaufen! Dein Schweigen wird dir als Schwäche ausgelegt.</p>';log('Senat: '+q.w+' – keine Antwort')}
- else{const x=DB.a[i];ap(x[1]);DB.tn+=x[2]=='h'?1:-1;h=`<p><i>Du antwortest: „${x[0]}“</i></p>`;log('Senat: '+q.w+' – '+x[0])}
- DB.k++;if(chkEnd())return;
- A.innerHTML=dtop('Frage '+DB.k+' von 4')+chamber(q.w)+`<div class="pan">${h}${dif(s0)}<button class="ch" onclick="${DB.k<4?'dq()':'vote()'}">Weiter</button></div>`}
-function vote(){const R=g.R,s0=snap(),p=C(.5+(R.sen-50)/110-(thr()-30)/140-DB.tn*.02+mapb()-evb(),.05,.95),win=Math.random()<p;
+ return s+`<circle cx="70" cy="134" r="8" fill="#e8a0b0" opacity="${sp=='Padmé Amidala'?1:.4}"/><circle cx="330" cy="134" r="8" fill="#6fa8e8" opacity="${sp=='Bail Organa'?1:.4}"/><text x="70" y="154" text-anchor="middle" fill="#f3c9d7" font-size="8">Padmé Amidala</text><text x="330" y="154" text-anchor="middle" fill="#add3fa" font-size="8">Bail Organa</text><rect x="165" y="134" width="70" height="34" fill="#2a1d12"/><path d="M185 134L190 110Q200 100 210 110L215 134Z" fill="#15121d"/><circle cx="200" cy="108" r="6" fill="#b9a899"/></svg>`}
+const sessionTypes = [
+ ['Reguläre Senatsdebatte','p1','s1','Der Senat entscheidet über die Tagesordnung der nächsten Wochen.'],
+ ['Krisensitzung','p2','crisis','Der Senat stimmt über einen Krisenfonds ab.'],
+ ['Anhörung zu den Notstandsvollmachten','p1','powers','Der Senat stimmt über die nächste Verlängerung ab.'],
+ ['Untersuchung der Kriegsausgaben','p2','finance','Der Senat entscheidet über das Mandat für einen Untersuchungsausschuss.'],
+ ['Misstrauensantrag','p1','powers','Der Senat stimmt über deine Absetzung ab.'],
+ ['Debatte über die Jedi','p2','jedi','Der Senat entscheidet über die Aufsicht des Jedi-Rates.'],
+ ['Militärische Anhörung','p2','military','Der Senat stimmt über die Finanzierung der Klonarmee ab.'],
+ ['Konfrontation mit Padmé und Bail','joint','s1','Der Senat stimmt über die gemeinsame Initiative der Opposition ab.']
+];
+Object.assign(DQ,{
+ crisis:{w:'Senatorin Chuchi',t:'Ohne Soforthilfe gehen die Häfen unter. Wer bekommt den ersten Kredit?',a:[
+  ['Die Häfen, in denen Zivilisten eingeschlossen sind.','kas-260 vol+5 sen+3','s'],
+  ['Die strategisch wichtigsten Werften.','kas-280 mil+5 sup+3','h'],
+  ['Die Mitgliedssysteme sollen selbst entscheiden.','cc+5 inf-4 sen+2','s'],
+  ['Wir geben nur Garantien.','wir+2 cr+4 sup+2','h']]},
+ powers:{w:'Mon Mothma',t:'Welche dieser Vollmachten sind Sie heute bereit zurückzugeben?',a:[
+  ['Die Kontrolle über zivile Ausgaben.','inf-6 sen+5 oi+3','s'],
+  ['Die Aufsicht über die Ermittler.','ij+4 sen+5 sup-3','s'],
+  ['Nur Befugnisse, die das Militär nicht braucht.','klo+4 sup+3 sen-3','h'],
+  ['Nach dem nächsten Frontbericht entscheide ich.','inf+4 al+3 vol-3','h']]},
+ finance:{w:'Mon Mothma',t:'Warum stehen Ausgaben für dieselben Lieferungen in zwei Haushalten?',a:[
+  ['Ich lasse die Zahlungen öffentlich abgleichen.','inv+6 ea+4 sen+5','s'],
+  ['Die zweite Zahlung geht an zivile Zulieferer.','kas-200 vol+4 oi+3','s'],
+  ['Der Ausschuss darf nur die Summen sehen.','inf+5 cr+5 inv-3','h'],
+  ['Die Admiralität trägt die Verantwortung.','mil-4 sen+2 ij+2','h']]},
+ jedi:{w:'Mace Windu',t:'Warum laufen einige Berichte der Klonarmee an ihren Jedi-Generälen vorbei?',a:[
+  ['Der Rat erhält die Berichte ab sofort.','jed+6 eg+5 klo-4','s'],
+  ['Der Senat kann die Befehlskette prüfen.','sen+4 inv+5 inf-3','s'],
+  ['Die Klone unterstehen der Republik.','klo+6 jed-5 cr+3','h'],
+  ['Das ist eine Frage für einen geschlossenen Ausschuss.','ij-4 ver+3 sup+4','h']]},
+ military:{w:'Admiral Yularen',t:'Unsere Schiffe brauchen Besatzungen und Reparaturen. Worauf sollen wir verzichten?',a:[
+  ['Wir halten die Front und verschieben neue Aufträge.','mil+3 wir+2 fro-3','s'],
+  ['Die Werften bekommen Vorrang.','kas-280 mil+6 vol-3','h'],
+  ['Ich suche Unterstützung beim Jedi-Rat.','jed+4 klo-3 mil+3','s'],
+  ['Die Flotte muss mit den vorhandenen Mitteln auskommen.','mil-5 sen-3 inf+3','h']]},
+ joint:{w:'Padmé Amidala',t:'Bail hat genug Unterschriften für einen gemeinsamen Ausschuss gesammelt. Sichern Sie uns unabhängige Akteneinsicht zu?',a:[
+  ['Einverstanden, wenn sämtliche Systeme vertreten sind.','sen+5 inv+6 al-3','s'],
+  ['Der Ausschuss darf Zeugen laden, aber keine Kriegspläne anfordern.','oi+4 sup-4 inf-2','s'],
+  ['Ich dulde keine Regierung neben meiner Regierung.','inf+5 cr+5 sen-4','h'],
+  ['Wir führen diesen Streit draußen vor den Holokameras.','vol+4 al+4 ver+2','h']]}
+});
+let debateTimer=0;
+const questionTime=()=>[25,15,10][g.d];
+
+function chooseSession(){
+ const eligible=[0,5,6];
+ if(g.R.sen<40&&thr()>55)return 4;
+ if(g.R.kas<600||g.o.inv>=50)eligible.push(3,3);
+ if(g.R.mil<48||g.fro<32||g.fro>72)eligible.push(1,6);
+ if(g.f.nots)eligible.push(2,2);
+ if(g.o.ij>=30)eligible.push(5);
+ if(thr()>=42)eligible.push(7,7);
+ const fresh=eligible.filter(i=>i!==g.lastSession);
+ return fresh[RI(fresh.length)];
+}
+function deb(){
+ if(!g.sitting) {
+  const type=chooseSession();
+  g.sitting={type,step:0,tone:0,hard:false,stage:'intro'};
+  auto();
+ }
+ const s=g.sitting, [title,,,motion]=sessionTypes[s.type];
+ const heading=stage=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${title}</b><span>${stage}</span></div>`;
+ if(s.stage==='intro'){
+  A.innerHTML=heading('Beginn')+chamber('')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
+  return;
+ }
+ const q=DQ[s.question];
+ if(s.stage==='answer'){
+  A.innerHTML=heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${s.result}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
+  return;
+ }
+ if(s.stage==='vote'){
+  A.innerHTML=heading('Abstimmung')+chamber('')+`<div class="pan">${s.result}<button class="ch" onclick="dend()">Weiter</button></div>`;
+  return;
+ }
+ A.innerHTML=heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${q.a[index][0]}</button>`).join('')}</div>`;
+ runCountdown(s.deadline,questionTime(),()=>dans(-1));
+}
+function countdownMarkup(seconds){
+ return `<div class="st"><span>Verbleibende Zeit</span><b id="tn">${seconds}</b></div><div class="bar" style="height:10px"><i id="tb" style="width:100%;background:#c9a24a"></i></div>`;
+}
+function runCountdown(deadline,seconds,expire){
+ clearInterval(debateTimer);
+ const update=()=>{
+  const left=deadline-Date.now(), bar=$('#tb');
+  if(!bar||left<=0){clearInterval(debateTimer);if(bar)expire();return;}
+  $('#tn').textContent=Math.ceil(left/1000);
+  bar.style.width=C(left/(seconds*10),0,100)+'%';
+  if(left<4000)bar.style.background='#d33';
+ };
+ debateTimer=setInterval(update,100);
+ update();
+}
+function dq(){
+ const s=g.sitting;
+ if(!s||!['intro','answer'].includes(s.stage)||s.step>=4)return;
+ const [ ,first,third]=sessionTypes[s.type];
+ s.question=[first,s.hard?'b1':'b2',third,'m1'][s.step];
+ s.stage='question';
+ s.deadline=Date.now()+questionTime()*1000;
+ s.order=[0,1,2,3];
+ for(let i=s.order.length-1;i>0;i--){const j=RI(i+1);[s.order[i],s.order[j]]=[s.order[j],s.order[i]];}
+ auto();deb();
+}
+function dans(i){
+ const s=g.sitting;
+ if(!s||s.stage!=='question'||(i>=0&&s.order[i]==null))return;
+ if(Date.now()>=s.deadline)i=-1;
+ s.stage='answer';
+ clearInterval(debateTimer);
+ const q=DQ[s.question],before=snap();
+ if(i<0){
+  const crisisPenalty=s.type===1?' vol-3':s.type===3?' inv+3':s.type===5?' ij+3':s.type===6?' mil-2':'';
+  ap((TO[q.w]||'sen-4 inf-3 vol-2')+crisisPenalty);
+  s.hard=true;s.tone++;
+  s.result='<p class="dn">Die Zeit ist abgelaufen. Dein Schweigen kostet dich Rückhalt.</p>';
+  log('Senat: '+q.w+' – keine Antwort');
+ }else{
+  const [answer,effect,style]=q.a[s.order[i]];
+  ap(effect);s.hard=style==='h';s.tone+=s.hard?1:-1;
+  s.result=`<p><i>Du antwortest: „${answer}“</i></p>`;
+  log('Senat: '+q.w+' – '+answer);
+ }
+ s.step++;s.result+=dif(before);
+ if(chkEnd())return;
+ auto();deb();
+}
+function vote(){
+ const s=g.sitting;
+ if(!s||s.stage!=='answer'||s.step!==4)return;
+ const before=snap(),seats=senateVotes(s),win=seats.loyal>seats.against;
  ap(win?'sen+5 inf+4 sup-8 cr-4 oi-3 al-3 vol+2 cm+4 cc+3':'sen-7 inf-8 sup+7 al+6 cr+4 ver+2 cm-5 cc-4');
- if(!win&&DB.ty=='Misstrauensantrag')g.ov='abs';
- g.h.push({r:g.r,e:'Senatssitzung: '+DB.ty,c:win?'Abstimmung gewonnen':'Abstimmung verloren'});if(g.h.length>100)g.h.shift();g.n++;
- log('Abstimmung im Senat '+(win?'gewonnen':'verloren')+' ('+DB.ty+').');g.nd=g.r+4+RI(3);
- if(g.ov)return over();if(chkEnd())return;
- A.innerHTML=dtop('Abstimmung')+chamber('')+`<div class="pan"><h3>${win?'Antrag abgewiesen':'Niederlage im Senat'}</h3><p>${win?'Die Mehrheit stellt sich hinter den Kanzler. Die Opposition verliert an Boden.':'Die Opposition setzt sich durch. Deine Vollmachten werden beschnitten.'}</p>${dif(s0)}<button class="ch" onclick="dend()">Weiter</button></div>`}
-function dend(){g.qi++;g.m='ev';if(g.qi<g.q.length){auto();go()}else{g.m='fx';go();endRound()}}
+ if(s.type===2){g.f.nots=win?1:0;if(!win)ap('inf-5');}
+ if(s.type===3&&!win)ap('inv+8');
+ if(s.type===5&&!win)ap('ij+6');
+ if(s.type===6)ap(win?'mil+4 kas-180':'mil-5');
+ if(s.type===4&&!win)g.ov='abs';
+ if(!win&&s.type===7)g.f.independentCommission=1;
+ if(!win&&s.type===1)ap('vol-4 wir-3');
+ const title=sessionTypes[s.type][0];
+ g.h.push({r:g.r,e:'Senatssitzung: '+title,c:win?'Abstimmung gewonnen':'Abstimmung verloren'});
+ if(g.h.length>100)g.h.shift();
+ g.n++;log('Abstimmung im Senat '+(win?'gewonnen':'verloren')+' ('+title+').');
+ g.nd=g.r+4+RI(3);g.lastSession=s.type;
+ s.stage='vote';
+ s.result=`<h3>${win?'Mehrheit für den Kanzler':'Mehrheit gegen den Kanzler'}</h3><p>${seats.loyal} dafür · ${seats.against} dagegen · ${seats.abstain} Enthaltungen</p>`+dif(before);
+ if(g.ov)return over();
+ if(chkEnd())return;
+ auto();deb();
+}
+function dend(){
+ if(g.sitting?.stage!=='vote')return;
+ g.sitting=null;
+ nextEvent();
+}
+
 /* ===== ERWEITERUNG v3: Karte, Geheimoperationen, Charaktere, Ermittlungen, Order 66, Imperium ===== */
 Object.assign(LB,{ij:'Ermittlung der Jedi',cg:'Grievous · Loyalität',cn:'Gunray · Loyalität',cm:'Amedda · Loyalität',cc:'Chuchi · Loyalität',cw:'Windu · Loyalität',co:'Kenobi · Loyalität',ca:'Skywalker · Loyalität',ik:'Imperium · Kasse',fl:'Imperium · Flotte',ss:'Imperium · Sturmtruppen',pl:'Imperium · Planetenloyalität',gv:'Imperium · Gouverneure',st:'Imperium · Stabilität',rb:'Imperium · Rebellion',iw:'Imperium · Wirtschaft',pk:'Imperium · Politische Kontrolle'});
 Object.assign(EN,{irb:['Die Rebellion siegt','Der Widerstand stürzt das Imperium. Deine Herrschaft endet im Feuer der Aufstände.'],ieco:['Imperialer Staatsbankrott','Die Kassen sind leer, die Flotte unbezahlt. Das Imperium zerfällt.'],ifl:['Die Flotte ist vernichtet','Ohne Flotte verliert das Imperium die Kontrolle über die Systeme.'],ist:['Palast-Revolte','Gouverneure und Admirale stürzen den Imperator in einem internen Machtkampf.'],iwin:['Tausend Jahre Imperium','Rebellion und Chaos sind niedergehalten. Dein Imperium besteht – und mit ihm dein Schatten über der Galaxis.']});
@@ -367,16 +539,18 @@ function flip(i,to){const p=g.pn[i],e=Math.ceil(PD[i][3]/3),v=Math.ceil(PD[i][4]
  ap('fro'+sg(to==0?v:-v));if(i==0&&to==1)g.fro=0;log(PD[i][0]+' fällt an die '+SN[to]+'.')}
 function skir(){if(RI(3))return'';const i=RI(10),p=g.pn[i],a=p.s==0?1:p.s==1?0:RI(2),at=(a?g.S.mils:g.R.mil)+RI(30),df=p.t+15+RI(25);
  if(at>df){flip(i,a);return PD[i][0]+' fällt an die '+SN[a]+'.'}p.t=C(p.t-5,5,100);return''}
-function mapr(L){let r=0,s=0;g.pn.forEach((p,i)=>{const e=PD[i][3]*(p.b?.5:1)*8;if(p.s==0)r+=e;if(p.s==1)s+=e;if(p.b>0)p.b--;p.t=C(p.t+1,0,100)});
- g.R.kas+=Math.round(r);g.S.res+=Math.round(s);const m=skir();if(m)L.push(m);ap('fro'+sg(Math.round(pbal()/12)))}
-function pa(k){const p=g.pn[PS],side=p.s;let m='';
+function mapr(L){let r=0,s=0;g.pn.forEach((p,i)=>{const e=planetIncome(p,i);if(p.route>0)p.route--;if(p.s==0)r+=e;if(p.s==1)s+=e;if(p.b>0)p.b--;p.t=C(p.t+1,0,100)});
+ g.R.kas+=Math.round(r);g.S.res+=Math.round(s);g.st.inc+=r;g.st.si+=s;const m=skir();if(m)L.push(m);ap('fro'+sg(Math.round(pbal()/12)))}
+function pa(k){const p=g.pn[PS],side=p.s;if(g.im.on||k<0||k>5||(k===1&&side===0)||(k===2&&side===1)||(k>=4&&side===2))return;let m='';
  const pay=(c,s)=>{const o=s?g.S:g.R,key=s?'res':'kas';if(o[key]<c){m='Nicht genug Mittel.';return 0}o[key]-=c;return 1};
  if(k==0){if(pay(200,side==1?1:0)){p.t=C(p.t+15,0,100);m='Truppen verlegt: Garnison '+p.t+'.'}}
+ else if(k===4){if(pay(180,side)){p.t=C(p.t+22,0,100);p.b=Math.max(0,p.b-1);m='Verteidigung ausgebaut. Die Garnison umfasst '+p.t+' Einheiten.';}}
+ else if(k===5){if(p.route>0)m='Das Ressourcenabkommen läuft noch.';else if(pay(160,side)){p.route=4;ap(side?'sys+2':'vol+2');m='Das Abkommen erhöht die planetaren Einnahmen vier Runden lang.';}}
  else if(k==3){if(pay(150,side==1?0:1)){p.b=3;m='Blockade verhängt: Die Einnahmen der Welt halbieren sich drei Runden lang.'}}
  else{const a=k-1,at=(a?g.S.mils:g.R.mil)+RI(40)-10,df=p.t+RI(30);if(pay(250,a)){ap(a?'mils-4':'mil-4');if(at>df){flip(PS,a);m='Eroberung gelungen: '+PD[PS][0]+' gehört nun der '+SN[a]+'.'}else{p.t=C(p.t-10,0,100);m='Der Angriff scheitert.'}}}
- MS=m;MT='map';if(chkEnd())return;tabv()}
-XT.map=()=>{const p=g.pn[PS],d=PD[PS];Q2(`<h3>Galaktische Karte</h3><svg viewBox="0 0 400 230">${g.pn.map((q,i)=>`<circle cx="${PD[i][6]*400}" cy="${PD[i][7]*200+10}" r="${6+PD[i][3]}" fill="${SCOL[q.s]}" stroke="${i==PS?'#fff':q.b?'#e33':'#000'}" stroke-width="2" style="cursor:pointer" onclick="PS=${i};tabv()"/><text x="${PD[i][6]*400}" y="${PD[i][7]*200+28+PD[i][3]}" fill="#d9d4c5" font-size="9" text-anchor="middle">${PD[i][0]}</text>`).join('')}</svg><h3>${d[0]}</h3><p>${d[1]}.<br>Zugehörigkeit: <b>${SN[p.s]}</b>${p.b?' (Blockade)':''} · Wirtschaft ${d[3]}/10 · Strategischer Wert ${d[4]}/10 · Truppen ${p.t}</p><p><i>Blau: Republik, orange: Separatisten, grau: neutral. Eroberungen verschieben Wirtschaft, Militär und Frontlage.</i></p><button class="ch" onclick="pa(0)">Truppen verlegen (200)</button>${p.s!=0?`<button class="ch" onclick="pa(1)">Republik greift an (250)</button>`:''}${p.s!=1?`<button class="ch" onclick="pa(2)">Separatisten greifen an (250)</button>`:''}<button class="ch" onclick="pa(3)">Blockade verhängen (150)</button>`)};
-/* Aktionen: g=Menü, c=Kosten, p=Erfolgschance, r=Entdeckungsrisiko, m=Einflusswert, e/f=Wirkung bei Erfolg/Misserfolg, dt=Wirkung bei Entdeckung */
+ MS=m;MT='map';MC='';if(chkEnd())return;auto();tabv()}
+XT.map=()=>mapPanel();
+
 const AC={
 sp:{g:'op',n:'Spionage und Informationsbeschaffung',t:'Die Ermittlungsakten von Jedi und Opposition ausspähen.',c:250,p:.7,r:.2,m:'inf',e:'ij-5 inv-4 oi-3',f:'ver+3'},
 sa:{g:'op',n:'Sabotage',t:'Rüstungsanlagen beider Seiten sabotieren, der Krieg bleibt im Gleichgewicht.',c:300,p:.65,r:.3,m:'inf',e:'mil-3 mils-3',f:'ver+4 mil-2'},
@@ -388,7 +562,7 @@ bv:{g:'op iv',n:'Beweise verschwinden lassen',t:'Belastendes Material in allen B
 fs:{g:'op iv',n:'Falsche Spuren legen',t:'Die Ermittler auf einen Sündenbock lenken.',c:250,p:.55,r:.3,m:'inf',e:'ij-12 inv-8 ver-3',f:'ver+8 cr+5'},
 sg:{g:'op',n:'Separatistische Operation gegen die Republik',t:'Dooku-Agenten stören die Republik, bezahlt aus Separatistenmitteln.',c:400,cs:1,p:.65,r:.25,m:'einf',e:'sen-5 vol-4 mil-3 doo+4 fro-3',f:'mils-3 doo-3 ver+3',h:ok=>{if(ok)g.f.sd=1}},
 pb:{g:'op',n:'Operation gegen Padmé und Bail',t:'Ruf, Verbündete und Quellen der Opposition untergraben.',c:500,p:.5,r:.4,m:'inf',e:'sup-8 cr-6 oi-5 al-5',f:'cr+8 sup+4 ver+6',dt:'cr+8 sup+6 inv+6 ee+6'},
-vz:{g:'iv',n:'Ermittlungen verzögern',t:'Zuständigkeiten und Verfahren verschleppen (drei Runden Stillstand).',c:200,p:.7,r:.15,m:'inf',e:'inv-4 sen-1',f:'sen-3 cr+3',h:ok=>{if(ok)g.dl=3}},
+vz:{g:'iv',n:'Ermittlungen verzögern',t:'Die Senatskommission drei Runden lang ausbremsen. Die Jedi ermitteln weiter.',c:200,p:.7,r:.15,m:'inf',e:'inv-4 sen-1',f:'sen-3 cr+3',h:ok=>{if(ok)g.dl=3}},
 ab:{g:'iv',n:'Ermittler ablenken',t:'Jedi und Ermittler mit Krisen beschäftigen.',c:150,p:.65,r:.15,m:'inf',e:'ij-8 inv-5 jed-2 mil+2',f:'ij+2 jed-4 ver+3'},
 ud:{g:'sn',n:'Senatoren unter Druck setzen',t:'Mit Akten und Drohungen Stimmen sichern.',c:100,p:.6,r:.2,m:'inf',e:'sen+4 sup-4 vol-2',f:'sen-3 cr+3'},
 bk:{g:'sn',n:'Allianz mit den Handelsvertretern',t:'Eine Stimmenallianz gegen die Opposition schmieden.',c:200,p:.7,r:.05,m:'inf',e:'sen+4 inf+3 al-2',f:'sen-1'},
@@ -401,23 +575,17 @@ wi:{g:'im',n:'Wirtschaft',t:'Handelsabkommen schließen und Zölle ordnen.',c:20
 mi:{g:'im',n:'Militär',t:'Flotte und Sturmtruppen ausbauen.',c:500,p:.85,e:'fl+7 ss+6',f:'fl+2 st-2'},
 ve:{g:'im',n:'Verwaltung',t:'Gouverneure überwachen und austauschen.',c:250,p:.7,e:'gv+8 pk+4',f:'gv-4 st-3'}};
 const pc=a=>{const o=a.m?(a.m in g.R?g.R[a.m]:g.S[a.m]):50;return C(a.p+(o-50)/250+(g.d==0?.1:g.d==2?-.1:0)-g.ver/500-g.dt*.01+(g.cv.cm-g.cv.cw)/1000,.05,.95)},dr=a=>C((a.r||0)*[.7,1,1.3][g.d]+g.o.ij/400,0,.9);
-const acl=q=>Object.keys(AC).filter(k=>AC[k].g.includes(q)).map(k=>{const a=AC[k];return`<button class="ch" ${g.ac[k]==g.r?'disabled':''} onclick="act('${k}')"><b>${a.n}</b> – Kosten ${a.c}${a.cs?' (Ressourcen)':''} · Erfolg ${Math.round(pc(a)*100)}%${q=='im'?'':' · Entdeckung '+Math.round(dr(a)*100)+'%'}<br><small>${a.t}</small></button>`}).join('');
-function act(k){const a=AC[k],im=g.im.on,pool=im?g.im:a.cs?g.S:g.R,key=im?'ik':a.cs?'res':'kas';
- if(g.ac[k]==g.r){MS='In dieser Runde bereits durchgeführt.';MC='dn'}
- else if(pool[key]<a.c){MS='Nicht genug Mittel.';MC='dn'}
- else{pool[key]-=a.c;g.ac[k]=g.r;const s0=snap(),ok=Math.random()<pc(a),dt=!im&&Math.random()<dr(a);
-  ap(ok?a.e:a.f);if(a.h)a.h(ok);if(dt){ap(a.dt||'ver+4 oi+3 inv+2 ee+6');g.dt++}
-  MS=`<b>${a.n}</b>: ${ok?'Erfolg':'Fehlschlag'}${dt?' – die Operation wurde entdeckt!':''}`+dif(s0);MC=ok?'up':'dn';log(a.n+': '+(ok?'Erfolg':'Fehlschlag')+(dt?' (entdeckt)':''));g.n++;if(chkEnd())return}
- MT=tab;tabv()}
-XT.ops=()=>Q2('<h3>Geheimoperationen</h3><p>Operationen kosten Mittel und können scheitern oder entdeckt werden. Jede Aktion ist einmal pro Runde möglich. Entdeckte Operationen liefern Padmé, Bail und den Jedi Hinweise.</p>'+acl('op'));
-XT.sen=()=>{const R=g.R,n=Math.round(56*g.o.sup/100),l=Math.round((56-n)*R.sen/100);Q2(`<h3>Senat</h3><p>Von 56 Senatssitzen sind <b class="up">${l}</b> loyal, <b>${56-n-l}</b> neutral und <b class="dn">${n}</b> oppositionell. Padmé Amidala und Bail Organa führen die Opposition, Mas Amedda leitet die Sitzungen, Senatorin Chuchi vertritt die Mitgliedssysteme. Nächste Senatssitzung: Runde ${g.nd}.</p>${bars([['sen','Senatsvertrauen'],['inf','Politischer Einfluss']],R,'#4a86d8')}${acl('sn')}`)};
-XT.ivs=()=>Q2(`<h3>Ermittlungen</h3><p>Die Jedi ermitteln unabhängig, Padmé und Bail treiben die politische Untersuchung voran. Je mehr Beweise sich häufen, desto näher rückt die Entlarvung.</p>${bars([['ij','Ermittlung der Jedi'],['inv','Politische Ermittlung (Padmé &amp; Bail)']],g.o,'#c33')}<h3>Beweislage</h3>${bars(EVI.map((n,i)=>['e'+'abcdefg'[i],n]),g.o,'#c33')}${g.dl>0?`<p><i>Die Verzögerung wirkt noch ${g.dl} Runden.</i></p>`:''}${acl('iv')}`);
-function ivr(L){const o=g.o,R=g.R;if(g.dl>0){g.dl--;return}
+const acl=group=>actionList(group);
+function act(k){startOperation(k);}
+XT.ops=()=>Q2('<h3>Geheimoperationen</h3><p>Aufträge kosten Mittel und werden nach der angegebenen Dauer abgeschlossen. Entdeckte Operationen liefern der Opposition und den Jedi Hinweise.</p><h4>Laufende Aufträge</h4>'+activeOperations()+acl('op'));
+XT.sen=()=>senatePanel();
+XT.ivs=()=>Q2(`<h3>Ermittlungen</h3><p>Die Jedi ermitteln unabhängig, Padmé und Bail treiben die politische Untersuchung voran. Je mehr Beweise sich häufen, desto näher rückt die Entlarvung.</p>${bars([['ij','Ermittlung der Jedi'],['inv','Politische Ermittlung (Padmé &amp; Bail)']],g.o,'#c33')}<h3>Beweislage</h3>${bars(EVI.map((n,i)=>['e'+'abcdefg'[i],n]),g.o,'#c33')}${g.dl>0?`<p><i>Der Aufschub der Senatskommission wirkt noch ${g.dl} Runden.</i></p>`:''}${acl('iv')}`);
+function ivr(L){const o=g.o,R=g.R;if(g.dl>0){g.dl--;ap("inv-1");}
  const up=(k,c)=>{if(c)o[k]=C(o[k]+1,0,100)};
  up('ea',g.S.doo<30||g.f.sd);up('eb',g.ver>25);up('ec',g.f.anschlag);up('ed',R.inf>70);up('ee',g.dt>0&&RI(2));up('ef',g.mis>50);up('eg',g.f.chip||R.klo>85);
  const av=['ea','eb','ec','ed','ee','ef','eg'].reduce((a,k)=>a+o[k],0)/7;
  o.ij=C(o.ij+Math.floor(av/25)+(g.ver>30?1:0)+(R.jed<50?RI(2):0),0,100);
- if(av>40)ap('ver+1');if(av>70)ap('ver+2');if(o.ij>=100){g.ver=100;L.push('Die Jedi haben genug Beweise gesammelt.')}}
+ if(av>40)ap('ver+1');if(av>70)ap('ver+2');if(o.ij>=100||(o.inv>=95&&av>=35)){g.ver=100;L.push(o.ij>=100?'Die Jedi haben genug Beweise gesammelt.':'Die Senatskommission hat Sidious’ Identität aufgedeckt.');}}
 /* Charaktere: Loyalität einiger Figuren liegt in g.cv, andere sind aus dem Spielstand abgeleitet */
 const CD=[
 {n:'Count Dooku',p:'Anführer der Separatisten',col:'#7a3030',r:'Schüler und Werkzeug von Sidious',z:'Will die Galaxis nach eigener Ordnung formen.',m:{anschlag:'Der inszenierte Anschlag verstimmte ihn.'},v:g=>[g.S.doo,100-g.mis,g.S.einf]},
@@ -430,24 +598,25 @@ const CD=[
 {n:'Mace Windu',p:'Mitglied des Jedi-Rates',col:'#6a3a8a',r:'Misstrauisch gegenüber dem Kanzler',z:'Die Wahrheit über Sidious finden.',m:{anakin:'Er verübelt dir, dass du Anakin umwirbst.'},v:g=>[g.cv.cw,g.cv.cw-g.o.ij/2,g.R.jed]},
 {n:'Obi-Wan Kenobi',p:'Jedi-Meister und General',col:'#8a6a3a',r:'Loyal zur Republik, aufmerksam',z:'Den Krieg beenden, die Republik bewahren.',m:{},v:g=>[g.cv.co,g.cv.co+5-g.ver/4,g.R.jed-10]},
 {n:'Anakin Skywalker',p:'Jedi-Ritter und General',col:'#3a5a8a',r:'Sieht in dir einen Mentor',z:'Anerkennung und Macht, Padmé schützen.',m:{anakin:'Er sucht deine Nähe.'},v:g=>[g.cv.ca,g.cv.ca+(g.f.anakin?10:0),40]}];
-XT.cha=()=>Q2('<h3>Charaktere</h3>'+CD.map(c=>{const[l,t,i]=c.v(g).map(v=>Math.round(C(v,0,100)));return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small></div>`}).join(''));
+XT.cha=()=>Q2('<h3>Charaktere</h3>'+CD.map((c,index)=>{const[l,t,i]=c.v(g).map(v=>Math.round(C(v,0,100)));return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}</div>`}).join(''));
 function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  u('cg',S.mils>55?1:-1);u('cn',S.res>800&&S.wirs>45?1:-1);u('cm',R.sen>55?1:-1);u('cc',R.vol>50?1:-1);u('cw',(R.jed>55?1:-1)-(g.ver>40?1:0));u('co',R.jed>55?1:-1);u('ca',(g.f.anakin?1:0)-(R.jed<40?1:0));
  [['cg','mils-6 fro-3','Grievous führt eigenmächtig einen Vernichtungsfeldzug.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
 /* Order 66 */
-const o6r=()=>[['Kontrolle über die Klonarmee ≥ 75',g.R.klo>=75],['Politischer Einfluss ≥ 60',g.R.inf>=60],['Geheimhaltung: Verdacht der Jedi ≤ 30',g.ver<=30],['Vertrauen der Jedi ≥ 50 (in Sicherheit gewiegt)',g.R.jed>=50],['Befehlsstruktur gesichert',!!g.f.chip],['Geeigneter Zeitpunkt: ab Runde 18, Front ausgeglichen',g.r>=18&&g.fro>=35&&g.fro<=70],['Vorbereitung abgeschlossen (100)',g.o6.p>=100]];
-XT.o66=()=>{const r=o6r(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button><p><i>Gelingt Order 66, beginnt das Imperium. Scheitert sie, überleben Jedi, die Klonarmee spaltet sich und der Verdacht explodiert.</i></p>`)};
-function o6x(){if(g.im.on||!o6r().every(x=>x[1]))return;const o=g.o,p=C(.45+(g.R.klo-70)/80-g.ver/150-o.inv/250-o.oi/300+(g.cv.ca-50)/300,.1,.9);
+const o6r=()=>[['Kontrolle über die Klonarmee ≥ 75',g.R.klo>=75],['Politischer Einfluss ≥ 60',g.R.inf>=60],['Geheimhaltung: Verdacht der Jedi ≤ 30',g.ver<=30],['Vertrauen der Jedi ≥ 50 (in Sicherheit gewiegt)',g.R.jed>=50],['Befehlsstruktur gesichert',!!g.f.chip],['Geeigneter Zeitpunkt: ab Runde 18, Front ausgeglichen',g.r>=18&&g.fro>=35&&g.fro<=70],['Vorbereitung abgeschlossen (100)',g.o6.p>=100],['Militärische Einsatzbereitschaft',(g.o6.drill||g.R.mil>=65)&&g.pn[1].s===0]];
+XT.o66=()=>{const r=o6r(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button>${ok&&!g.im.on?`<p>Geschätzte Erfolgschance: ${Math.round(orderChance()*100)} %</p>`:''}<p><i>Gelingt Order 66, beginnt das Imperium. Scheitert sie, überleben Jedi, die Klonarmee spaltet sich und der Verdacht explodiert.</i></p>`)};
+const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.cv.ca-50)/300,.1,.9);
+function o6x(){if(g.im.on||!o6r().every(x=>x[1]))return;const p=orderChance();
  g.h.push({r:g.r,e:'Order 66',c:'ausgeführt'});g.n++;
  if(Math.random()<p){ap('jed-100 sen+10');g.cv.cw=0;g.cv.co=0;log('Order 66 gelingt: Die Jedi werden von den Klontruppen ausgelöscht.');imp(1)}
- else{ap('ver+45 klo-25 sen-20 jed-30 sup+20 cr+20 al+20');g.o6.p=0;delete g.f.chip;log('Order 66 scheitert: Jedi überleben und fliehen.');MS='<b>Order 66 scheitert!</b> Jedi überleben, die Klonarmee ist gespalten, der Verdacht explodiert.';MC='dn';MT=tab;if(chkEnd())return;tabv()}}
+ else{ap('ver+45 klo-25 sen-20 jed-30 sup+20 cr+20 al+20');g.o6.p=0;g.o6.drill=false;delete g.f.chip;auto();log('Order 66 scheitert: Jedi überleben und fliehen.');MS='<b>Order 66 scheitert!</b> Jedi überleben, die Klonarmee ist gespalten, der Verdacht explodiert.';MC='dn';MT=tab;if(chkEnd())return;tabv()}}
 /* Imperium */
 function imp(o){const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+S.res),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
  g.h.push({r:g.r,e:'Machtübernahme',c:o?'Order 66':'Staatsstreich'});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
- g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Senat ist aufgelöst, doch Padmé, Bail und ihre Verbündeten sammeln den Widerstand'+(o?'.':' und die Jedi leben noch.')+' Verwalte Wirtschaft, Flotte und Gouverneure im Tab „Imperium“, bevor die Rebellion wächst.</p>';VH='';tab='imp';go()}
+ restorePlanets(g);g.sitting=g.office=null;g.fx='';g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Senat ist aufgelöst, doch Padmé, Bail und ihre Verbündeten sammeln den Widerstand'+(o?'.':' und die Jedi leben noch.')+' Verwalte Wirtschaft, Flotte und Gouverneure im Tab „Imperium“, bevor die Rebellion wächst.</p>';VH='';tab='imp';auto();go()}
 XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Du erreichst es durch den Staatsstreich („Die Stunde der Entscheidung“) oder durch erfolgreich ausgeführte Order 66. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
- Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${m.ik}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${m.i1}, Ausgaben ${m.i2}</p>${acl('im')}${g.m=='rep'?NB:''}`)};
-function iEnd(){const m=g.im,L=[],inc=Math.round(m.iw*9+m.pl*3),exp=Math.round(m.fl*5+m.ss*4+m.gv*2);m.ik+=inc-exp;m.i1=inc;m.i2=exp;
+ Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${m.ik}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${m.i1}, Ausgaben ${m.i2}</p><button onclick="tab='map';go()">Imperiale Planeten verwalten</button>${acl('im')}${g.m=='rep'?NB:''}`)};
+function iEnd(){const m=g.im,L=[],inc=Math.round(m.iw*9+m.pl*3)+imperialWorlds(L),exp=Math.round(m.fl*5+m.ss*4+m.gv*2);m.ik+=inc-exp;m.i1=inc;m.i2=exp;
  if(m.ik<0){ap('iw-3 st-3 gv-2');L.push('Die leere Staatskasse lähmt das Imperium.')}
  ap('rb'+sg(1+(m.pl<45?2:0)+(m.st<45?2:0)+(g.R.jed>20?1:0)+Math.round(g.o.al/40)-(m.ss>60?1:0)-(m.pk>70?1:0)+(g.d==2?1:g.d==0?-1:0)));
  ap('pl'+sg(m.gv<40?-2:-1)+' st'+sg(m.rb>60?-2:0)+' pk'+sg(m.gv<40?-2:0));
@@ -503,5 +672,381 @@ EV.push(
 {t:'Die Gilden gegeneinander ausspielen.',e:'iw+2 gv+2 ik-100'}]});
 EV.forEach(e=>EVM[e.id]=e);
 EVM.imf={id:'imf',im:1,c:'Imperium',t:'Ein ruhiger Tag im Palast',x:'Die Berichte der Gouverneure sind ausnahmsweise ruhig.',ch:[{t:'Die Wirtschaft ankurbeln.',e:'iw+3 ik-200'},{t:'Die Garnisonen verstärken.',e:'ss+3 st+2 ik-200'},{t:'Die Gouverneure verhören.',e:'gv+3 pl-1'}]};
+/* Handgeschriebene Ereignisse. Jede Antwort koppelt mindestens zwei Spielsysteme. */
+const councilEvents = [
+ ['pb7','Die Akte auf dem Schreibtisch','Padmé legt eine Rechnung über unmarkierte Klontransporte vor. Bail hat einen Hafenmeister gefunden, der aussagen will.',x=>x.o.oi>=20,[
+  ['Den Hafenmeister vor dem Ausschuss schützen.','sen+5 inv+7 eg+4'],
+  ['Die Transporte dem Jedi-Rat zuschreiben.','cr+5 jed-5 eg-5'],
+  ['Bail die Frachtlisten ohne Absender zeigen.','oi+4 inv-4 inf-3']
+ ],20],
+ ['pb8','Bail zählt die Stimmen','Bail hat eine Sperrminorität für das Versorgungsgesetz. Padmé bietet ihre Stimmen für garantierte Hilfe an zivile Häfen an.',x=>x.o.al>=18,[
+  ['Zivile Häfen im Gesetz absichern.','kas-300 vol+6 sup-4'],
+  ['Das Gesetz in zwei Vorlagen aufteilen.','inf-3 al-5 sen+3'],
+  ['Die Abstimmung erzwingen.','sen-5 al+5 mil+3']
+ ]],
+ ['pb9','Eine Zeugin aus Kamino','Padmé schützt eine Technikerin. Bail verlangt im Kanzlerbüro eine Garantie, bevor er ihren Namen dem Ausschuss nennt.',x=>x.f.chip||x.o.eg>=12,[
+  ['Zeugenschutz gewähren.','sen+5 eg+10 ij+4'],
+  ['Kamino selbst antworten lassen.','klo-4 oi-3 inv+3'],
+  ['Die Anhörung vertraulich führen.','inf-4 cr-3 dl+1']
+ ],20],
+ ['pb10','Gegenantrag zur Friedensinitiative','Padmé will einen Waffenstillstand auf neutralen Welten. Bail steht mit belastbaren Zusagen der Handelsdelegierten hinter ihr.',x=>x.o.sup>=25,[
+  ['Einem begrenzten Waffenstillstand zustimmen.','sen+5 vol+4 doo-5'],
+  ['Nur medizinischen Schiffen freien Zugang geben.','kas-180 al-3 vol+3'],
+  ['Den Antrag im Ausschuss vertagen.','inf+3 cr+4 sup+3']
+ ]],
+ ['pb11','Das doppelte Frachtbuch','Bail findet dieselbe Seriennummer in den Frachtbüchern beider Flotten. Padmé hält die Originale noch unter Verschluss.',x=>x.f.sd||x.o.ea>=8,[
+  ['Die Originale für die Prüfung anfordern.','oi-4 ea-4 cr+3'],
+  ['Den Zulieferer öffentlich ausschließen.','wirs-4 wir-3 sen+5'],
+  ['Eine neutrale Zollprüfung zulassen.','ea+7 inv+6 vol+4']
+ ]],
+ ['pb12','Veröffentlichung um Mitternacht','Padmé hat ein Interview angekündigt. Bail verteilt eine Liste jener Senatoren, die ihrer Untersuchung beitreten wollen.',x=>x.o.cr>=36,[
+  ['Vor ihr mit nachprüfbaren Zahlen an die Öffentlichkeit gehen.','oi+3 vol+5 cr-5'],
+  ['Ihre Sendezeit für eine Frontansprache nutzen.','inf+4 sup+5 vol-2'],
+  ['Bails Unterstützer zu einer Aussprache einladen.','al-6 inf-4 sen+3']
+ ]],
+ ['pb13','Blockade im Haushaltsausschuss','Padmé und Bail halten die Freigabe der Flottenmittel auf, bis die zivilen Ausgaben offengelegt sind.',x=>x.o.sup>=32,[
+  ['Die zivilen Ausgaben offenlegen.','sen+5 oi+7 inv+4'],
+  ['Eine Überbrückung aus Rücklagen finanzieren.','kas-450 mil+3 sup+3'],
+  ['Der Opposition einen Prüfsitz zugestehen.','inf-6 al-5 sen+6']
+ ]],
+ ['pb14','Das Dossier von Alderaan','Bail legt eine versiegelte Kopie in deinem Büro ab. Padmé gibt dir bis zum nächsten Sitzungstag Zeit, die Zahlungsströme zu erklären.',x=>x.o.inv>=18,[
+  ['Einen Vermittler um Aufschub bitten.','inv-5 inf-4 al+4'],
+  ['Einen Teil der Konten offenlegen.','sen+6 ea+6 oi+4'],
+  ['Das Dossier für ungültig erklären.','cr+7 sup+4 inv-3']
+ ],20],
+ ['pb15','Schutz für einen Überläufer','Bail hat einem Überläufer aus dem Separatistenrat Schutz zugesagt. Padmé will ihn unter Eid über die Kriegsfinanzierung befragen.',x=>x.S.doo<60||x.o.ea>=16,[
+  ['Den Schutz öffentlich bestätigen.','vol+5 inv+6 doo-5'],
+  ['Den Überläufer als Verhandlungspfand einsetzen.','doo+4 ver+4 sen-4'],
+  ['Eine geschlossene Vernehmung vorschlagen.','oi+4 al-4 inf-2']
+ ]],
+ ['po1','Neutralität von Mandalore','Die Regierung von Mandalore bietet Vermittlung an, falls beide Flotten ihre Patrouillen abziehen.',x=>x.r>=2,[['Vermittlung zusagen.','sen+4 doo-3 fro-2'],['Nur einen Korridor freimachen.','kas-180 vol+4 mil-2'],['Patrouillen beibehalten.','mil+3 sup+4']]],
+ ['po2','Zollstreit in den Kernwelten','Zwei Mitgliedssysteme sperren republikanische Frachter wegen rückständiger Zollerstattungen.',x=>x.R.wir<65,[['Die Rückstände begleichen.','kas-350 wir+5'],['Einen gemeinsamen Tarif aushandeln.','inf-3 wir+3 sen+3'],['Den Zoll unter Kriegsrecht stellen.','kas+180 vol-5 sup+3']]],
+ ['po3','Bankgarantien von Scipio','Der Bankenclan bevorzugt kurzfristige Kredite, verlangt aber Zugriff auf die Abrechnungen beider Flotten.',x=>x.r>=3,[['Republikbürgschaft hinterlegen.','kas+450 ea+6'],['Separatisten vorziehen.','res+350 mis+3'],['Die Forderung ablehnen.','wir-3 wirs-3 inv-2']]],
+ ['po4','Alderaan öffnet seine Häfen','Alderaan nimmt Verwundete auf beiden Seiten auf. Ein Admiral sieht darin einen Sicherheitsbruch.',x=>x.R.vol<70,[['Das Abkommen verteidigen.','vol+5 al+4 mil-2'],['Nur republikanische Verwundete aufnehmen.','mil+3 sen-4'],['Neutrale Aufseher entsenden.','kas-250 vol+3 al-3']]],
+ ['po5','Versorgungsvertrag mit Rodia','Rodia bietet Nahrungsmittel zu Festpreisen, will aber langfristig von der Wehrabgabe befreit werden.',x=>x.r>=2,[['Die Ausnahme bewilligen.','wir+5 kas-240'],['Einen Jahresvertrag anbieten.','kas-140 vol+3 inf-2'],['Mit anderen Anbietern verhandeln.','sen-3 inf+3 vol-2']]],
+ ['po6','Heimkehr der Reservisten','Senatoren aus den Randwelten fordern Urlaub für Truppen, die seit Kriegsbeginn nicht mehr zu Hause waren.',x=>x.R.mil>=45,[['Rotation erlauben.','mil-5 vol+7'],['Einen Bonus auszahlen.','kas-300 mil+2 vol+3'],['Die Truppen im Einsatz lassen.','mil+4 sup+4 vol-5']]],
+ ['po7','Sondersitzung der Handelsgilden','Gunray droht mit einem Austritt, wenn seine Konkurrenten Einsicht in die Nachschubverträge bekommen.',x=>x.cv.cn<65,[['Gunray stützen.','cn+8 fue+3 wirs-4'],['Den Vertrag neu ausschreiben.','wirs+5 cn-8'],['Dooku entscheiden lassen.','doo+5 einf-4']]],
+ ['po8','Ernennung im Justizrat','Chuchi unterstützt eine unabhängige Richterin. Mas Amedda bringt einen loyalen Gegenkandidaten ins Spiel.',x=>x.r>=4,[['Die unabhängige Kandidatin bestätigen.','cc+6 sen+5 inf-5'],['Ameddas Kandidaten wählen.','cm+7 inf+4 inv+4'],['Die Ernennung vertagen.','sen-3 cr+2']]],
+ ['po9','Ein Fonds für zerstörte Werften','Die Werften von Kashyyyk bitten nach Angriffen um öffentliche Wiederaufbauhilfe.',x=>x.r>=3,[['Die Werften modernisieren.','kas-380 wir+5 mil+3'],['Zivile Betriebe zuerst unterstützen.','kas-200 vol+6'],['Privates Kapital einladen.','wir+2 inf-3 sup+3']]],
+ ['po10','Grenzvertrag mit den Hutten','Die Hutt-Kartelle bieten freien Transit an und fordern im Gegenzug Schutz vor Kontrollen.',x=>x.r>=5,[['Den Transit akzeptieren.','res+350 ver+4 sys+3'],['Auf Kontrollen bestehen.','sen+4 fro-3'],['Einen zivilen Transit verhandeln.','kas-200 wir+4 mis+2']]],
+ ['po11','Der Sold der Klone','Ein Senator verlangt, dass Klone nach dem Krieg nicht ohne Versorgung entlassen werden.',x=>x.R.klo>=55,[['Eine Versorgungsgarantie geben.','kas-350 klo+6 vol+4'],['Den Militärhaushalt umschichten.','mil-5 klo+5 sen+3'],['Die Frage vertagen.','klo-4 inf+3 sup+4']]],
+ ['po12','Technikexport nach Utapau','Ein Konsortium will zivile Turbinen liefern. Der Militärdienst stuft ihre Verwendung als ungeklärt ein.',x=>x.r>=3,[['Nur überwachte Lieferungen genehmigen.','wir+4 kas-160 ee-2'],['Das Geschäft Dooku zuschlagen.','res+330 doo+4 ea+5'],['Ein Embargo anordnen.','wirs-5 wir-2 sen+3']]],
+ ['po13','Vertretung für die Flüchtlinge','Einige Systeme wollen Flüchtlingslager im Senat vertreten, andere sehen ihre Stimmen gefährdet.',x=>x.R.vol<65,[['Eine Anhörung einrichten.','vol+5 al+4 sen-2'],['Die alten Sitze sichern.','sen+4 sup+4 vol-4'],['Zeitlich befristete Delegierte zulassen.','inf-3 vol+4 sen+2']]],
+ ['po14','Kommission für Gefangene','Der Jedi-Rat bietet an, den gegenseitigen Austausch von Gefangenen zu überwachen.',x=>x.R.jed>=40,[['Den Austausch zulassen.','jed+6 doo-4 vol+3'],['Nur eine Liste austauschen.','sen+3 oi+3'],['Einen separaten Kanal über Dooku nutzen.','doo+6 ea+4 jed-3']]],
+ ['po15','Quorum am Feiertag','Ein Teil der Delegationen fehlt. Amedda erkennt die Chance, das Beschaffungsgesetz heute durchzubringen.',x=>x.cv.cm>=55,[['Das Quorum ausreizen.','inf+7 cm+4 cr+5'],['Eine volle Sitzung abwarten.','sen+5 mil-3'],['Die Vorlage auf Hilfen beschränken.','kas-220 vol+5 al-3']]],
+ ['po16','Unabhängige Versorgung der Garde','Die Senatsgarde fordert ihre eigene Beschaffung, nachdem die Klonarmee Lieferungen zurückhält.',x=>x.r>=5,[['Der Garde Budget geben.','kas-280 sen+5 klo-3'],['Die Klone übernehmen lassen.','klo+5 eg+4 sen-3'],['Ein gemeinsames Büro eröffnen.','kas-160 cm+5 inf-2']]],
+ ['po17','Die Resolution zum Wiederaufbau','Die Systeme können sich nicht darauf einigen, nach dem Krieg zerstörte Werften oder Landwirtschaft zuerst zu finanzieren.',x=>x.r>=6,[['Werften priorisieren.','wir+4 mil+4 vol-3'],['Landwirtschaft priorisieren.','vol+6 mil-3'],['Die Gilden beteiligen.','kas+220 inf-4 al+3']]],
+ ['po18','Einladung zur Grenzkonferenz','Republikanische und separatistische Grenzsysteme treten erstmals gemeinsam an den Verhandlungstisch.',x=>x.r>=4,[['Einen lokalen Pakt fördern.','vol+4 sys+4 doo-4'],['Den Separatisten ein Veto einräumen.','doo+6 sen-4'],['Nur neutrale Beobachter schicken.','inf-3 mis-4']]],
+ ['po19','Streit um den Vorsitz','Mehrere Delegationen wollen Amedda bei der nächsten Sitzung durch eine unabhängige Vorsitzende ersetzen.',x=>x.R.sen<70,[['Amedda verteidigen.','cm+8 inf+3 sup+4'],['Einen Wechsel ermöglichen.','sen+5 cm-8 al-3'],['Geteilten Vorsitz anbieten.','inf-4 cc+5 sen+3']]],
+ ['po20','Öffentliche Prüfung der Vollmachten','Mitgliedssysteme verlangen ein Ablaufdatum und drohen, sonst keine weiteren Truppen zu entsenden.',x=>x.f.nots||x.R.inf>=60,[['Eine verbindliche Frist zusagen.','inf-7 sen+7 sup-5'],['Die Vollmachten ausweiten.','inf+7 cr+6 jed-4'],['Lokal befristete Kontrollen akzeptieren.','klo-3 cc+5 sen+3']]],
+ ['io1','Beschlagnahmter Kurierschlüssel','Ein beschlagnahmter Kurier trägt eine Chiffre, die deine beiden Kommunikationsnetze verknüpft.',x=>x.ver>=12,[['Verbindungsschlüssel wechseln.','kas-260 ea-7 mis+4'],['Den Fund entwerten.','eb-5 inv-4 sen-3'],['Einen zweiten Kurier offen verhaften.','vol+3 ver+5 ee+3']]],
+ ['io2','Die verschwundene Kopie','In einem Archiv fehlt nur die Kopie deiner Beschaffungsfreigabe. Die Jedi vermuten, dass jemand sie abgeholt hat.',x=>x.o.ij>=8,[['Eine glaubwürdige Kopie bereitstellen.','ij-5 ed-4 oi+4'],['Akten routinemäßig prüfen lassen.','kas-180 jed+3 inv+3'],['Den Archivar suspendieren.','inf+3 cr+5']]],
+ ['io3','Dookus Gegenprüfung','Dooku vergleicht deine Anweisungen mit den republikanischen Berichten und fordert einen Beweis, dass du ihn nicht opferst.',x=>x.mis>=15,[['Einen Konvoi bewusst ziehen lassen.','doo+7 fro-4 ea+3'],['Seinen Berater einweihen.','mis-5 ef+6'],['Die Frage als Illoyalität deuten.','doo-7 einf+4 ver-2']]],
+ ['io4','Nachhall einer Sabotage','Zivile Betriebe melden einen Ausfall, der zum Zeitpunkt deiner letzten Sabotage begann.',x=>x.ac.sa!=null,[['Den Wiederanlauf finanzieren.','kas-240 wir+4 ee-4'],['Eine unabhängige Untersuchung zulassen.','vol+5 inv+6'],['Den Ausfall separatistischen Truppen zuschreiben.','mil+3 ver+4 oi+3']]],
+ ['io5','Doppelagent mit Gewissensbissen','Dein Kontakt im Orden will aussteigen und verlangt Schutz für seine Familie.',x=>x.ac.da!=null,[['Den Kontakt herauslösen.','kas-300 ij-6 jed-3'],['Ihm eine Frist setzen.','inf+4 ee+5 oi+3'],['Die Zusammenarbeit offen beenden.','ver-3 ij+5 vol+2']]],
+ ['io6','Unmarkierte Klonbefehle','Ein Jedi erkennt, dass zwei Befehlsketten dieselben Einheiten beanspruchen.',x=>x.f.chip||x.o6.p>=20,[['Eine Befehlskette vorläufig auflösen.','klo-5 eg-8 jed+4'],['Den Widerspruch offen registrieren.','sen+3 ij+5 eg+4'],['Die Befehle dem Generalstab übertragen.','mil+4 klo-3 ver+2']]],
+ ['io7','Die gekaufte Stimme spricht','Ein Mittelsmann meldet, ein Senator wolle seine Absprache öffentlich machen.',x=>x.ac.be!=null,[['Die Vereinbarung auflösen.','sen-4 ee-6 cr-3'],['Die Zahlung als Spende ausweisen.','kas-160 inv+5 sen+3'],['Ein anderes Mitglied um Vermittlung bitten.','inf-4 al-4 oi+3']]],
+ ['io8','Windu fordert Originaldaten','Mace Windu legt einen Widerspruch zwischen den offiziellen und den übertragenen Aufzeichnungen offen.',x=>x.o.ij>=14,[['Originaldaten freigeben.','cw+6 ij+4 eb+5'],['Nur geschwärzte Daten übermitteln.','cw-5 ij-4 inv+3'],['Chuchi mit der Kontrolle beauftragen.','cc+6 cr+3 inf-4']]],
+ ['io9','Der Informant will glaubwürdig bleiben','Ein Informant fordert auch eine wahre Meldung, damit die Ermittler seine Deckgeschichte glauben.',x=>x.ac.fs!=null||x.ac.sp!=null,[['Einen echten Missstand preisgeben.','oi+6 ij-7 sen-3'],['Das Netz abschalten.','ee-5 inf-5 ver-2'],['Ihn zu Bail wechseln lassen.','al+4 inv-5 cr+2']]],
+ ['io10','Der falsche Zielort','Die Ermittler folgen einer falschen Übertragung. Ein ziviles System gerät dadurch unter Entführungsverdacht.',x=>x.ac.fs!=null,[['Die Spur zurücknehmen.','vol+4 ij+5 ver+3'],['Das System diplomatisch schützen.','kas-280 vol+3 inv-3'],['Den Irrtum für weitere Verzögerung nutzen.','ij-6 cr+5 ee+5']]],
+ ['io11','Verschlüsseltes Angebot','Ein neutraler Geheimdienst bietet die Protokolle eines separaten Kontaktversuchs von Dooku an.',x=>x.r>=4,[['Die Protokolle kaufen.','kas-300 mis-6 ef-5'],['Dooku vor dem Angebot warnen.','doo+6 oi+3'],['Den Geheimdienst an Bail verweisen.','sen+4 inv+5 al+3']]],
+ ['io12','Formeller Aktenzugang','Die Ermittler beantragen Einsicht in die Unterlagen einer verdeckten Beschaffung.',x=>x.o.inv>=12||x.dt>=1,[['Einen engen Aktenzugang gewähren.','sen+5 oi+5 ee+3'],['Die Beschaffung auflösen.','kas-230 ee-7 inf-3'],['Die Anfrage zurückstellen.','inv-5 cr+6 sup+3']]],
+ ['io13','Ein Bericht im Hyperraum','Ein Kundschafter hat eine militärische Meldung vor dem eigentlichen Befehl empfangen.',x=>x.fro>=60||x.fro<=40,[['Die Reihenfolge der Freigaben protokollieren.','ver-4 mil-3 oi+4'],['Eine Übung offenlegen.','kas-190 vol+4 ec+4'],['Die Daten beim Hauptquartier abgleichen.','ij-3 mis+3 klo+2']]],
+ ['io14','Gegenoffensive im Archiv','Jedi und Senatsprüfer haben unabhängig dieselbe Aktennummer identifiziert.',x=>x.o.ij>=12&&x.o.inv>=10,[['Alle Unterlagen einem neutralen Gericht übergeben.','sen+6 ij+4 inv+4'],['Die Zuständigkeiten trennen.','inf-4 inv-6 ij+2'],['Dookus Verbindung abbrechen.','doo-7 ef-10 ver-4']]],
+ ['io15','Abfangen eines Holosignals','Ein Signal aus dem Kanzleramt trägt eine Kennung, die auch in separatistischen Aufzeichnungen vorkommt.',x=>x.ver>=20||x.o.ea>=8,[['Kanal aufgeben.','einf-5 ea-8 ver-4'],['Eine öffentliche Testübertragung anbieten.','oi+5 eb-5 sen+3'],['Die Quelle isolieren.','kas-250 ee+4 ij-5']]],
+ ['pe1','Ameddas Preis für Diskretion','Mas Amedda will die Kontrolle über den Sitzungskalender, bevor er deine Unterlagen zurückhält.',x=>x.cv.cm<75,[['Ihm den Kalender anvertrauen.','cm+9 inf-3 oi-4'],['Seinen Stellvertreter stärken.','cm-6 cc+4 inv+3'],['Die Sitzung offen planen.','sen+4 cr+3']]],
+ ['pe2','Anakin will Klarheit','Anakin fragt, warum der Rat weder ihn noch seine Frontberichte ernst nimmt.',x=>x.cv.ca>=60,[['Anakin persönlich unterstützen.','ca+8 cw-5 jed-3'],['Die Berichte gemeinsam prüfen lassen.','co+5 ca+3 oi+3'],['Ihn an den Rat verweisen.','ca-7 jed+5']]],
+ ['pe3','Obi-Wan verlangt eine Pause','Kenobi will seine erschöpften Einheiten aus einer aussichtslosen Stellung lösen.',x=>x.R.mil>=40,[['Rückzug genehmigen.','co+8 mil-4 vol+4'],['Verstärkung geben.','kas-280 mil+4 co+4'],['Auf dem Einsatz bestehen.','co-7 klo+3 ij+4']]],
+ ['pe4','Chuchi bringt die Delegation mit','Chuchi verlangt einen offenen Termin für die Mitgliedssysteme, bevor sie weitere Gesetze unterstützt.',x=>x.cv.cc<70,[['Sprechstunden zusagen.','cc+8 sen+4 inf-4'],['Eine Delegation in den Kriegsrat holen.','cc+6 vol+4 oi+3'],['Nur schriftliche Berichte annehmen.','cc-6 sup+4 inf+3']]]
+];
+
+for (const [id,t,x,w,choices,seconds] of councilEvents) {
+ const c=id.startsWith('pb')?'Opposition':id.startsWith('io')?'Ermittlungen':id.startsWith('pe')?'Charaktere':'Politik und Diplomatie';
+ const ch=choices.map(([t,e])=>({t,e}));
+ EV.push(EVM[id]={id,c,t,x,w,ch,seconds});
+}
+
+/* Senatsfraktionen: Die Sitzgewichte der Delegationen ergeben zusammen 56. */
+const delegates=[
+ ['Padmé Amidala','Naboo','Friedensverhandlungen und Grenzen der Vollmachten',5,-32,'peace'],
+ ['Bail Organa','Alderaan','Bürgerrechte und unabhängige Kontrolle',6,-30,'oversight'],
+ ['Mon Mothma','Chandrila','Parlamentarische Kontrolle',5,-14,'oversight'],
+ ['Riyo Chuchi','Pantora','Hilfen für die Mitgliedssysteme',5,1,'relief'],
+ ['Mas Amedda','Champala','Einfluss des Vorsitzes',4,30,'power'],
+ ['Orn Free Taa','Ryloth','Sichere Handelswege',4,8,'trade'],
+ ['Ask Aak','Malastare','Starke Verteidigung',5,17,'military'],
+ ['Onaconda Farr','Rodia','Versorgung der Randwelten',4,-1,'relief'],
+ ['Bana Breemu','Humbarine','Verlässliche zivile Haushalte',4,-7,'oversight'],
+ ['Chi Eekway','Wroona','Verlässliche Zollabkommen',4,3,'trade'],
+ ['Giddean Danu','Kuat','Schutz der Werften',5,8,'military'],
+ ['Terr Taneel','Neelanon','Lokale Autonomie und Frieden',5,-6,'peace']
+];
+const intrigues=[
+ ['Verhandeln',120,8,'inf-2 cr-1'],
+ ['Bestechen',320,16,'ver+3 ee+4'],
+ ['Druck ausüben',100,11,'vol-2 cr+4'],
+ ['Allianz anbieten',210,12,'inf-4 sup-2'],
+ ['Gegner politisch isolieren',200,0,'sen-3 cr+4']
+];
+function delegateLean(i,s){
+ const [,,,,base,interest]=delegates[i], bond=g.delegates[i];
+ const policy={peace:(g.R.vol-55)/3-(g.f.nots?9:0),oversight:-(g.o.inv+g.ver)/8,relief:(g.R.vol-52)/2,trade:(g.R.wir-52)/2,military:(g.R.mil-50)/2,power:(g.R.inf-50)/2};
+ return base+bond.favor+(g.R.sen-60)*.7-(thr()-25)*.42+policy[interest]-(s?s.tone*3:0)+(bond.allied?7:0);
+}
+function senateVotes(s){
+ const seats={loyal:0,against:0,abstain:0};
+ delegates.forEach((d,i)=>{
+  const lean=delegateLean(i,s), isolated=g.delegates[i].until>g.r;
+  const key=isolated?'abstain':lean>3?'loyal':lean< -5?'against':'abstain';
+  seats[key]+=d[3];
+ });
+ return seats;
+}
+function intrigue(i,k){
+ const person=delegates[i], deal=intrigues[k], bond=g.delegates[i];
+ if(!person||!deal||g.im.on||bond.last===g.r||bond.until>g.r||kindBlocked(i,k)||(k===3&&bond.allied))return;
+ if(g.R.kas<deal[1]){MS='Nicht genug Mittel für diese Verhandlung.';MC='dn';MT='sen';return tabv();}
+ g.R.kas-=deal[1];bond.last=g.r;
+ const ok=k===0||Math.random()<C(.69+g.R.inf/300+bond.favor/170-g.o.inv/300,.15,.93);
+ if(ok){
+  bond.favor=C(bond.favor+deal[2],-55,55);
+  if(k===3)bond.allied=true;
+  if(k===4)bond.until=g.r+3;
+  ap(deal[3]);
+ }else{bond.favor=C(bond.favor-7,-55,55);ap('oi+4 al+4 sen-2');}
+ bond.note=deal[0]+(ok?' gelungen':' gescheitert')+' · Runde '+g.r;
+ MS=person[0]+': '+bond.note;MC=ok?'up':'dn';MT='sen';
+ log('Senat: '+MS);g.n++;
+ if(chkEnd())return;auto();tabv();
+}
+function kindBlocked(i,k){
+ return k===4&&(i<2||delegateLean(i)>-6);
+}
+function senatePanel(){
+ const seats=senateVotes();
+ const cards=delegates.map(([name,world,goal,weight],i)=>{
+  const bond=g.delegates[i],lean=delegateLean(i),faction=bond.until>g.r?'Vorübergehend ohne Stimme':lean>3?'loyal':lean< -5?'oppositionell':'neutral';
+  const buttons=intrigues.map(([label,cost],k)=>`<button onclick="intrigue(${i},${k})" ${g.im.on||bond.last===g.r||bond.until>g.r||kindBlocked(i,k)||(k===3&&bond.allied)?'disabled':''}>${label} (${cost})</button>`).join('');
+  return `<div class="pan"><strong>${name}</strong> · ${world} · ${weight} Sitze · ${faction}${bond.allied?' · Allianz':''}<p>${goal}${bond.note?'<br><small>'+bond.note+'</small>':''}</p><div class="nav">${buttons}</div></div>`;
+ }).join('');
+ Q2(`<h3>Senat und Allianzen</h3><p>${g.im.on?'Der Senat wurde aufgelöst.':'Nächste Senatssitzung: Runde '+g.nd+'. Mehrheiten ändern sich mit Verhandlungen und Antworten während der Debatte.'}</p><p>${seats.loyal} loyale · ${seats.abstain} neutrale oder ruhende · ${seats.against} oppositionelle Sitze</p>${cards}${g.im.on?'':acl('sn')}`);
+}
+
+const characterMoves=[
+ ['Dooku','Dooku bietet einer Handelsgilde einen Sondervertrag an.',x=>x.S.doo<60,'res+180 mis+5 doo-2'],
+ ['Grievous','Grievous verlegt die Flotte ohne Rücksprache.',x=>x.cv.cg<60,'mils+3 fro-3 cg-2'],
+ ['Gunray','Gunray hält Ersatzteile zurück, bis seine Verträge sicher sind.',x=>x.S.res<1000||x.cv.cn<55,'wirs+2 dro-4 cn-2'],
+ ['Padmé','Padmé bringt einen Prüfauftrag in den Haushaltsausschuss ein.',x=>x.o.oi>=25,'inv+4 cr+3'],
+ ['Bail','Bail gewinnt Handelsdelegierte für die nächste Abstimmung.',x=>x.o.al>=22,'sup+4 al+2'],
+ ['Amedda','Amedda streicht einen kritischen Tagesordnungspunkt.',x=>x.cv.cm>=60,'cm+2 inf+3 cr+2'],
+ ['Chuchi','Chuchi knüpft ihre Unterstützung an zivile Hilfen.',x=>x.R.vol<60,'cc-3 sen-2 al+2'],
+ ['Windu','Windu weist dem Jedi-Orden eine zweite Prüfung zu.',x=>x.ver>=20,'ij+4 cw-2'],
+ ['Kenobi','Kenobi liefert der Admiralität einen unabhängigen Frontbericht.',x=>x.R.jed>=50,'co+3 mil+2 ed+2'],
+ ['Anakin','Anakin setzt eigenmächtig Verstärkung für bedrängte Klone ein.',x=>x.cv.ca>=70,'ca+2 klo+3 ver+2']
+];
+function remember(i,note){
+ const entries=g.people[i];
+ entries.unshift({r:g.r,note});
+ if(entries.length>4)entries.pop();
+}
+function rememberEvent(id,note){
+ const person={doo1:0,doo2:0,cg1:1,cn1:2,pe1:5,pe4:6,cw1:7,pe3:8,pe2:9}[id];
+ if(person!=null)remember(person,note);
+ if(id.startsWith('pb')){remember(3,note);remember(4,note);}
+}
+function characterTurn(L){
+ const eligible=characterMoves.map((move,i)=>i).filter(i=>{
+  const again=g.people[i][0];
+  return (!again||g.r-again.r>=4)&&characterMoves[i][2](g);
+ });
+ if(eligible.length&&g.r%2===0){
+  const i=eligible[RI(eligible.length)], [,note,,effect]=characterMoves[i];
+  ap(effect);remember(i,note);L.push(note);
+ }
+ if(g.r%3===0&&thr()>=28){
+  const evidence=g.o.oi>=g.o.al;
+  const note=evidence?'Padmé eröffnet mit Bails Unterstützung eine neue Anhörung.':'Bail hält mit Padmés Fraktion eine umstrittene Vorlage auf.';
+  ap(evidence?'inv+4 cr+3':'al+4 sen-3 inf-2');g.o.strategy=evidence?'Untersuchung':'Abstimmung';
+  remember(3,note);remember(4,note);L.push(note);
+  if(g.o.inv>=45)g.nd=Math.min(g.nd,g.r+1);
+ }
+ if(g.f.independentCommission)ap('inv+2');
+}
+function characterMemory(i){
+ const memory=g.people[i];
+ return `<p><strong>Mögliche Eigeninitiative</strong> · ${characterMoves[i][1]}</p>`+(memory.length?'<ul>'+memory.map(entry=>`<li>Runde ${entry.r} · ${entry.note}</li>`).join('')+'</ul>':'');
+}
+
+const covertDurations={sp:1,sa:2,at:3,be:1,da:3,pm:1,bv:2,fs:1,sg:2,pb:2,iv:2,iq:2};
+Object.assign(AC,{
+ iv:{g:'op iv',n:'Informantennetz aufbauen',t:'Kontakte im Archiv warnen dich vor Prüfungen.',c:260,p:.72,r:.2,m:'inf',e:'inv-7 oi-5 cm+4',f:'oi+5 ee+4'},
+ iq:{g:'op iv',n:'Ermittlungsstelle infiltrieren',t:'Vertraute erhalten Zugriff auf die Unterlagen der Kommission.',c:400,p:.62,r:.32,m:'inf',e:'ij-8 inv-7 eb-5',f:'cw-4 ij+5 ver+5'},
+ bo:{g:'o6',n:'Bereitschaft der Garnisonen prüfen',t:'Die Befehlswege der Klonarmee lokal erproben.',c:240,p:.72,r:.2,m:'klo',e:'klo+5 mil+2',f:'eg+6 ver+4',h:ok=>{if(ok)g.o6.drill=true;}}
+});
+function operationBudget(a){
+ if(a.g==='im')return [g.im,'ik'];
+ return a.cs?[g.S,'res']:[g.R,'kas'];
+}
+function operationChance(a){
+ const [pool,key]=operationBudget(a);
+ const resources=C((pool[key]-a.c)/6000,-.06,.07);
+ return C(pc(a)+resources+C((g.operationWins-g.operationLosses)*.012,-.09,.09),.05,.95);
+}
+function activeOperations(){
+ if(!g.operations.length)return '<p>Keine laufenden Operationen.</p>';
+ return '<ul>'+g.operations.map(({k,due})=>`<li>${AC[k].n} · Abschluss in Runde ${due}</li>`).join('')+'</ul>';
+}
+function actionList(group){
+ return Object.entries(AC).filter(([,a])=>a.g.split(' ').includes(group)).map(([k,a])=>{
+  const duration=covertDurations[k],pending=g.operations.some(o=>o.k===k);
+  const disabled=g.ac[k]===g.r||pending||(g.im.on!==1&&group==='im')||(g.im.on&&group!=='im');
+  return `<button class="ch" ${disabled?'disabled':''} onclick="act('${k}')"><b>${a.n}</b> – Kosten ${a.c}${a.cs?' (Ressourcen)':''} · Erfolg ${Math.round(operationChance(a)*100)}%${group==='im'?'':' · Entdeckung '+Math.round(dr(a)*100)+'%'}${duration?' · Dauer '+duration+(duration===1?' Runde':' Runden'):''}${pending?' · läuft':''}<br><small>${a.t}</small></button>`;
+ }).join('');
+}
+function operationResult(k,ok,found){
+ const a=AC[k];
+ ap(ok?a.e:a.f);
+ if(a.h)a.h(ok);
+ if(found){ap(a.dt||'ver+4 oi+3 inv+2 ee+6');g.dt++;}
+ if(covertDurations[k]){
+  if(ok)g.operationWins++;else g.operationLosses++;
+  if(found){remember(3,a.n+' wurde bei einer Prüfung entdeckt.');remember(4,a.n+' lieferte der Opposition neue Hinweise.');}
+  if(a.cs)remember(0,a.n+(ok?' stärkt':' enttäuscht')+' Dookus Vertrauen.');
+ }
+ return a.n+': '+(ok?'Erfolg':'Fehlschlag')+(found?' – entdeckt':'');
+}
+function resolveOperations(){
+ g.operations=g.operations.filter(operation=>{
+  if(operation.due>g.r)return true;
+  const {k,chance,risk}=operation;
+  const ok=Math.random()<chance,found=Math.random()<risk;
+  const note=operationResult(k,ok,found);
+  if(g.im.on)ap(found?'rb+3 st-1':ok?'pk+2':'rb+1');
+  g.nt.push(note);log(note);
+  return false;
+ });
+}
+function startOperation(k){
+ const a=AC[k];
+ if(!a||g.im.on&&a.g!=='im'||!g.im.on&&a.g==='im'||g.ac[k]===g.r||g.operations.some(o=>o.k===k))return;
+ const [pool,key]=operationBudget(a);
+ if(pool[key]<a.c){MS='Nicht genug Mittel.';MC='dn';}
+ else{
+  const duration=covertDurations[k],chance=operationChance(a),risk=g.im.on?0:dr(a);
+  pool[key]-=a.c;g.ac[k]=g.r;g.n++;
+  if(duration){
+   g.operations.push({k,due:g.r+duration,chance,risk});
+   MS=a.n+' begonnen. Abschluss in Runde '+(g.r+duration)+'.';MC='up';log(MS);
+  }else{
+   const before=snap(),ok=Math.random()<chance;
+   const note=operationResult(k,ok,risk>0&&Math.random()<risk);
+   MS=note+dif(before);MC=ok?'up':'dn';log(note);
+  }
+  if(chkEnd())return;auto();
+ }
+ MT=tab;tabv();
+}
+
+const planetPolitics=['Senat und Verwaltung','Kontrolle über die Klonarmee','Friedensfraktion','Handelsbündnisse','Separatistenrat','Rohstoffkonzerne','Regionalverwaltung','Versorgung der Front','Neutrale Clans','Werftarbeiter und Widerstand'];
+function imperialPlanet(p,i,m){
+ const ownerPenalty=[0,18,10][p.s];
+ return {control:p.s===0?'Imperium':p.s===1?'Widerstand':'autonom',loyalty:C(m.pl-ownerPenalty,0,100),uprising:C(Math.round(m.rb/2)+ownerPenalty,0,100),governor:p.s===0?['Tarkin','Pryce','Yularen'][i%3]:'',last:-1};
+}
+function restorePlanets(game){
+ if(game.im.on)game.pn.forEach((p,i)=>{p.imperial=p.imperial||imperialPlanet(p,i,game.im);});
+}
+function mapPanel(){
+ const p=g.pn[PS],d=PD[PS],im=g.im.on,local=p.imperial;
+ const owner=q=>im?q.imperial.control:SN[q.s];
+ const color=q=>im?({'Imperium':'#c9a24a','Widerstand':'#c55','autonom':'#8892a6'})[owner(q)]:SCOL[q.s];
+ const figures=g.pn.map((q,i)=>`<circle cx="${PD[i][6]*400}" cy="${PD[i][7]*200+10}" r="${6+PD[i][3]}" fill="${color(q)}" stroke="${i===PS?'#fff':q.b?'#e33':'#000'}" stroke-width="2" style="cursor:pointer" onclick="selectPlanet(${i})"/><text x="${PD[i][6]*400}" y="${PD[i][7]*200+28+PD[i][3]}" fill="#d9d4c5" font-size="9" text-anchor="middle">${PD[i][0]}</text>`).join('');
+ const selector=`<label>Planet <select onchange="selectPlanet(+this.value)">${PD.map((row,i)=>`<option value="${i}" ${i===PS?'selected':''}>${row[0]}</option>`).join('')}</select></label>`;
+ const planetInfo=`<h3>${d[0]}</h3><p>${d[1]}.<br>Zugehörigkeit: <b>${owner(p)}</b>${p.b?' · Blockade':''} · Wirtschaft ${d[3]}/10 · Strategischer Wert ${d[4]}/10 · Garnison ${p.t}<br>Ressourcen: ${planetIncome(p,PS)} pro Runde · Politische Bedeutung: ${planetPolitics[PS]}</p>`;
+ const actions=im?`<p>Gouverneur: ${local.governor||'keiner'} · Loyalität ${local.loyalty} · Widerstand ${local.uprising}</p>${['Gouverneur einsetzen (260)','Garnison verstärken (220)','Wiederaufbau fördern (300)','Kontrolle zurückgewinnen (420)'].map((name,i)=>`<button class="ch" ${local.last===g.r||(i<2&&local.control!=='Imperium')||(i===3&&local.control==='Imperium')?'disabled':''} onclick="imperialAction(${i})">${name}</button>`).join('')}`:
+  `<button class="ch" onclick="pa(0)">Truppen verlegen (200)</button>${p.s!==0?'<button class="ch" onclick="pa(1)">Republik greift an (250)</button>':''}${p.s!==1?'<button class="ch" onclick="pa(2)">Separatisten greifen an (250)</button>':''}<button class="ch" onclick="pa(3)">Blockade verhängen (150)</button>${p.s!==2?'<button class="ch" onclick="pa(4)">Verteidigung ausbauen (180)</button><button class="ch" onclick="pa(5)">Ressourcenabkommen aushandeln (160)</button>':''}`;
+ Q2(`<h3>Galaktische Karte</h3>${selector}<svg viewBox="0 0 400 230">${figures}</svg>${planetInfo}${actions}`);
+}
+function selectPlanet(i){if(!PD[i])return;PS=i;tabv();}
+function planetIncome(p,i){return Math.round(PD[i][3]*8*(p.b?.5:1)*(p.route>0?1.35:1));}
+function imperialAction(k){
+ const p=g.pn[PS], local=p.imperial, prices=[260,220,300,420];
+ if(!local||local.last===g.r||prices[k]==null||(k<2&&local.control!=='Imperium')||(k===3&&local.control==='Imperium'))return;
+ if(g.im.ik<prices[k]){MS='Nicht genug Mittel.';MC='dn';MT='map';return tabv();}
+ g.im.ik-=prices[k];local.last=g.r;
+ let note;
+ if(k===0){
+  local.governor=['Tarkin','Pryce','Yularen'][(PS+g.r)%3];
+  local.loyalty=C(local.loyalty+8,0,100);
+  ap('gv+3 pk+2');note=local.governor+' übernimmt die Verwaltung.';
+ }else if(k===1){
+  p.t=C(p.t+22,0,100);local.uprising=C(local.uprising-12,0,100);
+  ap('rb-2 ss+1');note='Die Garnison sichert wichtige Einrichtungen.';
+ }else if(k===2){
+  local.loyalty=C(local.loyalty+14,0,100);local.uprising=C(local.uprising-9,0,100);
+  ap('pl+3 iw+2');note='Die lokale Bevölkerung unterstützt den Wiederaufbau.';
+ }else if(Math.random()<C((g.im.fl+p.t-local.uprising)/100,.15,.85)){
+  local.control='Imperium';local.governor='Verwaltungskommissar';local.uprising=C(local.uprising-20,0,100);p.t=40;
+  ap('rb-5 pk+2');note='Das Imperium gewinnt die Kontrolle zurück.';
+ }else{
+  local.uprising=C(local.uprising+10,0,100);ap('rb+4 fl-4');
+  note='Die Widerstandsbewegung schlägt die Besatzung zurück.';
+ }
+ MS=PD[PS][0]+': '+note;MT='map';MC='';g.n++;log(MS);
+ if(chkEnd())return;auto();tabv();
+}
+function imperialWorlds(L){
+ let revenue=0,unrest=0,loyal=0;
+ g.pn.forEach((p,i)=>{
+  const world=p.imperial;
+  if(world.control==='Imperium'){
+   world.uprising=C(world.uprising+(world.loyalty<40?4:1)+(g.im.rb>60?2:0)-(p.t>=50?3:0),0,100);
+   world.loyalty=C(world.loyalty+(world.governor?0:-2)-(world.uprising>=65?3:0),0,100);
+   if(world.uprising>=85){
+    world.control='Widerstand';world.governor='';p.t=Math.max(15,p.t-22);
+    L.push(PD[i][0]+' fällt an den Widerstand.');
+   }else revenue+=planetIncome(p,i);
+  }
+  if(world.control==='Widerstand')unrest++;
+  loyal+=world.loyalty;
+  if(p.b>0)p.b--;
+  if(p.route>0)p.route--;
+ });
+ ap('rb'+sg(Math.max(0,unrest-3))+' pl'+sg(Math.round((loyal/g.pn.length-g.im.pl)/12)));
+ return revenue;
+}
+
+function adjustImperialWorld(world,loyalty,unrest){
+ if(!world)return;
+ const local=world.imperial;
+ local.loyalty=C(local.loyalty+loyalty,0,100);
+ local.uprising=C(local.uprising+unrest,0,100);
+}
+const troubledWorld=x=>x.pn.find(p=>p.imperial.control==='Imperium'&&p.imperial.uprising>=50);
+const breakawayWorld=x=>x.pn.find(p=>p.imperial.control==='Widerstand');
+const imperialEvents=[
+ {id:'imp5',im:1,c:'Planetare Verwaltung',t:'Ein imperialer Gouverneur verliert die Kontrolle',
+  x:'Nach einem Generalstreik stellt ein Gouverneur ein Ultimatum. Sein Sektor droht sich dem Widerstand anzuschließen.',
+  w:x=>!!troubledWorld(x),ch:[
+   {t:'Den Gouverneur ablösen und Vermittler schicken.',e:'ik-280 gv-4 st+5',h:()=>{const p=troubledWorld(g);if(p){p.imperial.governor='Verwaltungskommissar';adjustImperialWorld(p,8,-18);}}},
+   {t:'Der Garnison Vollmachten geben.',e:'ss-4 pk+4 rb-3',h:()=>{const p=troubledWorld(g);if(p){p.t=C(p.t+15,0,100);adjustImperialWorld(p,-10,-12);}}},
+   {t:'Dem Gouverneur bis zur nächsten Runde Zeit lassen.',e:'gv+4 rb+4 st-3',h:()=>adjustImperialWorld(troubledWorld(g),-4,12)}
+  ]},
+ {id:'imp6',im:1,c:'Widerstand',t:'Die Gegenregierung verlangt Anerkennung',
+  x:'Ein abtrünniger Planet bittet die Nachbarwelten um Anerkennung. Padmés frühere Verbündete unterstützen die Initiative.',
+  w:x=>!!breakawayWorld(x),ch:[
+   {t:'Einen Gefangenenaustausch als ersten Schritt anbieten.',e:'pk-3 pl+5 rb-3',h:()=>adjustImperialWorld(breakawayWorld(g),5,-10)},
+   {t:'Vor den Nachbarwelten mit einem Embargo drohen.',e:'fl-4 iw-3 pk+5',h:()=>{const p=breakawayWorld(g);if(p)p.b=3;}},
+   {t:'Die Forderung öffentlich zurückweisen.',e:'gv+4 rb+5 st-3',h:()=>adjustImperialWorld(breakawayWorld(g),-5,8)}
+  ]},
+ {id:'imp7',im:1,c:'Imperiale Wirtschaft',t:'Der erste imperiale Liefervertrag',
+  x:'Die Handelsgilden verlangen eine verlässliche Route, bevor sie Geld in den Wiederaufbau investieren.',
+  w:x=>x.im.ik>=300&&x.pn.some(p=>p.imperial.control==='Imperium'),
+  ch:[
+   {t:'Eine Handelsroute auf einer loyalen Welt bezuschussen.',e:'ik-300 iw+5 pl+3',h:()=>{const p=g.pn.find(p=>p.imperial.control==='Imperium');if(p)p.route=4;}},
+   {t:'Den Kredit an niedrigere Zollgebühren knüpfen.',e:'ik-180 gv-3 iw+4'},
+   {t:'Die imperiale Flotte als Sicherheitsgarantie einsetzen.',e:'fl-4 pk+4 rb+2 iw+2'}
+  ]}];
+for(const event of imperialEvents)EV.push(EVM[event.id]=event);
+
 home();
 </script></body></html>
