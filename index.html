@@ -3227,6 +3227,17 @@ const atlasCorrections={
  'Sevarеen':'Sevareen','Daanе':'Daane','Seatоs':'Seatos','Askaј':'Askaj','Ask kto-Fen':'Askto-Fen','Gerrmau':'Germau','Keteeeria':'Keteeria','Nararka':'Naraka',
  'Gepthis':'Geptish','Alvadorjia':'Alvadorjia'
 };
+// Keep the names used to seed existing systems so their stats and save slots stay stable.
+const atlasVerifiedNames={
+ Chrelythium:'Chrelythiumn','Kaldar Tr.':'Kaldar Trinary','Yaga Min.':'Yaga Minor',
+ Yuverne:'Yuvern',Gargi:'Garqi',Hefkoprion:'Helikoprion',Meri:'Merj',
+ 'L. Sayu':'Lola Sayu',Lahmu:"Lah'mu",Eipokonia:'Epikonia',Baghee:'Daghee',
+ Rajtri:'Rajtiri','Maltheen Div.':'Maltheen Divide',Batalenta:'Gatalenta',Lornar:'Loronar',
+ 'M. Mandel':'Moonus Mandel',RKT111:'RTK111',Germau:'Cermau',Gerdenthum:'Gerrenthum',
+ Sevareen:'Savareen',Detchi:'Oetchi',Daane:'Oanne',Drvax:'Orvax','Ise Naha':'Isde Naha',
+ Rifias:'Rilias',Pamarthen:'Pamarthe',Sharilissia:'Sharlissia',Trilon:'Triton',
+ Steygmarn:'Stygmarn',Totelier:'Cotellier',Norisy:'Norisyn','Askto-Fen':'Askkto-Fen'
+};
 const atlasRepublicNames=new Set("Alderaan|Corellia|Kuat|Chandrila|Corulag|Brentaal|Anaxes|Taanab|Pantora|Lantillies|Mon Cala|Eriadu|Kessel|Scarif|Rishi|Duro|Abregado|Skako|Commenor|Rendili|Salliche|Humbarine|Aargau|Tepasi|Byblos|Hosnian Prime|Onderon|Malastare|Dantooine|Sullust|Jelucan|Denon|Gyndine".split('|'));
 const atlasSeparatistNames=new Set("Raxus|Muunilinst|Mygeeto|Cato Neimoidia|Neimoidia|Felucia|Umbara|Dathomir|Rothana|Hypori|Murkhana|Castell|Skako Minor|Scipio|Ord Cestus|Desix|Jabiim|Sembla|Charros|Gossam|Bimmisaari|Kooriva".split('|'));
 const atlasHuttNames=new Set("Nal Hutta|Nar Shaddaa|Toydaria|Tatooine|Sleheyron|Saki|Ylesia|Teth|Rorak|Dotharian|Circumtore|Varl|Kintan|Klatooine|Vodran|Kwenn|Da-Vlunn|Nimban|Sriluur|Gamorr|Nar Kaaga|Nar Kanji".split('|'));
@@ -3280,12 +3291,12 @@ const atlasRegionNames={
 };
 function buildAtlas(){
  const catalog=new Map();
- const register=(raw,x,y,priority=false)=>{
+ const register=(raw,x,y,priority=false,coordinatesVerified=false)=>{
   const name=atlasCorrections[raw.trim()]||raw.trim(),key=atlasNameKey(name);
   if(!key||catalog.has(key)&&!priority)return;
   const hash=[...name].reduce((n,c)=>(n*33+c.charCodeAt(0))>>>0,2166136261);
   const reference=atlasGridReference[key];
-  if(reference&&!priority){
+  if(reference&&!priority&&!coordinatesVerified){
    const [column,row]=reference[0].split('-'),gridX=550+(column.charCodeAt(0)-67)*116.5,gridY=666+(Number(row)-1)*116.5;
    x=Math.min(2725,Math.max(813,gridX+hash%91-45));
    y=Math.min(2970,Math.max(735,gridY+((hash>>>10)%89)-44));
@@ -3307,7 +3318,14 @@ function buildAtlas(){
   });
  });
  Object.entries(atlasAnchors).forEach(([name,[x,y]])=>register(name,x,y,true));
- return catalog;
+ // Append new sites after existing systems because saves store worlds by index.
+ register('Boxer Point Station',1973,1493,false,true);
+ register('Amaxine Station',1313,2733,false,true);
+ return new Map(Array.from(catalog.values(),world=>{
+  const name=atlasVerifiedNames[world.name]||world.name;
+  const key=atlasNameKey(name);
+  return [key,{...world,name,grid:world.grid||atlasGridReference[key]?.[0]}];
+ }));
 }
 const atlasCatalog=buildAtlas();
 
