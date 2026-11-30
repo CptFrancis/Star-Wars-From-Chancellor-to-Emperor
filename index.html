@@ -535,9 +535,75 @@ m1:{w:'Mas Amedda',t:'Kanzler, der Senat erwartet Ihr Schlusswort, bevor wir abs
 ['Ich erinnere an die Opfer unserer Klonsoldaten.','sen+3 vol+4 klo+2','s'],
 ['Misstrauen Sie mir, trete ich zurück.','sen+6 inf-4 sup+2 cr+2','h'],
 ['Der Senat sollte sich seiner Verantwortung bewusst sein.','sen-3 inf+4 sup+3 al+2 cr+2','h']]}};
-function chamber(sp){const n=Math.round(56*g.o.sup/100);let s='<svg viewBox="0 0 400 170"><rect width="400" height="170" fill="#150f1f"/><path d="M20 168Q200 -40 380 168" fill="none" stroke="#3a2f4a"/>';
- for(let r=0;r<4;r++)for(let i=0;i<14;i++)s+=`<circle cx="${48+i*23+(r%2)*11}" cy="${36+r*20}" r="6" fill="${(r*14+i)*37%56<n?'#a33':'#556'}"/>`;
- return s+`<circle cx="70" cy="134" r="8" fill="#e8a0b0" opacity="${sp=='Padmé Amidala'?1:.4}"/><circle cx="330" cy="134" r="8" fill="#6fa8e8" opacity="${sp=='Bail Organa'?1:.4}"/><text x="70" y="154" text-anchor="middle" fill="#f3c9d7" font-size="8">Padmé Amidala</text><text x="330" y="154" text-anchor="middle" fill="#add3fa" font-size="8">Bail Organa</text><rect x="165" y="134" width="70" height="34" fill="#2a1d12"/><path d="M185 134L190 110Q200 100 210 110L215 134Z" fill="#15121d"/><circle cx="200" cy="108" r="6" fill="#b9a899"/></svg>`}
+// Perspective rows on the cylindrical wall. The foreground platforms are separate from the gallery.
+const senateTiers = [
+ {y:24,depth:37,count:18,scale:.69,opacity:.48},
+ {y:56,depth:44,count:16,scale:.84,opacity:.58},
+ {y:95,depth:52,count:14,scale:1,opacity:.7},
+ {y:141,depth:59,count:12,scale:1.16,opacity:.84},
+ {y:194,depth:62,count:10,scale:1.35,opacity:1}
+];
+function senatePod(x,y,scale,accent='#9b7197',active=false){
+ return `<g transform="translate(${x} ${y}) scale(${scale})"${active?' data-senate-active="true"':''}>
+  ${active?`<ellipse cy="9" rx="43" ry="15" fill="${accent}" opacity=".16"/>`:''}
+  <path d="M-31 1Q-29 12-18 17H18Q29 12 31 1Z" fill="#222237" stroke="#42445d"/>
+  <ellipse rx="31" ry="8" fill="#53536a" stroke="${accent}" stroke-width="${active?2:1}"/>
+  <ellipse cy="-1" rx="25" ry="5.6" fill="#222237"/>
+  <g fill="#c6a9b5"><circle cx="-10" cy="-7.5" r="2.4"/><circle cx="0" cy="-9" r="2.7"/><circle cx="11" cy="-7.5" r="2.3"/></g>
+  <path d="M-15 0q1-5 5-5t4 5m1 0q1-6 5-6t5 6m2 0q1-5 4-5t4 5" fill="#656079"/>
+  <path d="M-24 3q24 7 48 0" fill="none" stroke="${accent}" opacity=".8"/>
+  <g fill="${accent}"><circle cx="-13" cy="12" r="1"/><circle cy="13" r="1"/><circle cx="13" cy="12" r="1"/></g>
+ </g>`;
+}
+function chamber(speaker){
+ const opposition=Math.round(56*g.o.sup/100);
+ const tiers=senateTiers.map(({y,depth,count,scale,opacity},row)=>{
+  const pods=Array.from({length:count},(_,i)=>{
+   const fraction=(i+.5)/count;
+   const x=(fraction*940-20)+(row%2?7:-7);
+   const py=y+Math.sin(fraction*Math.PI)*depth;
+   const accent=(i*17+row*23)%56<opposition?'#bb6f92':'#827da9';
+   return senatePod(x.toFixed(1),py.toFixed(1),scale,accent);
+  }).join('');
+  return `<g opacity="${opacity}">
+   <path d="M-30 ${y-15} Q450 ${y+depth*2.08} 930 ${y-15}" stroke="#777088" stroke-width="1.5" fill="none" />
+   <path d="M-30 ${y+7} Q450 ${y+depth*2.05+25} 930 ${y+7}" stroke="#29263d" stroke-width="12" fill="none"/>
+   ${pods}
+  </g>`;
+ }).join('');
+ const hasDelegate=speaker&&speaker!=='Mas Amedda',stageLeft=speaker==='Padmé Amidala';
+ const delegateX=stageLeft?229:690,delegateY=stageLeft?292:277;
+ const accent=stageLeft?'#f4b4d0':speaker==='Bail Organa'?'#9ac9ff':'#c3b6ff';
+ return `<svg class="campaign-scene" viewBox="0 0 900 370" role="img" aria-label="Runder Galaktischer Senat auf Coruscant mit schwebenden Delegiertenplattformen und erhöhtem Kanzlerpult">
+ <defs>
+  <radialGradient id="senateWall" cx=".49" cy=".35" r=".75"><stop stop-color="#49405c"/><stop offset=".58" stop-color="#2a253a"/><stop offset="1" stop-color="#111220"/></radialGradient>
+  <radialGradient id="senateWell" cx=".5" cy=".7" r=".75"><stop stop-color="#242b49"/><stop offset=".62" stop-color="#16182a"/><stop offset="1" stop-color="#141624" stop-opacity="0"/></radialGradient>
+  <linearGradient id="senatePillar"><stop stop-color="#262a42"/><stop offset=".51" stop-color="#69617d"/><stop offset="1" stop-color="#26293e"/></linearGradient>
+  <linearGradient id="senateRobe"><stop stop-color="#281e2a"/><stop offset=".5" stop-color="#704353"/><stop offset="1" stop-color="#221e33"/></linearGradient>
+  <linearGradient id="senateRim" x2="0" y2="1"><stop stop-color="#514867"/><stop offset="1" stop-color="#1b1d30"/></linearGradient>
+ </defs>
+ <path d="M0 0h900v370H0z" fill="url(#senateWall)"/>
+ <path d="M0 2Q450 128 900 2M0 11q450 140 900 0" fill="none" stroke="#a393ad" stroke-width="2" opacity=".6"/>
+ <path d="M0 8Q450 154 900 8" fill="none" stroke="#e0b2bd" stroke-width="1.3" opacity=".55"/>
+ <path d="m25 0 52 254m74-225 46 258m53-237 20 256m80-238 11 248m148-246-8 246m110-268-20 258m119-278-41 258m116-286-42 252" stroke="#a195ab" stroke-width="1" opacity=".16"/>
+ <path d="M0 184Q450 352 900 184v186H0z" fill="url(#senateWell)"/>
+ ${tiers}
+ <path d="M0 240c106 61 203 89 298 104M900 240c-106 61-203 89-298 104" stroke="#a192b7" stroke-width="2" opacity=".35" fill="none"/>
+ <path d="M0 274c89 55 189 82 293 96H0zm900 0c-89 55-189 82-293 96h293z" fill="#141728" opacity=".72"/>
+ ${hasDelegate?senatePod(delegateX,delegateY,1.8,accent,true):''}
+ <path d="M410 370l17-105h46l18 105z" fill="url(#senatePillar)" stroke="#464766" stroke-width="3"/>
+ <path d="M430 370l9-93h22l9 93" stroke="#9e8daa" opacity=".5" fill="none"/>
+ <path d="M378 253q3 19 24 31h96q21-12 24-31Z" fill="url(#senateRim)" stroke="#80708e" stroke-width="2"/>
+ <ellipse cx="450" cy="253" rx="72" ry="17" fill="#565172" stroke="#ae96b2" stroke-width="2"/>
+ <ellipse cx="450" cy="251" rx="62" ry="12" fill="#31304a"/>
+ <path d="M440 247l1-15 4-7h10l4 7 1 15z" fill="url(#senateRobe)" stroke="#302238"/>
+ <path d="M443 224q0-7 7-7t7 7l-4 5-6-1z" fill="#d0a592"/>
+ <path d="M443 223q0-7 8-7l5 4-1 3-4-4-7 5z" fill="#bbb0bf"/>
+ <path d="M436 242l3-7h23l3 7-4 13h-22z" fill="#41364d" stroke="#9a889e"/>
+ <path d="M387 259q63 24 126 0" fill="none" stroke="${speaker==='Mas Amedda'?'#e1c4ef':'#8c79a5'}" stroke-width="2"/>
+ <path d="M0 316c47 10 83 29 106 54H0zm900 0c-47 10-83 29-106 54h106z" fill="#191a2b" stroke="#514364" stroke-width="3"/>
+ </svg>`;
+}
 const sessionTypes = [
  ['Reguläre Senatsdebatte','p1','s1','Der Senat entscheidet über die Tagesordnung der nächsten Wochen.'],
  ['Krisensitzung','p2','crisis','Der Senat stimmt über einen Krisenfonds ab.'],
