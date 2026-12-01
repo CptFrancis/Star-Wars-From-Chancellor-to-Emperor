@@ -1223,7 +1223,7 @@ const CD=[
 XT.cha=()=>characterList('Charaktere',CD.map((person,index)=>{
  const [loyal,trust,influence]=person.v(g).map(v=>Math.round(C(v,0,100)));
  return {id:castRepublicIds[index],name:person.n,role:person.p,loyal,trust,influence,person,index};
-}),({person:c,index,loyal:l,trust:t,influence:i})=>{return`<div class="pan">${characterAvatar(c.n,c.col)} <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}${characterProfilePanel(castRepublicIds[index])}${warProfile(castRepublicIds[index])}</div>`});
+}),({person:c,index,loyal:l,trust:t,influence:i,rosterStatus})=>{return`<div class="pan">${characterAvatar(c.n,c.col)} <b>${c.n}</b> – ${c.p}<br><small>${characterStatusLabel(rosterStatus)} · ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen']],{l,t},c.col)}${characterInfluenceBar(i,c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}${characterProfilePanel(castRepublicIds[index])}${warProfile(castRepublicIds[index])}</div>`});
 function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  u('cg',S.mils>55?1:-1);u('cn',S.res>800&&S.wirs>45?1:-1);u('cm',R.sen>55?1:-1);u('cc',R.vol>50?1:-1);u('cw',(R.jed>55?1:-1)-(g.ver>40?1:0));u('co',R.jed>55?1:-1);u('ca',(g.f.anakin?1:0)-(R.jed<40?1:0));
  [['cg','mils-6 fro-3','Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
@@ -2294,9 +2294,9 @@ function characterTurnImperial(L){
 function characterCampaignPanel(){
  const f=g.im.c.figures,age=imperialAge(g);
  characterList('Figuren des Imperiums und seiner Gegner',Object.entries(f).filter(([id,p])=>characterVisible(id)).map(([id,p])=>({...p,id,name:characterTitle(id)})),p=>
-  `<article class="pan"><h4>${characterAvatar(characterName(p.id))} ${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
+  `<article class="pan"><h4>${characterAvatar(characterName(p.id))} ${p.name}</h4><p>${characterStatusLabel(p.rosterStatus)}</p><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
   <p>Ziel: ${p.goal}. Verhältnis zu Palpatine: ${p.trust>=65?'vertraut':p.trust>=35?'distanziert':'misstrauisch'}.</p>
-  ${empireBar([['loyal','Loyalität'],['trust','Vertrauen'],['influence','Einfluss'],['power','Macht'],['threat','Bedrohung']],p)}
+  ${empireBar([['loyal','Loyalität'],['trust','Vertrauen']],p)}${characterInfluenceBar(p.influence,'#cc8390',p.estimatedInfluence)}${empireBar([['power','Macht'],['threat','Bedrohung']],p)}
   ${p.past.length?'<ul>'+p.past.slice(0,3).map(h=>`<li>${h.when} · ${h.note}</li>`).join('')+'</ul>':''}${characterProfilePanel(p.id)}${warProfile(p.id)}</article>`);
 }
 function archivePanel(){
@@ -5071,6 +5071,28 @@ function characterAvatar(name,color='#80662f'){
  return '<svg class="character-avatar" viewBox="0 0 40 40" aria-hidden="true" focusable="false" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none">'+
   '<circle cx="20" cy="20" r="19" fill="'+guideEscape(color)+'"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">'+guideEscape(initials)+'</text></svg>';
 }
+function characterInfluence(id,delegateIndex,bank){
+ if(id==='palpatine')return Math.round(C(g.im.on?g.im.pk:g.R.inf,0,100));
+ const record=hierarchyRecord(id);
+ const rank=hierarchyRanks.get(record.rank);
+ const reputation=g.warfare?.people?.[id]?.rep??0;
+ let score=20+rank.level*6+(record.office?8:0)+Math.min(15,hierarchyExperience(id)/5)+C(reputation/5,-10,15);
+ if(!g.im.on&&delegateIndex!==undefined)score+=delegates[delegateIndex][3]*2+(g.delegates[delegateIndex]?.favor??0)/4;
+ if(bank?.active&&bankingRead().chair===bank.key)score+=10;
+ return Math.round(C(score,0,100));
+}
+function characterStatusLabel(status){
+ return '<span class="character-status" data-untranslated><strong>'+tr('Status','Status')+'</strong> · '+guideEscape(status)+'</span>';
+}
+function characterInfluenceBar(value,color,estimated=false){
+ const label=tr(...charSortLabels.influence);
+ const hint=estimated?' title="'+guideEscape(tr(
+  'Berechneter Profilwert aus Rang, Amt, Erfahrung, Ruf und gegebenenfalls Mandat.',
+  'Calculated profile value based on rank, office, experience, reputation and any mandate.'))+'"':'';
+ return '<div class="character-influence" data-untranslated role="progressbar" aria-label="'+label+
+  '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+value+'"'+hint+'>'+
+  bars([['influence',label]],{influence:value},color)+'</div>';
+}
 function characterRoster(entries){
  const ids=new Map();
  for(const id of castNames.keys()){
@@ -5087,23 +5109,28 @@ function characterRoster(entries){
   const bank=bankingCharacter(id),delegateIndex=castSenate.get(id);
   const delegate=!g.im.on&&delegateIndex!==undefined?delegates[delegateIndex]:null;
   const ratings=expansionNew.has(id)?expansionRatings(id):null;
-  const status=figure?.status||archive?.[1]||tr('In dieser Epoche verfügbar','Available in this era');
+  const fieldStatus=g.warfare?.people?.[id]?.status;
+  const rosterStatus=['captured','missing','injured'].includes(fieldStatus)||!hierarchyOnDuty(id)||!figure
+   ?hierarchyTextStatus(id):localizeText(figure.status);
   const name=characterTitle(id);
   const role=figure?.role||(profile?tr(...castDomains[profile[1]]):dossier?tr(...expansionGroups[dossier.group].slice(4,6)):'');
-  rows.set(id,{id,name,role,dossier,archive,status,delegate,bank,
+  rows.set(id,{id,name,role,dossier,archive,rosterStatus,delegate,bank,
    loyal:figure?.loyal??ratings?.loyalty,
    trust:figure?.trust??(bank?.active?bankingRead().people[bank.key].trust:ratings?.trust),
-   influence:figure?.influence});
+   influence:figure?.influence??characterInfluence(id,delegateIndex,bank),
+   estimatedInfluence:!Number.isFinite(figure?.influence)&&id!=='palpatine'});
  }
  for(const entry of entries){
-  if(rows.has(entry.id))rows.set(entry.id,{...rows.get(entry.id),...entry,original:true});
+  const row=rows.get(entry.id);
+  if(row)rows.set(entry.id,{...row,...entry,influence:entry.influence??row.influence,
+   estimatedInfluence:row.estimatedInfluence&&!Number.isFinite(entry.influence),original:true});
  }
  return [...rows.values()];
 }
 function characterRosterDetails(entry){
  const {id,role,delegate,bank}=entry;
  const world=delegate?.[1]||(bank?bankingPlaces[bank.key]:null);
- const keys=['loyal','trust','influence'];
+ const keys=['loyal','trust'];
  const ratings=keys.filter(key=>Number.isFinite(entry[key]));
  const labels=ratings.map(key=>[key,tr(...charSortLabels[key])]);
  const missing=keys.filter(key=>!ratings.includes(key)).map(key=>tr(...charSortLabels[key]));
@@ -5111,14 +5138,14 @@ function characterRosterDetails(entry){
  const identity=[role,world].filter(Boolean).map(guideEscape).join(' · ');
  return (identity?'<p>'+identity+'</p>':'')+
   (delegate?'<p>'+tr('Delegationsziel','Delegation goal')+' · '+guideEscape(delegate[2])+' · '+
-   tr('Stimmen','Votes')+' '+delegate[3]+'</p>':'')+metrics+
+   tr('Stimmen','Votes')+' '+delegate[3]+'</p>':'')+metrics+characterInfluenceBar(entry.influence,'#c6a363',entry.estimatedInfluence)+
   (missing.length?'<p><small>'+guideEscape(missing.join(' · '))+' — '+tr('Kein Spielwert verfügbar','No gameplay value available')+'</small></p>':'')+
   (bank?.active?'<button type="button" data-character-bank="'+id+'">'+tr('Finanzbriefing öffnen','Open financial briefing')+'</button>':'');
 }
 function characterRosterProfile(entry){
- const {id,name,dossier,archive,status}=entry;
+ const {id,name,dossier,archive,rosterStatus}=entry;
  if(dossier&&!archive)return expansionProfile(dossier,entry);
- return '<article class="pan"><h4>'+characterAvatar(characterName(id))+' '+guideEscape(name)+'</h4><p>'+guideEscape(status)+'</p>'+
+ return '<article class="pan"><h4>'+characterAvatar(characterName(id))+' '+guideEscape(name)+'</h4><p>'+characterStatusLabel(rosterStatus)+'</p>'+
   (archive?.[2]?'<p>'+guideEscape(archive[2])+'</p>':'')+characterRosterDetails(entry)+
   characterProfilePanel(id)+warProfile(id)+'</article>';
 }
@@ -14194,9 +14221,10 @@ function expansionProfile(p, rosterEntry=null){
  const repair=person?.status==='dead'&&expansionDroidIds.has(id)&&warSides().includes(expansionSide(id))&&!warBlocked();
  const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
  return '<article class="pan"><h4>'+(rosterEntry?characterAvatar(p.name)+' ':'')+guideEscape(rosterEntry?.name||(live?characterTitle(id):p.name))+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
-  (p.historical?tr('Historische Referenz','Historical reference'):person?.status==='captured'?tr('Gefangen','In custody'):
+  (rosterEntry?characterStatusLabel(rosterEntry.rosterStatus):
+   p.historical?tr('Historische Referenz','Historical reference'):person?.status==='captured'?tr('Gefangen','In custody'):
    person?.status==='dead'?tr('Verstorben oder zerstört','Deceased or destroyed'):
-   live?tr('Aktuell verfügbar','Currently available'):rosterEntry?.status||tr('Derzeit inaktiv','Currently inactive'))+'</p>'+
+   live?tr('Aktuell verfügbar','Currently available'):tr('Derzeit inaktiv','Currently inactive'))+'</p>'+
  '<p>'+guideEscape(bio)+'</p>'+(rosterEntry?characterRosterDetails(rosterEntry):'')+(live?'<p>'+hierarchySideLabel(hierarchyFaction(id))+' · '+guideEscape(p.world)+' · '+
   tr('Erfahrung','Experience')+' '+hierarchyExperience(id)+(rosterEntry?'':' · '+tr('Vertrauen','Trust')+' '+rating.trust+' · '+tr('Loyalität','Loyalty')+' '+rating.loyalty)+
   ' · '+tr('Ruf','Reputation')+' '+(person?.rep??0)+'</p>':'')+
