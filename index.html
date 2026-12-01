@@ -4519,7 +4519,6 @@ function refreshConflict(){
  const share=controlBalance(),first=g.im.on?'imp':'rep',second=g.im.on?tr('Rebellenallianz','Rebel Alliance'):factionText('sep');
  header.innerHTML=`<div>${factionText(first)} <b>${share}%</b> <span>·</span> <b>${100-share}%</b> ${second}</div><div class="power-track" aria-hidden="true"><i style="width:${share}%"></i></div>`;
 }
-const walletTabs={rep:new Set(['wirt','mil','sen','ops','ivs','o66','cha','map','imp']),imp:new Set(['gov','economy','army','fleet','map','governors','people','isb','intel','inq','vader','sky','death','goals'])};
 const sharedOperations=new Set(['sp','sa','be','da','pb','iv','iq','bo','bv','fs','sg','pm']);
 let chosenFunding=null;
 function actionFunding(fn,price,callback){
@@ -4611,6 +4610,21 @@ function walletForButton(button){
  if(call.startsWith('investSeparatists('))return 'sep';
  return 'rep';
 }
+function paymentWallets(button){
+ const call=button.getAttribute('onclick');
+ if(!g.im.on&&(call==='transferFunds()'||/^intrigue\(\d+,1\)/.test(call)||
+    call.startsWith('act(')&&sharedOperations.has(call.split("'")[1])))return ['rep','sep'];
+ return [walletForButton(button)];
+}
+function buttonCreditCost(button){
+ const amount=button.querySelector('.credit-amount');
+ if(amount)return Number(amount.textContent.replace(' Credits',''));
+ const text=button.textContent;
+ const token=[...text.matchAll(creditTokens)][0];
+ if(token)return Number(token[1]??token[2]);
+ const call=button.getAttribute('onclick');
+ return pricedButtons.test(call)?Number(text.match(/\((\d+)\)\s*$/u)?.[1]):0;
+}
 function quoteEffect(raw){
  const quotes={};
  for(const [,key,value] of String(raw||'').matchAll(/\b(kas|res|ik)(-\d+)/g)){
@@ -4645,39 +4659,38 @@ function showCreditQuote(node,quotes){
 function refreshCredits(){
  if(!g||!inG)return;
  const root=$('#mn')||A;
- for(const item of root.querySelectorAll('.credit-quote,.command-price'))item.remove();
- const effectButtons=[...root.querySelectorAll('button[onclick]')].map(button=>[button,buttonEffect(button)]).filter(([,quotes])=>quotes.length);
- const phase=activeFaction();
- root.querySelector('.campaign-wallet')?.remove();
- const ids=new Set(effectButtons.flatMap(([,quotes])=>quotes.map(([id])=>id)));
- if(root!==A&&walletTabs[phase].has(tab)){
-  for(const id of g.im.on?['imp']:['wirt','mil','sen','ops','ivs','o66','map'].includes(tab)?['rep','sep']:['rep'])ids.add(id);
- }
- if(!ids.size)return;
- const banner=document.createElement('section');banner.className='pan campaign-wallet';
- banner.innerHTML=`<strong>${tr('Verfügbare Credits','Available credits')}</strong> ${[...ids].map(id=>`<span>${factionText(id)} ${credit(balance(id))}</span>`).join(' ')}`;
- root.prepend(banner);
+ for(const item of root.querySelectorAll('.campaign-wallet,.credit-quote,.command-price,.credit-shortfall'))item.remove();
+ const ids=new Set();
  for(const button of root.querySelectorAll('button[onclick]')){
-  button.querySelector('.credit-shortfall')?.remove();
   const call=button.getAttribute('onclick');
-  const match=button.textContent.match(/\uE000(\d+)\uE001|\((\d+)\)\s*$/u);
-  const visible=button.querySelector('.credit-amount');
-  const cost=match?Number(match[1]??match[2]):visible?Number(visible.textContent.replace(' Credits','')):0;
+  const quotes=buttonEffect(button);
+  if(quotes.length){
+   if(!button.disabled)for(const [id] of quotes)ids.add(id);
+   showCreditQuote(button,quotes);
+   continue;
+  }
+  const cost=buttonCreditCost(button);
+  if(!(cost>0)&&call!=='transferFunds()')continue;
+  const wallets=paymentWallets(button);
+  if(!button.disabled)for(const id of wallets)ids.add(id);
   if(!(cost>0))continue;
-  const key=call.startsWith('act(')?call.split("'")[1]:null;
-  const available=!g.im.on&&(sharedOperations.has(key)||/^intrigue\(\d+,1\)/.test(call))?Math.max(balance('rep'),balance('sep')):balance(walletForButton(button));
+  const available=Math.max(...wallets.map(balance));
   if(available>=cost)continue;
   const warning=document.createElement('small');warning.className='credit-shortfall dn';
   warning.textContent=tr(' · Es fehlen ',' · Shortfall ')+credit(cost-available);
   button.append(warning);
  }
- for(const [button,quotes] of effectButtons)showCreditQuote(button,quotes);
  for(const select of root.querySelectorAll('select[data-command-cost]')){
+  if(!select.disabled&&select.options.length>1)ids.add('imp');
   const node=document.createElement('p');node.className='command-price';
   node.textContent=tr('Kommandowechsel','Change of command');
   showCreditQuote(node,[['imp',Number(select.dataset.commandCost)]]);
   select.before(node);
  }
+ if(!ids.size)return;
+ const banner=document.createElement('section');banner.className='pan campaign-wallet';
+ banner.innerHTML=`<strong>${tr('Verfügbare Credits','Available credits')}</strong> ${['rep','sep','imp'].filter(id=>ids.has(id)).map(id=>`<span>${factionText(id)} ${credit(balance(id))}</span>`).join(' ')}`;
+ root.prepend(banner);
 }
 function addSeparatistInvestments(){
  if(g.im.on||tab!=='wirt'||!$('#mn')||$('#separatist-investments'))return;
