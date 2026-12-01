@@ -11359,7 +11359,7 @@ function bankingCaseAnswer(f,id,index,dry=false,persist=true){
  if(effects.secret)bankingShift(f,effects.secret,'case-network',true);
  if(effects.ver&&!g.im.on)ap('ver+'+effects.ver);
  if(effects.detain)state.people[effects.detain].status='detained';
- if(effects.chair)state.chair=effects.chair;
+ if(effects.chair){state.chair=effects.chair;hierarchyBankChair('appoint');}
  if(effects.deposit)state.cash+=cost;
  if(effects.policy)state.policy=effects.policy;
  if(effects.progress)state.progress[f]=C(state.progress[f]+effects.progress,0,100);
@@ -11686,9 +11686,32 @@ const hierarchyRungs={
  rebelArmy:[['rebelPilot','Pilot','Pilot'],['rebelOfficer','Offizier','Officer'],['rebelGeneral','General','General']],
  independent:[['civilian','Zivile Tätigkeit','Civilian role'],['smuggler','Schmuggler','Smuggler'],['pilot','Pilot','Pilot'],['entrepreneur','Unternehmer','Entrepreneur'],['independentAdministrator','Verwaltungsleitung','Administrator']]
 };
+// Minimum grade for each role in the organization's chain of command.
+const hierarchyPermissions={
+ executive:{command:0,fleet:0,ground:0,strategy:0,intel:0,supply:0,diplomacy:0,occupation:0,government:0,defense:0},
+ senate:{strategy:0,supply:0,diplomacy:0,government:0},
+ imperialAdmin:{command:1,fleet:1,ground:1,strategy:0,intel:0,supply:0,diplomacy:0,occupation:1,government:1,defense:1},
+ republicArmy:{command:1,ground:0,strategy:0,supply:0,occupation:1,defense:0},
+ imperialArmy:{command:1,ground:0,strategy:0,supply:0,occupation:1,defense:0},
+ jedi:{command:0,ground:0,strategy:0,intel:0,diplomacy:0,supply:0,defense:0},
+ clone:{command:1,ground:0,strategy:0,supply:0,defense:0},
+ republicFleet:{command:0,fleet:0,strategy:0,intel:0,supply:0,defense:0},
+ confederacy:{command:1,fleet:1,ground:0,strategy:0,intel:0,supply:0,occupation:1,defense:0},
+ trade:{strategy:0,supply:0,diplomacy:0,occupation:0,government:0},
+ sith:{command:0,fleet:0,ground:0,strategy:0,intel:0,supply:0,diplomacy:0,occupation:0,government:0,defense:0},
+ bank:{strategy:0,supply:0,diplomacy:0,government:1},
+ imperialFleet:{command:1,fleet:1,ground:1,strategy:0,intel:0,supply:0,occupation:2,government:2,defense:0},
+ science:{strategy:0,intel:0,supply:0,occupation:1,government:0,defense:0},
+ isb:{strategy:0,intel:0,supply:0,occupation:1,government:1,defense:0},
+ inquisitors:{command:0,ground:0,strategy:0,intel:0,occupation:0,defense:0},
+ resistance:{strategy:0,intel:0,supply:0,diplomacy:0,occupation:1,government:0,defense:0},
+ rebelFleet:{command:0,fleet:0,strategy:0,intel:0,supply:0,diplomacy:0,defense:0},
+ rebelArmy:{command:1,ground:0,strategy:0,intel:0,supply:0,occupation:1,defense:0},
+ independent:{strategy:0,intel:0,supply:0,diplomacy:0,government:2,occupation:2,defense:0}
+};
 const hierarchyRanks=new Map(Object.entries(hierarchyRungs).flatMap(([org,rows])=>rows.map(([id,de,en],level)=>[id,{
  id,org,level,label:[de,en],above:rows[level+1]?.[0],below:rows[level-1]?.[0],cost:1+level,
- training:8+level*5
+ training:8+level*5,permissions:Object.keys(hierarchyPermissions[org]).filter(role=>level>=hierarchyPermissions[org][role])
 }])));
 const hierarchyLinks={
  tarkin:'grand-moff-tarkin',thrawn:'grand-admiral-thrawn',piett:'admiral-piett',obi:'obi-wan-kenobi',anakin:'anakin-skywalker',
@@ -11733,7 +11756,7 @@ const hierarchyPeople={
  ackbar:['Ackbar','rebelAdmiral','rebelCommander','rebelAdmiral','rebelAdmiral'],
  dodonna:['Dodonna','rebelGeneral','rebelOfficer','rebelGeneral','rebelGeneral'],
  jedi:['Jedi im Exil','jediExile'],
- 'bank-hill':['San Hill','bankChair'], 'bank-clovis':['Rush Clovis','bankRepresentative',null,null,'bankChair'], 'bank-nix':['Nix Card','bankRepresentative','bankRepresentative','bankChair','bankChair']
+ 'bank-hill':['San Hill','bankChair','bankRepresentative','bankChair','bankChair'], 'bank-clovis':['Rush Clovis','bankRepresentative','bankRepresentative','bankChair','bankChair'], 'bank-nix':['Nix Card','bankRepresentative','bankRepresentative','bankChair','bankChair']
 };
 const hierarchyImperialStarts={palpatine:'emperor',amedda:'vizier',mon:'politicalLead',bail:'organizer'};
 const hierarchyTitled=new Set(['tarkin','thrawn','piett','ozzel','motti','rex','yularen','ackbar','dodonna','grievous','krennic','kallus','pryce']);
@@ -11742,6 +11765,7 @@ const hierarchyOffices={
  sector:['Sektoraufsicht','Sector administration',['moff','grandMoff','governor'],4],
  security:['Leitung der Sicherheitsauswertung','Security assessment chief',['agent','isbSupervisor','colonel'],3],
  procurement:['Leitung der Beschaffung','Procurement chief',['director','researchLead','viceChancellor','vizier'],3],
+ civil:['Zivile Koordination','Civil coordination',['politicalLead','organizer','independentAdministrator'],3],
  operations:['Streitkräftekoordination','Military coordinator',['cloneCommander','cisGeneral','rebelGeneral'],4]
 };
 const hierarchyServiceLabels={
@@ -11980,9 +12004,7 @@ function hierarchyExecute(id,kind,office,persist=true){
  return true;
 }
 function hierarchyCanCommand(id,role){
- const grade=hierarchyRank(id).id;
- return !['impLieutenant','cloneLieutenant','cisOfficer','administrator'].includes(grade)||
-  !['command','fleet','government'].includes(role);
+ return hierarchyRank(id).permissions.includes(role);
 }
 function hierarchyReputation(id){
  const r=hierarchyRank(id),start=hierarchyRanks.get(hierarchyRecord(id).start);
@@ -12000,13 +12022,21 @@ function hierarchyPay(f){
  }
  return amount;
 }
+function hierarchyBankChair(kind='npc'){
+ const b=bankingRead();
+ for(const key of Object.keys(b.people)){
+  const id='bank-'+key;
+  if(!characterBaseActive(id))continue;
+  const target=b.chair===key?'bankChair':'bankRepresentative';
+  if(hierarchyRank(id).id!==target)hierarchyChangeRank(id,target,kind);
+ }
+}
 function hierarchyExternalCareers(){
  const bank=bankingRead();
  if(!g.im.on&&g.banking&&!bank.controller){
   const next=bank.people.nix;
   if(bank.chair!=='nix'&&bank.people[bank.chair].status!=='active'&&next.status==='active'&&next.trust>=55){
-   hierarchyChangeRank('bank-nix','bankChair','npc');
-   bank.chair='nix';
+   bank.chair='nix';hierarchyBankChair();
   }
  }
  if(!g.im.on)return;
@@ -12015,19 +12045,32 @@ function hierarchyExternalCareers(){
     hierarchyExperience('lando')>=16&&g.r-hierarchyRecord('lando').entered>=6&&hierarchyRank('lando').id==='entrepreneur')
   hierarchyChangeRank('lando','independentAdministrator','npc');
  if(!g.im.c.rebels.organized)return;
- for(const id of ['ackbar','dodonna']){
+ const pool=[...castNames.keys()].filter(id=>hierarchyFaction(id)==='reb'&&hierarchyDutyAvailable(id));
+ pool.sort((a,b)=>hierarchyExperience(b)+hierarchyMerit(b)-hierarchyExperience(a)-hierarchyMerit(a));
+ for(const id of pool){
   if(hierarchyFaction(id)!=='reb'||!hierarchyDutyAvailable(id))continue;
   const row=hierarchyEnsure(id),p=g.warfare?.people[id],r=hierarchyRank(id);
   if(g.r-row.entered<6||row.changed===g.r)continue;
   const losses=g.warfare?.operations.filter(o=>o.faction==='reb'&&o.lead===id&&o.status==='lost').length||0;
-  if(losses>=2&&g.im.c.rebels.morale<35&&r.below&&hierarchyChangeRank(id,r.below,'npc'))break;
-  if((p?.xp||0)>=((p?.honors||0)+1)*16&&(p?.rep||0)>=8){
-   p.honors++;row.changed=g.r;hierarchyLog(id,'decorate',row.rank,row.rank);break;
+  if(losses>=2&&g.im.c.rebels.morale<35&&r.below&&hierarchyChangeRank(id,r.below,'npc')){
+   const career=warPerson(id);career.demotions=(career.demotions||0)+1;break;
   }
-  const position=id==='ackbar'?'fleet':'operations';
+  if((p?.xp||0)>=((p?.honors||0)+1)*16&&(p?.rep||0)>=8){
+   const decoration=hierarchyDecorationKind(id);
+   p.honors++;row.changed=g.r;
+   (row.decorations??=[]).push({kind:decoration,round:g.r});
+   if(row.decorations.length>24)row.decorations.shift();
+   hierarchyLog(id,'decorate',row.rank,row.rank,{decoration});break;
+  }
+  const position={rebelFleet:'fleet',rebelArmy:'operations',resistance:'civil'}[r.org];
+  if(!position)continue;
   if(!row.office&&!hierarchyPositionHolder('reb',position)&&hierarchyOffices[position][2].includes(row.rank)&&
      (p?.xp||0)>=8&&g.im.c.rebels.morale>=45){
    row.office=position;row.changed=g.r;hierarchyLog(id,'npc',row.rank,row.rank,{office:position});break;
+  }
+  const next=hierarchyRanks.get(r.above);
+  if(next&&g.im.c.rebels.morale>=55&&hierarchyExperience(id)>=next.training&&hierarchyMerit(id)>=2&&hierarchyChangeRank(id,next.id,'npc')){
+   const career=warPerson(id);career.promotions=(career.promotions||0)+1;break;
   }
  }
 }
@@ -12123,6 +12166,7 @@ function hierarchyRankDetails(id,includeHistorical=true){
   ['Organisation','Organization',tr(...hierarchyOrganizations[r.org])],['Ausgangsrang','Starting grade',hierarchyLabel(r.start)],
   ['Aktueller Rang oder Funktion','Current grade or role',hierarchyLabel(r.rank)],['Dienststatus','Service status',hierarchyTextStatus(id)],
   ['Höchster erreichter Rang','Highest grade reached',hierarchyLabel(r.highest)],...(includeHistorical?[['Historische Laufbahn','Historical career',hierarchyLabel(e.historical)]]:[]),
+  ['Befugnisse der Rangstufe','Grade permissions',hierarchyRanks.get(r.rank).permissions.map(role=>tr(...warRoles[role])).join(', ')||'—'],
   ['Position','Position',hierarchyOfficeLabel(r.office)],['Mandat','Mandate',castCareerEligible(id)?castMandateLabel(id):'—'],
   ['Dienstalter','Time in service',Math.max(0,g.r-r.since)],['Zeit im Rang','Time in grade',Math.max(0,g.r-r.entered)],
   ['Erfahrung','Experience',hierarchyExperience(id)],['Verdienste','Merit',hierarchyMerit(id)],
@@ -12154,7 +12198,7 @@ function hierarchyRecommendation(id){
  const q=hierarchyPlan(id,'promote');
  if(!q&&!missing.length)missing.push(tr('Person noch nicht für die Entscheidung verfügbar','Personnel decision currently unavailable'));
  const allowance=next.cost-current.cost;
- const roleGain=hierarchyCanCommand(id,'command')||['impLieutenant','cloneLieutenant','cisOfficer','administrator'].includes(next.id)?'':
+ const roleGain=current.permissions.includes('command')||!next.permissions.includes('command')?'':
   ' · '+tr('Erweiterte Kommandobefugnisse','Expanded command authority');
  return '<details><summary>'+tr('Beförderungsempfehlung','Promotion recommendation')+' · '+hierarchyLabel(next.id)+'</summary>'+
   '<p>'+hierarchyLabel(row.rank)+' → '+hierarchyLabel(next.id)+' · '+tr('Erfasste Verdienste','Recorded merit')+' '+hierarchyMerit(id)+'</p>'+
@@ -12186,9 +12230,13 @@ function hierarchyConfirm(id,kind,office=''){
  const target=hierarchyRanks.get(q.target),current=hierarchyRanks.get(q.row.rank);
  const allowance=target.cost-current.cost+(kind==='appoint'?hierarchyOffices[office][3]-(hierarchyOffices[q.row.office]?.[3]||0):
   kind==='relieve'?-(hierarchyOffices[q.row.office]?.[3]||0):0);
+ const gained=target.permissions.filter(role=>!current.permissions.includes(role)).map(role=>tr(...warRoles[role]));
+ const lost=current.permissions.filter(role=>!target.permissions.includes(role)).map(role=>tr(...warRoles[role]));
  dialog.innerHTML='<h3>'+title+'</h3><p>'+guideEscape(hierarchyTitle(id))+'</p>'+
   '<p>'+hierarchyLabel(q.row.rank)+' → '+hierarchyLabel(q.target)+(kind==='appoint'||kind==='deputy'?' · '+hierarchyOfficeLabel(office):'')+'</p>'+
   '<p>'+tr('Einmalige Kosten','One-time cost')+' '+fiscalCredits(q.cost)+' · '+tr('Änderung der Rang- oder Stellenzulage pro Runde','Change in grade or office allowance per round')+' '+fiscalCredits(allowance)+'</p>'+
+  (gained.length?'<p>'+tr('Neue Rangbefugnisse','New grade permissions')+' · '+gained.join(', ')+'</p>':'')+
+  (lost.length?'<p>'+tr('Entfallende Rangbefugnisse','Grade permissions removed')+' · '+lost.join(', ')+'</p>':'')+
   '<p role="status"></p><button class="ch" data-confirm>'+tr('Bestätigen','Confirm')+'</button> <button data-cancel>'+tr('Abbrechen','Cancel')+'</button>';
  dialog.querySelector('[data-cancel]').onclick=modal.close;
  dialog.querySelector('[data-confirm]').onclick=()=>{
@@ -12266,6 +12314,7 @@ function hierarchyGuide(reading){
      '<p>'+tr('Personalkosten pro Runde','Personnel cost per round')+' '+fiscalCredits(rank.cost)+' · '+
      tr('Erfahrung für regulären Aufstieg in diese Stufe','Experience for standard promotion to this grade')+' '+rank.training+'</p><p>'+
      tr('Zulässige Stellen','Eligible offices')+' · '+(slots.join(', ')||'—')+'</p><p>'+
+     tr('Rangbefugnisse','Grade permissions')+' · '+(rank.permissions.map(role=>tr(...warRoles[role])).join(', ')||'—')+'</p><p>'+
      tr('Aktive Personen','Active personnel')+' · '+(holders.map(person=>guideEscape(hierarchyTitle(person))).join(', ')||'—')+'</p></details></li>';
    }).join('')+'</ol></details>').join('');
 }
