@@ -5128,7 +5128,7 @@ function characterRoster(entries){
  return [...rows.values()];
 }
 function characterRosterDetails(entry){
- const {id,role,delegate,bank}=entry;
+ const {role,delegate,bank}=entry;
  const world=delegate?.[1]||(bank?bankingPlaces[bank.key]:null);
  const keys=['loyal','trust'];
  const ratings=keys.filter(key=>Number.isFinite(entry[key]));
@@ -5139,8 +5139,7 @@ function characterRosterDetails(entry){
  return (identity?'<p>'+identity+'</p>':'')+
   (delegate?'<p>'+tr('Delegationsziel','Delegation goal')+' · '+guideEscape(delegate[2])+' · '+
    tr('Stimmen','Votes')+' '+delegate[3]+'</p>':'')+metrics+characterInfluenceBar(entry.influence,'#c6a363',entry.estimatedInfluence)+
-  (missing.length?'<p><small>'+guideEscape(missing.join(' · '))+' — '+tr('Kein Spielwert verfügbar','No gameplay value available')+'</small></p>':'')+
-  (bank?.active?'<button type="button" data-character-bank="'+id+'">'+tr('Finanzbriefing öffnen','Open financial briefing')+'</button>':'');
+  (missing.length?'<p><small>'+guideEscape(missing.join(' · '))+' — '+tr('Kein Spielwert verfügbar','No gameplay value available')+'</small></p>':'');
 }
 function characterRosterProfile(entry){
  const {id,name,dossier,archive,rosterStatus}=entry;
@@ -5206,7 +5205,6 @@ function characterList(title,entries,render){
  $('#character-results').onclick=event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  if(button.dataset.characterBank)bankingStartBrief(button.dataset.characterBank.slice(5));
   expansionProfileAction(button,redraw);
  };
  redraw();
@@ -7820,28 +7818,29 @@ function thrawnProfileActions(){
  return '<h5>'+tr('Strategische Empfehlung','Strategic recommendation')+'</h5><p>'+advice+'</p><p>'+tr('Lageanalyse verbessert sein Kommando. Mit höherem Rang und ausreichender Loyalität sinken die Einsatzkosten.','Intelligence improves his command. With a higher rank and sufficient loyalty, deployment costs fall.')+
   '</p><p>'+tr('Bestätigte Leistungen','Confirmed merits')+' '+s.merits+' · '+tr('Einsatzerfahrung','Service experience')+' '+s.experience+'</p><div>'+buttons+'</div>';
 }
+function characterConsultationActions(id){
+ const profile=castProfiles[id];
+ if(!profile||!characterPlayerAccess(id))return '';
+ if(id==='thrawn')return thrawnProfileActions();
+ if(!(g.im.on?profile[9]:profile[8]))return '';
+ const title=tr(profile[6],profile[7]);
+ return '<p>'+tr('Pro Runde kann eine allgemeine Beratung beauftragt werden. Erfahrung verbessert spätere Beratungen.','One general consultation can be commissioned per round. Experience improves later consultations.')+'</p>'+
+  '<button type="button" onclick="runCharacterPlan(\''+id+'\')" '+(!canCharacterPlan(id)?'disabled':'')+'>'+title+' · '+credit(characterActionCost(id))+'</button>';
+}
 function characterProfilePanel(id){
  const profile=castProfiles[id];
  if(!profile||!characterVisible(id))return '';
  const row=characterState(id),repIndex=castRepublic.get(id);
- const phase=g.im.on,ability=phase?profile[9]:profile[8];
- const owned=characterPlayerAccess(id),hasStats=phase&&g.im.c.figures[id]||repIndex!==undefined||castSenate.has(id)||id==='yularen';
+ const hasStats=g.im.on&&g.im.c.figures[id]||repIndex!==undefined||castSenate.has(id)||id==='yularen';
  const role=tr(...castDomains[profile[1]]);
  const notes=(row?.notes||[]).slice(0,6).map(record=>'<li>'+tr('Runde','Round')+' '+record.round+' · '+journalText(record.note)+'</li>').join('');
  const history=notes?'<ol>'+notes+'</ol>':'<p>'+tr('Noch keine Einträge im neuen Charaktergedächtnis.','No entries in the new character history yet.')+'</p>';
  const metricLabel=tr('Charakterverlauf öffnen','Open character history');
  const historyButton=hasStats?'<button type="button" onclick="openCharacterStatistics(\''+id+'\')">'+metricLabel+'</button>':'';
- let actions='';
- if(id==='thrawn'&&owned)actions=thrawnProfileActions();
- else if(ability&&owned){
-  const title=tr(profile[6],profile[7]);
-  actions='<p>'+tr('Pro Runde kann eine allgemeine Beratung beauftragt werden. Erfahrung verbessert spätere Beratungen.','One general consultation can be commissioned per round. Experience improves later consultations.')+'</p>'+
-   '<button type="button" onclick="runCharacterPlan(\''+id+'\')" '+(!canCharacterPlan(id)?'disabled':'')+'>'+title+' · '+credit(characterActionCost(id))+'</button>';
- }
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
   '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
   '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
-  holoProfile(id)+fiscalCharacterAdvice(id)+actions+castCareerPanel(id)+hierarchyCharacterPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  fiscalCharacterAdvice(id)+castCareerPanel(id)+hierarchyCharacterPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
@@ -9960,10 +9959,28 @@ function holoContactMarkup(c){
   '<div class="war-actions"><button type="button" onclick="holoOpen(\''+id+'\',\'personal\')" '+(can&&c.personal?'':'disabled')+'>'+holoLabel('personal')+'</button>'+
   '<button type="button" onclick="holoOpen(\''+id+'\')" '+(can&&c.remote?'':'disabled')+'>'+holoSafe('Hologramm rufen','Call by hologram')+'</button></div>';
 }
-function holoProfile(id){
- const c=holoContact(id);
- if(!c.visible||!warSides().includes(c.f)||c.reason==='denied')return '';
- return '<div class="holo-contact" data-untranslated>'+holoContactMarkup(c)+'</div>';
+function holoProfileBriefings(faction){
+ const query=guideNormalize(holoQuery);
+ const nameMatches=id=>!query||guideNormalize(characterTitle(id)).includes(query);
+ const bankers=Object.keys(bankingLeaders).filter(key=>nameMatches('bank-'+key)&&bankingContact('bank-'+key,faction));
+ const banks=bankers.map(key=>'<article class="war-card"><h4>'+guideEscape(characterName('bank-'+key))+'</h4>'+
+  '<button type="button" data-communication-bank="'+key+'">'+holoSafe('Finanzbriefing öffnen','Open financial briefing')+'</button></article>');
+ const reports=new Map();
+ for(const card of expansionCards.values()){
+  const id=card.subject;
+  if(!expansionPeople.has(id)||!nameMatches(id)||expansionSubjectFaction(id)!==faction)continue;
+  if(!reports.has(id))reports.set(id,[]);
+  reports.get(id).push(card);
+ }
+ const stories=[];
+ for(const [id,cards] of reports){
+  const button=expansionStoryButton(id,cards);
+  if(button)stories.push('<article class="war-card"><h4>'+guideEscape(characterTitle(id))+'</h4>'+button+'</article>');
+ }
+ if(!banks.length&&!stories.length)return '';
+ return '<details data-holo-briefings '+(holoQuery.trim()?'open':'')+'><summary>'+
+  holoSafe('Briefings und Figurenberichte','Briefings and character reports')+'</summary><div class="holo-directory">'+
+  banks.concat(stories).join('')+'</div></details>';
 }
 function holoPanel(native='',root=null){
  const draw=root?html=>{root.innerHTML=html;}:Q2;
@@ -9998,7 +10015,15 @@ function holoPanel(native='',root=null){
   '<label>'+holoSafe('Mission','Assignment')+' '+warSelect('mission',[['',holoSafe('Alle','All')],['busy',holoLabel('mission')],['idle',holoSafe('Ohne Auftrag','No assignment')]],holoMission)+'</label>'+
   '<label>'+holoSafe('Status','Status')+' '+warSelect('status',[['',holoSafe('Alle','All')],...['local','away','mission','travel','returning','battle','secret','gov','rest','injured','captured','missing','dead'].map(key=>[key,holoLabel(key)])],holoStatus)+'</label>'+
   '<label>'+holoSafe('Sortierung','Sort by')+' '+warSelect('sort',[['name',holoSafe('Name','Name')],['rank',holoSafe('Dienstgrad','Rank')]],holoSort)+'</label><button>'+holoSafe('Anwenden','Apply')+'</button></form>'+
-  '<div class="holo-directory">'+contacts.map(c=>'<article class="war-card"><h4>'+guideEscape(characterTitle(c.id))+'</h4>'+holoContactMarkup(c)+'</article>').join('')+'</div></section>');
+  (root?'':holoProfileBriefings(faction))+
+  '<div class="holo-directory">'+contacts.map(c=>'<article class="war-card"><h4>'+guideEscape(characterTitle(c.id))+'</h4>'+holoContactMarkup(c)+
+   (root?'':characterConsultationActions(c.id))+'</article>').join('')+'</div></section>');
+ const briefings=document.querySelector('[data-holo-briefings]');
+ if(!root&&briefings)briefings.onclick=event=>{
+  const button=event.target.closest('button');
+  if(button?.dataset.communicationBank)bankingStartBrief(button.dataset.communicationBank,faction);
+  if(button?.dataset.expStory)expansionStoryDialog(button.dataset.expStory);
+ };
  const form=$('#holo-search');
  form.onsubmit=e=>{
   e.preventDefault();const x=form.elements;
@@ -11802,8 +11827,8 @@ function bankingContact(id,f=bankingSide){
  if(person.status!=='active')return null;
  return {id,f,world:site,security:f==='sep',personal:f==='rep'&&site===holoSeat(),remote:true,connection:'ready'};
 }
-function bankingStartBrief(id){
- const c=bankingContact('bank-'+id);
+function bankingStartBrief(id,faction=bankingSide){
+ const c=bankingContact('bank-'+id,faction);
  if(!c||timedGuideScreen())return;
  const [name,,message]=bankingLeaders[id];
  const modal=makeGuideDialog(name,'holo-dialog'+(c.personal?'':' holo-screen'));
@@ -14210,7 +14235,7 @@ function expansionProfile(p, rosterEntry=null){
  const [,,,,de,en]=expansionGroups[p.group];
  const affiliations=[...expansionTeams.values()].filter(t=>t.crew.includes(p.id)&&expansionTeamPresent(t));
  const bio=tr(p.de||de,p.en||en);
- const hasContact=live&&characterPlayerAccess(id)&&holoContact(id).remote;
+ const hasContact=!rosterEntry&&live&&characterPlayerAccess(id)&&holoContact(id).remote;
  const person=g.warfare?.people?.[id],rating=expansionRatings(id),style=expansionPersonality.get(p.id);
  const transfer=live&&expansionTransferOptions(id).length>0;
  const details=style&&live?'<details><summary>'+tr('Persönlichkeit und Einsatzprofil','Personality and mission profile')+'</summary><p>'+
@@ -14236,7 +14261,7 @@ function expansionProfile(p, rosterEntry=null){
  (hasContact?'<button type="button" data-exp-contact="'+id+'">'+tr('Kontakt öffnen','Open contact')+'</button>':'')+
  (hire?'<button type="button" data-exp-contract="'+id+'">'+tr('Einsatzvertrag prüfen','Review mission contract')+'</button>':'')+
  (repair?'<button type="button" data-exp-repair="'+id+'">'+tr('Rekonstruktion genehmigen','Authorize reconstruction')+'</button>':'')+
- (!rosterEntry||live?expansionStoryButton(p.id):'')+'</article>';
+ (!rosterEntry?expansionStoryButton(p.id):'')+'</article>';
 }
 function expansionUnitCard(t){
  const stats=expansionOperationalStats(t.id),side=expansionTeamSide(t),members=expansionTeamPeople(t);
@@ -14377,10 +14402,10 @@ function expansionReplaceDialog(id){
  form.onsubmit=event=>{event.preventDefault();if(expansionReplace(id,form.elements.person.value,form.elements.remove.value)){modal.close();tabv();}};
  modal.open();
 }
-function expansionStoryButton(subject){
+function expansionStoryButton(subject,cards=expansionCards.values()){
  if(warBlocked()||g.expansion?.lastConsultation===g.r)return '';
- const card=[...expansionCards.values()].find(c=>c.subject===subject&&expansionCardOpen(c)&&!/^exp\.(person|unit)\./.test(c.id))||
-  [...expansionCards.values()].find(c=>c.subject===subject&&expansionCardOpen(c));
+ const open=[...cards].filter(c=>c.subject===subject&&expansionCardOpen(c));
+ const card=open.find(c=>!/^exp\.(person|unit)\./.test(c.id))||open[0];
  return card?'<button type="button" data-exp-story="'+card.id+'">'+tr('Bericht besprechen','Discuss report')+'</button>':'';
 }
 function expansionStoryDialog(id){
