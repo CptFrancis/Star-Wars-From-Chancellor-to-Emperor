@@ -211,6 +211,27 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .credit-quote {display:block;margin-top:.18rem;font-size:.81em;color:#decda5}
 .command-price {margin:.3rem 0}
 .command-price .credit-quote {display:inline}
+.round-report {display:grid;gap:1rem;margin:.2rem 0 1rem}
+.round-report-header {display:flex;justify-content:space-between;align-items:baseline;gap:.25rem .8rem;flex-wrap:wrap;border-bottom:1px solid #49412e;padding-bottom:.6rem}
+.round-report-header h3,.round-report h4,.round-report h5 {margin:0}
+.round-report-header span,.round-report dt,.round-report-quiet {color:#bfb5a0}
+.round-report h4 {font-size:1em;color:#decda5}
+.round-report-budget h5 {font-size:.95em;color:#e7dfcd}
+.round-report-status,.round-report-budget {border:1px solid #2d3748;border-radius:6px;background:#111827;padding:.6rem .75rem;min-width:0}
+.round-report dl {margin:0}
+.round-report-status dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem .85rem}
+.round-report-status dd {margin:.15rem 0 0}
+.round-report dd {font-weight:bold;font-variant-numeric:tabular-nums}
+.round-report-budgets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.5rem;margin-top:.4rem}
+.round-report-budget dl {margin-top:.35rem}
+.round-report-budget dl div {display:flex;justify-content:space-between;flex-wrap:wrap;gap:.12rem .5rem;padding:.25rem 0}
+.round-report-budget dl div:last-child {border-top:1px solid #2d3748}
+.round-report-budget dd {margin:0}
+.round-report-news ul {margin:.35rem 0 0;padding-inline-start:1.15rem}
+.round-report-news li+li {margin-top:.3rem}
+.round-report-alerts {background:#241c16;border:1px solid #725133;border-radius:6px;padding:.6rem .75rem}
+.round-report-alerts h4 {color:#ffd091}
+.round-report-quiet {margin:0}
 
 </style></head><body><div id="app"></div>
 <script>
@@ -476,23 +497,26 @@ function office(e){
  A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><span>Runde ${g.r}</span></div><div class="pan">${SC}<h2>${e.t}</h2><p>${e.x}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${c.t}</button>`).join('')}</div>`;
  runCountdown(g.office.deadline,e.seconds,()=>pick(-1));
 }
-function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,L=[];
+function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[];
  const ri=Math.round(R.wir*10+R.vol*2),re=Math.round(R.mil*12*BM[b[0]])+(R.kas<0?Math.round(-R.kas*.05):0),si=Math.round(S.wirs*10+S.sys*2),se=Math.round((S.mils*7+S.dro*5)*BM[b[1]])+(S.res<0?Math.round(-S.res*.05):0);
  recordSpending(tr('Laufende Militärausgaben','Military operating costs'),'rep',R.kas+ri,R.kas+ri-re);
  recordSpending(tr('Laufende Militärausgaben','Military operating costs'),'sep',S.res+si,S.res+si-se);
  R.kas+=ri-re;S.res+=si-se;g.st={inc:ri,exp:re,si:si,se:se};
- if(R.kas<0){ap('wir-'+Math.round(3*d.ec)+' sen-2');L.push('Die Staatsschulden lähmen die Republik.')}
- if(S.res<0){ap('wirs-'+Math.round(3*d.ec)+' sys-2 fue-2');L.push('Ressourcenmangel erschüttert die Separatisten.')}
+ if(R.kas<0){ap('wir-'+Math.round(3*d.ec)+' sen-2');finance.push('Die Staatsschulden lähmen die Republik.')}
+ if(S.res<0){ap('wirs-'+Math.round(3*d.ec)+' sys-2 fue-2');finance.push('Ressourcenmangel erschüttert die Separatisten.')}
  ap('mil'+sg((b[0]-1)*3)+' mils'+sg((b[1]-1)*3+(S.dro>65?1:S.dro<40?-1:0)));
  const df=Math.round((R.mil-S.mils)/10)+RI(3)-1;g.fro=C(g.fro+df,0,100);
- if(Math.abs(df)>=2)L.push(`Schlacht um ${PL[RI(PL.length)]}: ${df>0?'Die Republik':'Die Separatisten'} gewinnen Boden.`);
+ if(Math.abs(df)>=2)battle.push(`Schlacht um ${PL[RI(PL.length)]}: ${df>0?'Die Republik':'Die Separatisten'} gewinnen Boden.`);
  let dk=d.dk;if(S.mils<40)dk-=2;if(S.wirs<35)dk--;if(g.fro<40)dk++;if(g.fro>70)dk--;dk-=Math.floor(g.mis/25);ap('doo'+sg(dk));
- if(S.doo<35)L.push('Dooku wird zunehmend eigenmächtig.');
+ const dooku=S.doo<35?['Dooku wird zunehmend eigenmächtig.']:[];
  let sn=d.sn;if(R.kas<0)sn-=2;if(R.vol<35)sn--;if(R.vol>65)sn++;if(g.fro>60)sn++;ap('sen'+sg(sn));
  if(R.jed<45)ap('ver+1');else if(R.jed>75&&g.ver>0)ap('ver-1');if(g.mis>10)ap('mis-1');
- const th0=thr();opp();mapr(L);chd(L);characterTurn(L);ivr(L);if(thr()>=60&&th0<60)L.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');L.forEach(l=>log(l));
- g.rep=`<h3>Lagebericht – Runde ${g.r}</h3><p>Republik: Einnahmen <b>${credit(g.st.inc)}</b>, Ausgaben <b>${credit(re)}</b>, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen <b>${credit(g.st.si)}</b>, Ausgaben <b>${credit(se)}</b>, Kasse ${credit(S.res)}<br>${g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'}.</p>`+L.map(l=>`<p class="dn">${l}</p>`).join('');
- g.rep+=`<p>Politische Bedrohung (Padmé &amp; Bail): <b>${thr()}</b> von 100</p>`;g.m='rep';if(chkEnd())return;auto();view(creditReport(g.rep)+NB)}
+ const th0=thr();opp();mapr(border);chd(politics);characterTurn(politics);ivr(politics);if(thr()>=60&&th0<60)politics.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');
+ [...finance,...battle,...dooku,...border,...politics].forEach(note=>log(note));
+ g.rep=roundReport('Lagebericht','Runde '+g.r,
+  [['Frontlage',g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'],['Politische Bedrohung (Padmé &amp; Bail)',thr()+'/100']],
+  [['Republik',g.st.inc,re,R.kas],['Separatisten',g.st.si,se,S.res]],
+  [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]]);g.m='rep';if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
@@ -516,7 +540,7 @@ function campaignNavigation(tabs){
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
  A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div><div id="power-balance"></div>${campaignProgress()}${campaignNavigation(TB)}<div id="mn"></div>`;
  upd();tabv()}
-function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&creditReport(g.fx))||VH||(creditReport(g.rep)+NB)}
+function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&creditReport(g.fx))||VH||(roundReportView(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
 function tabv(){if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
@@ -2475,8 +2499,8 @@ function imperialRound(){
  if(!campaignCheck()){auto();go();}
 }
 function imperialEnd(){
- const c=g.im.c,m=g.im,L=[];
- economyTurn(L);rebelTurn(L);characterTurnImperial(L);
+ const c=g.im.c,m=g.im,finance=[],resistance=[],people=[],alerts=[];
+ economyTurn(finance);rebelTurn(resistance);characterTurnImperial(people);
  if(c.fear>69){ap('pl-2');ce('pub+2');}
  if(c.rebels.infiltration>60)ce('officers-2 corrupt+1');
  if(c.jedi===0)ce('sith+1');
@@ -2484,9 +2508,12 @@ function imperialEnd(){
  if(loyalWorlds<3)ce('auth-2');else if(loyalWorlds>=5&&m.pl>=55)ce('auth+1');
  if(c.senate&&c.authority>=55&&c.turn%4===0){ap('st+2');ce('politics-1');}
  updateEpoch();
- if(campaignCheck(true,L))return;
- L.forEach(note=>log(note));
- g.rep=`<h3>Imperialer Lagebericht · ${campaignDate()}</h3><p>Einnahmen: ${credit(m.i1)} · Ausgaben: ${credit(m.i2)} · Staatskasse: ${credit(m.ik)}.</p><p>Rebellenbedrohung ${m.rb}/100 · Stabilität ${m.st}/100.</p>`+L.map(note=>`<p>${note}</p>`).join('');
+ if(campaignCheck(true,alerts))return;
+ [...finance,...resistance,...people,...alerts].forEach(note=>log(note));
+ g.rep=roundReport('Imperialer Lagebericht',campaignDate(),
+  [['Rebellenbedrohung',m.rb+'/100'],['Stabilität',m.st+'/100']],
+  [['Imperium',m.i1,m.i2,m.ik]],
+  [['Warnungen',alerts],['Wirtschaft und Systeme',finance],['Widerstand',resistance],['Charaktere',people]]);
  g.m='rep';VH='';auto();
 }
 function campaignThrone(){
@@ -2494,7 +2521,7 @@ function campaignThrone(){
  $('#mn').innerHTML=`<div class="grid campaign-grid"><section class="pan"><h3>Imperium</h3><p>Staatskasse <strong>${credit(m.ik)}</strong> · Rohstoffe ${c.raw}</p>${empireBar([['iw','Wirtschaftskraft'],['fl','Flotte'],['ss','Militärische Kontrolle'],['st','Stabilität']],m)}</section>
  <div><div class="pan" style="padding:0">${throneScene}</div><div id="ev" class="pan"></div></div>
  <section class="pan"><h3>Bedrohungen</h3>${empireBar([['rb','Rebellenbedrohung'],['pl','Öffentliche Loyalität']],m)}<p>Jedi-Netze: ${c.jedi} · Vader: ${c.figures.vader.status}</p></section></div>`;
- if(g.m==='ev')show();else $('#ev').innerHTML=g.m==='fx'?creditReport(g.fx):creditReport(g.rep)+NB;
+ if(g.m==='ev')show();else $('#ev').innerHTML=g.m==='fx'?creditReport(g.fx):roundReportView(g.rep)+NB;
 }
 function empireEventShow(e){
  if(e.special){openAudience(true);return;}
@@ -2607,11 +2634,14 @@ function readSaveText(text){
 function cleanSaveMarkup(html){
  const doc=new DOMParser().parseFromString(html,'text/html');
  const allowed=new Set(['P','H3','B','I','UL','LI','BR','STRONG','BUTTON']);
+ const isRoundReport=doc.body.firstElementChild?.matches('article.round-report');
+ if(isRoundReport)for(const tag of ['ARTICLE','HEADER','SECTION','SPAN','DIV','H4','H5','DL','DT','DD'])allowed.add(tag);
  for(const node of [...doc.body.querySelectorAll('*')]){
   if(!allowed.has(node.tagName)){node.replaceWith(doc.createTextNode(node.textContent));continue;}
   for(const attr of [...node.attributes]){
    const command=node.tagName==='BUTTON'&&attr.name==='onclick'&&['nx()','round()'].includes(attr.value);
-   if(!command&&!(attr.name==='class'&&/^(dn|up|ch|cat)$/.test(attr.value)))node.removeAttribute(attr.name);
+   const reportClass=isRoundReport&&attr.name==='class'&&/^round-report(?:-(?:header|status|budgets?|news|alerts|quiet))?$/.test(attr.value);
+   if(!command&&!reportClass&&!(attr.name==='class'&&/^(dn|up|ch|cat)$/.test(attr.value)))node.removeAttribute(attr.name);
   }
  }
  return doc.body.innerHTML;
@@ -4070,6 +4100,20 @@ function initializeLanguage(){
  });
  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:observedAttributes});
 }
+englishGameText.push(
+ ['Imperialer Lagebericht','Imperial situation report'],
+ ['Finanzen','Finances'],
+ ['Warnungen','Warnings'],
+ ['Politische Bedrohung (Padmé & Bail)','Political threat (Padmé & Bail)'],
+ ['Front und Systeme','Front lines and systems'],
+ ['Politik und Charaktere','Politics and characters'],
+ ['Wirtschaft und Systeme','Economy and systems'],
+ ['Meldungen dieser Runde','Round updates'],
+ ['Keine besonderen Vorkommnisse.','No notable developments.'],
+ ['Die Republik drängt vor','The Republic is advancing'],
+ ['Die Separatisten drängen vor','The Separatists are advancing'],
+ ['Die Front ist ausgeglichen','Neither side has the advantage at the front']
+);
 const localizeText=(()=>{
  const exact=new Map(),templates=new Map();
  const marker='⟦~⟧',escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -4976,6 +5020,49 @@ audienceAnswer=function(index){
  return withJournalContext({title:hearingById(state.id)[2],id:state.journalId},()=>previousAudienceAnswer(index));
 };
 launchOrder=trackAction(launchOrder,()=>({title:'Order 66',answer:['Ausführung bewusst begonnen','Execution deliberately started'],observe:()=>Boolean(g.campaign.transition)}));
+
+function roundReport(title,context,status,budgets,news){
+ const metrics=rows=>`<dl>${rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+ const stories=([title,notes])=>`<section class="round-report-news"><h4>${title}</h4><ul>${notes.map(note=>`<li>${safeText(note)}</li>`).join('')}</ul></section>`;
+ const [alerts,...updates]=news;
+ return `<article class="round-report">
+ <header class="round-report-header"><h3>${safeText(title)}</h3><span>${safeText(context)}</span></header>
+ ${alerts[1].length?`<div class="round-report-alerts">${stories(alerts)}</div>`:''}
+ <div class="round-report-status">${metrics(status)}</div>
+ <section><h4>Finanzen</h4><div class="round-report-budgets">${budgets.map(([faction,income,expense,balance])=>`
+ <div class="round-report-budget"><h5>${faction}</h5>${metrics([['Einnahmen',credit(income)],['Ausgaben',credit(expense)],['Staatskasse',credit(balance)]])}</div>`).join('')}</div></section>
+ ${updates.some(([,notes])=>notes.length)?updates.filter(([,notes])=>notes.length).map(stories).join(''):
+  alerts[1].length?'':'<p class="round-report-quiet">Keine besonderen Vorkommnisse.</p>'}
+ </article>`;
+}
+
+function roundReportView(markup){
+ if(markup?.startsWith('<article class="round-report">'))return markup;
+ // Older saves store the report as a heading and a sequence of paragraphs.
+ if(!/^<h3>(?:Lagebericht – Runde |Imperialer Lagebericht · )/.test(markup))return creditReport(markup);
+ const template=document.createElement('template');
+ template.innerHTML=markup;
+ const [heading,finance,...rest]=template.content.children;
+ const text=node=>node?.textContent?.replace(/[\uE000\uE001]/gu,'')||'';
+ const budget=line=>line.match(/Einnahmen:?\s+(-?\d+)\s*[,·]\s*Ausgaben:?\s+(-?\d+)\s*[,·]\s*(?:Staatskasse|Kasse):?\s+(-?\d+)/iu)?.slice(1);
+ const notes=[['Warnungen',[]]];
+ if(heading.textContent.startsWith('Imperialer')){
+  const account=budget(text(finance)),status=text(rest[0]).match(/Rebellenbedrohung (\d+)\/100 · Stabilität (\d+)\/100/u);
+  if(account&&status)return roundReport('Imperialer Lagebericht',heading.textContent.split(' · ')[1],
+   [['Rebellenbedrohung',status[1]+'/100'],['Stabilität',status[2]+'/100']],
+   [['Imperium',...account]],[...notes,['Meldungen dieser Runde',rest.slice(1).map(text)]]);
+ }else{
+  const lines=finance?.innerHTML.split(/<br\s*\/?>/iu)||[];
+  const read=line=>{const part=document.createElement('template');part.innerHTML=line;return text(part.content);};
+  const [republic,separatists,front]=lines.map(read);
+  const accounts=[budget(republic||''),budget(separatists||'')];
+  const threat=text(rest.at(-1)).match(/Politische Bedrohung \(Padmé & Bail\): (\d+) von 100/u);
+  if(accounts.every(Boolean)&&front&&threat)return roundReport('Lagebericht',heading.textContent.split(' – ')[1],
+   [['Frontlage',safeText(front.replace(/\.$/u,''))],['Politische Bedrohung (Padmé &amp; Bail)',threat[1]+'/100']],
+   [['Republik',...accounts[0]],['Separatisten',...accounts[1]]],[...notes,['Meldungen dieser Runde',rest.slice(0,-1).map(text)]]);
+ }
+ return creditReport(markup);
+}
 
 initializeLanguage();home();
 </script></body></html>
