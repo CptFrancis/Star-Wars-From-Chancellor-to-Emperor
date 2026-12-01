@@ -432,6 +432,18 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .bank-rep{background:#5b9ce7}.bank-neutral{background:#c9a24a}.bank-sep{background:#d46873}
 .bank-desk [aria-pressed=true]{border-color:#e4c371}
 
+
+.hierarchy-desk{max-width:92rem;margin:auto}
+.hierarchy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:.6rem;align-items:start}
+.hierarchy-grid article{min-width:0}
+.hierarchy-desk summary,.hierarchy-profile summary,.hierarchy-pyramid summary{cursor:pointer}
+.hierarchy-profile{margin:.65rem 0}
+.hierarchy-pyramid{list-style:none;padding-inline-start:0}
+.hierarchy-pyramid li{padding:.25rem .4rem;border-left:2px solid #9a7e44}
+.hierarchy-pyramid li:nth-child(n+2){margin-inline-start:.6rem}
+.hierarchy-pyramid li:nth-child(n+3){margin-inline-start:1.2rem}
+.hierarchy-pyramid summary span{color:#d9bd73}
+
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -652,7 +664,7 @@ const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
 function neu(withTutorial=false){clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
- warRound(g.nt);holoRound();
+ hierarchyRound();warRound(g.nt);holoRound();
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=x.l||'Alte Entscheidungen holen dich ein.';journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  const available=EV.filter(e=>!e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
@@ -673,10 +685,11 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(!q.length)q.push(available[0]||quietTurn);
  if(fiscalHearingDue('rep')&&!q.includes(EVM.deb))q.unshift(EVM.deb);
  if(fiscalHearingDue('sep'))q.push(EVM[fiscalSeparatistId]);
+ if(hierarchyQueueBrief())q.push(EVM[hierarchyBriefId]);
  if(bankingQueueBrief())q.push(EVM[bankingBriefId]);
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
-function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
+function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${PP(e.t)}</h2><p>${e.narrative?e.narrative.map(localizeText).join(' '):PP(e.x)}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(c.t)}</button>`).join(''))}
 function pick(i){
  if(g.m!=='ev')return;
@@ -715,8 +728,8 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,f
  const ri=Math.round(R.wir*10+R.vol*2),si=Math.round(S.wirs*10+S.sys*2);
  bankingRound(finance);fiscalRegionalRound();
  const [rTerritory,sTerritory]=fiscalTerritoryRevenue();
- const repBudget=fiscalSettle('rep',ri,[['military',R.mil*12*BM[b[0]]],['corruption',ri*(100-R.sen)*.0004]],finance,rTerritory);
- const sepBudget=fiscalSettle('sep',si,[['military',(S.mils*7+S.dro*5)*BM[b[1]]],['corruption',si*(100-S.doo)*.0004]],finance,sTerritory);
+ const repBudget=fiscalSettle('rep',ri,[['military',R.mil*12*BM[b[0]]],['corruption',ri*(100-R.sen)*.0004],['personnel',hierarchyPay('rep')]],finance,rTerritory);
+ const sepBudget=fiscalSettle('sep',si,[['military',(S.mils*7+S.dro*5)*BM[b[1]]],['corruption',si*(100-S.doo)*.0004],['personnel',hierarchyPay('sep')]],finance,sTerritory);
  const re=repBudget.expense,se=sepBudget.expense;
  g.st={inc:repBudget.income,exp:re,si:sepBudget.income,se:se};
  if(R.kas<0){ap('wir-'+debtDifficultyBase(d)+' sen-2');finance.push('Die Staatsschulden lähmen die Republik.')}
@@ -752,8 +765,8 @@ function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
 function campaignNavigation(tabs){
  const count=holoCount();
- if(!tabs.some(([key])=>key==='bank'))tabs=[...tabs,['bank','']];
- return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${key==='comms'||key==='aud'?`<span data-untranslated>${tr(...holoHeading)}${count?' ('+count+')':''}</span>`:key==='bank'?'<span data-untranslated>'+bankingLabel()+'</span>':label}</button>`).join('')}</nav>
+ if(!tabs.some(([key])=>key==='bank'))tabs=[...tabs,['bank',''],['personnel','']];
+ return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${key==='comms'||key==='aud'?`<span data-untranslated>${tr(...holoHeading)}${count?' ('+count+')':''}</span>`:key==='bank'?'<span data-untranslated>'+bankingLabel()+'</span>':key==='personnel'?'<span data-untranslated>'+tr(...hierarchyHeading)+'</span>':label}</button>`).join('')}</nav>
  ${campaignToolBar()}`;
 }
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
@@ -761,7 +774,7 @@ function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperi
  upd();tabv()}
 function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
-function tabv(){if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
+function tabv(){if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil')Q(warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
@@ -794,7 +807,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.operations=(x.operations||[]).filter(o=>AC[o.k]);
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
  if(x.im.on)restorePlanets(x);
- campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);return x}
+ campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyMigrate(x);return x}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -1231,7 +1244,7 @@ const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.
 function o6x(){launchOrder();}
 function legacyFoundEmpire(o){warTransfer();const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+(g.testMode?S.res:0)),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
  g.h.push({r:g.r,e:'Machtübernahme',c:'Order 66 · '+g.campaign.order});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
- fiscalTransition();bankingTransfer();imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);holoRevalidate();statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
+ fiscalTransition();bankingTransfer();imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);hierarchySync();holoRevalidate();statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
 XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Es beginnt nach der von dir ausgelösten Order 66. Unter „Klonarmee / Order 66“ stehen alle Voraussetzungen. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
  Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${credit(m.ik)}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${credit(m.i1)}, Ausgaben ${credit(m.i2)}</p><button onclick="tab='map';go()">Imperiale Planeten verwalten</button>${acl('im')}${g.m=='rep'?NB:''}`)};
 function iEnd(){imperialEnd();}
@@ -1865,7 +1878,7 @@ const throneScene=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" 
 const unitPlans=[
  ['storm','Sturmtruppen',170,4,3,8,1,0,0],['garrison','Imperiale Garnisonen',215,2,4,9,1,0,0],['tie','TIE-Jäger',240,3,5,7,1,1,0],['interceptor','TIE-Abfangjäger',330,2,7,9,2,2,1],['bomber','TIE-Bomber',370,2,8,10,2,2,1],['destroyer','Sternenzerstörer',700,1,12,24,2,2,3],['super','Supersternzerstörer',1450,1,24,48,3,4,5],['atat','AT-AT',390,2,9,13,2,1,2],['atst','AT-ST',250,3,6,10,1,1,1],['shipyard','Schiffswerften',620,1,10,17,2,0,0],['base','Militärbasen',350,1,8,10,1,0,0]
 ];
-const commandOfficers=[['tarkin','Großmoff Tarkin'],['thrawn','Thrawn'],['piett','Admiral Piett'],['ozzel','Admiral Ozzel'],['vader','Darth Vader']];
+const commandOfficers=[['tarkin','Tarkin'],['thrawn','Thrawn'],['piett','Admiral Piett'],['ozzel','Admiral Ozzel'],['vader','Darth Vader']];
 const capitalIndexes=[0,1,4,5,6,9];
 const worldNames=['Imperium','Rebellenallianz','autonom','unabhängig','umkämpft','Huttenkartell'];
 const worldColors={'Imperium':'#d5898e','Rebellenallianz':'#e3a756','autonom':'#8491a7','unabhängig':'#68a89c','umkämpft':'#ac86ba'};
@@ -1974,7 +1987,7 @@ function economyTurn(L){
  const occupied=owned.reduce((s,p)=>s+Math.round(p.imperial.presence/10),0);
  const construction=c.death.task?60+c.death.phase*19:0;
  const institutes=c.research*14+c.security*13+c.infrastructure*10+c.missions.length*10+c.builds.length*12+58;
- const items=[['military',forces+occupied],['public',institutes],['activity',construction],['corruption',loss]];
+ const items=[['military',forces+occupied],['public',institutes],['activity',construction],['corruption',loss],['personnel',hierarchyPay('imp')]];
  const result=fiscalSettle('imp',taxes+production+trade,items,L);
  const inc=result.income,exp=result.expense;m.i1=inc;m.i2=exp;
  c.budget={inc,exp,items:[['Steuern',taxes+result.surcharge],['Planetare Produktion',production],['Handelsrouten',trade+result.trade],...result.lines.map(line=>[fiscalCategories[line.id][0],-line.assessed]),['Schuldendienst',-result.interest]]};
@@ -2021,8 +2034,8 @@ function productionTurn(L){
 function assignFleet(i,formation){
  const c=g.im.c, [id,name]=commandOfficers[i]||[],p=c.figures[id];
  if(warBusy(id)||warFormationBusy(formation))return;
- if(!figureActive(p)||p.faction!=='Imperium'||!Number.isInteger(formation)||formation<0||formation>2||Object.entries(c.flotillas).some(([k,v])=>Number(k)!==formation&&v===id))return;
- takeImperialAction('command'+formation,80,()=>{c.flotillas[formation]=id;},name+' führt nun Flotte '+(formation+1));
+ if(!id||!characterActive(id)||!hierarchyCanCommand(id,'fleet')||p.faction!=='Imperium'||!Number.isInteger(formation)||formation<0||formation>2||Object.entries(c.flotillas).some(([k,v])=>Number(k)!==formation&&v===id))return;
+ takeImperialAction('command'+formation,80,()=>{c.flotillas[formation]=id;},characterTitle(id)+' führt nun Flotte '+(formation+1));
 }
 function fleetPower(formation){
  const c=g.im.c, officer=c.figures[c.flotillas[formation]];
@@ -2048,7 +2061,7 @@ function imperialFleetPanel(){
  const select=`<label>Zielsystem <select onchange="selectPlanet(+this.value)">${PD.map((d,i)=>`<option value="${i}" ${i===PS?'selected':''}>${d[0]}</option>`).join('')}</select></label>`;
  Q2(`<h3>Imperiale Flotte</h3><p>Flottenstärke ${g.im.fl} · Rebellenflotte ${c.rebels.fleet}.</p>${select}
  ${[0,1,2].map(i=>`<div class="pan"><h4>Flotte ${i+1} · ${c.figures[c.flotillas[i]]?.name||'Reserve'}</h4><p>Einsatzstärke ${fleetPower(i)} · Gefechte hängen auch von Aufklärung und Rückhalt vor Ort ab.</p>
- <select aria-label="Kommandant für Flotte ${i+1}" onchange="assignFleet(+this.value,${i});this.selectedIndex=0" data-command-cost="80"><option value="-1">Kommandant wählen</option>${commandOfficers.map(([id,n],k)=>figureActive(c.figures[id])&&c.figures[id].faction==='Imperium'?`<option value="${k}">${n}</option>`:'').join('')}</select>
+ <select aria-label="Kommandant für Flotte ${i+1}" onchange="assignFleet(+this.value,${i});this.selectedIndex=0" data-command-cost="80"><option value="-1">Kommandant wählen</option>${commandOfficers.map(([id],k)=>characterActive(id)&&hierarchyCanCommand(id,'fleet')&&c.figures[id].faction==='Imperium'?`<option value="${k}">${guideEscape(characterTitle(id))}</option>`:'').join('')}</select>
  <ul>${fleetUnits.map((key,k)=>`<li>${unitPlans.find(plan=>plan[0]===key)[1]} · zugeteilt ${c.fleetLoadouts[i]?.[key]||0} · Reserve ${reserveCount(key)}
  <button aria-label="Einheit zuteilen" onclick="allocateFleet(${i},${k},1)" ${!reserveCount(key)?'disabled':''}>+</button>
  <button aria-label="Einheit in die Reserve versetzen" onclick="allocateFleet(${i},${k},-1)" ${!c.fleetLoadouts[i]?.[key]?'disabled':''}>−</button></li>`).join('')}</ul>
@@ -2158,9 +2171,9 @@ function sectorAction(i){
 
 const figureRoster=[
  ['vader','Darth Vader','Sith-Schüler und Vollstrecker','Imperium',0,'Kampfgruppe','Anerkennung, Macht und seine Familie',72],
- ['tarkin','Großmoff Tarkin','Gouverneur und Flottenkommandant','Imperium',0,'Coruscant','Abschreckung und Kontrolle',72],
+ ['tarkin','Wilhuff Tarkin','Gouverneur und Flottenkommandant','Imperium',0,'Coruscant','Abschreckung und Kontrolle',72],
  ['thrawn','Thrawn','Flottenstratege','Imperium',7,'Äußerer Rand','Die Schwachstellen der Allianz erkennen',74],
- ['piett','Admiral Piett','Flottenoffizier','Imperium',11,'Flottenkommando','Verluste begrenzen und die Flotte zusammenhalten',62],
+ ['piett','Firmus Piett','Flottenoffizier','Imperium',11,'Flottenkommando','Verluste begrenzen und die Flotte zusammenhalten',62],
  ['ozzel','Admiral Ozzel','Flottenoffizier','Imperium',8,'Kernwelten','Einen unabhängigen Oberbefehl erlangen',55],
  ['krennic','Direktor Orson Krennic','Leiter des Todesstern-Projekts','Imperium',0,'Werften','Das Großprojekt unter eigener Leitung abschließen',64],
  ['grand','Großinquisitor','Leiter des Inquisitorius','Imperium',0,'Festung des Inquisitorius','Überlebende Jedi aufspüren',55],
@@ -2278,7 +2291,7 @@ function characterTurnImperial(L){
 }
 function characterCampaignPanel(){
  const f=g.im.c.figures,age=imperialAge(g);
- characterList('Figuren des Imperiums und seiner Gegner',Object.entries(f).filter(([id,p])=>characterVisible(id)&&p.status!=='Verstorben').map(([id,p])=>({...p,id,name:id==='thrawn'?characterTitle(id):p.name})),p=>
+ characterList('Figuren des Imperiums und seiner Gegner',Object.entries(f).filter(([id,p])=>characterVisible(id)&&p.status!=='Verstorben').map(([id,p])=>({...p,id,name:characterTitle(id)})),p=>
   `<article class="pan"><h4>${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
   <p>Ziel: ${p.goal}. Verhältnis zu Palpatine: ${p.trust>=65?'vertraut':p.trust>=35?'distanziert':'misstrauisch'}.</p>
   ${empireBar([['loyal','Loyalität'],['trust','Vertrauen'],['influence','Einfluss'],['power','Macht'],['threat','Bedrohung']],p)}
@@ -2659,7 +2672,7 @@ function campaignCheck(atRound=false,L=[]){
 function imperialRound(){
  const c=g.im.c;
  rememberPowerShare();g.r++;c.turn++;g.m='ev';g.qi=0;g.nt=[];g.fx='';VH='';g.pl='';tab='throne';
- productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);warRound(g.nt);holoRound();
+ productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);hierarchyRound();warRound(g.nt);holoRound();
  if(g.operations.length)resolveOperations();
  g.p=g.p.filter(job=>{
   if(job.t>g.r)return true;
@@ -2685,6 +2698,7 @@ function imperialRound(){
  if(card)queue.push(card.id);
  else if(available.length&&!queue.some(id=>id!=='caudience'))queue.push(available[0].id);
  if(!queue.length)queue.push(quietTurn.id);
+ if(hierarchyQueueBrief())queue.push(hierarchyBriefId);
  if(bankingQueueBrief())queue.push(bankingBriefId);
  if(warQueueBrief())queue.push('warDispatch');
  g.q=queue;
@@ -2737,7 +2751,7 @@ function empirePick(i,e){
  if(!campaignCheck()){auto();campaignThrone();}
 }
 EVM.caudience={id:'caudience',im:1,special:true};
-const campaignPanels={bank:bankingDesk,
+const campaignPanels={personnel:hierarchyDesk,bank:bankingDesk,
  throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,fleet:imperialFleetPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
  rebels:rebelPanel,isb:()=>agencyPanel('isb'),intel:()=>agencyPanel('intel'),inq:()=>agencyPanel('inq'),vader:vaderPanel,sky:familyPanel,death:deathPanel,aud:audiencePanel,
  stat:statisticsPanel,goals:()=>Q2('<h3>Ziele der Kampagne</h3>'+goalList()+(g.campaign.legacyImperium?`<p>Der alte Spielstand weist keinen erfolgreichen Abschluss von Order 66 nach. Nötig sind Aufklärung 55, höchstens zwei Jedi-Netze und 450 Credits.</p><button onclick="legacyOrderResolution()">Verbliebene Klonkommandos einsetzen (${credit(450)})</button>`:'')),archive:archivePanel,
@@ -2813,6 +2827,7 @@ function readSaveText(text,limit=statSaveLimit){
   if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
  if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
+ if(!hierarchyValidSave(x))throw Error(tr('Ungültige Laufbahndaten','Invalid career data'));
  if(!bankingValidSave(x)||!fiscalRegionsValid(x)||!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
  if(!warValidSave(x))throw Error(tr('Ungültige militärische Spielstanddaten','Invalid military save data'));
  if(x.campaign?.transition&&!orderStages[x.campaign.transition.step])throw Error('Ungültige Order 66');
@@ -3214,13 +3229,14 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  const modal=makeGuideDialog('Spielanleitung','handbook',false,onDismiss);
  if(!modal)return;
  const {dialog}=modal;
- let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications','finance','banking'].includes(id)?id:'intro',entry='',note=context;
+ let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications','finance','banking','hierarchy'].includes(id)?id:'intro',entry='',note=context;
  dialog.innerHTML=`<header class="guide-title"><span class="guide-holocron" aria-hidden="true">◇</span><h2>Spielanleitung</h2><button type="button" class="guide-close" aria-label="Spielanleitung schließen">Schließen</button></header>
  <div class="guide-filters"><label>Handbuch durchsuchen <input type="search" autocomplete="off" placeholder="z. B. Order 66"></label>
  <label>Spoiler <select><option value="safe">Spoilerfreie Anleitung</option><option value="full">Vollständige Anleitung</option></select></label></div>
  ${timedGuideScreen()?'<p class="guide-note guide-live">Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.</p>':''}
  <div class="guide-layout"><details class="guide-side" open><summary>Kapitel und Glossar</summary><nav aria-label="Kapitel der Spielanleitung">
  ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> ${title}</button>`).join('')}
+ <button type="button" data-untranslated data-guide-chapter="hierarchy">${tr('Rangpyramiden','Rank pyramids')}</button>
  <button type="button" data-untranslated data-guide-chapter="banking">${tr(...bankingTitle)}</button>
  <button type="button" data-untranslated data-guide-chapter="finance">${tr(...fiscalHeading)}</button>
  <button type="button" data-untranslated data-guide-chapter="communications">${tr('Kommunikation','Communications')}</button>
@@ -3241,6 +3257,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
   dialog.querySelectorAll('[data-guide-chapter]').forEach(button=>{
    if(button.dataset.guideChapter===selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
+  if(selected==='hierarchy'){hierarchyGuide(reading);return;}
   if(selected==='banking'){bankingHandbook(reading);return;}
   if(selected==='finance'){fiscalHandbook(reading);return;}
   delete reading.dataset.untranslated;
@@ -5033,7 +5050,7 @@ const characterAliases={
  'Count Dooku':'Darth Tyranus Graf Dooku','Anakin Skywalker':'Darth Vader','Darth Vader':'Anakin Skywalker',
  'Padmé Amidala':'Padme Padmé Naberrie Queen Amidala','Obi-Wan Kenobi':'Ben Kenobi',
  'Senatorin Chuchi':'Riyo Chuchi','Riyo Chuchi':'Senator Chuchi Senatorin Chuchi','Captain Rex':'CT-7567 Captain Rex',
- 'Großadmiral Thrawn':'Mitth raw nuruodo Grand Admiral Thrawn','Großmoff Tarkin':'Wilhuff Tarkin Grand Moff',
+ 'Thrawn':'Mitth raw nuruodo Grand Admiral Thrawn','Wilhuff Tarkin':'Wilhuff Tarkin Grand Moff',
  'Dritte Schwester':'Reva Sevander Third Sister','Großinquisitor':'Grand Inquisitor','Gouverneurin Pryce':'Arihnda Pryce Governor',
  'Direktor Orson Krennic':'Director Krennic','Leia Organa':'Princess Leia','Admiral Ackbar':'Gial Ackbar'
 };
@@ -5087,9 +5104,9 @@ const profileContext={
  'Terr Taneel':['Die Delegierte aus Neelanon verteidigt lokale Autonomie und Frieden. Notstandsvollmachten können ihre Zustimmung schwächen.','The delegate from Neelanon defends local autonomy and peace. Emergency powers can reduce her support.'],
  'Admiral Yularen':['Der republikanische Admiral stellt bei militärischen Anhörungen Fragen zur Einsatzbereitschaft und zur Finanzierung der Flotte.','The Republic admiral questions fleet readiness and funding in military hearings.'],
  'Darth Vader':['Der imperiale Vollstrecker verbindet Ehrgeiz mit einem Bedürfnis nach Anerkennung. Eigene Entscheidungen beeinflussen Vertrauen, Loyalität und seine Bindung an die Macht.','The Imperial enforcer combines ambition with a need for recognition. Your choices shape his trust, loyalty, and alignment with the Force.'],
- 'Großmoff Tarkin':['Tarkin setzt auf Abschreckung und zentrale Kontrolle. Er kann eine imperiale Flotte führen und verteidigt seine Strategie in Audienzen.','Tarkin relies on deterrence and central control. He can command an Imperial fleet and defend his strategy at audiences.'],
- 'Großadmiral Thrawn':['Thrawn sucht Muster in gegnerischen Bewegungen. Als Flottenkommandant und Gesprächspartner belohnt er strategische Aufklärung.','Thrawn looks for patterns in enemy moves. His fleet command and audiences reward strategic intelligence.'],
- 'Admiral Piett':['Piett priorisiert die Einsatzfähigkeit und den Zusammenhalt seiner Schiffe. Seine Verfügbarkeit erweitert die Auswahl an Flottenkommandanten.','Piett prioritizes fleet readiness and cohesion. His availability increases your choice of fleet commanders.'],
+ 'Wilhuff Tarkin':['Tarkin setzt auf Abschreckung und zentrale Kontrolle. Er kann eine imperiale Flotte führen und verteidigt seine Strategie in Audienzen.','Tarkin relies on deterrence and central control. He can command an Imperial fleet and defend his strategy at audiences.'],
+ 'Thrawn':['Thrawn sucht Muster in gegnerischen Bewegungen. Als Flottenkommandant und Gesprächspartner belohnt er strategische Aufklärung.','Thrawn looks for patterns in enemy moves. His fleet command and audiences reward strategic intelligence.'],
+ 'Firmus Piett':['Piett priorisiert die Einsatzfähigkeit und den Zusammenhalt seiner Schiffe. Seine Verfügbarkeit erweitert die Auswahl an Flottenkommandanten.','Piett prioritizes fleet readiness and cohesion. His availability increases your choice of fleet commanders.'],
  'Admiral Ozzel':['Ozzel strebt einen unabhängigen Oberbefehl an. Seine Verfügbarkeit und Loyalität bestimmen, ob er eine Formation führen kann.','Ozzel seeks independent command. His availability and loyalty determine whether he can lead a formation.'],
  'Direktor Orson Krennic':['Krennic betrachtet die Station als sein Vermächtnis. Seine Rolle ist mit dem Baufortschritt und der Sicherheit des Todessternprogramms verbunden.','Krennic sees the station as his legacy. His role is tied to construction and Death Star security.'],
  'Großinquisitor':['Als Leiter des Inquisitorius richtet er seine Arbeit gegen überlebende Jedi. Beobachte die Zahl aktiver Jedi-Netzwerke.','As head of the Inquisitorius, he targets surviving Jedi. Watch the number of active Jedi networks.'],
@@ -5111,7 +5128,7 @@ const canonicalProfileName=name=>name==='Senatorin Chuchi'?'Riyo Chuchi':name;
 function encyclopediaEntries(){
  const rows=new Map();
  function add(name,role,phase,faction,place='',goal='',spoiler=false){
-  if(name==='Thrawn')name='Großadmiral Thrawn';
+
   name=canonicalProfileName(name);
   if(!rows.has(name))rows.set(name,{name,roles:[],factions:new Set(),phases:new Set(),places:new Set(),goals:new Set(),spoiler});
   const item=rows.get(name);
@@ -5149,8 +5166,8 @@ function renderEncyclopedia(root){
    return `<details class="pan"><summary>${safeText(e.name)}</summary><ul>${roleText}</ul>
     ${e.places.size?`<p>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
     ${context?`<p>${tr(...context)}</p>`:''}
-    ${encyclopediaFacts(e.name)}${g&&inG?warProfile([...castNames].find(([,name])=>name===e.name)?.[0],true):''}
-    ${e.name==='Großadmiral Thrawn'&&!safe?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. In der Kampagne entwickelt sich sein Rang vom Flottenoffizier über den Admiral bis zum Großadmiral.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. In the campaign, his rank can progress from fleet officer through admiral to grand admiral.')+'</p>':''}
+    ${encyclopediaFacts(e.name)}${g&&inG?warProfile([...castNames].find(([,name])=>name===e.name)?.[0],true):''}${g&&inG?hierarchyCharacterPanel([...castNames].find(([,name])=>name===e.name)?.[0],false):''}
+    ${e.name==='Thrawn'&&!safe?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. Sein Einstieg und spätere Beförderungen richten sich nach dem Stand dieser Kampagne.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. His starting grade and later promotions depend on the state of this campaign.')+'</p>':''}
     ${!safe&&characterAliases[e.name]?`<p>${tr('Namen und Titel','Names and titles')}: ${safeText(characterAliases[e.name])}</p>`:''}
     ${!safe&&profileSpoilers[e.name]?`<details><summary>${tr('Spätere Entwicklungen und mögliche Schicksale','Later developments and possible fates')}</summary><p>${tr(...profileSpoilers[e.name])}</p></details>`:''}
     ${!safe&&e.goals.size?`<details><summary>${tr('Ziele und Motivation','Goals and motivation')}</summary><ul>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
@@ -5182,16 +5199,16 @@ const profileFacts={
  'Terr Taneel':['','','Galaktischer Senat','Galactic Senate','Friedensorientierte Delegationen','Sie achtet auf lokale Entscheidungsspielräume. Ausgedehnte Notstandsvollmachten drücken ihre Zustimmung unabhängig von bloßen persönlichen Gefallen.','She values local autonomy. Sweeping emergency powers reduce her support independently of personal favors.'],
  'Admiral Yularen':['Human','','Republikanische Flotte','Republic Fleet','Anakin Skywalker','Er priorisiert funktionierende Schiffe und Besatzungen. Seine Fragen im Senat zwingen die Kanzlerseite, zwischen Einsatzbereitschaft und laufenden Ausgaben abzuwägen.','He prioritizes operational ships and crews. His Senate questions force the Chancellor to weigh readiness against running costs.'],
  'Darth Vader':['Human','','Sith','Sith','Palpatine; Großinquisitor','Er setzt Befehle entschlossen um und verlangt Handlungsspielraum. Einsatzführung und Loyalität können auseinanderlaufen, wenn sein Ehrgeiz schneller wächst als sein Vertrauen.','He enforces orders decisively and demands greater authority. Command ability and loyalty can diverge if ambition grows faster than trust.'],
- 'Großmoff Tarkin':['Human','Eriadu','Imperiale Flotte','Imperial Fleet','Palpatine; Direktor Orson Krennic','Er setzt auf einen sichtbaren militärischen Vorteil. Seine Unterstützung kann einer Flotte nutzen, während seine Forderungen in Audienzen politischen Spielraum kosten.','He relies on a visible military advantage. His support benefits a fleet, while his demands at audiences can cost political room for maneuver.'],
- 'Großadmiral Thrawn':['Chiss','','Imperiale Flotte','Imperial Fleet','Gouverneurin Pryce','Seine Stärke ist Analyse statt bloßer Übermacht. Bei seiner Audienz wirken Aufklärung, Versorgung und Zusammenhalt jeweils unterschiedlich auf die Lage.','His strength is analysis rather than brute force. At his audience, intelligence, supply, and cohesion have distinct effects.'],
- 'Admiral Piett':['Human','','Imperiale Flotte','Imperial Fleet','Darth Vader; Admiral Ozzel','Er steht für sorgfältige Führung unter Druck. Sobald er verfügbar ist, lässt er sich einer Flotte zuweisen und kann deren aktive Stärke beeinflussen.','He represents careful command under pressure. Once available, he can be assigned to a fleet and affect its active strength.'],
- 'Admiral Ozzel':['Human','','Imperiale Flotte','Imperial Fleet','Admiral Piett; Darth Vader','Er bevorzugt eigenständigen Oberbefehl. In der Kampagne ist er nur als aktiver imperialer Offizier für die Flotte verfügbar.','He favors independent senior command. The campaign makes him available to a fleet only while he is an active Imperial officer.'],
- 'Direktor Orson Krennic':['Human','','Todessternprogramm','Death Star program','Großmoff Tarkin','Er will das Großprojekt unter eigener Leitung abschließen. Genügend Material, Projektforschung und Schutz vor Sabotage bestimmen den tatsächlichen Baufortschritt.','He wants to finish the project under his own leadership. Materials, research, and protection from sabotage determine actual construction progress.'],
+ 'Wilhuff Tarkin':['Human','Eriadu','Imperiale Flotte','Imperial Fleet','Palpatine; Direktor Orson Krennic','Er setzt auf einen sichtbaren militärischen Vorteil. Seine Unterstützung kann einer Flotte nutzen, während seine Forderungen in Audienzen politischen Spielraum kosten.','He relies on a visible military advantage. His support benefits a fleet, while his demands at audiences can cost political room for maneuver.'],
+ 'Thrawn':['Chiss','','Imperiale Flotte','Imperial Fleet','Gouverneurin Pryce','Seine Stärke ist Analyse statt bloßer Übermacht. Bei seiner Audienz wirken Aufklärung, Versorgung und Zusammenhalt jeweils unterschiedlich auf die Lage.','His strength is analysis rather than brute force. At his audience, intelligence, supply, and cohesion have distinct effects.'],
+ 'Firmus Piett':['Human','','Imperiale Flotte','Imperial Fleet','Darth Vader; Admiral Ozzel','Er steht für sorgfältige Führung unter Druck. Sobald er verfügbar ist, lässt er sich einer Flotte zuweisen und kann deren aktive Stärke beeinflussen.','He represents careful command under pressure. Once available, he can be assigned to a fleet and affect its active strength.'],
+ 'Admiral Ozzel':['Human','','Imperiale Flotte','Imperial Fleet','Firmus Piett; Darth Vader','Er bevorzugt eigenständigen Oberbefehl. In der Kampagne ist er nur als aktiver imperialer Offizier für die Flotte verfügbar.','He favors independent senior command. The campaign makes him available to a fleet only while he is an active Imperial officer.'],
+ 'Direktor Orson Krennic':['Human','','Todessternprogramm','Death Star program','Wilhuff Tarkin','Er will das Großprojekt unter eigener Leitung abschließen. Genügend Material, Projektforschung und Schutz vor Sabotage bestimmen den tatsächlichen Baufortschritt.','He wants to finish the project under his own leadership. Materials, research, and protection from sabotage determine actual construction progress.'],
  'Großinquisitor':['Pau’an','','Inquisitorius','Inquisitorius','Darth Vader; Dritte Schwester','Er setzt auf systematische Jagd nach Jedi. Ein starkes Inquisitorius hilft bei entsprechenden Aufträgen, während verbleibende Netzwerke ein Risiko darstellen.','He systematically hunts Jedi. A strong Inquisitorius helps its missions, while surviving networks remain a threat.'],
  'Dritte Schwester':['Human','','Inquisitorius','Inquisitorius','Darth Vader; Großinquisitor','Sie verfolgt Anerkennung und Einfluss innerhalb des Inquisitorius. Ihr Platz in der Figurenliste gehört zur imperialen Spätentwicklung nach der Gründung.','She pursues recognition and influence within the Inquisitorius. Her appearance in the roster is tied to progression after the founding.'],
  'Agent Kallus':['Human','','Imperiales Sicherheitsbüro','Imperial Security Bureau','Imperiale Sektorverwaltung','Sein Ziel ist wirksame Aufklärung, doch die Behandlung von Zivilisten kann seine Bindung erschüttern. Verlasse dich bei sinkender Loyalität nicht allein auf seine Stellung.','He seeks effective intelligence, but civilian treatment can shake his commitment. When loyalty falls, do not rely on his title alone.'],
- 'Gouverneurin Pryce':['Human','Lothal','Imperiale Sektorverwaltung','Imperial sector administration','Großadmiral Thrawn','Sie sichert Produktion und ihren politischen Handlungsspielraum. Die Sektorverwaltung und örtliche Stabilität stehen im Mittelpunkt ihrer Rolle.','She protects production and her political room for maneuver. Sector administration and local stability are central to her role.'],
- 'Admiral Motti':['Human','','Imperiale Flotte','Imperial Fleet','Großmoff Tarkin','Er vertraut auf technische und militärische Überlegenheit. Seine Rolle verkörpert die Spannung zwischen dem Offizierskorps und den machtbezogenen Prioritäten der Sith.','He trusts technological and military superiority. His role reflects tensions between the officer corps and the Sith’s Force-centered priorities.'],
+ 'Gouverneurin Pryce':['Human','Lothal','Imperiale Sektorverwaltung','Imperial sector administration','Thrawn','Sie sichert Produktion und ihren politischen Handlungsspielraum. Die Sektorverwaltung und örtliche Stabilität stehen im Mittelpunkt ihrer Rolle.','She protects production and her political room for maneuver. Sector administration and local stability are central to her role.'],
+ 'Admiral Motti':['Human','','Imperiale Flotte','Imperial Fleet','Wilhuff Tarkin','Er vertraut auf technische und militärische Überlegenheit. Seine Rolle verkörpert die Spannung zwischen dem Offizierskorps und den machtbezogenen Prioritäten der Sith.','He trusts technological and military superiority. His role reflects tensions between the officer corps and the Sith’s Force-centered priorities.'],
  'Leia Organa':['Human','Alderaan','Diplomatie von Alderaan','Alderaanian diplomacy','Bail Organa','Sie sucht überprüfbare Antworten auf zivile Verluste. Drohungen, Zugeständnisse und Anerkennung wirken in persönlichen Gesprächen unterschiedlich.','She seeks verifiable answers about civilian losses. Threats, concessions, and recognition have different effects in personal audiences.'],
  'Luke Skywalker':['Human','Tatooine','Jedi-Ausbildung','Jedi training','Obi-Wan Kenobi; Yoda','Der Pilot reagiert auf Erklärungen zu seiner Herkunft und Zeit zur eigenen Entscheidung. Überzeugung ist eine mehrstufige Entwicklung.','The pilot responds to explanations of his origins and time to decide for himself. Persuasion is a multi-stage development.'],
  'Han Solo':['Human','Corellia','Schmuggel und Transport','Smuggling and transport','Chewbacca; Lando Calrissian','Er verlässt sich auf persönliche Bindungen und freien Handlungsspielraum. Seine Kampagnenrolle entsteht mit der militärischen Entwicklung der Allianz.','He relies on personal ties and freedom of action. His campaign role emerges with the Alliance’s military development.'],
@@ -5217,7 +5234,7 @@ const profileSpoilers={
  'Bail Organa':['Seine Rolle entwickelt sich von Senatsopposition zur Unterstützung der späteren Allianz.','His role develops from Senate opposition to support for the later Alliance.'],
  'Mon Mothma':['Als spätere Sprecherin der Allianz kann sie bei Aktionen gegen die Führung in Gefangenschaft geraten.','As a later Alliance spokesperson, she may be captured by operations against its leadership.']
 };
-const shortPeopleNames={'Count Dooku':'Dooku Tyranus','General Grievous':'Grievous','Nute Gunray':'Gunray','Padmé Amidala':'Padme Padmé Amidala','Bail Organa':'Bail','Mas Amedda':'Amedda','Riyo Chuchi':'Chuchi','Mace Windu':'Windu','Obi-Wan Kenobi':'Obi-Wan Kenobi','Anakin Skywalker':'Anakin','Captain Rex':'Rex','Admiral Yularen':'Yularen','Darth Vader':'Vader','Großmoff Tarkin':'Tarkin','Großadmiral Thrawn':'Thrawn','Admiral Piett':'Piett','Admiral Ozzel':'Ozzel','Direktor Orson Krennic':'Krennic','Agent Kallus':'Kallus','Gouverneurin Pryce':'Pryce','Admiral Motti':'Motti','Leia Organa':'Leia','Luke Skywalker':'Luke','Han Solo':'Han','Chewbacca':'Chewie','Lando Calrissian':'Lando','Admiral Ackbar':'Ackbar','General Dodonna':'Dodonna','Palpatine':'Palpatine Sidious'};
+const shortPeopleNames={'Count Dooku':'Dooku Tyranus','General Grievous':'Grievous','Nute Gunray':'Gunray','Padmé Amidala':'Padme Padmé Amidala','Bail Organa':'Bail','Mas Amedda':'Amedda','Riyo Chuchi':'Chuchi','Mace Windu':'Windu','Obi-Wan Kenobi':'Obi-Wan Kenobi','Anakin Skywalker':'Anakin','Captain Rex':'Rex','Admiral Yularen':'Yularen','Darth Vader':'Vader','Wilhuff Tarkin':'Tarkin','Thrawn':'Thrawn','Firmus Piett':'Piett','Admiral Ozzel':'Ozzel','Direktor Orson Krennic':'Krennic','Agent Kallus':'Kallus','Gouverneurin Pryce':'Pryce','Admiral Motti':'Motti','Leia Organa':'Leia','Luke Skywalker':'Luke','Han Solo':'Han','Chewbacca':'Chewie','Lando Calrissian':'Lando','Admiral Ackbar':'Ackbar','General Dodonna':'Dodonna','Palpatine':'Palpatine Sidious'};
 function peopleForText(...fragments){
  const text=' '+guideNormalize(fragments.join(' '))+' ';
  return Object.keys(profileContext).filter(name=>[name,...(shortPeopleNames[name]||'').split(' ').filter(Boolean)].some(alias=>text.includes(' '+guideNormalize(alias)+' ')));
@@ -5286,7 +5303,7 @@ deathStrike=trackAction(deathStrike,()=>({title:'Bekannten Stützpunkt angreifen
 legacyOrderResolution=trackAction(legacyOrderResolution,()=>({title:'Verbliebene Klonkommandos'}));
 dissolveSenate=trackAction(dissolveSenate,()=>({title:'Imperialen Senat auflösen'}));
 bd=trackAction(bd,(i,value)=>({title:['Militärbudget anpassen','Adjust military budget'],answer:BN[value],faction:i===1?'sep':'rep',observe:()=>g.b[i]}));
-assignFleet=trackAction(assignFleet,(officer,formation)=>({title:['Flottenkommando zuweisen','Assign fleet command'],actor:commandOfficers[officer]?.[1],observe:()=>g.im.c.flotillas[formation]}));
+assignFleet=trackAction(assignFleet,(officer,formation)=>({title:['Flottenkommando zuweisen','Assign fleet command'],actor:commandOfficers[officer]?characterTitle(commandOfficers[officer][0]):undefined,observe:()=>g.im.c.flotillas[formation]}));
 allocateFleet=trackAction(allocateFleet,(formation,index,delta)=>({title:delta>0?['Einheit zuteilen','Allocate unit']:['Einheit in die Reserve versetzen','Move unit to reserve'],observe:()=>g.im.c.fleetLoadouts[formation]?.[fleetUnits[index]]}));
 const previousDebate=deb,previousOffice=office,previousAudience=renderAudience,previousOrder=orderPanel;
 deb=function(){const result=previousDebate();refreshCredits();return result;};
@@ -7338,7 +7355,8 @@ function characterState(id,create=false){
  if(!Object.hasOwn(people,id)&&create)people[id]={favor:0,expertise:0,pressure:0,actions:0,last:-99,notes:[]};
  return Object.hasOwn(people,id)?people[id]:null;
 }
-function characterActive(id,save=g){
+function characterActive(id,save=g){return characterBaseActive(id,save)&&hierarchyOnDuty(id,save)}
+function characterBaseActive(id,save=g){
  if(!save)return false;
  if(id==='palpatine')return true;
  const banking=bankingCharacter(id,save);
@@ -7346,30 +7364,25 @@ function characterActive(id,save=g){
  if(save.im.on){
   const figure=save.im.c?.figures[id];
   if(!figure||figure.since>imperialAge(save)||!figureActive(figure))return false;
-  return id!=='thrawn'||Boolean(save.characterSystem?.thrawn.rank);
+  return true;
  }
  return castRepublic.has(id)||castSenate.has(id)||id==='yularen';
 }
 function characterVisible(id){
  const p=g?.im.c?.figures[id];
- if(characterActive(id))return true;
+ if(characterBaseActive(id))return true;
  return Boolean(g?.im.on&&p&&p.since<=imperialAge(g)&&!['Unbekannt','Noch nicht aktiv'].includes(p.status));
 }
-function characterPlayerAccess(id){
- if(!characterActive(id)||id==='palpatine')return false;
+function characterPlayerAccess(id,includeOffDuty=false){
+ if(!(includeOffDuty?characterBaseActive(id):characterActive(id))||id==='palpatine')return false;
  if(g.im.on)return g.im.c.figures[id]?.faction==='Imperium';
  return castRepublic.has(id)||castSenate.has(id)||id==='yularen';
 }
 function characterName(id){
  return id==='thrawn'?'Thrawn':castNames.get(id)||id;
 }
-function characterRank(){
- const rank=g?.characterSystem?.thrawn?.rank||0;
- return rank===3?tr('Großadmiral','Grand Admiral'):rank===2?tr('Admiral','Admiral'):tr('Flottenoffizier','Fleet officer');
-}
-function characterTitle(id){
- return id==='thrawn'?characterRank()+' Thrawn':characterName(id);
-}
+function characterRank(){return g&&hierarchyThrawnTier()?hierarchyLabel(hierarchyRank('thrawn').id):tr('Noch nicht eingeführt','Not yet introduced')}
+function characterTitle(id){return hierarchyTitle(id)}
 function getCharacterLink(a,b){
  if(!characterVisible(a)||!characterVisible(b))return null;
  const link=castLinks.find(([x,y])=>x===a&&y===b||x===b&&y===a);
@@ -7475,10 +7488,10 @@ const thrawnState=()=>g.characterSystem.thrawn;
 function thrawnGate(requirement,save=g){
  if(!save.im.on||!save.im.c||!save.characterSystem)return false;
  const c=save.im.c,p=c.figures.thrawn,s=save.characterSystem.thrawn,age=imperialAge(save);
- if(requirement==='intro')return age>=p.since&&!s.rank&&p.status==='Noch nicht aktiv';
+ if(requirement==='intro')return age>=p.since&&!hierarchyThrawnTier(save)&&p.status==='Noch nicht aktiv';
  if(!characterActive('thrawn',save))return false;
- if(requirement==='admiral')return s.rank===1&&age>=9&&s.merits>=2;
- if(requirement==='grand')return s.rank===2&&age>=12&&s.merits>=5&&p.trust>=55;
+ if(requirement==='admiral')return hierarchyThrawnTier(save)===1&&age>=9&&s.merits>=2;
+ if(requirement==='grand')return hierarchyThrawnTier(save)===2&&age>=12&&s.merits>=5&&p.trust>=55;
  if(requirement==='organized')return c.rebels.organized;
  if(requirement==='fleet')return c.rebels.fleet>=12||Object.values(c.flotillas).includes('thrawn');
  if(requirement==='budget')return save.im.ik<1300||c.corruption>=22;
@@ -7489,7 +7502,7 @@ function applyThrawnOutcome(id,choice){
  const state=thrawnState(),p=g.im.c.figures.thrawn;
  const [effect,target,amount]=choice[3].split(':');
  if(effect==='rank'){
-  state.rank=Number(target);p.status='Loyal';
+  if(!hierarchySetThrawn(p,Number(target)))return;
   p.name='Thrawn';
   p.trust=C(p.trust+3,0,100);
  }else if(effect==='rating'){state.merits+=Number(target);state.experience+=3;}
@@ -7527,7 +7540,7 @@ function thrawnFleetModifier(formation){
 function thrawnFleetCost(formation,action){
  const amount=[310,390,180][action],s=g.characterSystem?.thrawn,p=g.im.c?.figures.thrawn;
  if(!p||g.im.c.flotillas[formation]!=='thrawn'||!characterPlayerAccess('thrawn')||p.loyal<50||!s)return amount;
- const reduction=s.rank>=3?.10:s.rank>=2?.06:0;
+ const tier=hierarchyThrawnTier(),reduction=tier>=3?.10:tier>=2?.06:0;
  return Math.ceil(amount*(1-reduction));
 }
 function thrawnFleetResult(formation,success,action){
@@ -7681,7 +7694,7 @@ function characterProfilePanel(id){
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
   '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
   '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
-  holoProfile(id)+fiscalCharacterAdvice(id)+actions+castCareerPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  holoProfile(id)+fiscalCharacterAdvice(id)+actions+castCareerPanel(id)+hierarchyCharacterPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
@@ -7747,7 +7760,7 @@ function registerCharacterStatistics(){
  }
  for(const [key,de,en] of [['rank','Dienstgradstufe','Rank tier'],['merits','Bestätigte Leistungen','Confirmed merits'],['experience','Flottenerfahrung','Fleet experience']]){
   statRegister('imp.person.thrawn.'+key,'people','imp','Thrawn · '+de,'Thrawn · '+en,'count',
-   ()=>characterVisible('thrawn')?thrawnState()[key]:null,0,'character');
+   ()=>characterVisible('thrawn')?(key==='rank'?hierarchyThrawnTier():thrawnState()[key]):null,0,'character');
  }
  for(const [a,b] of castLinks){
   for(const phase of ['rep','imp']){
@@ -7925,7 +7938,6 @@ const castCareerMessage=(step,automatic)=> step>0?['Mit einem weitergehenden Man
  automatic?['Das Mandat wurde nach anhaltenden Spannungen eingeschränkt.','The mandate was restricted after sustained tensions.']:
  ['Das Mandat wurde auf Weisung eingeschränkt.','The mandate was restricted by instruction.'];
 function castCareerStage(id,imperial=Boolean(g.im.on)){
- if(id==='thrawn')return g.characterSystem?.thrawn?.rank||0;
  return characterState(id)?.['career'+Number(imperial)]||0;
 }
 function castMandateLabel(id,stage=castCareerStage(id)){
@@ -7955,7 +7967,7 @@ function changeCastCareer(id,step,automatic=false){
  const row=characterState(id,true),phase=Number(Boolean(g.im.on)),before=castCareerStage(id);
  const after=C(before+step,0,3);
  if(before===after)return false;
- const title=step>0?[characterName(id)+' · Beförderung',characterName(id)+' · promotion']:
+ const title=step>0?[characterName(id)+' · Mandat erweitert',characterName(id)+' · mandate expanded']:
   [characterName(id)+' · Mandat eingeschränkt',characterName(id)+' · mandate restricted'];
  const note=castCareerMessage(step,automatic);
  journalStage(title,()=>{
@@ -7982,14 +7994,14 @@ function castCareerReview(notes){
   const row=characterState(candidate),figure=g.im.c?.figures[candidate];
   return (row?.pressure??0)>=28&&(row?.favor??0)<=-8&&(g.r-(row?.careerChanged??0)>=6)&&(!g.im.on||figure?.trust<48);
  });
- if(id&&changeCastCareer(id,-1,true))notes.push(characterName(id)+' · '+tr(...castCareerMessage(-1,true)));
+ if(id)notes.push(characterName(id)+' · '+tr('Überprüfung des Mandats empfohlen.','A mandate review is recommended.'));
 }
 function castCareerPanel(id){
  if(!castCareerEligible(id))return '';
  const stage=castCareerStage(id);
  return '<h5>'+tr('Laufbahn und Mandat','Career and mandate')+'</h5><p>'+castMandateLabel(id,stage)+'</p>'+
  '<p>'+tr('Erfahrung, Zusammenarbeit und freie Stellen ermöglichen mehr Verantwortung. Im Imperium zählen außerdem Loyalität und Vertrauen.','Experience, cooperation and available posts can unlock greater responsibility. In the Empire, loyalty and trust also matter.')+'</p>'+
- '<button type="button" onclick="setCastCareer(\''+id+'\',1)" '+(!castCareerAvailable(id,1)?'disabled':'')+'>'+tr('Befördern','Promote')+'</button> '+
+ '<button type="button" onclick="setCastCareer(\''+id+'\',1)" '+(!castCareerAvailable(id,1)?'disabled':'')+'>'+tr('Mandat erweitern','Expand mandate')+'</button> '+
  '<button type="button" onclick="setCastCareer(\''+id+'\',-1)" '+(!castCareerAvailable(id,-1)?'disabled':'')+'>'+tr('Mandat einschränken','Restrict mandate')+'</button>';
 }
 
@@ -8150,7 +8162,7 @@ function warBusy(id){
 }
 function warAvailable(id,faction,role){
  const p=warData().people[id];
- return id&&id!=='palpatine'&&characterActive(id)&&warAllegiance(id)===faction&&warRolesFor(id).includes(role)&&
+ return id&&id!=='palpatine'&&characterActive(id)&&warAllegiance(id)===faction&&warRolesFor(id).includes(role)&&hierarchyCanCommand(id,role)&&
   !warBusy(id)&&!['captured','missing','dead'].includes(p?.status)&&!(p?.until>g.r);
 }
 function warRoster(f,role){return [...castNames.keys()].filter(id=>warAvailable(id,f,role));}
@@ -8231,7 +8243,7 @@ function warSkill(id,role,plan){
  const [loyal,trust]=figure?[figure.loyal,figure.trust]:index!=null?CD[index].v(g):[55,55];
  const specialty=warSpecial[id]?.[role]??(warRolesFor(id).includes(role)?3:0);
  const approach=(id==='thrawn'&&['strategic','blockade'].includes(plan)||['anakin','grievous','vader'].includes(id)&&['frontal','surprise'].includes(plan)||['obi','dooku'].includes(id)&&plan==='diplomacy')?4:0;
- return C(specialty+approach+Math.min(5,(p?.xp??0)/10+(memory?.expertise??0)/38)+(p?.rank??0)*1.3+
+ return C(specialty+approach+Math.min(5,(p?.xp??0)/10+(memory?.expertise??0)/38) +hierarchyReputation(id)+
   ((loyal??55)+(trust??55)-110)/27+(memory?.favor??0)/10-(memory?.pressure??0)/22,-8,22);
 }
 function warEstimate(o,actual=false){
@@ -9062,33 +9074,23 @@ function warWarn(id){
  auto();tabv();
 }
 function warCareer(id,step){
- const f=warAllegiance(id);
- if(!warSides().includes(f)||!characterPlayerAccess(id)||![-1,0,1].includes(step)||warBlocked())return;
- const old=warData().people[id],cost=step>=0?90:0;
- if(step===0&&(old?.xp??0)<((old?.honors??0)+1)*8)return;
- if((old?.awardRound===g.r)||(step===1&&((old?.xp??0)<(old?.rank??0)*12+8||(old?.rank??0)>=4))||
-  step===-1&&!(old?.rank>0)||warFunds(f)<cost||!warConfirm(cost?'Personalentscheidung für 90 Credits bestätigen?':'Degradierung bestätigen?',
-    cost?'Confirm personnel decision for 90 credits?':'Confirm demotion?'))return;
- const p=warPerson(id),label=step===1?['Befördert','Promoted']:step===0?['Ausgezeichnet','Decorated']:['Degradiert','Demoted'];
- if(cost)warPay(f,cost,label);
- p.rank+=step;p.promotions=(p.promotions||0)+Number(step===1);p.demotions=(p.demotions||0)+Number(step===-1);p.honors+=step===0?1:0;p.awardRound=g.r;p.rep=C(p.rep+(step<0?-5:3),-40,60);
- changeCharacter(id,{favor:step<0?-3:3,pressure:step<0?4:-2,note:label});journalEntry('decisions',{title:label,actors:[characterName(id)],characterId:id},f);
- auto();tabv();
+ const kind={1:'promote',0:'decorate','-1':'demote'}[step];
+ if(kind)hierarchyConfirm(id,kind);
 }
 function warProfile(id,handbook=false){
  if(!id||!characterVisible(id)||!warSides().includes(warAllegiance(id))||id==='palpatine')return '';
  const p=warData().people[id],ops=warData().operations.filter(o=>warTeam(o).includes(id));
  const current=ops.find(warActive), governor=Object.entries(warData().worlds).find(([,w])=>w.governor===id);
  const station=current&&['approved','prep','travel'].includes(current.status)?(warAssistants(current).find(([member])=>member===id)?.[2]??current.from):p?.world??warOrigin(id,warAllegiance(id));
- const status=p?.status==='captured'?warL('Gefangen','Captured'):p?.status==='injured'?warL('Verletzt','Injured'):p?.status==='missing'?warL('Vermisst','Missing'):
+ const status=!hierarchyOnDuty(id)?hierarchyTextStatus(id):p?.status==='captured'?warL('Gefangen','Captured'):p?.status==='injured'?warL('Verletzt','Injured'):p?.status==='missing'?warL('Vermisst','Missing'):
   governor?(p?.until>g.r?warL('Auf dem Weg zur Verwaltung','In transit to govern'):warL('Gouverneur','Governor')):current?guideEscape(warText(warStatus,current.status)):p?.until>g.r?warL('Erholt sich','Recovering'):warL('Verfügbar','Available');
  return '<details data-untranslated><summary>'+warL('Militärische Fähigkeiten und Laufbahn','Military skills and career')+'</summary><p>'+
   warRolesFor(id).map(role=>guideEscape(warText(warRoles,role))+' '+Math.round(warSkill(id,role,'strategic'))).join(' · ')+'</p>'+
   (handbook?'':'<p>'+status+(station!=null?' · '+warName(station):'')+(current?' · '+guideEscape(tr(...warTitle(current))):'')+'</p><p>'+
-  warL('Erfahrung','Experience')+' '+(p?.xp??0)+' · '+warL('Reputation','Reputation')+' '+(p?.rep??0)+' · '+warL('Dienstgrad','Rank tier')+' '+(p?.rank??0)+
+  warL('Erfahrung','Experience')+' '+(p?.xp??0)+' · '+warL('Reputation','Reputation')+' '+(p?.rep??0)+' · '+warL('Dienstgrad','Grade')+' '+hierarchyLabel(hierarchyRank(id).id)+
   ' · '+warL('Auszeichnungen','Decorations')+' '+(p?.honors??0)+'</p><ul>'+ops.filter(o=>o.started!=null).slice(-12).reverse().map(o=>'<li>#'+o.id+' · '+guideEscape(tr(...warTitle(o)))+' · '+guideEscape(warText(warStatus,o.status))+'</li>').join('')+'</ul>'+
   '<div class="war-actions">'+[[0,'Auszeichnen','Decorate'],[1,'Befördern','Promote'],[-1,'Degradieren','Demote']].map(([step,de,en])=>'<button type="button" onclick="warCareer(\''+id+'\','+step+')"'+
-   (step===0&&(p?.xp??0)<((p?.honors??0)+1)*8||step===1&&(p?.xp??0)<(p?.rank??0)*12+8||step===-1&&!p?.rank||warBlocked()?' disabled':'')+'>'+warL(de,en)+'</button>').join('')+'</div>')+'</details>';
+   (!hierarchyPlan(id,step===0?'decorate':step===1?'promote':'demote')?' disabled':'')+'>'+warL(de,en)+'</button>').join('')+'</div>')+'</details>';
 }
 
 function warDesk(){
@@ -9389,7 +9391,7 @@ function holoContact(id){
  const f=warAllegiance(id),p=g.warfare?.people?.[id],figure=g.im.c?.figures[id];
  const operation=g.warfare?.operations.find(o=>warActive(o)&&warTeam(o).includes(id));
  const legacy=holoLegacy(id),job=Object.entries(g.warfare?.worlds||{}).find(([,w])=>w.governor===id);
- const world=holoLocation(id),rank=p?.rank??0;
+ const world=holoLocation(id),rank=hierarchyRank(id).level;
  let reason='local',security=f==='sep'||['grand','reva','kallus','vader'].includes(id)||['covert','jedi','recon','rescue'].includes(operation?.type)||Boolean(legacy);
  const identity=characterVisible(id)&&id!=='palpatine';
  if(!identity)reason='future';
@@ -9599,7 +9601,7 @@ function holoOpen(id,kind='holo',callId=0,resume=false){
  const name=characterTitle(id);
  ui.innerHTML='<header><div><span class="holo-call-mode">'+holoLabel(kind)+'</span><h2>'+guideEscape(name)+'</h2></div><button type="button" data-close aria-label="'+holoSafe('Schließen','Close')+'">×</button></header>'+
   '<div class="holo-signal'+(holoVisual?' holo-effect':'')+'"><span aria-hidden="true">'+guideEscape(name.split(/\s+/).slice(-2).map(p=>p[0]).join(''))+'</span>'+
-  '<div><b><span aria-hidden="true">'+holoFactionMarks[c.f]+'</span> '+guideEscape(tr(...holoChannels[c.f]))+'</b><p>'+warFactionLabel(c.f)+' · '+holoLabel(c.reason)+(c.rank?' · '+holoSafe('Dienstgrad','Rank tier')+' '+c.rank:'')+'</p>'+
+  '<div><b><span aria-hidden="true">'+holoFactionMarks[c.f]+'</span> '+guideEscape(tr(...holoChannels[c.f]))+'</b><p>'+warFactionLabel(c.f)+' · '+holoLabel(c.reason)+' · '+guideEscape(hierarchyLabel(hierarchyRank(c.id).id))+'</p>'+
   (kind==='holo'?'<p>'+holoLabel(c.connection)+' · '+c.signal+' % · '+(c.security?holoSafe('Verschlüsselt','Encrypted'):holoSafe('Standardverbindung','Standard link'))+'</p>':'')+'</div></div>'+
   holoDescription(c)+'<p class="holo-speech">'+guideEscape(tr(...holoIntro(c,call)))+'</p>'+
   (call?'<p>'+holoCallLabel(call)+'</p>':'')+'<div role="status" data-com-result></div>'+
@@ -10172,7 +10174,7 @@ const fiscalStages=[
  ['Zahlungsunfähig','Insolvent'],['Drohender Staatszusammenbruch','Risk of state collapse']
 ];
 const fiscalCategories={
- activity:['Laufender Betrieb','Operating costs'],military:['Militär und Versorgung','Military and supply'],
+ activity:['Laufender Betrieb','Operating costs'],personnel:['Personalkosten','Personnel costs'],military:['Militär und Versorgung','Military and supply'],
  public:['Verwaltung und Infrastruktur','Administration and infrastructure'],
  corruption:['Korruptionsverluste','Corruption losses'],debt:['Schuldendienst','Debt service']
 };
@@ -11096,7 +11098,7 @@ function bankingRound(notes){
   if(site.open)fee+=Math.round(income*site.integrity/100*(hostile?.5:1));
   expense+=maintenance+site.guards;
  }
- expense+=Math.ceil(b.security*.55);
+ expense+=Math.ceil(b.security*.55)+hierarchyPay('bank');
  const funds=b.cash+fee;
  const paid=Math.min(funds,expense);
  b.cash=funds-paid;
@@ -11646,5 +11648,563 @@ function bankingStartBrief(id){
  auto();modal.open();
 }
 
-initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
+
+const hierarchyOrganizations={
+ executive:['Staatsführung','Head of state'],senate:['Galaktischer Senat','Galactic Senate'],imperialAdmin:['Imperiale Verwaltung','Imperial administration'],
+ republicArmy:['Republikanische Armee','Republic Army'],imperialArmy:['Imperiale Armee','Imperial Army'],
+ jedi:['Jedi-Orden','Jedi Order'],clone:['Klonarmee','Clone Army'],republicFleet:['Republikanische Flotte','Republic Navy'],
+ confederacy:['Separatistische Streitkräfte','Separatist military'],trade:['Handelsföderation','Trade Federation'],
+ sith:['Sith-Orden','Sith Order'],bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],
+ imperialFleet:['Imperiale Flotte','Imperial Navy'],science:['Imperiale Forschung','Imperial research'],
+ isb:['Imperiales Sicherheitsbüro','Imperial Security Bureau'],inquisitors:['Inquisitorius','Inquisitorius'],
+ resistance:['Widerstand und Allianz','Resistance and Alliance'],rebelFleet:['Flotte der Allianz','Alliance Navy'],
+ rebelArmy:['Streitkräfte der Allianz','Alliance military'],independent:['Eigenständige Personen','Independent persons']
+};
+const hierarchyRungs={
+ executive:[['chancellor','Oberster Kanzler','Supreme Chancellor'],['emperor','Imperator','Emperor']],
+ senate:[['delegate','Delegierte Person','Delegate'],['senator','Senatorischer Sitz','Senatorial seat'],['viceChancellor','Vizekanzler','Vice Chancellor']],
+ imperialAdmin:[['administrator','Verwaltungsposten','Administrator'],['governor','Gouverneur','Governor'],['moff','Moff','Moff'],['grandMoff','Großmoff','Grand Moff'],['vizier','Großwesir','Grand Vizier']],
+ jedi:[['jediExile','Jedi im Exil','Jedi in exile'],['jediKnight','Jedi-Ritter','Jedi Knight'],['jediMaster','Jedi-Meister','Jedi Master'],['jediGrandmaster','Großmeister des Jedi-Ordens','Jedi Grand Master']],
+ clone:[['cloneLieutenant','Leutnant','Lieutenant'],['cloneCaptain','Captain','Captain'],['cloneCommander','Commander','Commander']],
+ republicArmy:[['repArmyOfficer','Offizier','Officer'],['repArmyGeneral','General','General']],
+ imperialArmy:[['impArmyOfficer','Offizier','Officer'],['impArmyGeneral','General','General']],
+ republicFleet:[['repCaptain','Captain','Captain'],['repAdmiral','Admiral','Admiral']],
+ confederacy:[['cisOfficer','Offizier','Officer'],['cisGeneral','General','General']],
+ trade:[['viceroy','Vizekönig','Viceroy']],
+ sith:[['apprentice','Sith-Schüler','Sith apprentice'],['sithLord','Sith-Lord','Sith Lord']],
+ bank:[['bankRepresentative','Vertretung des Bankenrats','Banking Council representative'],['bankChair','Vorsitz des Bankenrats','Chair of the Banking Council']],
+ imperialFleet:[['impLieutenant','Leutnant','Lieutenant'],['impCommander','Commander','Commander'],['impCaptain','Captain','Captain'],
+  ['impAdmiral','Admiral','Admiral'],['impGrandAdmiral','Großadmiral','Grand Admiral']],
+ science:[['researchLead','Projektleitung','Project lead'],['director','Direktor','Director']],
+ isb:[['agent','Agent','Agent'],['isbSupervisor','Aufsichtsleitung','Supervisory lead'],['colonel','Oberst','Colonel']],
+ inquisitors:[['inquisitor','Inquisitor','Inquisitor'],['thirdSister','Dritte Schwester','Third Sister'],['grandInquisitor','Großinquisitor','Grand Inquisitor']],
+ resistance:[['organizer','Organisatorischer Auftrag','Organizer'],['diplomat','Diplomatischer Auftrag','Diplomatic role'],['politicalLead','Politische Führung','Political leadership']],
+ rebelFleet:[['rebelCommander','Commander','Commander'],['rebelAdmiral','Admiral','Admiral']],
+ rebelArmy:[['rebelPilot','Pilot','Pilot'],['rebelOfficer','Offizier','Officer'],['rebelGeneral','General','General']],
+ independent:[['civilian','Zivile Tätigkeit','Civilian role'],['smuggler','Schmuggler','Smuggler'],['pilot','Pilot','Pilot'],['entrepreneur','Unternehmer','Entrepreneur']]
+};
+const hierarchyRanks=new Map(Object.entries(hierarchyRungs).flatMap(([org,rows])=>rows.map(([id,de,en],level)=>[id,{
+ id,org,level,label:[de,en],above:rows[level+1]?.[0],below:rows[level-1]?.[0],cost:1+level,
+ training:8+level*5
+}])));
+const hierarchyLinks={
+ tarkin:'grand-moff-tarkin',thrawn:'grand-admiral-thrawn',piett:'admiral-piett',obi:'obi-wan-kenobi',anakin:'anakin-skywalker',
+ yularen:'wullf-yularen',rex:'clone-captain-rex',amedda:'mas-amedda',krennic:'director-orson-krennic',ackbar:'admiral-ackbar',
+ dodonna:'jan-dodonna', 'bank-clovis':'rush-clovis','bank-hill':'intergalactic-banking-clan','bank-nix':'intergalactic-banking-clan'
+};
+// Starting grade, permitted career bounds and historical high point are separate.
+const hierarchyPeople={
+ palpatine:['Palpatine','chancellor',null,null,'emperor'],
+ dooku:['Count Dooku','sithLord',null,null,'sithLord'],
+ grievous:['Grievous','cisGeneral','cisOfficer','cisGeneral','cisGeneral'],
+ gunray:['Nute Gunray','viceroy',null,null,'viceroy'],
+ padme:['Padmé Amidala','senator',null,null,'senator'],
+ bail:['Bail Organa','senator',null,null,'senator'],
+ amedda:['Mas Amedda','viceChancellor',null,null,'vizier'],
+ chuchi:['Riyo Chuchi','senator',null,null,'senator'],
+ windu:['Mace Windu','jediMaster',null,null,'jediMaster'],
+ obi:['Obi-Wan Kenobi','jediMaster',null,null,'jediMaster'],
+ anakin:['Anakin Skywalker','jediKnight',null,null,'jediKnight'],
+ yoda:['Yoda','jediGrandmaster',null,null,'jediGrandmaster'],
+ rex:['Rex','cloneCaptain','cloneLieutenant','cloneCommander','cloneCommander'],
+ mon:['Mon Mothma','senator',null,null,'politicalLead'],
+ orn:['Orn Free Taa','senator'],ask:['Ask Aak','senator'],farr:['Onaconda Farr','senator'],bana:['Bana Breemu','senator'],
+ chi:['Chi Eekway','delegate'],giddean:['Giddean Danu','senator'],terr:['Terr Taneel','senator'],
+ yularen:['Wullf Yularen','repAdmiral','repCaptain','repAdmiral','colonel'],
+ vader:['Darth Vader','apprentice',null,null,'apprentice'],
+ tarkin:['Tarkin','moff','governor','grandMoff','grandMoff'],
+ thrawn:['Thrawn','impCommander','impLieutenant','impGrandAdmiral','impGrandAdmiral'],
+ piett:['Piett','impCaptain','impCommander','impGrandAdmiral','impAdmiral'],
+ ozzel:['Ozzel','impAdmiral','impCaptain','impGrandAdmiral','impAdmiral'],
+ krennic:['Orson Krennic','director','researchLead','director','director'],
+ grand:['Großinquisitor','grandInquisitor',null,null,'grandInquisitor'],
+ reva:['Reva','thirdSister',null,null,'thirdSister'],
+ kallus:['Kallus','agent','agent','isbSupervisor','agent'],
+ pryce:['Arihnda Pryce','governor','administrator','moff','governor'],
+ motti:['Motti','impAdmiral','impCaptain','impGrandAdmiral','impAdmiral'],
+ leia:['Leia Organa','diplomat',null,null,'politicalLead'],
+ luke:['Luke Skywalker','rebelPilot',null,null,'rebelOfficer'],
+ han:['Han Solo','smuggler',null,null,'rebelGeneral'],
+ chewie:['Chewbacca','pilot'],
+ lando:['Lando Calrissian','entrepreneur',null,null,'rebelGeneral'],
+ ackbar:['Ackbar','rebelAdmiral','rebelCommander','rebelAdmiral','rebelAdmiral'],
+ dodonna:['Dodonna','rebelGeneral','rebelOfficer','rebelGeneral','rebelGeneral'],
+ jedi:['Jedi im Exil','jediExile'],
+ 'bank-hill':['San Hill','bankChair'], 'bank-clovis':['Rush Clovis','bankRepresentative',null,null,'bankChair'], 'bank-nix':['Nix Card','bankRepresentative']
+};
+const hierarchyImperialStarts={palpatine:'emperor',amedda:'vizier',mon:'politicalLead',bail:'organizer'};
+const hierarchyTitled=new Set(['tarkin','thrawn','piett','ozzel','motti','rex','yularen','ackbar','dodonna','grievous','krennic','kallus','pryce']);
+const hierarchyOffices={
+ fleet:['Flottenoberkommando','Fleet high command',['impAdmiral','impGrandAdmiral','repAdmiral','rebelAdmiral'],5],
+ sector:['Sektoraufsicht','Sector administration',['moff','grandMoff','governor'],4],
+ security:['Leitung der Sicherheitsauswertung','Security assessment chief',['agent','isbSupervisor','colonel'],3],
+ procurement:['Leitung der Beschaffung','Procurement chief',['director','researchLead','viceChancellor','vizier'],3],
+ operations:['Streitkräftekoordination','Military coordinator',['cloneCommander','cisGeneral','rebelGeneral'],4]
+};
+const hierarchyServiceLabels={
+ active:['Aktiver Dienst','Active service'],suspended:['Suspendiert','Suspended'],retired:['Im Ruhestand','Retired'],
+ dismissed:['Entlassen','Dismissed']
+};
+
+
+const hierarchyDefault=id=>hierarchyPeople[id]||[castNames.get(id)||id,'civilian'];
+function hierarchyFaction(id,s=g){
+ if(id==='palpatine')return s.im.on?'imp':'rep';
+ if(id.startsWith('bank-'))return 'bank';
+ if(!s.im.on)return ['dooku','grievous','gunray'].includes(id)?'sep':'rep';
+ const f=s.im.c?.figures?.[id]?.faction;
+ return {Imperium:'imp',Allianz:'reb',Rebellenallianz:'reb',Jedi:'jedi',Unabhängig:'other'}[f]||'other';
+}
+function hierarchyEntry(id,s=g){
+ const [name,base,min,max,historical]=hierarchyDefault(id);
+ let start=s?.im.on?hierarchyImperialStarts[id]||base:base;
+ let low=min||start,high=max||start;
+ const original=figureRoster.find(row=>row[0]===id)?.[3];
+ if(s?.im.on&&original&&s.im.c?.figures?.[id]&&original!==s.im.c.figures[id].faction){
+  const next=hierarchyFaction(id,s);
+  const former=hierarchyRanks.get(start).org;
+  start=next==='imp'?(former==='rebelFleet'?'impCaptain':'administrator'):
+   next==='reb'?(former==='imperialFleet'?'rebelCommander':'organizer'):'civilian';
+  low=start;high=start==='impCaptain'?'impAdmiral':start==='rebelCommander'?'rebelAdmiral':start;
+ }
+ return {id,name,start,low,high,historical:historical||base,org:hierarchyRanks.get(start).org,faction:s?hierarchyFaction(id,s):null};
+}
+function hierarchyRecord(id,s=g){
+ const e=hierarchyEntry(id,s),row=s?.rankSystem?.people[id];
+ if(row?.org===e.org&&row.faction===e.faction)return row;
+ return {rank:e.start,start:e.start,highest:e.start,org:e.org,faction:e.faction,service:'active',office:null,
+  since:s?.r??0,entered:s?.r??0,history:row?.history||[]};
+}
+function hierarchyRank(id,s=g){return hierarchyRanks.get(hierarchyRecord(id,s).rank)}
+function hierarchyTitle(id,s=g){
+ if(!s||!Object.hasOwn(hierarchyPeople,id))return hierarchyDefault(id)[0];
+ const e=hierarchyEntry(id,s),r=hierarchyRank(id,s);
+ if(id==='palpatine')return tr(...r.label)+' Palpatine';
+ if(!hierarchyTitled.has(id))return id==='grand'?tr(...r.label):e.name==='Jedi im Exil'?tr('Jedi im Exil','Jedi in exile'):e.name;
+ if(id==='pryce'&&r.id==='governor')return tr('Gouverneurin','Governor')+' '+e.name;
+ return tr(...r.label)+' '+e.name;
+}
+function hierarchyMigrate(s){
+ if(s.rankSystem)return s.rankSystem;
+ const state=s.rankSystem={version:1,people:{},last:-1};
+ for(const id of castNames.keys()){
+  if(!characterBaseActive(id,s)&&!(s.im.on&&id==='thrawn'&&s.characterSystem?.thrawn?.rank>0))continue;
+  const row=hierarchyRecord(id,s),e=hierarchyEntry(id,s);
+  const legacy=s.warfare?.people?.[id]?.rank??0;
+  if(id==='thrawn'){
+   const tier=s.characterSystem?.thrawn?.rank;
+   if(tier===2)row.rank='impAdmiral';
+   else if(tier>=3)row.rank='impGrandAdmiral';
+  }else if(legacy>0&&hierarchyRanks.get(e.high).level>hierarchyRanks.get(e.start).level){
+   const start=hierarchyRanks.get(e.start).level,high=hierarchyRanks.get(e.high).level;
+   row.rank=hierarchyRungs[e.org][Math.min(start+legacy,high)][0];
+  }
+  row.highest=row.rank;
+  state.people[id]=row;
+ }
+ if(s.characterSystem?.thrawn)delete s.characterSystem.thrawn.rank;
+ return state;
+}
+function hierarchyLog(id,kind,before,after,extra={}){
+ const row=hierarchyRecord(id);
+ const record={round:g.r,era:g.campaign.epoch,kind,before,after,...extra};
+ row.history.push(record);if(row.history.length>36)row.history.shift();
+ const title=hierarchyActionNames[kind]||['Laufbahnwechsel','Career change'];
+ journalEntry('decisions',{title,characterId:id,actors:[hierarchyDefault(id)[0]],rankAction:kind,fromRank:before,toRank:after,...extra},
+  row.faction==='bank'?(bankingRead().controller||activeFaction()):['rep','sep','imp','reb'].includes(row.faction)?row.faction:activeFaction());
+}
+function hierarchyEnsure(id){
+ const state=hierarchyMigrate(g),before=state.people[id],row=hierarchyRecord(id);
+ if(before===row)return row;
+ state.people[id]=row;
+ if(before)hierarchyLog(id,'transfer',before.rank,row.rank);
+ return row;
+}
+function hierarchyOnDuty(id,s=g){return hierarchyRecord(id,s).service==='active'}
+function hierarchyThrawnTier(s=g){
+ const p=s?.im.c?.figures?.thrawn;
+ if(!p||p.status==='Noch nicht aktiv'||p.status==='Unbekannt')return 0;
+ const r=hierarchyRank('thrawn',s);
+ return r.id==='impGrandAdmiral'?3:r.id==='impAdmiral'?2:1;
+}
+function hierarchySetThrawn(p,tier){
+ if(p.status==='Noch nicht aktiv'&&tier===1){
+  p.status='Loyal';
+  const row=hierarchyEnsure('thrawn');
+  hierarchyLog('thrawn','commission',null,row.rank);
+  return true;
+ }
+ const target=tier===2?'impAdmiral':tier===3?'impGrandAdmiral':null;
+ const gate=tier===2?'admiral':'grand';
+ if(!target||!thrawnGate(gate))return false;
+ return hierarchyChangeRank('thrawn',target,'promote');
+}
+const hierarchyActionNames={
+ promote:['Beförderung','Promotion'],demote:['Degradierung','Demotion'],exceptional:['Außerordentliche Beförderung','Exceptional promotion'],
+ commission:['Dienstantritt','Commissioned'],transfer:['Organisationswechsel','Organization change'],appoint:['Ernennung','Appointment'],
+ relieve:['Entbindung von der Stelle','Relieved of office'],suspended:['Suspendierung','Suspension'],retired:['Ruhestand','Retirement'],
+ dismissed:['Entlassung','Dismissal'],active:['Reaktivierung','Reinstatement'],decorate:['Auszeichnung','Decoration'],opponent:['Rangwechsel eines Gegners','Opponent promotion']
+};
+function hierarchyExperience(id){
+ return (g.warfare?.people[id]?.xp||0)+(characterState(id)?.expertise||0)+(id==='thrawn'?(g.characterSystem.thrawn?.experience||0):0);
+}
+function hierarchyMerit(id){
+ const p=g.warfare?.people[id];
+ return (p?.win||p?.victories||0)+(p?.honors||0)+(id==='thrawn'?g.characterSystem.thrawn.merits||0:0)+Math.floor(Math.max(0,characterState(id)?.favor||0)/5);
+}
+function hierarchyStaffAvailable(id,reactivate=false){
+ const e=hierarchyEntry(id),f=e.faction==='bank'?bankingRead().controller:e.faction;
+ if(id==='palpatine'||!f||!warSides().includes(f)||e.faction!=='bank'&&!characterPlayerAccess(id,reactivate)||!characterBaseActive(id)||g.ov||
+  g.sitting||g.office||g.campaign.transition||g.im.c?.audience)return null;
+ const person=g.warfare?.people[id];
+ if(warBusy(id)||['captured','missing','dead','injured'].includes(person?.status)||person?.until>g.r)return null;
+ const row=hierarchyRecord(id);
+ if(!reactivate&&row.service!=='active'||reactivate&&row.service==='active')return null;
+ return {f,row,e};
+}
+function hierarchyPositionHolder(f,key){
+ return [...castNames.keys()].find(id=>characterBaseActive(id)&&hierarchyFaction(id)===f&&hierarchyOnDuty(id)&&hierarchyRecord(id).office===key);
+}
+function hierarchyPlan(id,kind,office){
+ if(!Object.hasOwn(hierarchyActionNames,kind))return null;
+ const staff=hierarchyStaffAvailable(id,kind==='active');
+ if(!staff||staff.row.changed===g.r)return null;
+ const {row,e,f}=staff,current=hierarchyRanks.get(row.rank);
+ if(kind==='appoint'){
+  const spec=hierarchyOffices[office];
+  if(!spec?.[2].includes(row.rank)||row.office===office||hierarchyPositionHolder(e.faction,office))return null;
+  return {...staff,cost:0,target:row.rank,label:spec.slice(0,2)};
+ }
+ if(kind==='relieve')return row.office?{...staff,cost:0,target:row.rank,label:hierarchyOffices[row.office].slice(0,2)}:null;
+ if(kind==='decorate'){
+  const honors=g.warfare?.people[id]?.honors||0;
+  return hierarchyExperience(id)>=(honors+1)*8&&balance(f)>=90?{...staff,cost:90,target:row.rank}:null;
+ }
+ if(Object.hasOwn(hierarchyServiceLabels,kind)){
+  if(['dooku','grievous','vader','luke','leia','padme','bail','mon','windu','yoda','obi','anakin'].includes(id)&&kind!=='active')return null;
+  return {...staff,cost:0,target:row.rank};
+ }
+ if(!['promote','demote','exceptional'].includes(kind))return null;
+ const higher=kind!=='demote',target=higher?current.above:current.below,t=hierarchyRanks.get(target);
+ const bounds=hierarchyRanks.get(higher?e.high:e.low);
+ if(!t||t.org!==e.org||higher&&t.level>bounds.level||!higher&&t.level<bounds.level)return null;
+ const cost=kind==='exceptional'?150:higher?90:0;
+ if(cost&&balance(f)<cost)return null;
+ const trust=g.im.c?.figures?.[id]?.trust;
+ if(higher&&(g.r-row.entered<(kind==='exceptional'?1:2)||Number.isFinite(trust)&&trust<35))return null;
+ if(kind==='promote'&&hierarchyExperience(id)<t.training)return null;
+ if(kind==='exceptional'&&(hierarchyMerit(id)<2||hierarchyExperience(id)<8))return null;
+ return {...staff,cost,target,label:t.label};
+}
+function hierarchyChangeRank(id,target,kind){
+ const row=hierarchyEnsure(id),e=hierarchyEntry(id),next=hierarchyRanks.get(target);
+ if(!next||next.org!==e.org||next.level<hierarchyRanks.get(e.low).level||next.level>hierarchyRanks.get(e.high).level||row.rank===target)return false;
+ const before=row.rank;
+ row.rank=target;row.entered=g.r;row.changed=g.r;
+ if(next.level>hierarchyRanks.get(row.highest).level)row.highest=target;
+ if(row.office&&!hierarchyOffices[row.office][2].includes(target))row.office=null;
+ hierarchyLog(id,kind,before,target);
+ if(kind==='promote'||kind==='exceptional'){
+  const rival=castLinks.find(([a,b,,type])=>type==='rivalry'&&(a===id&&characterActive(b)||b===id&&characterActive(a)));
+  if(rival)changeCharacterLink(rival[0],rival[1],-2);
+ }
+ return true;
+}
+function hierarchyExecute(id,kind,office,persist=true){
+ const quote=hierarchyPlan(id,kind,office);
+ if(!quote)return false;
+ const row=hierarchyEnsure(id);
+ if(quote.cost)warPay(quote.f,quote.cost,hierarchyActionNames[kind]);
+ if(['promote','demote','exceptional'].includes(kind)){
+  if(!hierarchyChangeRank(id,quote.target,kind))return false;
+  const p=warPerson(id),k=kind==='demote'?'demotions':'promotions';
+  p[k]=(p[k]||0)+1;
+ }else{
+  const before=row.office;
+  if(kind==='appoint')row.office=office;
+  if(kind==='relieve')row.office=null;
+  if(Object.hasOwn(hierarchyServiceLabels,kind)){
+   row.service=kind;
+   if(kind!=='active'){
+    row.office=null;
+    for(const [key,holder] of Object.entries(g.im.c?.flotillas||{}))if(holder===id)delete g.im.c.flotillas[key];
+   }
+  }
+  if(kind==='decorate'){const p=warPerson(id);p.honors++;p.rep=C(p.rep+3,-40,60);}
+  row.changed=g.r;
+  hierarchyLog(id,kind,row.rank,row.rank,{beforeOffice:before,office:row.office});
+ }
+ const note=hierarchyActionNames[kind];
+ changeCharacter(id,{favor:kind==='demote'?-3:2,pressure:kind==='demote'?4:-1,note});
+ if(persist){statsSnapshot('action');auto()}
+ return true;
+}
+function hierarchyCanCommand(id,role){
+ const grade=hierarchyRank(id).id;
+ return !['impLieutenant','cloneLieutenant','cisOfficer','administrator'].includes(grade)||
+  !['command','fleet','government'].includes(role);
+}
+function hierarchyReputation(id){
+ const r=hierarchyRank(id),start=hierarchyRanks.get(hierarchyRecord(id).start);
+ return Math.max(-3,Math.min(5,r.level-start.level))*1.3+(hierarchyRecord(id).office==='fleet'?2:0);
+}
+function hierarchyPay(f){
+ let amount=0;
+ for(const id of castNames.keys()){
+  if(!characterBaseActive(id)||hierarchyFaction(id)!==f||id==='palpatine')continue;
+  const row=hierarchyRecord(id),rank=hierarchyRanks.get(row.rank);
+  if(row.service==='retired'){amount++;continue;}
+  if(row.service!=='active')continue;
+  amount+=rank.cost+(hierarchyOffices[row.office]?.[3]||0);
+ }
+ return amount;
+}
+function hierarchySync(){for(const id of castNames.keys())if(characterBaseActive(id))hierarchyEnsure(id)}
+function hierarchyRound(){
+ const state=hierarchyMigrate(g);
+ if(state.last===g.r)return;
+ state.last=g.r;
+ hierarchySync();
+ if(!g.im.on||!g.im.c.rebels.organized||g.r%8!==0)return;
+ const candidate=[...castNames.keys()].find(id=>{
+  if(hierarchyFaction(id)!=='reb'||!characterActive(id))return false;
+  const available=hierarchyRank(id).above;
+  return available&&hierarchyRanks.get(available).level<=hierarchyRanks.get(hierarchyEntry(id).high).level&&
+   (g.warfare?.people[id]?.xp||0)>=12&&g.r-hierarchyRecord(id).entered>=6;
+ });
+ if(candidate)hierarchyChangeRank(candidate,hierarchyRank(candidate).above,'opponent');
+}
+function hierarchyValidSave(s){
+ const state=s.rankSystem;
+ if(state===undefined)return true;
+ return state?.version===1&&Number.isInteger(state.last)&&state.last>=-1&&state.last<=s.r&&state.people&&
+  Object.entries(state.people).every(([id,row])=>{
+   const ranks=[row?.rank,row?.start,row?.highest].map(k=>hierarchyRanks.get(k));
+   return row&&Object.hasOwn(hierarchyPeople,id)&&ranks.every(r=>r?.org===row.org)&&Object.hasOwn(hierarchyServiceLabels,row.service)&&
+    (row.office===null||Object.hasOwn(hierarchyOffices,row.office)&&hierarchyOffices[row.office][2].includes(row.rank))&&
+    [row.since,row.entered].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=s.r)&&Array.isArray(row.history)&&row.history.length<=36&&row.history.every(h=>h&&Object.hasOwn(hierarchyActionNames,h.kind)&&
+   (h.before===null||hierarchyRanks.has(h.before))&&hierarchyRanks.has(h.after)&&Number.isSafeInteger(h.round)&&h.round<=s.r);
+  });
+}
+function hierarchyRegisterStatistics(){
+ for(const id of castNames.keys())for(const f of ['rep','sep','imp','reb']){
+  const name=hierarchyDefault(id)[0];
+  statRegister(f+'.person.'+id+'.grade','people',f,name+' · Dienstgrad',name+' · Grade','index',s=>{
+   const r=s.rankSystem?.people[id];return r?.faction===f?hierarchyRanks.get(r.rank)?.level:undefined;
+  },0,'character');
+ }
+ for(const f of ['rep','sep','imp'])statRegister(f+'.rank-pay','finance',f,'Personalkosten','Personnel costs','credits',
+  s=>s.fiscal?.[f]?.last?.lines?.find(row=>row.id==='personnel')?.assessed,0,'budget');
+}
+
+
+let hierarchyFilter={search:'',org:'all',faction:'all',service:'all',sort:'name'};
+const hierarchyHeading=['Personalverwaltung','Personnel administration'];
+const hierarchyLabel=id=>id?tr(...hierarchyRanks.get(id).label):'—';
+const hierarchyOfficeLabel=id=>id?tr(...hierarchyOffices[id].slice(0,2)):'—';
+const hierarchySideLabel=f=>f==='bank'?tr(...bankingTitle):powerNames[f]?powerName(f):f==='jedi'?tr('Jedi-Orden','Jedi Order'):tr('Unabhängig','Independent');
+const hierarchySource=id=>hierarchyLinks[id]?'https://www.starwars.com/databank/'+hierarchyLinks[id]:'';
+const hierarchyRankBasis=id=>id==='thrawn'||!hierarchyLinks[id]?tr('Spielzuordnung am Freischaltzeitpunkt','Gameplay assignment at unlock'):tr('Kanonfigur · Start nach Kampagnenzeitpunkt','Canon character · starting grade aligned to campaign');
+function hierarchyTextStatus(id){
+ const p=g.im.c?.figures?.[id],war=g.warfare?.people?.[id];
+ if(p&&!characterBaseActive(id))return localizeText(p.status);
+ if(['dead','captured','missing','injured'].includes(war?.status))return {
+  dead:tr('Verstorben','Deceased'),captured:tr('Gefangen','Captured'),missing:tr('Vermisst','Missing'),injured:tr('Verletzt','Injured')
+ }[war.status];
+ return tr(...hierarchyServiceLabels[hierarchyRecord(id).service]);
+}
+function hierarchyVisible(id){return id==='palpatine'||characterVisible(id)||g.im.on&&g.campaign.archive[id]||Boolean(g.rankSystem?.people[id]);}
+function hierarchyRankDetails(id,includeHistorical=true){
+ const r=hierarchyRecord(id),e=hierarchyEntry(id);
+ const info=[
+  ['Organisation','Organization',tr(...hierarchyOrganizations[r.org])],['Ausgangsrang','Starting grade',hierarchyLabel(r.start)],
+  ['Aktueller Rang oder Funktion','Current grade or role',hierarchyLabel(r.rank)],['Dienststatus','Service status',hierarchyTextStatus(id)],
+  ['Höchster erreichter Rang','Highest grade reached',hierarchyLabel(r.highest)],...(includeHistorical?[['Historische Laufbahn','Historical career',hierarchyLabel(e.historical)]]:[]),
+  ['Position','Position',hierarchyOfficeLabel(r.office)],['Mandat','Mandate',castCareerEligible(id)?castMandateLabel(id):'—'],
+  ['Dienstalter','Time in service',Math.max(0,g.r-r.since)],['Zeit im Rang','Time in grade',Math.max(0,g.r-r.entered)],
+  ['Erfahrung','Experience',hierarchyExperience(id)],['Verdienste','Merit',hierarchyMerit(id)],
+  ['Auszeichnungen','Decorations',g.warfare?.people[id]?.honors||0]
+ ];
+ const source=hierarchySource(id);
+ const link=source?' · <a href="'+source+'" target="_blank" rel="noopener">'+tr('Offizieller Databank-Eintrag','Official Databank entry')+'</a>':'';
+ const history=r.history.slice().reverse().map(item=>'<li>'+tr('Runde','Round')+' '+item.round+' · '+tr(...(hierarchyActionNames[item.kind]||hierarchyActionNames.transfer))+
+  ' · '+hierarchyLabel(item.before)+' → '+hierarchyLabel(item.after)+'</li>').join('');
+ return '<dl class="fiscal-values">'+info.map(([de,en,value])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+guideEscape(String(value))+'</dd></div>').join('')+'</dl>'+
+ '<p>'+hierarchyRankBasis(id)+link+'</p>'+(history?'<ol>'+history+'</ol>':'');
+}
+function hierarchyCharacterPanel(id,withActions=true){
+ if(!id||!hierarchyVisible(id))return '';
+ const row=hierarchyRecord(id);
+ const choices=[['promote'],['exceptional'],['demote'],['decorate'],['suspended'],['retired'],['dismissed'],['active'],['relieve']];
+ for(const [office,spec] of Object.entries(hierarchyOffices))if(spec[2].includes(row.rank))choices.push(['appoint',office]);
+ const actions=!withActions?'':choices.map(([kind,office])=>{
+  const q=hierarchyPlan(id,kind,office);
+  if(!q)return '';
+  const label=tr(...hierarchyActionNames[kind])+(kind==='appoint'?' · '+hierarchyOfficeLabel(office):q.target!==row.rank?' · '+hierarchyLabel(q.target):'');
+  return '<button type="button" onclick="hierarchyConfirm(\''+id+'\',\''+kind+'\',\''+(office||'')+'\')">'+label+'</button>';
+ }).join(' ');
+ return '<details class="hierarchy-profile" data-untranslated><summary>'+tr('Dienstgrad und Laufbahn','Grade and career')+' · '+hierarchyLabel(row.rank)+'</summary>'+
+  hierarchyRankDetails(id,withActions||handbookMode!=='safe')+(actions?'<div class="war-actions">'+actions+'</div>':'')+'</details>';
+}
+function hierarchyConfirm(id,kind,office=''){
+ const q=hierarchyPlan(id,kind,office);
+ if(!q)return;
+ const title=tr(...hierarchyActionNames[kind]),modal=makeGuideDialog(title,'hierarchy-confirm');
+ if(!modal)return;
+ const {dialog}=modal;
+ dialog.dataset.untranslated='';
+ const target=hierarchyRanks.get(q.target),current=hierarchyRanks.get(q.row.rank);
+ const allowance=target.cost-current.cost+(kind==='appoint'?hierarchyOffices[office][3]-(hierarchyOffices[q.row.office]?.[3]||0):
+  kind==='relieve'?-(hierarchyOffices[q.row.office]?.[3]||0):0);
+ dialog.innerHTML='<h3>'+title+'</h3><p>'+guideEscape(hierarchyTitle(id))+'</p>'+
+  '<p>'+hierarchyLabel(q.row.rank)+' → '+hierarchyLabel(q.target)+(kind==='appoint'?' · '+hierarchyOfficeLabel(office):'')+'</p>'+
+  '<p>'+tr('Einmalige Kosten','One-time cost')+' '+fiscalCredits(q.cost)+' · '+tr('Änderung der Rang- oder Stellenzulage pro Runde','Change in grade or office allowance per round')+' '+fiscalCredits(allowance)+'</p>'+
+  '<p role="status"></p><button class="ch" data-confirm>'+tr('Bestätigen','Confirm')+'</button> <button data-cancel>'+tr('Abbrechen','Cancel')+'</button>';
+ dialog.querySelector('[data-cancel]').onclick=modal.close;
+ dialog.querySelector('[data-confirm]').onclick=()=>{
+  if(!hierarchyExecute(id,kind,office)){dialog.querySelector('[role=status]').textContent=tr('Die Voraussetzungen haben sich geändert.','The requirements have changed.');return;}
+  modal.close();tabv();
+ };
+ modal.open();
+}
+function hierarchyLists(){
+ const active=[...castNames.keys()].filter(hierarchyVisible);
+ return active.filter(id=>{
+  const r=hierarchyRecord(id),f=hierarchyFilter;
+  return (f.org==='all'||f.org===r.org)&&(f.faction==='all'||f.faction===r.faction)&&
+   (f.service==='all'||f.service===r.service)&&guideNormalize(hierarchyTitle(id)).includes(guideNormalize(f.search));
+ }).sort((a,b)=> hierarchyFilter.sort==='rank'?
+  hierarchyRank(b).level-hierarchyRank(a).level||hierarchyTitle(a).localeCompare(hierarchyTitle(b),gameLanguage):
+  hierarchyTitle(a).localeCompare(hierarchyTitle(b),gameLanguage));
+}
+function hierarchyRenderList(){
+ const rows=$('[data-hierarchy-results]');
+ if(!rows)return;
+ const ids=hierarchyLists();
+ rows.innerHTML=ids.map(id=>'<article class="pan"><h4>'+guideEscape(hierarchyTitle(id))+'</h4><p>'+
+  hierarchySideLabel(hierarchyFaction(id))+' · '+guideEscape(hierarchyTextStatus(id))+'</p>'+hierarchyCharacterPanel(id)+'</article>').join('')||
+  '<p>'+tr('Keine Personen für diese Auswahl.','No personnel match these filters.')+'</p>';
+}
+function hierarchyDesk(){
+ const ids=[...castNames.keys()].filter(hierarchyVisible);
+ const factions=[...new Set(ids.map(id=>hierarchyFaction(id)))];
+ const orgs=[...new Set(ids.map(id=>hierarchyEntry(id).org))];
+ const filter=(key,de,en,values)=>'<label>'+tr(de,en)+' <select data-rank-filter="'+key+'">'+values.map(([value,label])=>
+  '<option value="'+value+'" '+(hierarchyFilter[key]===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+ const all=['all',tr('Alle','All')];
+ const offices=warSides().map(f=>'<h4>'+hierarchySideLabel(f)+'</h4><ul>'+Object.keys(hierarchyOffices).map(key=>{
+  const holder=hierarchyPositionHolder(f,key);
+  const deputy=holder?null:ids.filter(id=>hierarchyFaction(id)===f&&hierarchyPlan(id,'appoint',key))
+   .sort((a,b)=>hierarchyExperience(b)-hierarchyExperience(a))[0];
+  return '<li>'+hierarchyOfficeLabel(key)+' · '+(holder?guideEscape(hierarchyTitle(holder)):tr('Vakant','Vacant'))+
+   (deputy?' · '+tr('Vorgeschlagene Nachfolge','Suggested successor')+' '+guideEscape(hierarchyTitle(deputy)):'')+'</li>';
+ }).join('')+'</ul>').join('');
+ Q2('<section data-untranslated class="hierarchy-desk"><h3>'+tr(...hierarchyHeading)+'</h3><p><button onclick="openHandbook(\'hierarchy\')">'+
+ tr('Rangpyramiden öffnen','Open rank pyramids')+'</button></p><details class="pan"><summary>'+tr('Führungspositionen und Nachfolge','Leadership positions and succession')+'</summary>'+
+ offices+'</details><div class="war-actions"><label>'+tr('Person suchen','Find person')+' <input type="search" data-rank-filter="search" value="'+guideEscape(hierarchyFilter.search)+'"></label>'+
+ filter('org','Organisation','Organization',[all,...orgs.map(id=>[id,tr(...hierarchyOrganizations[id])])])+
+ filter('faction','Fraktion','Faction',[all,...factions.map(id=>[id,hierarchySideLabel(id)])])+
+ filter('service','Dienststatus','Service status',[all,...Object.entries(hierarchyServiceLabels).map(([id,label])=>[id,tr(...label)])])+
+ filter('sort','Sortieren','Sort by',[['name',tr('Name','Name')],['rank',tr('Rangstufe','Grade')]])+'</div><div class="hierarchy-grid" data-hierarchy-results></div></section>');
+ $('.hierarchy-desk').addEventListener('input',event=>{
+  const key=event.target.dataset.rankFilter;
+  if(!key)return;
+  hierarchyFilter[key]=event.target.value;hierarchyRenderList();
+ });
+ hierarchyRenderList();
+}
+function hierarchyGuide(reading){
+ reading.dataset.untranslated='';
+ const known=g&&inG?[...castNames.keys()].filter(id=>hierarchyVisible(id)&&characterBaseActive(id)):[];
+ const imperial=Boolean(g?.im.on);
+ const relevant=imperial?['executive','imperialFleet','imperialArmy','imperialAdmin','isb','inquisitors','science','sith','bank']:
+  ['executive','senate','republicFleet','republicArmy','clone','jedi','confederacy','sith','trade','bank'];
+ if(imperial&&g.im.c?.rebels.organized)relevant.push('resistance','rebelFleet','rebelArmy');
+ const knownOrgs=new Set([...relevant,...known.map(id=>hierarchyEntry(id).org)]);
+ reading.innerHTML='<h3>'+tr('Rangpyramiden','Rank pyramids')+'</h3><p>'+
+  tr('Die Pyramiden zeigen die Hierarchien der aktuellen Kampagne. Ein Mandat, eine Stelle und ein Dienstgrad sind getrennt. Rangstufen und Zulagen gelten als Spielwerte.',
+   'The pyramids reflect the current campaign. A mandate, an office and a grade are separate. Grade levels and allowances are gameplay values.')+'</p>'+
+  [...knownOrgs].map(org=>'<details class="pan"><summary>'+tr(...hierarchyOrganizations[org])+'</summary><ol class="hierarchy-pyramid">'+
+   hierarchyRungs[org].slice().reverse().map(([id,de,en])=>{
+    if(org==='executive'&&id!==(g?.im.on?'emperor':'chancellor'))return '';
+    const rank=hierarchyRanks.get(id),holders=known.filter(person=>hierarchyRank(person).id===id&&characterActive(person));
+    const slots=Object.keys(hierarchyOffices).filter(slot=>hierarchyOffices[slot][2].includes(id)).map(hierarchyOfficeLabel);
+    return '<li><details><summary><span aria-hidden="true">▰</span> '+tr(de,en)+'</summary>'+
+     '<p>'+tr('Personalkosten pro Runde','Personnel cost per round')+' '+fiscalCredits(rank.cost)+' · '+
+     tr('Erfahrung für regulären Aufstieg in diese Stufe','Experience for standard promotion to this grade')+' '+rank.training+'</p><p>'+
+     tr('Zulässige Stellen','Eligible offices')+' · '+(slots.join(', ')||'—')+'</p><p>'+
+     tr('Aktive Personen','Active personnel')+' · '+(holders.map(person=>guideEscape(hierarchyTitle(person))).join(', ')||'—')+'</p></details></li>';
+   }).join('')+'</ol></details>').join('');
+}
+
+
+const hierarchyBriefId='personnel-brief';
+EVM[hierarchyBriefId]={id:hierarchyBriefId,c:'Personalverwaltung',im:1};
+const hierarchyCases=[
+ ['tarkin',['Tarkins Zuständigkeit','Tarkin’s remit'],['Der Stab prüft, ob Tarkin die Verantwortung eines Großmoffs übernehmen kann.','The staff is reviewing whether Tarkin can take on a Grand Moff’s responsibilities.'],
+  ()=>g.im.on&&hierarchyRank('tarkin').id==='moff'?'tarkin':null,'promote'],
+ ['piett',['Ein Kommando für Piett','A command for Piett'],['Die Flotte bewertet Pietts bisherige Leistungen.','The fleet is assessing Piett’s service record.'],
+  ()=>g.im.on&&hierarchyRank('piett').id==='impCaptain'?'piett':null,'promote'],
+ ['seniority',['Außerordentliche Verdienste','Exceptional merit'],['Der Stab hat außergewöhnliche Leistungen für eine Prüfung vorgemerkt.','The staff flagged exceptional performance for review.'],
+  ()=>[...castNames.keys()].find(id=>hierarchyPlan(id,'exceptional')),'exceptional'],
+ ['vacancy',['Eine vakante Führungsstelle','A vacant leadership post'],['Die Flotte schlägt eine Besetzung der freien Kommandostelle vor.','The fleet proposes an appointment to the vacant high command.'],
+  ()=>[...castNames.keys()].find(id=>hierarchyPlan(id,'appoint','fleet')),'appoint','fleet'],
+ ['review',['Formelle Überprüfung','Formal review'],['Der Stab bittet angesichts wiederholter Spannungen um eine Personalentscheidung.','After repeated tensions, the staff asks for a personnel decision.'],
+  ()=>[...castNames.keys()].find(id=>hierarchyPlan(id,'demote')&&(characterState(id)?.pressure||0)>=15),'demote'],
+ ['citation',['Anerkennung nach einem Einsatz','Recognition after a deployment'],['Ein abgeschlossener Einsatz erlaubt eine Entscheidung über eine Auszeichnung.','A completed deployment gives you a chance to recognize the service.'],
+  ()=>[...castNames.keys()].find(id=>hierarchyPlan(id,'decorate')),'decorate']
+];
+function hierarchyQueueBrief(){
+ if(g.r<4||g.r%7!==0)return false;
+ const system=hierarchyMigrate(g);
+ const found=hierarchyCases.find(([key,,,select,kind,office])=>{
+  if(system.seen?.[key])return false;
+  const id=select();
+  return id&&hierarchyPlan(id,kind,office);
+ });
+ if(!found)return false;
+ system.brief={caseId:found[0],id:found[3](),round:g.r};
+ return true;
+}
+function hierarchyBrief(){
+ const b=g.rankSystem?.brief;
+ if(!b||b.round!==g.r||!hierarchyVisible(b.id))return null;
+ const row=hierarchyCases.find(([key])=>key===b.caseId);
+ return row?{b,row}:null;
+}
+function hierarchyBriefView(){
+ const entry=hierarchyBrief();
+ if(!entry){nextEvent();return;}
+ const {b,row}=entry,id=b.id;
+ const q=hierarchyPlan(id,row[4],row[5]);
+ const label=q?tr(...hierarchyActionNames[row[4]])+(q.target!==q.row.rank?' · '+hierarchyLabel(q.target):''):'';
+ const actions=[
+  [label+(q?.cost?' · '+fiscalCredits(q.cost):''),Boolean(q)],
+  [tr('Beurteilung beantragen','Request an evaluation'),!!hierarchyStaffAvailable(id)],
+  [tr('Vorschlag zurückweisen','Reject the recommendation'),!!hierarchyStaffAvailable(id)],
+  [tr('Entscheidung vertagen','Defer the decision'),true]
+ ];
+ view('<section data-untranslated><h3>'+tr(...row[1])+'</h3><p>'+guideEscape(hierarchyTitle(id))+' · '+tr(...row[2])+'</p>'+
+ actions.map(([text,allowed],i)=>'<button class="ch" onclick="hierarchyBriefAnswer('+i+')" '+(allowed?'':'disabled')+'>'+'ABCD'[i]+' · '+
+  (text||tr('Derzeit nicht möglich','Currently unavailable'))+'</button>').join('')+'</section>');
+}
+function hierarchyBriefAnswer(i){
+ const entry=hierarchyBrief();
+ if(!entry||g.m!=='ev'||g.q[g.qi]!==hierarchyBriefId||![0,1,2,3].includes(i))return;
+ const {b,row}=entry,id=b.id;
+ if(i===0&&!hierarchyExecute(id,row[4],row[5],false))return;
+ if(i===1||i===2){
+  if(!hierarchyStaffAvailable(id))return;
+  changeCharacter(id,i===1?{expertise:2,note:['Beurteilung abgeschlossen','Evaluation completed']}:
+   {favor:-2,pressure:2,note:['Vorschlag abgelehnt','Recommendation rejected']});
+ }
+ const state=g.rankSystem;
+ (state.seen??={})[b.caseId]=g.r;delete state.brief;
+ g.m='fx';g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+tr('Die Personalentscheidung wurde erfasst.','The personnel decision has been recorded.')+
+  '</p><button class="ch" onclick="nx()">'+tr('Weiter','Continue')+'</button>';
+ journalEntry('decisions',{title:row[1],characterId:id,rankRecommendation:b.caseId,choice:i,actors:[hierarchyDefault(id)[0]]},activeFaction());
+ statsSnapshot('action');auto();view(g.fx);
+}
+
+initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
 </script></body></html>
