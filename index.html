@@ -378,6 +378,37 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 @media(prefers-reduced-motion:reduce){.holo-screen .holo-effect::after{animation:none;opacity:.35}}
 @media(max-width:500px){.holo-actions button{width:100%;text-align:left}.holo-signal{gap:.65rem}}
 
+
+.df-picker{margin:.85rem 0;padding:.65rem;border:1px solid #66573b;text-align:left}
+.df-options{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
+.df-options>div,.df-indicator,.df-filter,.df-current{display:flex;align-items:center;gap:.35rem}
+.df-options>div{border:1px solid #5b4b36;border-radius:.32rem;padding:.1rem .25rem .1rem .55rem}
+.df-options label{display:flex;align-items:center;gap:.3rem;min-height:44px;cursor:pointer}
+.df-options>div:has(input:checked){border-color:#e6c981;background:#282338}
+.df-info,.df-compact{min-width:40px;min-height:40px;padding:.2rem .55rem;margin:0;font:inherit}
+.df-current{flex-wrap:wrap;margin:.3rem 0}.df-current .df-info{min-width:34px;min-height:34px}
+.df-preview,.df-dialog{color:#eaf1f9;background:#111b2b;border:1px solid #a68d5d;text-align:left}
+.df-preview{position:fixed;z-index:2000;width:min(410px,calc(100vw - 16px));overflow:auto;overscroll-behavior:contain;border-radius:.45rem;box-shadow:0 12px 30px #000a;padding:.7rem;box-sizing:border-box}
+.df-dialog{width:min(920px,calc(100% - 1rem));max-height:90dvh;overflow:auto;box-sizing:border-box}
+.df-preview header,.df-dialog header{display:flex;justify-content:space-between;align-items:center;gap:.65rem}
+.df-preview h3,.df-dialog h2{margin:.25rem 0;color:#e3c88e}
+.df-preview header button,.df-dialog header button{min-height:40px}
+.df-group{border-top:1px solid #4d5264;padding:.45rem 0;margin:.35rem 0}
+.df-group summary,.df-preview-row summary{cursor:pointer}
+.df-preview-row{display:grid;grid-template-columns:1fr minmax(5rem,auto);gap:.33rem;padding:.38rem 0}
+.df-preview-row>small,.df-preview-row>details{grid-column:1/-1}
+.df-preview-row small,.df-dialog th small,.df-value small{display:block;color:#a9bad0}
+.df-value[data-tone=easier] small{color:#9fe0bb}
+.df-value[data-tone=harder] small{color:#ffaaa6}
+.df-value[data-tone=same] small{color:#e3cb90}
+.df-table-wrap{overflow:auto;overscroll-behavior:contain;max-width:100%}
+.df-table-wrap table{border-collapse:collapse;width:100%;min-width:35rem;text-align:left}
+.df-table-wrap th,.df-table-wrap td{padding:.5rem;border-bottom:1px solid #384358;vertical-align:top}
+.df-table-wrap th:first-child{width:53%}
+.df-table-wrap td{white-space:nowrap}.df-selected{background:#242d40}
+.df-filter{margin:.65rem 0}
+@media(max-width:480px){.df-picker{padding:.45rem}.df-options>div{flex:1 1 4.5rem}.df-info{min-height:44px}}
+
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -387,7 +418,14 @@ let cfg={d:1,a:1},g=null,tab='lage',inG=0,VH='';try{Object.assign(cfg,JSON.parse
 const RS=[['sen','Senatsvertrauen'],['inf','Politischer Einfluss'],['wir','Wirtschaft'],['mil','Militärische Stärke'],['vol','Rückhalt der Bevölkerung'],['jed','Vertrauen der Jedi'],['klo','Kontrolle über die Klonarmee']];
 const SS=[['doo','Vertrauen von Count Dooku'],['einf','Einfluss bei den Separatisten'],['wirs','Wirtschaft'],['dro','Droidenproduktion'],['mils','Militärische Stärke'],['sys','Rückhalt der Mitgliedssysteme'],['fue','Loyalität der Separatistenführer']];
 const LB=Object.fromEntries([...RS.map(([k,n])=>[k,'Republik · '+n]),...SS.map(([k,n])=>[k,'Separatisten · '+n]),['kas','Republik · Staatskasse'],['res','Separatisten · Kasse'],['ver','Verdacht der Jedi'],['fro','Frontlage']]);
-const DF=[{n:'Leicht',m:.7,dk:0,sn:0,ec:.7},{n:'Normal',m:1,dk:-1,sn:-1,ec:1},{n:'Schwer',m:1.35,dk:-2,sn:-2,ec:1.4}];
+const DF=[
+ {n:'Leicht',en:'Easy',m:.7,dk:0,sn:0,ec:.7,seconds:25,covertBonus:.10,covertRisk:.7,agencySuccess:6,agencyRisk:-4,warPressure:0},
+ {n:'Normal',en:'Normal',m:1,dk:-1,sn:-1,ec:1,seconds:15,covertBonus:0,covertRisk:1,agencySuccess:0,agencyRisk:0,warPressure:6},
+ {n:'Schwer',en:'Hard',m:1.35,dk:-2,sn:-2,ec:1.4,seconds:10,covertBonus:-.10,covertRisk:1.3,agencySuccess:-6,agencyRisk:4,warPressure:13}
+];
+const START_CREDITS=1500;
+const scaledDifficultyEffect=(value,d)=>Math.round(value*d.m);
+const debtDifficultyBase=d=>Math.round(3*d.ec);
 const PL=['Geonosis','Kamino','Ryloth','Christophsis','Umbara','Felucia','Kashyyyk','Mon Calamari','Saleucami','Mygeeto'];
 const BN=['niedrig','mittel','hoch'],BM=[.6,1,1.4];
 const TB=[['lage','Lage'],['wirt','Wirtschaft'],['mil','Militär'],['bez','Beziehungen'],['comms','Kommunikation'],['log','Protokoll'],['stat','Statistik']];
@@ -586,10 +624,10 @@ const SC=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" aria-labe
 
 /* ===== SPIELLOGIK ===== */
 const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(cfg.a)writeCampaignSave()},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
-function ap(s){const m=DF[g.d].m;String(s||'').replace(/([a-z]+)([+-]\d+)/g,(_,k,v)=>{v=+v;const t=k in g.R?g.R:k in g.S?g.S:k in g.o?g.o:k in g.im?g.im:k in g.cv?g.cv:g,w=(k=='ver'||k=='mis'||k=='rb'||k in g.o)?v>0:(v<0&&k!='fro');if(w)v=Math.round(v*m);if(Object.hasOwn(walletIds,k))postWalletEffect(t,k,v);else t[k]=C(t[k]+v,0,100);return''})}
+function ap(s){const difficulty=DF[g.d];String(s||'').replace(/([a-z]+)([+-]\d+)/g,(_,k,v)=>{v=+v;const t=k in g.R?g.R:k in g.S?g.S:k in g.o?g.o:k in g.im?g.im:k in g.cv?g.cv:g,w=(k=='ver'||k=='mis'||k=='rb'||k in g.o)?v>0:(v<0&&k!='fro');if(w)v=scaledDifficultyEffect(v,difficulty);if(Object.hasOwn(walletIds,k))postWalletEffect(t,k,v);else t[k]=C(t[k]+v,0,100);return''})}
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
-function neu(withTutorial=false){clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
+function neu(withTutorial=false){clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  warRound(g.nt);holoRound();
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=x.l||'Alte Entscheidungen holen dich ein.';journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
@@ -651,8 +689,8 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,f
  recordSpending(tr('Laufende Militärausgaben','Military operating costs'),'rep',R.kas+ri,R.kas+ri-re);
  recordSpending(tr('Laufende Militärausgaben','Military operating costs'),'sep',S.res+si,S.res+si-se);
  R.kas+=ri-re;S.res+=si-se;g.st={inc:ri,exp:re,si:si,se:se};
- if(R.kas<0){ap('wir-'+Math.round(3*d.ec)+' sen-2');finance.push('Die Staatsschulden lähmen die Republik.')}
- if(S.res<0){ap('wirs-'+Math.round(3*d.ec)+' sys-2 fue-2');finance.push('Ressourcenmangel erschüttert die Separatisten.')}
+ if(R.kas<0){ap('wir-'+debtDifficultyBase(d)+' sen-2');finance.push('Die Staatsschulden lähmen die Republik.')}
+ if(S.res<0){ap('wirs-'+debtDifficultyBase(d)+' sys-2 fue-2');finance.push('Ressourcenmangel erschüttert die Separatisten.')}
  ap('mil'+sg((b[0]-1)*3)+' mils'+sg((b[1]-1)*3+(S.dro>65?1:S.dro<40?-1:0)));
  const df=Math.round((R.mil-S.mils)/10)+RI(3)-1;g.fro=C(g.fro+df,0,100);
  if(Math.abs(df)>=2)battle.push(`Schlacht um ${PL[RI(PL.length)]}: ${df>0?'Die Republik':'Die Separatisten'} gewinnen Boden.`);
@@ -670,7 +708,7 @@ function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
 function over(){clearInterval(debateTimer);recordFinalStatistics();const autosave=playSaveKey('a',g.testMode);if(!statSaveFailed&&activeSaveKey!==statArchiveViewKey&&activeSaveKey!==statFinalKey(g.testMode)&&(saveData(autosave)?.saveId===g.saveId||statExtendedWrites.get(autosave)?.saveId===g.saveId))clearStatGameSlot(autosave);inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
- A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3><p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="finalStatistics()">Kampagnenstatistik</button> <button onclick="home()">Hauptmenü</button></div>`}
+ A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3>${difficultyCampaignBadge(g.d)}<p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="finalStatistics()">Kampagnenstatistik</button> <button onclick="home()">Hauptmenü</button></div>`}
 
 /* ===== OBERFLÄCHE ===== */
 const bars=(l,o,c)=>l.map(([k,n])=>`<div class="st"><span>${n}</span><b>${Math.round(o[k])}</b></div><div class="bar"><i style="width:${o[k]}%;background:${o[k]<25?'#d33':c}"></i></div>`).join('');
@@ -701,7 +739,7 @@ function tabv(){if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab
 
 /* ===== MENÜS & SPEICHERN ===== */
 function home(){mainScreen();}
-function opt(){const markup=`<div class="mid"><h2>Einstellungen</h2>${languageSettingsMarkup()}<p>Schwierigkeit (für neue Spiele)<br><select onchange="cfg.d=+this.value;cf()">${DF.map((d,i)=>`<option value="${i}" ${cfg.d==i?'selected':''}>${d.n}</option>`).join('')}</select></p><p><label><input type="checkbox" ${cfg.a?'checked':''} onchange="cfg.a=+this.checked;cf()"> Automatisch speichern</label></p>${guidePreferencesMarkup()}<button onclick="confirmDeleteSaves()">Alle Spielstände löschen</button>${inG?currentDeleteButton():''}<p aria-live="polite" data-save-deletion-status></p><button onclick="settingsBack()">Zurück</button></div>`;renderSettings(markup);}
+function opt(){const markup=`<div class="mid"><h2>Einstellungen</h2>${languageSettingsMarkup()}${difficultySettings()}<p><label><input type="checkbox" ${cfg.a?'checked':''} onchange="cfg.a=+this.checked;cf()"> Automatisch speichern</label></p>${guidePreferencesMarkup()}<button onclick="confirmDeleteSaves()">Alle Spielstände löschen</button>${inG?currentDeleteButton():''}<p aria-live="polite" data-save-deletion-status></p><button onclick="settingsBack()">Zurück</button></div>`;renderSettings(markup);}
 function slots(mode){slotMenu(mode);}
 async function sv(i){
  const saved=await writeCampaignSave(i);
@@ -919,8 +957,7 @@ Object.assign(DQ,{
   ['Wir führen diesen Streit draußen vor den Holokameras.','vol+4 al+4 ver+2','h']]}
 });
 let debateTimer=0;
-const QUESTION_SECONDS=[25,15,10];
-const questionTime=()=>QUESTION_SECONDS[g.d];
+const questionTime=()=>DF[g.d].seconds;
 
 function chooseSession(){
  const eligible=[0,5,6];
@@ -1105,7 +1142,7 @@ un:{g:'im',n:'Unterdrückung',t:'Garnisonen verstärken, Ausgangssperren verhän
 wi:{g:'im',n:'Wirtschaft',t:'Handelsabkommen schließen und Zölle ordnen.',c:200,p:.75,e:'iw+6 pl+3',f:'iw-3 pl-3'},
 mi:{g:'im',n:'Militär',t:'Flotte und Sturmtruppen ausbauen.',c:500,p:.85,e:'fl+7 ss+6',f:'fl+2 st-2'},
 ve:{g:'im',n:'Verwaltung',t:'Gouverneure überwachen und austauschen.',c:250,p:.7,e:'gv+8 pk+4',f:'gv-4 st-3'}};
-const pc=a=>{const o=a.m?(a.m in g.R?g.R[a.m]:g.S[a.m]):50;return C(a.p+(o-50)/250+(g.d==0?.1:g.d==2?-.1:0)-g.ver/500-g.dt*.01+(g.cv.cm-g.cv.cw)/1000,.05,.95)},dr=a=>C((a.r||0)*[.7,1,1.3][g.d]+g.o.ij/400,0,.9);
+const pc=a=>{const o=a.m?(a.m in g.R?g.R[a.m]:g.S[a.m]):50;return C(a.p+(o-50)/250+DF[g.d].covertBonus-g.ver/500-g.dt*.01+(g.cv.cm-g.cv.cw)/1000,.05,.95)},dr=a=>C((a.r||0)*DF[g.d].covertRisk+g.o.ij/400,0,.9);
 const acl=group=>actionList(group);
 function act(k){
  const a=AC[k];
@@ -1736,7 +1773,7 @@ function campaignEnding(){
  const [title,summary]=EN[g.ov];
  const c=g.im.c,f=c.figures,r=c.rebels;
  A.innerHTML=`<main class="pan end-campaign"><h1>${title}</h1><p>${summary}</p><p>${campaignDate()} · Runde ${g.r} · ${g.n} Entscheidungen · Epoche ${g.campaign.epoch}</p>
- <h2>Kampagnenbilanz</h2>${goalList()}<p>Order 66: ${g.campaign.order}. Durchläufe: ${g.campaign.orderAttempts}.</p>
+ <h2>Kampagnenbilanz</h2>${difficultyCampaignBadge(g.d)}${goalList()}<p>Order 66: ${g.campaign.order}. Durchläufe: ${g.campaign.orderAttempts}.</p>
  <p>Vader: ${f.vader.status} · Luke: ${f.luke.status} · Leia: ${f.leia.status}. Verbliebene Rebellenzellen: ${r.cells.length}. Stützpunkte: ${r.bases.length}.</p>
  <h2>Epochen der Kampagne</h2><ol>${g.campaign.timeline.map(h=>`<li>${h.date} · Runde ${h.r}: ${epochs[h.epoch-1]}</li>`).join('')}</ol>
  <h2>Letzte Entscheidungen</h2><ol>${g.campaign.history.slice(-14).map(h=>`<li>Runde ${h.r}: ${h.title} · ${h.choice}</li>`).join('')}</ol>
@@ -2341,11 +2378,11 @@ function captureSky(id){
 }
 function missionChance(row){
  const c=g.im.c,r=c.rebels;
- return C(Math.round(row[4]+(c[row[0]]-35)*.6+c.security*2-r.stealth*.12+(1-g.d)*6),25,96);
+ return C(Math.round(row[4]+(c[row[0]]-35)*.6+c.security*2-r.stealth*.12 +DF[g.d].agencySuccess),25,96);
 }
 function missionRisk(row){
  const c=g.im.c;
- return C(Math.round(22+c.rebels.infiltration*.3-c.security*3+(g.d-1)*4+(row[2]>=400?7:0)),6,69);
+ return C(Math.round(22+c.rebels.infiltration*.3-c.security*3 +DF[g.d].agencyRisk+(row[2]>=400?7:0)),6,69);
 }
 function assignMission(i){
  const c=g.im.c,row=missions[i];
@@ -2984,8 +3021,8 @@ const guideChapters=[
   ['Runden und Entscheidungen',`<p>Lies das Ereignis in der Hauptübersicht und wähle eine Antwort. „Folgen“ zeigt dir die unmittelbaren Auswirkungen. Mit „Weiter“ gelangst du zum nächsten Ereignis oder zum Lagebericht. „Nächste Runde“ lässt Zeit, Aufträge und Nachwirkungen voranschreiten. Entscheidungen können auch spätere Ereignisse auslösen.</p>
   <p>Solange keine Konfrontation mit laufender Frist aktiv ist, kannst du zwischen den Menüs wechseln. Die Werte in den Seitenleisten helfen dir, mehrere Bedrohungen im Blick zu behalten. Ein hoher Balken ist bei Loyalität günstig, bei Verdacht oder Rebellenbedrohung dagegen gefährlich. Credits und Rohstoffe werden als Vorräte geführt.</p>`],
   ['Zeit und Schwierigkeit',()=>`<p>Das Datum steht neben der aktuellen Epoche. Im Imperium vergehen drei Runden pro Jahr. Das Schicksal deiner Kampagne hängt von den Spielzuständen ab, die du erreichst.</p>
-  <div class="guide-table"><table><caption>Antwortzeit pro Frage in Senat und Audienzen</caption><thead><tr><th scope="col">Schwierigkeit</th><th scope="col">Sekunden</th></tr></thead><tbody>${DF.map((difficulty,i)=>`<tr><th scope="row">${difficulty.n}</th><td>${QUESTION_SECONDS[i]}</td></tr>`).join('')}</tbody></table></div>
-  <p>Die Schwierigkeit stellst du vor einer neuen Kampagne in den Einstellungen ein. Sie beeinflusst auch die Stärke nachteiliger Effekte und die Chancen bei manchen Aufträgen. Persönliche Konfrontationen im Kanzlerbüro können eine eigene Frist anzeigen.</p>`],
+  <div class="guide-table"><table><caption>Antwortzeit pro Frage in Senat und Audienzen</caption><thead><tr><th scope="col">Schwierigkeit</th><th scope="col">Sekunden</th></tr></thead><tbody>${DF.map((difficulty,i)=>`<tr><th scope="row">${difficulty.n}</th><td>${difficulty.seconds}</td></tr>`).join('')}</tbody></table></div>
+  ${difficultyGuideMarkup()}<p>Die Schwierigkeit stellst du für eine neue Kampagne im Startfenster oder in den Einstellungen ein. Sie beeinflusst auch die Stärke nachteiliger Effekte und die Chancen bei manchen Aufträgen. Persönliche Konfrontationen im Kanzlerbüro können eine eigene Frist anzeigen.</p>`],
   ['Speichern, laden und übertragen',`<p>Unter „Spielverwaltung“ findest du die Schaltflächen für manuelle Speicherplätze, Export und Import. „Spiel fortsetzen“ im Hauptmenü lädt den Autospeicher. Mit „Export / Import“ kannst du eine JSON-Datei herunterladen oder den Spielstand als Text kopieren. Importiere ihn über denselben Dialog oder über „Spielstand importieren“ im Hauptmenü. Ein Import ersetzt die aktuell geöffnete Kampagne.</p><p>Das Tutorial ist Teil des Spielstands. Wenn der Autospeicher ausgeschaltet ist, sichere deinen Fortschritt über einen Speicherplatz oder den Export. Bei einer laufenden Sitzung bleibt die gespeicherte Frist beim Laden bestehen.</p>`]]},
  {id:'chancellor',title:'Die Kanzlerphase',sections:[
   ['Republik und Separatisten verwalten',`<p>Die Republik braucht Senatsvertrauen, öffentlichen Rückhalt und eine tragfähige Staatskasse. Die Separatisten brauchen Credits für ihre Droidenproduktion, militärische Stärke und Rückhalt ihrer Führung. Die beiden Seitenleisten der Hauptübersicht zeigen ihre wichtigsten Werte. Die Bilanz beider Seiten findest du unter „Wirtschaft“, ihre Beziehungen unter „Beziehungen“.</p><p>In „Wirtschaft“ kannst du das Militärbudget beider Seiten einstellen. Ein hohes Budget stärkt Streitkräfte, belastet aber die Kassen. Schulden können Wirtschaft und Politik schwächen. Planetenkontrolle liefert zusätzliche Einnahmen.</p>`],
@@ -3339,7 +3376,7 @@ function chooseGameTutorial(){
  if(!modal)return;
  const {dialog}=modal;
  dialog.innerHTML=`<h2>Neue Kampagne</h2><p>Im Tutorial lernst du die wichtigsten Menüs durch kurze Aufgaben kennen. Du kannst jeden Schritt überspringen oder jederzeit aufhören.</p>
- <div class="guide-choices"><button type="button" data-training="yes">Mit Tutorial starten</button><button type="button" data-training="no">Ohne Tutorial starten</button><button type="button" data-training="cancel">${firstCampaign?'Schließen':'Zurück'}</button></div>`;
+ ${difficultyPicker()}<div class="guide-choices"><button type="button" data-training="yes">Mit Tutorial starten</button><button type="button" data-training="no">Ohne Tutorial starten</button><button type="button" data-training="cancel">${firstCampaign?'Schließen':'Zurück'}</button></div>`;
  dialog.querySelector('[data-training="yes"]').onclick=()=>{training=true;modal.close();};
  dialog.querySelector('[data-training="no"]').onclick=()=>{training=false;modal.close();};
  dialog.querySelector('[data-training="cancel"]').onclick=modal.close;
@@ -4409,7 +4446,7 @@ function migrateManagement(x){
  }
 }
 const saveData=key=>{const raw=LS.get(key);try{return readStatSavePointer(raw)||readSaveText(raw);}catch{return null;}};
-const canContinue=()=>{const save=saveData('sc_auto');return Boolean(save&&!save.ov&&!save.testMode);};
+
 function writeCampaignSave(slot='a'){
  if(!inG||!g||g.ov)return 0;
  const key=playSaveKey(slot,g.testMode);
@@ -4437,8 +4474,9 @@ function stopCampaign(){
 function mainScreen(){
  stopCampaign();
  document.body.classList.remove('imperial');
+ const resume=saveData('sc_auto');
  A.innerHTML=`<div class="mid"><h1>Star Wars:</h1><h2 style="text-align:center">From Chancellor to Emperor</h2><p style="font-style:italic">The Road to Absolute Power</p>
- ${canContinue()?'<button onclick="ld(\'a\',false)">Spiel fortsetzen</button>':''}<button onclick="chooseGameLanguage()">Neues Spiel</button><button onclick="openHandbook('intro')">Spielanleitung</button><button onclick="opt()">Einstellungen</button><button onclick="slots(1)">Spielstand laden</button><button onclick="saveTransfer()">Spielstand importieren</button></div>`;
+ ${resume&&!resume.ov&&!resume.testMode?`<div class="df-current"><button onclick="ld('a',false)">Spiel fortsetzen</button>${difficultyIndicator(resume.d)}</div>`:''}<button onclick="chooseGameLanguage()">Neues Spiel</button><button onclick="openHandbook('intro')">Spielanleitung</button><button onclick="opt()">Einstellungen</button><button onclick="slots(1)">Spielstand laden</button><button onclick="saveTransfer()">Spielstand importieren</button></div>`;
 }
 function managementDialog(id,title){
  let node=document.getElementById(id);
@@ -4472,8 +4510,8 @@ function slotMenu(mode){
   const rows=(mode?['a',1,2,3]:[1,2,3]).map(slot=>{
    const key=playSaveKey(slot,test),x=saveData(key);
    const name=slot==='a'?'Autospeicher':tr('Platz ','Slot ')+slot;
-   const description=x?tr('Runde ','Round ')+x.r+' · '+localizeText(DF[x.d].n):tr('leer','Empty');
-   return `<div class="save-slot-row"><button data-slot="${slot}" data-test="${test}" ${mode&&!x?'disabled':''}>${name}: ${description}</button>${x?`<button data-remove-slot="${key}">${tr('Löschen','Delete')}</button>`:''}</div>`;
+   const description=x?tr('Runde ','Round ')+x.r:tr('leer','Empty');
+   return `<div class="save-slot-row"><button data-slot="${slot}" data-test="${test}" ${mode&&!x?'disabled':''}>${name}: ${description}</button>${x?difficultyIndicator(x.d):''}${x?`<button data-remove-slot="${key}">${tr('Löschen','Delete')}</button>`:''}</div>`;
   }).join('');
   return `<h3>${test?tr('Testspielstände','Test saves'):tr('Reguläre Spielstände','Campaign saves')}</h3>${rows}`;
  }).join('')+(mode?'<section data-stat-archives></section>':'')+`<button data-slot-close>Zurück</button>`;
@@ -4560,7 +4598,7 @@ function campaignToolBar(){
  return `<nav class="campaign-tools" aria-label="Spielverwaltung"><span class="campaign-tools-label">Spielverwaltung</span>${g.testMode?`<span class="test-status">${tr('Testmodus','Test mode')}</span>`:''}<div class="campaign-tools-actions">
  <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button>
  <button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
- <button onclick="home()">Menü</button></div></nav>`;
+ <button onclick="home()">Menü</button></div>${difficultyCampaignBadge(g.d)}</nav>`;
 }
 function currentDeleteButton(){
  return `<button onclick="confirmCampaignRemoval(null,document.getElementById('campaign-settings'))">${tr('Aktuellen Spielstand löschen','Delete current save')}</button>`;
@@ -4868,7 +4906,7 @@ function quoteEffect(raw){
  for(const [,key,value] of String(raw||'').matchAll(/\b(kas|res|ik)(-\d+)/g)){
   const faction=walletIds[key];
   if(faction==='imp'&&!g.im.on)continue;
-  quotes[faction]=(quotes[faction]||0)-Math.round(Number(value)*DF[g.d].m);
+  quotes[faction]=(quotes[faction]||0)-scaledDifficultyEffect(Number(value),DF[g.d]);
  }
  return Object.entries(quotes);
 }
@@ -6154,7 +6192,7 @@ function statOverview(){
  }
  const campaign=statGrid([[tr('Status','Status'),safeText(localizeText(complete||''))],[tr('Spielrunde','Round'),g.r],
   [tr('Epoche','Era'),statEpoch(g.campaign.epoch)],[tr('Galaktisches Jahr','Galactic year'),localizeText(campaignDate())],
-  [tr('Schwierigkeit','Difficulty'),localizeText(DF[g.d].n)],[tr('Entscheidungen','Decisions'),g.n],
+  [tr('Schwierigkeit','Difficulty'),difficultyIndicator(g.d)+difficultyCompareButton(g.d)],[tr('Entscheidungen','Decisions'),g.n],
   [tr('Spielstand','Save'),source],[tr('Erstellt','Created'),statDate(data?.created)],[tr('Gespeichert','Saved'),statDate(data?.saved)],
   [tr('Erfasste aktive Spielzeit','Recorded active play time'),seconds===null?'—':Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min '+seconds%60+' s']]);
  const pins=statView.pins.filter(id=>statDefinitions.has(id)&&statAvailable(statDefinitions.get(id),statView)).map(id=>{
@@ -8105,7 +8143,7 @@ function warEstimate(o,actual=false){
   const relationship=(getCharacterLink(o.lead,id)?.value??50)-50;
   return total+([.43,.30,.21][index])*(warSkill(id,duty,o.plan)+relationship*.32+(matchingRoles[duty]?.includes(type)?6:0));
  },0);
- const difficulty=(o.faction==='reb'?1:-1)*[0,6,13][g.d];
+ const difficulty=(o.faction==='reb'?1:-1)*DF[g.d].warPressure;
  const attack=warTaking(type)||['fleet','base','blockade','unrest','covert','jedi','rescue'].includes(type);
  const factors={
   strength:Math.round((fleet+ground-100)*.125+o.fleet*.78+o.ground*.92+warFormationBonus(o,actual)),
@@ -9791,5 +9829,230 @@ function holoCount(){
  return g.comms?.calls.filter(call=>warSides().includes(call.faction)&&['pending','deferred'].includes(call.status)&&call.until>=g.r).length??0;
 }
 
-initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();holoVisual=LS.get("sc_holo_motion")!=="off";home();
+
+/* Each comparison reads the configuration used by the campaign formulas. */
+const difficultyNormal=1;
+const difficultyTitle=['Schwierigkeitsgrade vergleichen','Compare Difficulty Levels'];
+const difficultyGroups={
+ effects:['Ereignisse und Folgen','Events and consequences'], politics:['Politik und Beziehungen','Politics and relationships'],
+ economy:['Wirtschaft und Startbedingungen','Economy and starting conditions'], covert:['Geheimoperationen und Ermittlungen','Covert operations and investigations'],
+ later:['Spätere Geheimdienstaufträge','Later intelligence assignments'], military:['Militär und Planeteneroberungen','Military and planetary conquest'],
+ time:['Zeitlimits','Time limits'], rules:['Gemeinsame Spielregeln','Shared campaign rules']
+};
+const difficultyScope={
+ all:['Kampagnenweit','Throughout the campaign'], chancellor:['Kanzlerphase · Republik und Separatisten','Chancellor era · Republic and Separatists'],
+ later:['Späterer Kampagnenabschnitt','Later campaign stage'], debt:['Kanzlerphase · bei Schulden','Chancellor era · in debt'],
+ timed:['Senatsfragen und spätere Audienzen','Senate questions and later audiences']
+};
+const difficultyRows=[
+ {key:'seconds',group:'time',scope:'timed',unit:'seconds',direction:1,title:['Antwortzeit je Frage','Time per question'],
+  detail:['Gilt für reguläre Senatsfragen und zeitbegrenzte Audienzen. Konfrontationen im Büro verwenden ihre jeweils eigene Frist.','Applies to regular Senate questions and timed audiences. Office confrontations use their own event-specific timer.']},
+ {key:'m',group:'effects',scope:'all',unit:'factor',direction:-1,title:['Nachteilige Effekte','Adverse effects'],
+  detail:['Der Effekt-Parser skaliert negative Änderungen an eigenen Werten und Kassen sowie Zuwächse bei Verdacht, Argwohn, Widerstand und Oppositionswerten. Werte werden gerundet und gegebenenfalls begrenzt. Frontlage, günstige Änderungen und direkte Buchungen verwenden diesen Faktor nicht.','The effect parser scales negative changes to your stats and treasuries, and increases in suspicion, distrust, resistance and opposition stats. Results are rounded and capped where applicable. Front balance, favorable changes and direct transactions are outside this factor.']},
+ {key:'m',group:'effects',scope:'later',unit:'factor',direction:-1,title:['Spätere Effekte aus dem gemeinsamen Effekt-Parser','Later effects handled by the shared parser'],
+  detail:['Spätere Ereignisse verwenden für gemeinsame Werte denselben Parser. Eigene Spezialwerte bestimmter Figuren und Behörden werden in ihrer eigenen Berechnung verändert.','Later events use the same parser for shared stats. Special values for individual characters and agencies are handled by their own calculation.']},
+ {key:'sn',group:'politics',scope:'chancellor',unit:'points',direction:1,title:['Senatsvertrauen · Grundänderung je Runde','Senate trust · base change each round'],
+  detail:['Schulden, Rückhalt der Bevölkerung und Frontlage verändern diesen Grundwert. Ein negativer Gesamtwert wird anschließend mit dem Effektfaktor skaliert.','Debt, public support and the front alter this base value. A negative total is then scaled by the effect multiplier.']},
+ {key:'dk',group:'politics',scope:'chancellor',unit:'points',direction:1,title:['Dookus Vertrauen · Grundänderung je Runde','Dooku’s trust · base change each round'],
+  detail:['Militärstärke, Wirtschaft, Frontlage und Dookus Argwohn verändern diesen Grundwert. Ein negativer Gesamtwert wird anschließend skaliert.','Military strength, economy, front balance and Dooku’s distrust alter this base value. A negative total is then scaled.']},
+ {key:'ec',group:'economy',scope:'debt',unit:'factor',direction:-1,title:['Wirtschaftsstrafe bei Schulden · Ausgangsfaktor','Debt penalty · initial economy multiplier'],
+  detail:['Die Ausgangsstrafe ist drei Punkte mal Faktor, gerundet. Anschließend greift bei diesem Wirtschaftsverlust auch der allgemeine Effektfaktor. Die Schwelle für Schulden und die Zinsberechnung sind gleich.','The initial penalty is three points times the multiplier, rounded. The general effect multiplier also applies to the resulting loss. The debt threshold and interest formula are shared.']},
+ {key:'debt',reads:['m','ec'],group:'economy',scope:'debt',unit:'points',direction:1,title:['Wirtschaftsverlust durch die Schuldenstrafe','Economy loss from the debt penalty'],
+  value:d=>scaledDifficultyEffect(-debtDifficultyBase(d),d),
+  detail:['Dieser Wert zeigt den gerundeten Schuldeneffekt auf den Wirtschaftswert von Republik oder Separatisten vor der Begrenzung auf 0–100. Andere Folgen der Runde werden separat berechnet.','This is the rounded economy effect for the Republic or Separatists before the 0–100 cap. Other round effects are calculated separately.']},
+ {key:'covertBonus',group:'covert',scope:'all',unit:'fractionPP',direction:1,title:['Erfolg geheimer Aufträge · Beitrag zur Rechnung','Covert operation success · calculation modifier'],
+  detail:['Der Beitrag wird zur Ausgangschance addiert. Attraktive Ressourcenlage, Ruf, Verdacht und weitere Missionswerte können das Ergebnis ändern. Die endgültige Chance ist auf 5–95 % begrenzt.','The modifier is added to the starting chance. Funding, reputation, suspicion and other mission values can change the result. The final chance is capped at 5–95%.']},
+ {key:'covertRisk',group:'covert',scope:'chancellor',unit:'factor',direction:-1,title:['Entdeckungsrisiko geheimer Aufträge · Grundfaktor','Covert operation detection · base multiplier'],
+  detail:['Der Faktor skaliert das Grundrisiko des Auftrags. Danach wird der Ermittlungswert addiert. Die Chance liegt zwischen 0 und 90 %.','The factor scales the assignment’s base risk. Investigation pressure is then added. The chance is capped between 0 and 90%.']},
+ {key:'agencySuccess',group:'later',scope:'later',unit:'pp',direction:1,title:['Behördenaufträge · Erfolgsbeitrag','Agency assignments · success modifier'],
+  detail:['Die endgültige Chance hängt unter anderem von Leistungsfähigkeit, Sicherheit und gegnerischer Tarnung ab. Der gerundete Wert ist auf 25–96 % begrenzt.','The final chance also depends on agency capability, security and enemy stealth. The rounded value is capped at 25–96%.']},
+ {key:'agencyRisk',group:'later',scope:'later',unit:'pp',direction:-1,title:['Behördenaufträge · Entdeckungsbeitrag','Agency assignments · exposure modifier'],
+  detail:['Der Beitrag wird zum Grundrisiko addiert. Infiltration, Sicherheit und Auftragskosten beeinflussen den Endwert zwischen 6 und 69 %.','The modifier is added to the base risk. Infiltration, security and assignment cost affect the final value between 6 and 69%.']},
+ {key:'warPressure',group:'military',scope:'all',unit:'pp',direction:1,title:['Eigene Operationen · Beitrag zur Erfolgsschätzung','Your operations · success estimate modifier'],value:d=>-d.warPressure,
+  detail:['Dieser Beitrag wird mit Stellung, Versorgung und weiteren Faktoren verrechnet. Die Chance ist begrenzt. Der Modifikator kann über den dynamischen Verlauf auch Dauer und Verluste beeinflussen.','This modifier combines with position, supplies and other factors. The chance is capped. The modifier can also affect duration and losses through how an operation unfolds.']},
+ {key:'warPressure',group:'military',scope:'later',unit:'pp',direction:-1,title:['Gegnerische Offensiven · Beitrag zur Erfolgsschätzung','Enemy offensives · success estimate modifier'],
+  detail:['Der Beitrag stärkt die Erfolgsschätzung gegnerischer Offensiven im späteren Kampagnenabschnitt. Die Bedingungen dafür, ob eine Offensive beginnt, und ihre Mindestdauer sind gleich.','This modifier increases the success estimate for opposing offensives later in the campaign. The conditions for launching an offensive and its minimum duration are shared.']},
+ {group:'economy',scope:'chancellor',unit:'credits',title:['Startkapital · je Fraktion','Starting credits · per faction'],value:()=>START_CREDITS,
+  detail:['Republik und Separatisten starten mit derselben Kasse auf allen Stufen. Die spätere Staatskasse ergibt sich aus der gespielten Kampagne.','The Republic and Separatists start with the same treasury on all levels. The later treasury follows from the campaign you played.']},
+ {group:'economy',scope:'all',title:['Grundpreise und Wirtschaftsformeln','List prices and economy formulas'],
+  detail:['Aktionslistenpreise, reguläre Einnahmenformeln, Zinsen und Budgetstufen haben keinen eigenen Schwierigkeitsaufschlag. Verschiedene Spielverläufe können trotzdem unterschiedliche Kassenstände erzeugen.','Action list prices, regular income formulas, interest and budget levels carry no separate difficulty surcharge. Different campaign outcomes can still produce different treasury balances.']},
+ {group:'rules',scope:'all',title:['Sieg, Niederlage und Epochenübergänge','Victory, defeat and era transitions'],
+  detail:['Bedingungen und direkte Schwellenwerte sind gleich. Schwierigkeit wirkt auf die Werte, mit denen du diese Bedingungen erreichst.','Conditions and direct thresholds are shared. Difficulty affects the values with which you reach them.']},
+ {group:'rules',scope:'all',title:['Runden, Ereignisse und Befehlsgewalt','Rounds, events and command authority'],
+  detail:['Der Rundenablauf, die Auswahlregeln für Ereignisse, die Genehmigungspflicht und die Mindestdauer für Eroberungen sind gleich.','Turn flow, event selection rules, required authorization and minimum conquest duration are shared.']},
+ {group:'rules',scope:'all',title:['Verfügbarkeit, Kommunikation und Spielverwaltung','Availability, communications and game management'],
+  detail:['Einsatzbindung, Reise, Kommunikationskanäle, Speicherplätze, Statistik, Protokoll und das Tutorial verwenden dieselben Grundregeln.','Assignment commitments, travel, communication channels, save slots, statistics, the journal and tutorial use the same ground rules.']}
+];
+
+const diffText=pair=>guideEscape(tr(...pair));
+const difficultyName=index=>DF[index]?tr(DF[index].n,DF[index].en):tr('Unbekannt','Unknown');
+const difficultySelected=()=>inG&&g?g.d:cfg.d;
+function difficultyRaw(row,index){return row.value?row.value(DF[index]):row.key?DF[index][row.key]:null;}
+function difficultyNumber(value){return new Intl.NumberFormat(gameLanguage,{maximumFractionDigits:2}).format(value);}
+function difficultySigned(value){return value===0?'0':(value>0?'+':'−')+difficultyNumber(Math.abs(value));}
+function difficultyExtent(row,value,delta=false){
+ if(value==null)return tr('Gleich','Same');
+ if(row.unit==='factor')return delta?difficultySigned(value*100)+' %':'×'+difficultyNumber(value);
+ if(row.unit==='seconds')return (delta?difficultySigned(value):difficultyNumber(value))+' s';
+ if(row.unit==='credits')return difficultyNumber(value)+' Credits';
+ if(row.unit==='fractionPP')return difficultySigned(value*100)+tr(' %-Pkt.',' pp');
+ if(row.unit==='pp')return difficultySigned(value)+tr(' %-Pkt.',' pp');
+ return difficultySigned(value)+tr(' Pkt.',' pts');
+}
+function difficultyCell(row,index){
+ const value=difficultyRaw(row,index),baseline=difficultyRaw(row,difficultyNormal);
+ const difference=value==null?0:row.unit==='factor'?value/baseline-1:value-baseline;
+ const direction=Math.sign(difference)*(row.direction||0);
+ const tone=direction>0?'easier':direction<0?'harder':'same';
+ const label=direction>0?['Erleichterung','Easier']:direction<0?['Erschwernis','Harder']:index===difficultyNormal&&row.direction?['Basis','Baseline']:['Gleich','Same'];
+ return '<span class="df-value" data-tone="'+tone+'"><b>'+guideEscape(difficultyExtent(row,value))+'</b>'+
+  '<small>'+diffText(label)+(direction?' · '+guideEscape(difficultyExtent(row,difference,true)):'')+'</small></span>';
+}
+function difficultyRowsFor(compare,index,onlyDifferences){
+ return Object.entries(difficultyGroups).map(([group,label])=>{
+  const rows=difficultyRows.filter(row=>row.group===group&&(!onlyDifferences||DF.some((_,i)=>difficultyRaw(row,i)!==difficultyRaw(row,difficultyNormal))));
+  if(!rows.length)return '';
+  const markup=rows.map(row=>{
+   const title=diffText(row.title),detail=diffText(row.detail),scope=diffText(difficultyScope[row.scope]);
+   if(!compare)return '<div class="df-preview-row"><div><b>'+title+'</b><small>'+scope+'</small></div>'+difficultyCell(row,index)+
+    '<details><summary>'+tr('Details','Details')+'</summary><p>'+detail+'</p></details></div>';
+   return '<tr><th scope="row"><details><summary>'+title+'</summary><p>'+detail+'</p></details><small>'+scope+'</small></th>'+
+    DF.map((_,i)=>'<td'+(i===index?' class="df-selected"':'')+'>'+difficultyCell(row,i)+'</td>').join('')+'</tr>';
+  }).join('');
+  return '<details class="df-group" '+(compare||group==='time'||group==='effects'?'open':'')+'><summary>'+diffText(label)+'</summary>'+
+   (compare?'<div class="df-table-wrap" tabindex="0" role="region" aria-label="'+diffText(label)+'"><table><thead><tr><th scope="col">'+tr('Mechanik','Mechanic')+'</th>'+
+    DF.map((_,i)=>'<th scope="col"'+(i===index?' class="df-selected"':'')+'>'+guideEscape(difficultyName(i))+(i===difficultyNormal?' · '+tr('Basis','Baseline'):'')+'</th>').join('')+
+    '</tr></thead><tbody>'+markup+'</tbody></table></div>':markup)+'</details>';
+ }).join('');
+}
+function difficultyGuideMarkup(){
+ return '<section data-untranslated><p>'+tr('Fahre über eine Stufe oder tippe auf ihr Informationssymbol. Die Vergleichsansicht stellt Leicht, Normal und Schwer nebeneinander. Grün kennzeichnet eine Erleichterung, Rot eine Erschwernis und Gold einen Basiswert oder eine gemeinsame Regel. Die Kennzeichnungen stehen auch im Text.',
+ 'Hover over a level or tap its information icon. The comparison puts Easy, Normal and Hard side by side. Green marks an easier setting, red a harder setting, and gold a baseline or a shared rule. Text labels identify each as well.')+'</p><p>'+
+ tr('Prozent vergleichen einen Wert relativ zur Basis. Prozentpunkte sind die absolute Differenz zwischen Prozentwerten. Ein Multiplikator wie ×1,35 bedeutet 35 % mehr für den betroffenen Faktor. Rundung, Höchstwerte und die konkrete Lage können den Endwert beeinflussen.',
+ 'Percent states a relative difference from the baseline. Percentage points are the absolute difference between percentages. A multiplier such as ×1.35 means 35% more for that factor. Rounding, caps and the current situation can affect the final value.')+'</p><p>'+
+ tr('Die aktuelle Stufe steht in der Spielverwaltung, im Spielstand und in der Statistik. Grundregeln wie Genehmigungspflicht und Siegbedingungen gelten auf jeder Stufe.',
+ 'The current level appears in game management, save slots and statistics. Core rules such as authorization requirements and victory conditions apply on every level.')+'</p>'+
+ difficultyCompareButton(difficultySelected())+'</section>';
+}
+function difficultySummary(index){
+ if(index<difficultyNormal)return tr('Mehr Antwortzeit und mildere nachteilige Effekte als auf Normal.','More time to answer and milder adverse effects than Normal.');
+ if(index>difficultyNormal)return tr('Weniger Antwortzeit und stärkere nachteilige Effekte als auf Normal.','Less time to answer and stronger adverse effects than Normal.');
+ return tr('Die Vergleichsbasis für alle übrigen Schwierigkeitsgrade.','The baseline used to compare the other difficulty levels.');
+}
+function difficultyCompare(index=difficultySelected()){
+ difficultyClosePreview();
+ const modal=makeGuideDialog(tr(...difficultyTitle),'guide-choice df-dialog',true);
+ if(!modal)return;
+ const root=modal.dialog;root.setAttribute('data-untranslated','');
+ root.innerHTML='<header><h2>'+diffText(difficultyTitle)+'</h2><button type="button" data-df-close>'+tr('Schließen','Close')+'</button></header>'+
+  '<p>'+tr('Auswahl','Selection')+' · <b>'+guideEscape(difficultyName(index))+'</b></p><p>'+tr('Jede Spalte zeigt den tatsächlichen Wert und die Abweichung von Normal. Öffne eine Mechanik für Details.','Each column shows the actual value and its difference from Normal. Expand a mechanic for details.')+'</p>'+
+  '<label class="df-filter"><input type="checkbox" data-df-only> '+tr('Nur Unterschiede anzeigen','Show differences only')+'</label><div data-df-rows></div>';
+ const view=root.querySelector('[data-df-rows]'),filter=root.querySelector('[data-df-only]');
+ const render=()=>{view.innerHTML=difficultyRowsFor(true,index,filter.checked);};
+ filter.onchange=render;root.querySelector('[data-df-close]').onclick=modal.close;
+ render();modal.open();root.querySelector('[data-df-close]').focus();
+}
+function difficultyInfo(index){return '<button type="button" class="df-info" data-df-preview="'+index+'" data-df-button aria-expanded="false" aria-label="'+
+ guideEscape(tr('Informationen zur Schwierigkeit','Difficulty information')+' · '+difficultyName(index))+'">ⓘ</button>';}
+function difficultyCompareButton(index){return '<button type="button" data-untranslated onclick="difficultyCompare('+index+')">'+diffText(difficultyTitle)+'</button>';}
+function difficultyIndicator(index){
+ if(!DF[index])return '<span data-untranslated>'+guideEscape(difficultyName(index))+'</span>';
+ return '<span class="df-indicator" data-untranslated><span>'+guideEscape(difficultyName(index))+'</span>'+difficultyInfo(index)+'</span>';
+}
+function difficultySet(index){if(DF[index]){cfg.d=index;cf();}}
+function difficultyPicker(){
+ return '<fieldset class="df-picker" data-untranslated><legend>'+tr('Schwierigkeit für die neue Kampagne','Difficulty for the new campaign')+'</legend>'+
+  '<div class="df-options">'+DF.map((_,index)=>'<div><label data-df-preview="'+index+'"><input type="radio" name="campaign-difficulty" value="'+index+'" '+
+   (cfg.d===index?'checked':'')+' onchange="difficultySet(+this.value)"> '+guideEscape(difficultyName(index))+'</label>'+difficultyInfo(index)+'</div>').join('')+'</div>'+
+  '<button type="button" onclick="difficultyCompare(cfg.d)">'+diffText(difficultyTitle)+'</button></fieldset>';
+}
+function difficultySettings(){
+ return (inG&&g?'<p class="df-current" data-untranslated>'+tr('Laufende Kampagne','Current campaign')+' · '+difficultyIndicator(g.d)+'</p>':'')+difficultyPicker();
+}
+function difficultyCampaignBadge(index){
+ return '<div class="df-current" data-untranslated>'+tr('Schwierigkeit','Difficulty')+' · '+difficultyIndicator(index)+
+  '<button type="button" class="df-compact" onclick="difficultyCompare('+index+')">'+tr('Vergleichen','Compare')+'</button></div>';
+}
+let difficultyPreview=null,difficultyAnchor=null,difficultyPinned=false,difficultyOpenTimer,difficultyCloseTimer,difficultyRefocusing=false;
+function difficultyClosePreview(){
+ clearTimeout(difficultyOpenTimer);clearTimeout(difficultyCloseTimer);
+ if(difficultyAnchor){difficultyAnchor.removeAttribute('aria-describedby');if(difficultyAnchor.hasAttribute('data-df-button'))difficultyAnchor.setAttribute('aria-expanded','false');}
+ difficultyPreview?.remove();
+ difficultyPreview=difficultyAnchor=null;difficultyPinned=false;
+}
+function difficultyPlacePreview(){
+ if(!difficultyPreview)return;
+ if(!difficultyAnchor?.isConnected){difficultyClosePreview();return;}
+ const bounds=difficultyAnchor.getBoundingClientRect(),width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
+ const panel=difficultyPreview,below=height-bounds.bottom-12,above=bounds.top-12;
+ panel.style.maxHeight=Math.max(100,Math.min(height-20,Math.max(below,above)))+'px';
+ const topEdge=below>=above?bounds.bottom+4:bounds.top-panel.offsetHeight-4;
+ panel.style.top=Math.max(8,Math.min(height-panel.offsetHeight-8,topEdge))+'px';
+ panel.style.left=Math.max(8,Math.min(width-panel.offsetWidth-8,bounds.left))+'px';
+}
+function difficultyShowPreview(anchor,pinned=false){
+ if(!anchor?.isConnected||!DF[+anchor.dataset.dfPreview])return;
+ if(difficultyAnchor===anchor){difficultyPinned||=pinned;return;}
+ difficultyClosePreview();
+ const index=+anchor.dataset.dfPreview,panel=document.createElement('section');
+ panel.id='difficulty-preview';panel.className='df-preview';panel.setAttribute('data-untranslated','');
+ panel.setAttribute('aria-label',difficultyName(index));
+ panel.innerHTML='<header><h3>'+guideEscape(difficultyName(index))+'</h3><button type="button" data-df-dismiss aria-label="'+tr('Schließen','Close')+'">×</button></header>'+
+  '<p>'+guideEscape(difficultySummary(index))+'</p>'+difficultyRowsFor(false,index,false)+difficultyCompareButton(index);
+ difficultyPreview=panel;difficultyAnchor=anchor;difficultyPinned=pinned;
+ anchor.setAttribute('aria-describedby',panel.id);
+ if(anchor.hasAttribute('data-df-button'))anchor.setAttribute('aria-expanded','true');
+ (anchor.closest('dialog[open]')||A).append(panel);
+ panel.querySelector('[data-df-dismiss]').onclick=()=>difficultyDismissToAnchor(anchor);
+ difficultyPlacePreview();
+}
+function difficultyDismissToAnchor(anchor){
+ difficultyClosePreview();difficultyRefocusing=true;
+ try{anchor?.focus({preventScroll:true});}finally{difficultyRefocusing=false;}
+}
+function bindDifficultyInfo(){
+ const node=e=>e.target.closest?.('[data-df-preview]');
+ const contains=target=>target&&(difficultyPreview?.contains(target)||difficultyAnchor?.contains(target));
+ const delayedClose=()=>{
+  clearTimeout(difficultyCloseTimer);
+  if(!difficultyPinned)difficultyCloseTimer=setTimeout(difficultyClosePreview,260);
+ };
+ document.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch'||e.pointerType==='pen')return;
+  if(contains(e.target)){clearTimeout(difficultyCloseTimer);return;}
+  const anchor=node(e);
+  if(!anchor||anchor.contains(e.relatedTarget)||difficultyPinned)return;
+  clearTimeout(difficultyOpenTimer);difficultyOpenTimer=setTimeout(()=>difficultyShowPreview(anchor),230);
+ });
+ document.addEventListener('pointerout',e=>{
+  const anchor=node(e);
+  if(!anchor&&!difficultyPreview?.contains(e.target))return;
+  if(anchor?.contains(e.relatedTarget)||contains(e.relatedTarget))return;
+  clearTimeout(difficultyOpenTimer);delayedClose();
+ });
+ document.addEventListener('focusin',e=>{
+  if(difficultyRefocusing)return;
+  if(contains(e.target)){clearTimeout(difficultyCloseTimer);return;}
+  const anchor=node(e);
+  if(anchor&&e.target.matches(':focus-visible')&&!difficultyPinned)difficultyShowPreview(anchor);
+  else if(!anchor)delayedClose();
+ });
+ document.addEventListener('click',e=>{
+  const button=e.target.closest?.('[data-df-button]');
+  if(button){
+   if(difficultyAnchor===button&&difficultyPinned)difficultyClosePreview();
+   else difficultyShowPreview(button,true);
+  }else if(!contains(e.target))difficultyClosePreview();
+ });
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!difficultyPreview)return;
+  e.preventDefault();e.stopPropagation();
+  const origin=difficultyAnchor;
+  if(difficultyPreview.contains(document.activeElement))difficultyDismissToAnchor(origin);else difficultyClosePreview();
+ },true);
+ window.addEventListener('resize',difficultyPlacePreview);
+ document.addEventListener('scroll',difficultyPlacePreview,true);
+}
+
+initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
 </script></body></html>
