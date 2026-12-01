@@ -2694,6 +2694,7 @@ function readSaveText(text,limit=statSaveLimit){
     !x.pn?.every(p=>p.imperial&&worldNames.includes(p.imperial.control)))throw Error('Unvollständiges Imperium');
   if(c.audience&&(!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
+ if(!warValidSave(x))throw Error(tr('Ungültige militärische Spielstanddaten','Invalid military save data'));
  if(x.campaign?.transition&&!orderStages[x.campaign.transition.step])throw Error('Ungültige Order 66');
  const trustedMarkup=new Set(['rep','fx','result']);
  const scrub=object=>{
@@ -3257,7 +3258,8 @@ const guideLessons={
   {title:'Mehrheiten im Senat',text:'Delegationen bringen unterschiedlich viele Sitze mit. Ihre Haltung ändert sich durch Verhandlungen und deine Entscheidungen.',task:'Öffne „Senat“ und sieh dir eine Delegation an.',tabs:['sen']},
   {title:'Ein System erkunden',text:'Die galaktische Karte zeigt Kontrolle, Garnison und strategischen Wert. Die Auswahl eines Planeten kostet keine Mittel.',task:'Öffne „Galaktische Karte“ und wähle einen anderen Planeten.',tabs:['map'],planet:true},
   {title:'Aufträge und Beweise',text:'Vergleiche Kosten, Dauer und Risiken. Im Ermittlungsmenü siehst du die getrennten Untersuchungen.',task:'Öffne „Geheimoperationen“ oder „Ermittlungen“.',tabs:['ops','ivs']},
-  {title:'Order 66 vorbereiten',text:'Die Liste zeigt, was vor der Ausführung noch fehlt. Du entscheidest später selbst über den Zeitpunkt.',task:'Öffne „Klonarmee / Order 66“ und prüfe die offenen Punkte.',tabs:['o66']}
+  {title:'Order 66 vorbereiten',text:'Die Liste zeigt, was vor der Ausführung noch fehlt. Du entscheidest später selbst über den Zeitpunkt.',task:'Öffne „Klonarmee / Order 66“ und prüfe die offenen Punkte.',tabs:['o66']},
+  {title:['Ein Einsatzbefehl zur Übung','Practice a deployment order'],text:['Im Oberkommando prüfst du Personal, Strategie und Kosten. Der Übungsbefehl bindet niemanden und hat keine Kosten.','High Command lets you review officers, strategy and cost. The practice order commits no forces or credits.'],task:['Öffne Militär und prüfe einen Übungsbefehl.','Open Military and review a practice order.'],tabs:['mil'],warPractice:true}
  ],
  imperial:[
   {title:'Der imperiale Thronsaal',text:'Der Lagebericht zeigt Wirtschaft, Stabilität und Bedrohungen. Du regierst jetzt mit imperialen Menüs. Die Epochenanzeige führt die sechs Siegbedingungen.',focus:'.campaign-progress'},
@@ -3278,7 +3280,7 @@ function migrateGuideTraining(x){
   const status=['inactive','offered','active','skipped','complete'].includes(prior?.status)?prior.status:defaultStatus;
   const step=Number.isInteger(prior?.step)?C(prior.step,0,last):0;
   const done=Array.isArray(prior?.done)?[...new Set(prior.done.filter(i=>Number.isInteger(i)&&i>=0&&i<=last))]:[];
-  return {status,step,done,mapFrom:Number.isInteger(prior?.mapFrom)?prior.mapFrom:null};
+  return {status,step,done,warPractice:Boolean(prior?.warPractice),mapFrom:Number.isInteger(prior?.mapFrom)?prior.mapFrom:null};
  };
  x.guideTraining={republic:group('republic','inactive'),imperial:group('imperial',x.im.on?'skipped':'inactive')};
 }
@@ -3331,6 +3333,7 @@ function currentTutorial(){
 function tutorialTaskMet(lesson,state){
  if(!lesson.task)return true;
  if(!lesson.tabs.includes(tab))return false;
+ if(lesson.warPractice)return Boolean(state.warPractice);
  return !lesson.planet||state.mapFrom!==null&&PS!==state.mapFrom;
 }
 function tutorialMove(direction,skip=false){
@@ -3364,13 +3367,13 @@ function refreshGuideTutorial(){
  const selector=lesson.focus||lesson.tabs.map(key=>`[data-guide-tab="${key}"]`).join(',');
  A.querySelectorAll(selector).forEach(el=>el.classList.add('guide-highlight'));
  if(lesson.planet&&tab==='map')A.querySelector('#mn select')?.classList.add('guide-highlight');
- const signature=[kind,state.step,complete].join(':');
+ const signature=[kind,state.step,complete,lesson.warPractice?tab:'',gameLanguage].join(':');
  if(guideTutorialPanel.dataset.rendered===signature)return;
  guideTutorialPanel.dataset.rendered=signature;
- guideTutorialPanel.innerHTML=`<div class="guide-tutorial-head"><strong>${lesson.title}</strong><span>Schritt ${state.step+1} von ${steps.length}</span></div>
+ guideTutorialPanel.innerHTML=`<div class="guide-tutorial-head"><strong>${Array.isArray(lesson.title)?tr(...lesson.title):lesson.title}</strong><span>Schritt ${state.step+1} von ${steps.length}</span></div>
  <progress aria-label="Tutorial-Fortschritt" value="${state.step+1}" max="${steps.length}"></progress>
- <p>${lesson.text}</p>${lesson.task?`<p class="guide-task" role="status">${complete?'✓ Aufgabe erfüllt.':lesson.task}</p>`:''}
- <div class="guide-tutorial-actions"><button type="button" onclick="tutorialMove(-1)" ${state.step===0?'disabled':''}>Zurück</button>
+ <p>${Array.isArray(lesson.text)?tr(...lesson.text):lesson.text}</p>${lesson.task?`<p class="guide-task" role="status">${complete?'✓ Aufgabe erfüllt.':Array.isArray(lesson.task)?tr(...lesson.task):lesson.task}</p>`:''}
+ <div class="guide-tutorial-actions">${lesson.warPractice&&!complete&&tab==='mil'?`<button type="button" data-untranslated onclick="warPractice()">${tr('Übungsbefehl öffnen','Open practice order')}</button>`:''}<button type="button" onclick="tutorialMove(-1)" ${state.step===0?'disabled':''}>Zurück</button>
  <button type="button" onclick="tutorialMove(1)" ${complete?'':'disabled'}>${state.step===steps.length-1?'Abschließen':'Weiter'}</button>
  ${!complete?'<button type="button" onclick="tutorialMove(1,true)">Schritt überspringen</button>':''}
  <button type="button" onclick="tutorialStop()">Tutorial beenden</button></div>`;
@@ -7821,6 +7824,8 @@ const warTypes={
  defend:['Verteidigung','Defense','defense'], recon:['Aufklärung','Reconnaissance','intel'],
  blockade:['Blockade','Blockade','fleet'], fleet:['Flottengefecht','Fleet engagement','fleet'],
  base:['Stützpunkt ausschalten','Strike at a base','fleet'], diplomacy:['Verhandlungen','Negotiations','diplomacy'],
+ trade:['Handelsabkommen verhandeln','Negotiate a trade agreement','diplomacy'], treaty:['Waffenstillstand verhandeln','Negotiate a ceasefire','diplomacy'],
+ council:['Verwaltung politisch stärken','Build political support','government'],
  aid:['Wiederaufbau und Versorgung','Reconstruction and relief','supply'], covert:['Geheimoperation','Covert operation','intel'],
  unrest:['Aufstand bekämpfen','Suppress an uprising','ground'], jedi:['Jedi suchen','Locate Jedi','ground'],
  repair:['Flottenreparatur','Fleet repair','supply'], rescue:['Gefangene befreien','Rescue prisoners','intel']
@@ -7868,6 +7873,9 @@ const warSpecial={obi:{command:7,defense:10,diplomacy:7},dooku:{command:6,diplom
  yularen:{fleet:7,intel:9},pryce:{government:8,occupation:7},amedda:{government:9},kallus:{intel:8},windu:{command:5,ground:8}};
 const warDoctrine={rep:{defend:5,strategic:3},sep:{frontal:5,capture:2},imp:{blockade:6,overwhelming:4,unrest:3},reb:{surprise:6,recon:4,capture:3}};
 const warTerminal=new Set(['won','partial','lost','canceled','rejected']);
+const warAssistants=o=>[[o.support,o.role,o.supportFrom],[o.support2,o.role2,o.supportFrom2],[o.support3,o.role3,o.supportFrom3]].filter(([id])=>id);
+const warTeam=o=>[o.lead,...warAssistants(o).map(([id])=>id)].filter(Boolean);
+const warLogistics=o=>warAssistants(o).some(([,role])=>role==='supply');
 const warActive=o=>!warTerminal.has(o.status)&&!['planned','pending'].includes(o.status);
 const warTaking=t=>t==='capture'||t==='retake';
 const warText=(table,id)=>tr(...table[id].slice(0,2));
@@ -7875,6 +7883,37 @@ const warFaction=f=>f==='reb'?tr('Rebellenallianz','Rebel Alliance'):factionText
 const warSides=()=>g.im.on?['imp']:['rep','sep'];
 const warOwner=i=>g.im.on?({Imperium:'imp',Rebellenallianz:'reb',Widerstand:'reb'})[g.pn[i].imperial.control]||'other':['rep','sep','other','other','other'][g.pn[i].s]||'other';
 const warTitle=o=>[warTypes[o.type][0]+' · '+PD[o.world][0],warTypes[o.type][1]+' · '+PD[o.world][0]];
+function warValidSave(save){
+ const w=save.warfare;
+ if(w==null)return true;
+ const counter=x=>Number.isSafeInteger(x)&&x>=0;
+ const index=x=>counter(x)&&x<PD.length;
+ const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ if(!object(w)||w.version!==1||!counter(w.next)||!counter(w.last)||w.last>save.r||
+  !Array.isArray(w.operations)||!Array.isArray(w.recovery)||!['worlds','people','intel','spent','casualties'].every(key=>object(w[key])))return false;
+ const ids=new Map();
+ if(!w.operations.every(o=>{
+  if(!object(o)||!counter(o.id)||o.id===0||o.id>=w.next||ids.has(o.id)||!index(o.world)||
+   !['rep','sep','imp','reb'].includes(o.faction)||!Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
+   !Object.hasOwn(warStatus,o.status)||!Array.isArray(o.messages)||!o.messages.every(m=>object(m)&&Array.isArray(m.text)&&m.text.length===2&&m.text.every(t=>typeof t==='string'))||
+   !['fleet','ground','budget'].every(k=>counter(o[k]))||!counter(o.prep)||o.prep<1||o.prep>3||
+   (o.result&&!Object.hasOwn(warResults,o.result))||o.after!=null&&!counter(o.after)||
+   warTeam(o).some(id=>!Object.hasOwn(castProfiles,id))||new Set(warTeam(o)).size!==warTeam(o).length||
+   warAssistants(o).some(([,role])=>!Object.hasOwn(warRoles,role)))return false;
+  ids.set(o.id,o);
+  return !warActive(o)||['started','last','progress','counted','reserve','cost','lossFleet','lossGround','seed','duration','supply'].every(k=>counter(o[k]))&&
+   o.started<=o.last&&o.last<=save.r&&o.progress<=100&&o.supply<=100&&o.reserve+o.cost<=o.budget&&
+   (o.status!=='choice'||['terms','budget','officer','supply'].includes(o.decision));
+ }))return false;
+ if(w.operations.some(o=>o.after&&ids.get(o.after)?.faction!==o.faction))return false;
+ const bound=new Set();
+ for(const o of w.operations)if(warActive(o)){
+  for(const id of warTeam(o)){if(bound.has(id))return false;bound.add(id);}
+ }
+ return w.recovery.every(r=>object(r)&&['rep','sep','imp','reb'].includes(r.faction)&&['fleet','ground','until'].every(k=>counter(r[k])))&&
+  Object.entries(w.worlds).every(([i,p])=>index(+i)&&object(p)&&Array.isArray(p.history))&&
+  Object.entries(w.people).every(([id,p])=>Object.hasOwn(castProfiles,id)&&object(p)&&index(p.world));
+}
 function migrateWar(save){
  const w=save.warfare;
  if(w?.version===1&&Array.isArray(w.operations)&&Array.isArray(w.recovery)&&w.worlds&&w.people&&w.intel&&w.spent&&w.casualties)return w;
@@ -7884,7 +7923,7 @@ const warData=()=>g.warfare||migrateWar(g);
 const warWorld=i=>warData().worlds[i];
 function warDevelop(i){
  return warData().worlds[i]??={loyalty:g.pn[i].imperial?.loyalty??60,stability:65,infrastructure:100,
-  unrest:g.pn[i].imperial?.uprising??12,fort:0,station:0,governor:'',contested:0,history:[]};
+  unrest:g.pn[i].imperial?.uprising??12,political:55,fort:0,station:0,governor:'',contested:0,history:[]};
 }
 function warPerson(id){
  return warData().people[id]??={world:warOrigin(id,warAllegiance(id)),until:0,xp:0,rep:0,rank:0,honors:0,status:''};
@@ -7901,7 +7940,7 @@ function warAllegiance(id){
 }
 function warBusy(id){
  const w=warData();
- return w.operations.some(o=>warActive(o)&&(o.lead===id||o.support===id))||Object.values(w.worlds).some(p=>p.governor===id);
+ return w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
 }
 function warAvailable(id,faction,role){
  const p=warData().people[id];
@@ -7922,11 +7961,11 @@ function warMetrics(f){
 function warCapacity(f){
  const [, , baseFleet,baseGround]=warMetrics(f);
  const extra=warStrategicReserves(f),fleet=baseFleet+extra[0],ground=baseGround+extra[1];
- const bound=[0,0],rest=[0,0];
+ const bound=[0,0],rest=[0,0],damaged=[0,0];
  for(const o of warData().operations)if(o.faction===f&&warActive(o)){bound[0]+=o.fleet;bound[1]+=o.ground;}
- for(const r of warData().recovery)if(r.faction===f&&r.until>g.r){rest[0]+=r.fleet;rest[1]+=r.ground;}
+ for(const r of warData().recovery)if(r.faction===f&&r.until>g.r){const pool=r.damaged?damaged:rest;pool[0]+=r.fleet;pool[1]+=r.ground;}
  for(const [world,w] of Object.entries(warData().worlds))if(w.station&&warOwner(+world)===f)bound[1]+=w.station;
- return {total:[fleet,ground],bound,rest,free:[Math.max(0,fleet-bound[0]-rest[0]),Math.max(0,ground-bound[1]-rest[1])]};
+ return {total:[fleet,ground],bound,rest,damaged,free:[Math.max(0,fleet-bound[0]-rest[0]-damaged[0]),Math.max(0,ground-bound[1]-rest[1]-damaged[1])]};
 }
 function warPay(f,amount,title,id){
  if(f==='reb'){g.im.c.rebels.funds-=amount;return;}
@@ -7939,7 +7978,7 @@ function warBetween(i,j){
  const a=atlasLocations[i],b=atlasLocations[j];
  return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;
 }
-function warRouteDistance(o){return Math.max(warBetween(o.from,o.world),o.support?warBetween(o.supportFrom??o.from,o.world):0);}
+function warRouteDistance(o){return Math.max(warBetween(o.from,o.world),...warAssistants(o).map(([, ,origin])=>warBetween(origin??o.from,o.world)));}
 function warStrategic(i){
  const name=PD[i][0];
  if(['Kuat','Mon Cala','Corellia','Lothal','Fondor','Bilbringi'].includes(name))return ['Werften und Industrie','Shipyards and industry','fleet'];
@@ -7956,7 +7995,7 @@ function warDefense(i){
  const local=Math.max(15,(w?.stability??60));
  const support=owner==='reb'?(p.imperial?.uprising??40)*.12:(w?.loyalty??p.imperial?.loyalty??55)*.1;
  const campaign=Math.max(0,g.campaign.epoch-1);
- return C(Math.round(p.t*.41+space*.15+installations+shield+(w?.fort??0)+(w?.station??0)*.62+local*.09+support+campaign*1.1-(p.b?8:0)),12,120);
+ return C(Math.round(p.t*.41+space*.15+installations+shield+(w?.fort??0)+(w?.shield??0)*.75+(w?.station??0)*.62+local*.09+support+campaign*1.1-(p.b?8:0)),12,120);
 }
 function warIntel(o){
  const found=warData().intel[o.faction]?.[o.world];
@@ -7991,19 +8030,22 @@ function warEstimate(o,actual=false){
  const role=plan===warPlans.diplomacy&&warTaking(type)?'diplomacy':warTypes[type][2];
  const intel=warIntel(o);
  const defense=actual||intel.exact?warDefense(o.world):intel.found?intel.found.defense:22+PD[o.world][4]*4+PD[o.world][3];
- const commander=warSkill(o.lead,role,o.plan),mate=warSkill(o.support,o.role,o.plan);
- const ally=o.support&&o.lead?(getCharacterLink(o.lead,o.support)?.value??50)-50:0;
+ const commander=warSkill(o.lead,role,o.plan);
  const defender=actual||intel.exact?warDefenseLead(o):intel.fresh?intel.found.defender:'';
  const defenseSkill=actual||intel.exact?warSkill(defender,'defense','strategic')*.72:intel.fresh?(intel.found.rating??0):0;
  const doctrine=warDoctrine[o.faction];
  const intelMod=(intel.fresh?4:0)+(o.plan==='surprise'?(intel.fresh?9:-9):0);
  const deployment=Number.isFinite(o.supply)?(o.supply-72)*.25:0;
- const supportMatch=o.support&&({fleet:['fleet','base','blockade'],ground:['capture','retake','jedi','unrest'],strategy:['capture','retake','defend'],intel:['recon','covert','rescue'],supply:['aid','repair','defend'],diplomacy:['diplomacy','capture','retake'],occupation:['capture','retake','unrest'],government:['aid','diplomacy'],defense:['defend','retake']})[o.role]?.includes(type)?3:0;
+ const matchingRoles=({fleet:['fleet','base','blockade'],ground:['capture','retake','jedi','unrest'],strategy:['capture','retake','defend'],intel:['recon','covert','rescue'],supply:['aid','repair','defend'],diplomacy:['diplomacy','capture','retake'],occupation:['capture','retake','unrest'],government:['aid','diplomacy'],defense:['defend','retake']});
+ const assistance=warAssistants(o).reduce((total,[id,duty],index)=>{
+  const relationship=(getCharacterLink(o.lead,id)?.value??50)-50;
+  return total+([.43,.30,.21][index])*(warSkill(id,duty,o.plan)+relationship*.32+(matchingRoles[duty]?.includes(type)?6:0));
+ },0);
  const difficulty=(o.faction==='reb'?1:-1)*[0,6,13][g.d];
  const attack=warTaking(type)||['fleet','base','blockade','unrest','covert','jedi','rescue'].includes(type);
  const factors={
   strength:Math.round((fleet+ground-100)*.125+o.fleet*.78+o.ground*.92+warFormationBonus(o,actual)),
-  command:Math.round(commander+mate*.43+ally*.14+supportMatch), defense:Math.round((attack?-defense*.83:defense*.13)-defenseSkill),
+  command:Math.round(commander+C(assistance,-8,17)), defense:Math.round((attack?-defense*.83:defense*.13)-defenseSkill),
   planning:Math.round(plan[3]+rules[3]+(doctrine[type]||0)+(doctrine[o.plan]||0)+(o.prep-1)*3+intelMod+difficulty),
   situation:Math.round(deployment+(o.momentum??0))
  };
@@ -8017,7 +8059,7 @@ function warDuration(o){
  return Math.max(warTaking(o.type)?4:2,Math.round((days+o.prep+Math.min(3,Math.floor(distance/245)))/(warPlans[o.plan][2]*warRules[o.rules][2])));
 }
 function warPrice(o){
- const base={capture:180,retake:170,defend:110,recon:95,blockade:160,fleet:260,base:320,diplomacy:95,aid:150,covert:130,unrest:110,jedi:150,repair:150,rescue:165}[o.type];
+ const base={capture:180,retake:170,defend:110,recon:95,blockade:160,fleet:260,base:320,diplomacy:95,trade:125,treaty:140,council:110,aid:150,covert:130,unrest:110,jedi:150,repair:150,rescue:165}[o.type];
  if(o.faction==='reb')return Math.round(14+(o.fleet+o.ground)*.45);
  const action=['fleet','base','blockade'].indexOf(o.type);
  const efficiency=action>=0&&o.lead==='thrawn'&&o.formation>=0?thrawnFleetCost(o.formation,action)/[310,390,180][action]:1;
@@ -8025,12 +8067,32 @@ function warPrice(o){
 }
 function warReason(d,e){return [d,e];}
 const warBlocked=()=>!inG||!g||g.ov||g.sitting||g.office||g.im.c?.audience||g.campaign.transition;
+function warDependency(o,id,requireSuccess){
+ const dependency=o.after??0;
+ if(dependency===0)return null;
+ const rows=warData().operations,visited=new Set(id?[id]:[]);
+ let next=dependency;
+ while(next){
+  const row=rows.find(p=>p.id===next);
+  if(!Number.isSafeInteger(next)||!row||row.faction!==o.faction||visited.has(next))
+   return warReason('Ungültige oder zyklische Planabhängigkeit.','Invalid or circular plan dependency.');
+  visited.add(next);next=row.after??0;
+ }
+ if(requireSuccess&&rows.find(p=>p.id===dependency).status!=='won')
+  return warReason('Der vorausgehende Auftrag muss zuerst erfolgreich abgeschlossen werden.','The preceding operation must first finish successfully.');
+ return null;
+}
 function warValidate(o,{enemy=false,ignoring=0}={}){
  if(!o||!PD[o.world]||!Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
   !['fleet','ground','prep','budget'].every(k=>Number.isSafeInteger(o[k]))||o.prep<1||o.prep>3||o.fleet<0||o.ground<0||o.budget<0||
   !(enemy?g.im.on&&o.faction==='reb':warSides().includes(o.faction)&&!warBlocked()))return warReason('Befehl derzeit nicht verfügbar.','Order unavailable at this time.');
+ const dependency=warDependency(o,ignoring,true);
+ if(dependency)return dependency;
  const owner=warOwner(o.world),role=o.plan==='diplomacy'&&warTaking(o.type)?'diplomacy':warTypes[o.type][2];
- const own=['defend','aid','unrest','repair'].includes(o.type);
+ const own=['defend','aid','unrest','repair','council'].includes(o.type);
+ if(o.type==='treaty'&&(owner===o.faction||owner==='other'||(warWorld(o.world)?.treaties?.[o.faction]??-1)>=g.r))
+  return warReason('Für dieses Ziel ist derzeit kein neuer Waffenstillstand möglich.','A ceasefire cannot currently be negotiated for this target.');
+ if(warTaking(o.type)&&(warWorld(o.world)?.treaties?.[o.faction]??-1)>=g.r)return warReason('Ein Waffenstillstand schützt dieses System.','A ceasefire protects this system.');
  if(own&&owner!==o.faction||warTaking(o.type)&&owner===o.faction||
   o.type==='rescue'&&!Object.values(warData().people).some(p=>p.world===o.world&&p.status==='captured')||
   o.faction!=='imp'&&['jedi','fleet','base'].includes(o.type)||o.type==='jedi'&&g.im.c.jedi===0||
@@ -8042,7 +8104,9 @@ function warValidate(o,{enemy=false,ignoring=0}={}){
   warTaking(o.type)&&o.plan!=='diplomacy'&&(o.fleet<4||o.ground<5))
   return warReason('Strategie und Streitkräfte passen nicht zum Auftrag.','Strategy and force allocation do not fit this mission.');
  if(![-1,0,1,2].includes(o.formation)||o.formation>=0&&o.faction!=='imp')return warReason('Flottenverband ungültig.','Invalid fleet formation.');
- if(o.lead&&!warAvailable(o.lead,o.faction,role)||o.support&&(!o.lead||o.lead===o.support||!warAvailable(o.support,o.faction,o.role)))
+ const assistants=warAssistants(o),team=warTeam(o);
+ if(o.lead&&!warAvailable(o.lead,o.faction,role)||assistants.length&&!o.lead||new Set(team).size!==team.length||
+  new Set(assistants.map(([,duty])=>duty)).size!==assistants.length||assistants.some(([id,duty])=>duty==='command'||!warAvailable(id,o.faction,duty)))
   return warReason('Mindestens eine Person ist ungeeignet oder bereits gebunden.','At least one officer is ineligible or already assigned.');
  if(!o.lead&&!['command','fleet','ground','defense','supply'].includes(role)&&o.faction!=='reb')
   return warReason('Für diesen Auftrag ist eine geeignete Leitung erforderlich.','This mission requires a qualified commander.');
@@ -8057,11 +8121,11 @@ function warValidate(o,{enemy=false,ignoring=0}={}){
 function warDraft(world,faction,type,lead='',options={}){
  const role=warTypes[type][2],face=warCapacity(faction).free;
  const hard=warTaking(type)||['fleet','base','defend','blockade','unrest'].includes(type);
- const o={world,faction,type,lead,support:'',role:'supply',plan:type==='blockade'?'blockade':'strategic',rules:'balanced',prep:1,
+ const o={world,faction,type,lead,support:'',role:'supply',support2:'',role2:'ground',support3:'',role3:'occupation',plan:type==='blockade'?'blockade':'strategic',rules:'balanced',prep:1,
   fleet:hard?Math.min(face[0],['fleet','base','blockade'].includes(type)?14:10):0,ground:hard?Math.min(face[1],14):3,
   priority:2,formation:-1,...options};
  o.from=warOrigin(o.lead,faction);
- o.supportFrom=warOrigin(o.support,faction);
+ o.supportFrom=warOrigin(o.support,faction);o.supportFrom2=warOrigin(o.support2,faction);o.supportFrom3=warOrigin(o.support3,faction);
  o.budget=warPrice(o);
  return o;
 }
@@ -8078,7 +8142,7 @@ function warLog(o,detail,level='info',changes){
   }
   return;
  }
- journalEntry('decisions',{title,answer:message,operationId:'war.'+o.id,actors:[o.lead,o.support].filter(Boolean).map(characterTitle),
+ journalEntry('decisions',{title,answer:message,operationId:'war.'+o.id,actors:warTeam(o).map(characterTitle),
   summary:PD[o.world][0],changes},o.faction);
 }
 function warRecord(o,status){
@@ -8094,12 +8158,12 @@ function warAuthorize(draft,id=0,enemy=false){
  if(error){if(!enemy)warAlert(...error);return null;}
  if(draft.formation>=0&&warData().operations.some(o=>warActive(o)&&o.faction==='imp'&&o.formation===draft.formation))return null;
  const order={};
- for(const field of ['world','faction','type','lead','support','role','formation','plan','rules','prep','fleet','ground','priority','budget'])order[field]=draft[field];
+ for(const field of ['world','faction','type','lead','support','role','support2','role2','support3','role3','formation','plan','rules','prep','fleet','ground','priority','budget','after'])order[field]=draft[field];
  const o=row?Object.assign(row,order):warRecord(order,'approved');
  o.from=warOrigin(o.lead,o.faction);
- o.supportFrom=warOrigin(o.support,o.faction);
+ o.supportFrom=warOrigin(o.support,o.faction);o.supportFrom2=warOrigin(o.support2,o.faction);o.supportFrom3=warOrigin(o.support3,o.faction);
  Object.assign(o,{status:'approved',started:g.r,last:g.r,progress:0,cost:0,lossFleet:0,lossGround:0,
-  supply:C(100-Math.round(warRouteDistance(o)/32)+(o.role==='supply'&&o.support?10:0),65,100),
+  supply:C(100-Math.round(warRouteDistance(o)/32)+(warLogistics(o)?10:0),65,100),
   seed:(Math.random()*4294967296)>>>0,duration:warDuration(o),momentum:0,previousOwner:warOwner(o.world),
   initial:warEstimate(o),initialFleet:o.fleet,initialGround:o.ground,reserve:o.budget,decision:'',counted:0});
  warPay(o.faction,o.budget,warTitle(o),o.id);
@@ -8137,7 +8201,7 @@ function warCapture(o){
  }
  w.history.push({round:g.r,old:o.previousOwner,owner:o.faction,operation:o.id});
  if(w.governor&&warData().people[w.governor]){const governor=warPerson(w.governor);governor.until=g.r+2;delete governor.destination;}
- w.governor='';w.station=0;w.fort=Math.floor(w.fort/2);w.loyalty=34;w.stability=46;w.unrest=45;
+ w.governor='';w.station=0;w.fort=Math.floor(w.fort/2);w.shield=Math.floor((w.shield??0)/2);w.loyalty=34;w.stability=46;w.unrest=45;w.political=30;delete w.treaties;
  const damage=Math.round((8+o.lossFleet+o.lossGround)*warRules[o.rules][6]);
  w.infrastructure=C(w.infrastructure-damage,20,100);o.damage=damage;o.newOwner=o.faction;
  if(o.faction==='imp'&&o.rules==='force')ce('pub+3 morale+1');
@@ -8156,6 +8220,12 @@ function warVictory(o){
  if(o.type==='blockade'){p.b=Math.max(4,p.b??0);if(intel)ce('supply-10 pub+3');}
  if(o.type==='aid'){w.infrastructure=C(w.infrastructure+24,0,100);w.stability=C(w.stability+12,0,100);w.loyalty=C(w.loyalty+9,0,100);
   if(p.imperial){p.imperial.industry=Math.min(6,p.imperial.industry+1);adjustImperialWorld(p,9,-7);}p.route=Math.max(p.route||0,4);}
+ if(o.type==='trade'){p.atlasTrade={kind:['rep','sep','imp'].indexOf(o.faction),until:g.r+9};p.atlasManaged=true;}
+ if(o.type==='council'){w.political=C((w.political??55)+21,0,100);w.loyalty=C(w.loyalty+4,0,100);}
+ if(o.type==='treaty'&&warOwner(o.world)===o.previousOwner){
+  const agreement=w.treaties??={};agreement[o.faction]=g.r+7;
+  for(const other of warData().operations)if(other!==o&&warActive(other)&&other.world===o.world&&warTaking(other.type)&&[o.faction,warOwner(o.world)].includes(other.faction))warFinish(other,'partial','stalemate');
+ }
  if(o.type==='diplomacy'){p.route=Math.max(p.route||0,4);p.atlasManaged=true;w.loyalty=C(w.loyalty+12,0,100);w.stability=C(w.stability+8,0,100);}
  if(o.type==='unrest'){w.unrest=C(w.unrest-24,0,100);if(p.imperial)adjustImperialWorld(p,-3,-23);}
  if(o.type==='covert'){if(intel)ce('intel+5 supply-3');else ap(o.faction==='sep'?'einf+3 ver+1':'inf+3 ij-2');}
@@ -8163,7 +8233,7 @@ function warVictory(o){
  if(o.type==='fleet'){ce('rf-22 forces-8 morale-10');g.im.c.patrol=3;}
  if(o.type==='base'){intel.bases=intel.bases.filter(b=>b.world!==o.world||!b.known);ce('forces-10 morale-12 supply-13');}
  if(o.type==='repair'){
-  for(const r of warData().recovery)if(r.faction===o.faction&&r.until>g.r)r.until=Math.max(g.r+1,r.until-2);
+  for(const r of warData().recovery)if(r.faction===o.faction&&r.damaged&&r.until>g.r)r.until=Math.max(g.r+1,r.until-2);
   if(o.faction==='imp')ap('fl+2 ss+2');else ap(o.faction==='sep'?'mils+3':'mil+3');
  }
  if(o.type==='rescue')for(const [id,person] of Object.entries(warData().people))if(warAllegiance(id)===o.faction&&person.world===o.world&&person.status==='captured'){person.status='injured';person.until=g.r+2;}
@@ -8171,23 +8241,31 @@ function warVictory(o){
 function warFinish(o,status,result,{era=false}={}){
  if(!warActive(o))return false;
  if(status==='won'&&warTaking(o.type)&&(g.r<o.started+4||o.counted<4||o.progress<100||warOwner(o.world)!==o.previousOwner))return false;
- const before=ledgerStats();
+ const before=ledgerStats(),enemy=g.im.c?.rebels;
+ const visibleEnemy=o.faction==='imp'&&['fleet','base'].includes(o.type)?[enemy.fleet,enemy.forces]:null;
  o.status=status;o.result=result;o.ended=g.r;o.decision='';
  if(o.reserve>0&&!era)warPay(o.faction,-o.reserve,warTitle(o),o.id);
  if(era)o.cost+=o.reserve;
  o.reserve=0;
  const w=warData();
  w.spent[o.faction]=(w.spent[o.faction]||0)+o.cost;
- if(!era&&o.fleet+o.ground)w.recovery.push({faction:o.faction,fleet:o.fleet,ground:o.ground,until:g.r+(status==='lost'?4:2)});
+ if(!era&&o.fleet+o.ground){
+  const fleet=Math.min(o.fleet,Math.ceil(o.lossFleet/2)),ground=Math.min(o.ground,Math.ceil(o.lossGround/2));
+  if(fleet+ground)w.recovery.push({faction:o.faction,fleet,ground,damaged:true,until:g.r+(status==='lost'?6:4)});
+  if(o.fleet+o.ground>fleet+ground)w.recovery.push({faction:o.faction,fleet:o.fleet-fleet,ground:o.ground-ground,until:g.r+(status==='lost'?4:2)});
+ }
  if(status==='won'){o.progress=100;warVictory(o);}
+ if(visibleEnemy)o.knownLosses=visibleEnemy.map((n,index)=>Math.max(0,n-[enemy.fleet,enemy.forces][index]));
+ o.personnel=[];
  if(status==='partial'&&warTaking(o.type))warDevelop(o.world).contested=g.r+4;
- for(const id of [o.lead,o.support].filter(Boolean)){
+ for(const id of warTeam(o)){
   const p=warPerson(id),success=status==='won';
   if(!era&&status!=='canceled')p.world=o.counted>o.prep+1?o.world:p.world;
-  if(!era&&status==='canceled'&&o.counted>o.prep+1)p.destination=id===o.support?o.supportFrom:o.from;
+  if(!era&&status==='canceled'&&o.counted>o.prep+1)p.destination=warAssistants(o).find(([member])=>member===id)?.[2]??o.from;
+  const reputation=p.rep,experience=p.xp;
   p.until=g.r+2;p.rep=C(p.rep+(success?4:status==='lost'?-4:0),-40,60);
   const xp=era||status==='canceled'?0:success?4:2;
-  p.xp=C(p.xp+xp,0,70);changeCharacter(id,{expertise:xp,favor:success?2:status==='lost'?-2:0,pressure:status==='lost'?6:0});
+  p.xp=C(p.xp+xp,0,70);o.personnel.push({id,xp:p.xp-experience,rep:p.rep-reputation});changeCharacter(id,{expertise:xp,favor:success?2:status==='lost'?-2:0,pressure:status==='lost'?6:0});
   if(!era&&result==='disaster'&&warRandom(o)<.45){
    // Campaign figures retain their original death and conversion paths.
    p.status=warRandom(o)<.23?'captured':warRandom(o)<.25?'missing':'injured';
@@ -8199,7 +8277,7 @@ function warFinish(o,status,result,{era=false}={}){
  }
  if(!era&&['won','lost','partial'].includes(status)&&o.faction==='imp'&&o.lead==='thrawn'&&o.formation>=0&&['fleet','base'].includes(o.type))
   thrawnFleetResult(o.formation,status==='won',o.type==='fleet'?0:1);
- if(o.lead&&o.support)changeCharacterLink(o.lead,o.support,status==='won'?2:-1);
+ if(o.lead)for(const [id] of warAssistants(o))changeCharacterLink(o.lead,id,status==='won'?2:-1);
  warLog(o,warResults[result],status==='lost'?'critical':'info',journalDiff(before));
  return true;
 }
@@ -8211,7 +8289,7 @@ function warDecision(o,kind){
 function warAdvance(o){
  if(!warActive(o)||o.started>=g.r||o.last>=g.r)return;
  o.last=g.r;
- if(!['retreat','choice','pause'].includes(o.status)&&o.faction!=='reb'&&[o.lead,o.support].some(id=>id&&(!characterActive(id)||warAllegiance(id)!==o.faction))){
+ if(!['retreat','choice','pause'].includes(o.status)&&o.faction!=='reb'&&warTeam(o).some(id=>(!characterActive(id)||warAllegiance(id)!==o.faction))){
   warDecision(o,'officer');return;
  }
  if(o.status==='choice'||o.status==='pause')return;
@@ -8224,11 +8302,10 @@ function warAdvance(o){
  if(o.counted<=o.prep){warPhase(o,'prep');o.progress=Math.min(14,o.progress+8);return;}
  const distance=Math.min(3,Math.floor(warRouteDistance(o)/260));
  if(o.counted<=o.prep+1+distance){warPhase(o,'travel');o.progress=Math.min(24,o.progress+10);return;}
- if(o.lead)warPerson(o.lead).world=o.world;
- if(o.support)warPerson(o.support).world=o.world;
+ for(const id of warTeam(o))warPerson(id).world=o.world;
  const taking=warTaking(o.type),oldStatus=o.status,battle=taking&&o.plan!=='diplomacy'||['defend','fleet','base','blockade','unrest','jedi'].includes(o.type);
  const plan=warPlans[o.plan],rules=warRules[o.rules],chance=warEstimate(o,true).value;
- const supplyCost=Math.max(3,Math.round((5+(o.fleet+o.ground)/12)*(o.plan==='siege'?1.2:1)-(o.role==='supply'&&o.support?3:0)));
+ const supplyCost=Math.max(3,Math.round((5+(o.fleet+o.ground)/12)*(o.plan==='siege'?1.2:1)-(warLogistics(o)?3:0)));
  o.supply=C(o.supply-supplyCost,0,100);
  if(o.faction==='reb'&&g.im.c.rebels.commandNeutral){warFinish(o,'canceled','recall');return;}
  if(battle){
@@ -8278,7 +8355,8 @@ function warGovernance(){
   const guard=w.station>0||p.t>=49;
   w.loyalty=C(w.loyalty+(governor>0?Math.ceil(governor/6):w.unrest>=37?-1:0),0,100);
   w.stability=C(w.stability+(guard?1:0)+(governor>0?1:0)-(w.infrastructure<45?2:0)-(w.unrest>=55?2:0),0,100);
-  w.unrest=C(w.unrest+(w.loyalty<45?2:-1)+(guard?-2:0)+(w.stability<35?2:0),0,100);
+  w.political=C((w.political??55)+(w.loyalty>=60?1:w.unrest>=55?-1:0)+(governor>0?1:0),0,100);
+  w.unrest=C(w.unrest+(w.loyalty<45?2:-1)+(guard?-2:0)+(w.stability<35?2:0)-(w.political>=70?1:0),0,100);
   if(p.imperial){p.imperial.loyalty=C(Math.round((p.imperial.loyalty*3+w.loyalty)/4),0,100);
    p.imperial.uprising=C(Math.round((p.imperial.uprising*3+w.unrest)/4),0,100);}
  }
@@ -8291,13 +8369,18 @@ function warRecommend(f){
  const threatening=warData().operations.find(o=>o.faction!==f&&warActive(o)&&warOwner(o.world)===f&&warTaking(o.type)&&!active.some(a=>a.world===o.world));
  const lost=warData().operations.findLast(o=>o.newOwner&&o.previousOwner===f&&warOwner(o.world)!==f);
  const candidates=PD.map((d,i)=>[d,i]).filter(([d,i])=>targets.has(d[0])&&warOwner(i)!==f&&!active.some(o=>o.world===i)&&!pending.some(o=>o.world===i));
- candidates.sort(([a,i],[b,j])=>(b[4]*3+ b[3]-g.pn[j].t*.12)-(a[4]*3+a[3]-g.pn[i].t*.12));
+ candidates.sort(([a],[b])=>b[4]*3+b[3]-(a[4]*3+a[3]));
  const local=Object.entries(warData().worlds).find(([i,w])=>warOwner(+i)===f&&w.unrest>=58&&!active.some(o=>o.world===+i)&&!pending.some(o=>o.world===+i));
  const recover=lost&&!active.some(o=>o.world===lost.world)&&!pending.some(o=>o.world===lost.world)?lost.world:undefined;
  const hunt=f==='imp'&&g.im.c.jedi>0&&g.im.c.intel>=45&&g.r%12===0;
- const i=threatening?.world??(local?+local[0]:undefined)??(hunt?candidates.find(([d])=>d[0]==='Dathomir')?.[1]:undefined)??recover??candidates[0]?.[1];
+ const administrative=Object.entries(warData().worlds).find(([i,w])=>warOwner(+i)===f&&
+  (w.infrastructure<58||(w.political??55)<42||w.fort<6&&PD[+i][4]>=8)&&!active.some(o=>o.world===+i)&&!pending.some(o=>o.world===+i));
+ const i=threatening?.world??(local?+local[0]:undefined)??(hunt?candidates.find(([d])=>d[0]==='Dathomir')?.[1]:undefined)??recover??(administrative?+administrative[0]:undefined)??candidates[0]?.[1];
  if(i==null)return;
- const intel=warIntel({faction:f,world:i}), type=threatening?'defend':local?'unrest':hunt?'jedi':intel.fresh?(i===recover?'retake':'capture'):'recon';
+ const intel=warIntel({faction:f,world:i}),managed=administrative&&+administrative[0]===i?administrative[1]:null;
+ const type=threatening?'defend':local?'unrest':hunt&&PD[i][0]==='Dathomir'?'jedi':managed?(managed.infrastructure<58?'aid':(managed.political??55)<42?'council':'defend'):
+  intel.fresh?(i===recover?'retake':intel.found.defense>=64&&warCapacity(f).free[0]>=14?'blockade':'capture'):
+  g.r%16===0&&PD[i][3]>=5?'trade':g.r%12===0?'covert':'recon';
  const role=warTypes[type][2];
  const lead=warRoster(f,role).sort((a,b)=>warSkill(b,role,'strategic')-warSkill(a,role,'strategic'))[0];
  if(!lead)return;
@@ -8405,6 +8488,7 @@ const warOptions=table=>Object.keys(table).map(key=>[key,guideEscape(warText(tab
 const warSelect=(name,rows,value)=>'<select name="'+name+'">'+rows.map(([key,label])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+label+'</option>').join('')+'</select>';
 const warNum=(n,min,max,value)=>'<input type="number" name="'+n+'" min="'+min+'" max="'+max+'" required value="'+value+'">';
 let warSide='',warView='active',warSearch='',warSort='risk',warHistoryPage=0;
+function warPractice(){warPlanner(0,'rep','defend',0,-1,true);}
 function warAlert(de,en){window.alert(tr(de,en));}
 function warConfirm(de='Befehl bestätigen?',en='Confirm this order?'){return !warBlocked()&&window.confirm(tr(de,en));}
 function warOpenMap(i){if(PD[i]){PS=i;tab='map';go();}}
@@ -8420,53 +8504,65 @@ function warInfo(o){
   '<details><summary>'+warL('Einflussfaktoren','Contributing factors')+'</summary><ul>'+Object.entries(e.factors).map(([k,v])=>'<li>'+guideEscape(tr(...factors[k]))+' '+(v>0?'+':'')+v+'</li>').join('')+'</ul>'+
   '<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p></details>';
 }
-function warPlanner(world,faction,type,planId=0,formation=-1){
+function warPlanner(world,faction,type,planId=0,formation=-1,practice=false){
  if(warBlocked()||!PD[world]||!warSides().includes(faction)||!Object.hasOwn(warTypes,type))return;
+ const training=practice?currentTutorial():null;
+ if(practice&&(training?.state.status!=='active'||!training.steps[training.state.step].warPractice))return;
  const existing=planId&&warData().operations.find(o=>o.id===planId&&o.faction===faction&&['planned','pending'].includes(o.status));
  if(planId&&!existing)return;
  const d=existing||warDraft(world,faction,type,formation>=0?g.im.c.flotillas[formation]||'':'',{formation});
  const role=warTypes[type][2],cap=warCapacity(faction).free;
+ const prerequisites=warData().operations.filter(o=>o.faction===faction&&o.id!==planId&&(o.status==='won'||!warTerminal.has(o.status)));
  const plans=warOptions(warPlans).filter(([id])=>id!=='diplomacy'||['capture','retake','diplomacy','aid'].includes(type));
  const modal=makeGuideDialog(tr(...warTitle(d)),'guide-choice war-dialog');
  if(!modal)return;
  const ui=modal.dialog;ui.setAttribute('data-untranslated','');
  ui.innerHTML='<form class="war-form"><header><h2>'+guideEscape(tr(...warTitle(d)))+'</h2><button type="button" data-close>×</button></header>'+
+  (practice?'<p>'+warL('Übung: Es werden keine Credits oder Streitkräfte gebunden.','Practice does not commit credits or forces.')+'</p>':'')+
   '<p>'+warFactionLabel(faction)+' · '+guideEscape(localizeText(atlasOwnerLabel(atlasOwner(world))))+'</p><div class="war-fields">'+
   '<label>'+warL('Strategie','Strategy')+warSelect('plan',plans,d.plan)+'</label>'+
   '<label>'+warL('Einsatzregeln','Rules of engagement')+warSelect('rules',warOptions(warRules),d.rules)+'</label>'+
   '<label>'+warL('Oberbefehl','Commander')+'<select name="lead"></select></label>'+
   '<label>'+warL('Unterstützungsrolle','Support role')+warSelect('role',warOptions(warRoles).filter(([id])=>id!=='command'),d.role)+'</label>'+
   '<label>'+warL('Weitere Person','Supporting officer')+'<select name="support"></select></label>'+
+  [2,3].map(n=>'<label>'+warL('Rolle im Stab','Staff role')+' '+n+warSelect('role'+n,warOptions(warRoles).filter(([id])=>id!=='command'),d['role'+n]||(n===2?'ground':'occupation'))+'</label><label>'+warL('Stabsoffizier','Staff officer')+' '+n+'<select name="support'+n+'"></select></label>').join('')+
   '<label>'+warL('Flottenstärke','Fleet strength')+warNum('fleet',0,Math.max(d.fleet,cap[0]),d.fleet)+'</label>'+
   '<label>'+warL('Bodentruppen','Ground forces')+warNum('ground',0,Math.max(d.ground,cap[1]),d.ground)+'</label>'+
   '<label>'+warL('Vorbereitungsrunden','Preparation rounds')+warNum('prep',1,3,d.prep)+'</label>'+
   '<label>'+warL('Budget in Credits','Budget in credits')+warNum('budget',0,999999,d.budget)+'</label>'+
-  '<label>'+warL('Priorität','Priority')+warSelect('priority',[[1,warL('Hoch','High')],[2,warL('Normal','Normal')],[3,warL('Niedrig','Low')]],d.priority)+'</label></div>'+
+  '<label>'+warL('Priorität','Priority')+warSelect('priority',[[1,warL('Hoch','High')],[2,warL('Normal','Normal')],[3,warL('Niedrig','Low')]],d.priority)+'</label><label>'+warL('Vorausgehender Auftrag','Preceding operation')+warSelect('after',[[0,warL('Keine Voraussetzung','No prerequisite')],...prerequisites.map(o=>[o.id,'#'+o.id+' · '+guideEscape(tr(...warTitle(o)))])],d.after??0)+'</label></div>'+
   '<div data-preview></div><div data-advice></div><p data-error role="status"></p><footer>'+
   '<button type="button" data-consult>'+warL('Beratung einholen','Consult advisers')+'</button>'+
-  '<button type="button" data-save>'+warL('Plan speichern','Save plan')+'</button>'+
-  '<button type="submit">'+warL('Befehl erteilen','Issue order')+'</button></footer></form>';
+  (practice?'':'<button type="button" data-save>'+warL('Plan speichern','Save plan')+'</button>')+
+  '<button type="submit">'+(practice?warL('Übungsbefehl prüfen','Review practice order'):warL('Befehl erteilen','Issue order'))+'</button></footer></form>';
  const form=ui.querySelector('form'),fields=form.elements;
- fields.lead.dataset.value=d.lead;fields.support.dataset.value=d.support;
+ for(const key of ['lead','support','support2','support3'])fields[key].dataset.value=d[key]||'';
  const get=()=>{
   const result={world,faction,type,formation:d.formation,plan:fields.plan.value,rules:fields.rules.value,lead:fields.lead.value,
    support:fields.support.value,role:fields.role.value,fleet:+fields.fleet.value,ground:+fields.ground.value,prep:+fields.prep.value,
-   budget:+fields.budget.value,priority:+fields.priority.value};
+   budget:+fields.budget.value,priority:+fields.priority.value,after:+fields.after.value};
   result.from=warOrigin(result.lead,faction);result.supportFrom=warOrigin(result.support,faction);
+  for(const n of [2,3]){
+   result['support'+n]=fields['support'+n].value;result['role'+n]=fields['role'+n].value;
+   result['supportFrom'+n]=warOrigin(result['support'+n],faction);
+  }
   return result;
  };
  const names=(node,required,omit)=>{
   const prior=node.value||node.dataset.value;
   delete node.dataset.value;
   node.innerHTML='<option value="">'+warL('Keine Person ausgewählt','No officer selected')+'</option>'+
-   warRoster(faction,required).filter(id=>id!==omit).map(id=>'<option value="'+id+'">'+warOfficer(id)+'</option>').join('');
+   warRoster(faction,required).filter(id=>!omit?.includes(id)).map(id=>'<option value="'+id+'">'+warOfficer(id)+'</option>').join('');
   if([...node.options].some(option=>option.value===prior))node.value=prior;
  };
  const refresh=field=>{
   if(!field||field==='plan')names(fields.lead,fields.plan.value==='diplomacy'&&warTaking(type)?'diplomacy':role);
-  if(!field||['lead','plan','role'].includes(field))names(fields.support,fields.role.value,fields.lead.value);
+  if(!field||field==='lead'||field==='plan'||/^(support|role)/.test(field)){
+   const roles=['role','role2','role3'],slots=['support','support2','support3'];
+   for(const [index,slot] of slots.entries())names(fields[slot],fields[roles[index]].value,[fields.lead.value,...slots.filter(key=>key!==slot).map(key=>fields[key].value)]);
+  }
   const o=get();
-  if(['lead','fleet','ground','prep','plan','rules'].includes(field)){o.budget=warPrice(o);fields.budget.value=o.budget;}
+  if((['lead','fleet','ground','prep','plan','rules'].includes(field)||/^support/.test(field||''))){o.budget=warPrice(o);fields.budget.value=o.budget;}
   const error=warValidate(o,{ignoring:planId});
   ui.querySelector('[data-preview]').innerHTML=warInfo(o);
   ui.querySelector('[data-error]').textContent=error?tr(...error):'';
@@ -8475,9 +8571,11 @@ function warPlanner(world,faction,type,planId=0,formation=-1){
  refresh();
  form.addEventListener('input',event=>refresh(event.target.name));
  ui.querySelector('[data-close]').onclick=()=>ui.close();
- ui.querySelector('[data-save]').onclick=()=>{
+ if(!practice)ui.querySelector('[data-save]').onclick=()=>{
   if(warBlocked()||!form.reportValidity())return;
-  const row=existing?Object.assign(existing,get()):warRecord(get(),'planned');
+  const draft=get(),dependency=warDependency(draft,planId,false);
+  if(dependency){ui.querySelector('[data-error]').textContent=tr(...dependency);return;}
+  const row=existing?Object.assign(existing,draft):warRecord(draft,'planned');
   if(row.status==='pending')row.status='planned';
   warLog(row,['Plan gespeichert.','Plan saved.']);auto();ui.close();tabv();
  };
@@ -8496,6 +8594,10 @@ function warPlanner(world,faction,type,planId=0,formation=-1){
  };
  form.onsubmit=event=>{
   event.preventDefault();
+  if(practice){
+   if(warValidate(get())||currentTutorial()?.state!==training.state)return;
+   training.state.warPractice=true;auto();ui.close();refreshGuideTutorial();return;
+  }
   if(warConfirm()&&warAuthorize(get(),planId)){auto();ui.close();tabv();}
  };
  modal.open();
@@ -8597,15 +8699,22 @@ function warCard(o){
  }
  if(actions&&draft){
   controls=warAction(o.id,'edit','Plan bearbeiten','Edit plan');
+  const awaiting=warDependency(o,o.id,true);
+  if(awaiting)controls+='<p>'+guideEscape(tr(...awaiting))+'</p>';
   controls+=o.status==='pending'?
    warAction(o.id,'approve','A · Genehmigen','A · Authorize')+warAction(o.id,'limited','B · Mit begrenzten Mitteln','B · Limited resources')+
    warAction(o.id,'analyse','C · Aufklärung anfordern','C · Request reconnaissance')+warAction(o.id,'reject','D · Ablehnen','D · Decline'):
-   warAction(o.id,'approve','Durchführung genehmigen','Authorize deployment')+warAction(o.id,'reject','Plan verwerfen','Discard plan');
+   (awaiting?'':warAction(o.id,'approve','Durchführung genehmigen','Authorize deployment'))+warAction(o.id,'reject','Plan verwerfen','Discard plan');
  }
+ if(actions&&o.result==='stalemate'&&warTaking(o.type)&&warOwner(o.world)!==o.faction)
+  controls+='<button type="button" onclick="warPlanner('+o.world+',\''+o.faction+'\',\''+o.type+'\')">'+warL('Fortsetzung planen','Plan a renewed offensive')+'</button>';
  const details=draft||current?warInfo(o):'<p>'+warL('Ursprüngliche Schätzung','Initial estimate')+' '+(o.initial?o.initial.low+'–'+o.initial.high+' %':'—')+
-  (o.newOwner?' · '+warL('Neue Kontrolle','New control')+' '+warFactionLabel(o.newOwner):'')+(o.damage?' · '+warL('Infrastrukturschaden','Infrastructure damage')+' '+o.damage+' %':'')+'</p>';
+  (o.newOwner?' · '+warL('Neue Kontrolle','New control')+' '+warFactionLabel(o.newOwner):'')+(o.damage?' · '+warL('Infrastrukturschaden','Infrastructure damage')+' '+o.damage+' %':'')+'</p>'+
+  (o.knownLosses?'<p>'+warL('Bestätigte gegnerische Verluste, Flotte / Truppen','Confirmed enemy losses, fleet / troops')+' '+o.knownLosses.join(' / ')+'</p>':'')+
+  (o.personnel?.length?'<ul>'+o.personnel.map(p=>'<li>'+warOfficer(p.id)+' · '+warL('Erfahrung','Experience')+' '+sg(p.xp)+' · '+warL('Reputation','Reputation')+' '+sg(p.rep)+'</li>').join('')+'</ul>':'');
  return '<article class="war-card"><header><h4>'+guideEscape(tr(...warTitle(o)))+' <small>#'+o.id+'</small></h4><b>'+guideEscape(result)+'</b></header>'+
-  '<p>'+warFactionLabel(o.faction)+' · '+command+(own&&o.support?' · '+guideEscape(warText(warRoles,o.role))+' '+warOfficer(o.support):'')+'</p>'+
+  '<p>'+warFactionLabel(o.faction)+' · '+command+(own?warAssistants(o).map(([id,role])=>' · '+guideEscape(warText(warRoles,role))+' '+warOfficer(id)).join(''):'')+'</p>'+
+  (draft&&o.after?'<p>'+warL('Vorausgehender Auftrag','Preceding operation')+' #'+o.after+'</p>':'')+
   (current?'<progress max="100" value="'+o.progress+'">'+o.progress+' %</progress> '+o.progress+' %':'')+
   (!draft&&own?'<div class="war-metrics"><span>'+warL('Runden','Rounds')+' <b>'+elapsed+(current?' / ~'+Math.max(1,o.duration-o.counted)+' '+warL('verbleibend','remaining'):'')+'</b></span>'+
    '<span>'+warL('Kosten','Cost')+' <b>'+credit(o.cost??0)+'</b></span><span>'+warL('Verluste','Casualties')+' <b>'+((o.lossFleet??0)+(o.lossGround??0))+'</b></span>'+
@@ -8629,13 +8738,13 @@ function warWorldActions(i){
  const factionTools=current.map(f=>{
   const own=target===f;
   const prev=w?.history.some(h=>h.old===f||h.owner===f);
-  const types=own?['defend','aid','repair',...((w?.unrest??g.pn[i].imperial?.uprising??0)>=28?['unrest']:[])]:[prev?'retake':'capture','recon','blockade','diplomacy','covert'];
+  const types=own?['defend','aid','repair','council',...((w?.unrest??g.pn[i].imperial?.uprising??0)>=28?['unrest']:[])]:[prev?'retake':'capture','recon','blockade','diplomacy','trade','covert',...(target!=='other'?['treaty']:[])];
   if(f==='imp'&&g.im.c.jedi>0)types.push('jedi');
   if(Object.entries(warData().people).some(([id,p])=>p.world===i&&p.status==='captured'&&warAllegiance(id)===f))types.push('rescue');
   return '<div class="war-actions"><strong>'+warFactionLabel(f)+'</strong>'+types.map(type=>'<button type="button" onclick="warPlanner('+i+',\''+f+'\',\''+type+'\')" '+(warBlocked()?'disabled':'')+'>'+guideEscape(warText(warTypes,type))+'</button>').join('')+
    (own?'<button type="button" onclick="warAdministration('+i+',\''+f+'\')">'+warL('Planet verwalten','Administer planet')+'</button>':'')+'</div>';
  }).join('');
- const local=current.includes(target)&&w?'<p>'+warL('Loyalität / Stabilität / Infrastruktur / Aufstandsrisiko','Loyalty / stability / infrastructure / unrest')+' · '+w.loyalty+' / '+w.stability+' / '+w.infrastructure+' / '+w.unrest+'</p>':'';
+ const local=current.includes(target)&&w?'<p>'+warL('Loyalität / Stabilität / Infrastruktur / Aufstandsrisiko','Loyalty / stability / infrastructure / unrest')+' · '+w.loyalty+' / '+w.stability+' / '+w.infrastructure+' / '+w.unrest+' · '+warL('Politischer Rückhalt','Political support')+' '+(w.political??55)+' %</p>':'';
  return '<section class="war-atlas" data-untranslated><h4>'+warL('Militärische Befehle','Military orders')+'</h4><p>'+guideEscape(tr(...warStrategic(i).slice(0,2)))+'</p>'+local+factionTools+
   active.map(o=>'<p><button type="button" onclick="warOpenDesk(\''+(o.faction==='reb'?'imp':o.faction)+'\')">'+guideEscape(warText(warStatus,o.status))+' · '+o.progress+' %</button></p>').join('')+'</section>';
 }
@@ -8655,6 +8764,8 @@ function warAdministration(i,f){
  ui.innerHTML='<header><h2>'+warName(i)+'</h2><button type="button" data-close>×</button></header>'+
   '<p>'+warL('Gouverneur','Governor')+' · '+(w?.governor?warOfficer(w.governor):guideEscape(legacy||'—'))+'</p><label>'+warL('Gouverneur auswählen','Select governor')+' '+
   warSelect('officer',[['',warL('Stelle unbesetzt','Vacant')],...officers],w?.governor||(legacy?'legacy':''))+'</label><div class="war-actions">'+
+  '<button data-shield>'+warL('Schutzschild ausbauen','Expand shield')+' ('+credit(240)+')</button>'+
+  (w?.governor?'<button data-warn>'+warL('Gouverneur verwarnen','Warn governor')+'</button><label>'+warL('Versetzungsziel','Transfer destination')+' '+warSelect('destination',PD.map((_,j)=>j).filter(j=>j!==i&&warOwner(j)===f).map(j=>[j,warName(j)]),-1)+'</label><button data-transfer>'+warL('Gouverneur versetzen','Transfer governor')+'</button>':'')+
   '<button data-appoint>'+warL('Ernennung oder Abberufung bestätigen','Confirm appointment or removal')+'</button>'+
   '<button data-garrison>'+warL('Garnison stationieren','Station a garrison')+' ('+credit(150)+')</button>'+
   '<button data-release '+(w?.station?'':'disabled')+'>'+warL('Garnison abziehen','Withdraw garrison')+'</button></div>';
@@ -8671,6 +8782,27 @@ function warAdministration(i,f){
   journalEntry('decisions',{title:['Gouverneur','Governor'],answer:officer?['Ernannt','Appointed']:['Abberufen','Removed'],summary:PD[i][0],actors:officer?[characterName(officer)]:[]},f);
   auto();ui.close();tabv();
  };
+ ui.querySelector('[data-shield]').onclick=()=>{
+  if(warOwner(i)!==f||(w?.shield??0)>=18||warFunds(f)<240||!warConfirm('Schutzschild für 240 Credits ausbauen?','Expand the shield for 240 credits?'))return;
+  const local=warDevelop(i);local.shield=(local.shield??0)+6;
+  warPay(f,240,['Schutzschild ausbauen','Expand shield']);
+  journalEntry('decisions',{title:['Schutzschild ausgebaut','Shield expanded'],summary:PD[i][0]},f);
+  auto();ui.close();tabv();
+ };
+ const warning=ui.querySelector('[data-warn]');
+ if(warning)warning.onclick=()=>{warWarn(w.governor);ui.close();tabv();};
+ const transfer=ui.querySelector('[data-transfer]');
+ if(transfer)transfer.onclick=()=>{
+  const j=Number(ui.querySelector('[name=destination]').value),id=w.governor;
+  if(!PD[j]||j===i||warOwner(i)!==f||warOwner(j)!==f||warWorld(j)?.governor||!characterActive(id)||warAllegiance(id)!==f||
+   warPerson(id).until>g.r||warFunds(f)<125||!warConfirm('Gouverneur für 125 Credits versetzen?','Transfer governor for 125 credits?'))return;
+  w.governor='';warDevelop(j).governor=id;
+  const p=warPerson(id);p.destination=j;p.until=g.r+Math.max(1,Math.ceil(warBetween(i,j)/270));
+  if(g.im.on){g.pn[i].imperial.governor='';g.pn[j].imperial.governor=characterName(id);}
+  warPay(f,125,['Gouverneur versetzen','Transfer governor']);
+  journalEntry('decisions',{title:['Gouverneur versetzt','Governor transferred'],summary:PD[j][0],actors:[characterName(id)]},f);
+  auto();ui.close();tabv();
+ };
  ui.querySelector('[data-garrison]').onclick=()=>{
   if(warOwner(i)!==f||(w?.station??0)>=15||warCapacity(f).free[1]<5||warFunds(f)<150||!warConfirm())return;
   warPay(f,150,['Garnison stationieren','Station a garrison']);warDevelop(i).station+=5;journalEntry('decisions',{title:['Garnison stationiert','Garrison stationed'],summary:PD[i][0]},f);auto();ui.close();tabv();
@@ -8681,10 +8813,19 @@ function warAdministration(i,f){
  };
  modal.open();
 }
+function warWarn(id){
+ const f=warAllegiance(id),p=warData().people[id];
+ if(!warSides().includes(f)||!characterPlayerAccess(id)||p?.warned===g.r||!warConfirm('Person verwarnen?','Issue a warning?'))return;
+ warPerson(id).warned=g.r;
+ changeCharacter(id,{favor:-3,pressure:5,note:['Formelle Verwarnung','Formal warning']});
+ journalEntry('decisions',{title:['Verwarnt','Warned'],actors:[characterName(id)],characterId:id},f);
+ auto();tabv();
+}
 function warCareer(id,step){
  const f=warAllegiance(id);
  if(!warSides().includes(f)||!characterPlayerAccess(id)||![-1,0,1].includes(step)||warBlocked())return;
  const old=warData().people[id],cost=step>=0?90:0;
+ if(step===0&&(old?.xp??0)<((old?.honors??0)+1)*8)return;
  if((old?.awardRound===g.r)||(step===1&&((old?.xp??0)<(old?.rank??0)*12+8||(old?.rank??0)>=4))||
   step===-1&&!(old?.rank>0)||warFunds(f)<cost||!warConfirm(cost?'Personalentscheidung für 90 Credits bestätigen?':'Degradierung bestätigen?',
     cost?'Confirm personnel decision for 90 credits?':'Confirm demotion?'))return;
@@ -8696,9 +8837,9 @@ function warCareer(id,step){
 }
 function warProfile(id,handbook=false){
  if(!id||!characterVisible(id)||!warSides().includes(warAllegiance(id))||id==='palpatine')return '';
- const p=warData().people[id],ops=warData().operations.filter(o=>o.lead===id||o.support===id);
+ const p=warData().people[id],ops=warData().operations.filter(o=>warTeam(o).includes(id));
  const current=ops.find(warActive), governor=Object.entries(warData().worlds).find(([,w])=>w.governor===id);
- const station=current&&['approved','prep','travel'].includes(current.status)?current.from:p?.world??warOrigin(id,warAllegiance(id));
+ const station=current&&['approved','prep','travel'].includes(current.status)?(warAssistants(current).find(([member])=>member===id)?.[2]??current.from):p?.world??warOrigin(id,warAllegiance(id));
  const status=p?.status==='captured'?warL('Gefangen','Captured'):p?.status==='injured'?warL('Verletzt','Injured'):p?.status==='missing'?warL('Vermisst','Missing'):
   governor?(p?.until>g.r?warL('Auf dem Weg zur Verwaltung','In transit to govern'):warL('Gouverneur','Governor')):current?guideEscape(warText(warStatus,current.status)):p?.until>g.r?warL('Erholt sich','Recovering'):warL('Verfügbar','Available');
  return '<details data-untranslated><summary>'+warL('Militärische Fähigkeiten und Laufbahn','Military skills and career')+'</summary><p>'+
@@ -8707,7 +8848,7 @@ function warProfile(id,handbook=false){
   warL('Erfahrung','Experience')+' '+(p?.xp??0)+' · '+warL('Reputation','Reputation')+' '+(p?.rep??0)+' · '+warL('Dienstgrad','Rank tier')+' '+(p?.rank??0)+
   ' · '+warL('Auszeichnungen','Decorations')+' '+(p?.honors??0)+'</p><ul>'+ops.filter(o=>o.started!=null).slice(-12).reverse().map(o=>'<li>#'+o.id+' · '+guideEscape(tr(...warTitle(o)))+' · '+guideEscape(warText(warStatus,o.status))+'</li>').join('')+'</ul>'+
   '<div class="war-actions">'+[[0,'Auszeichnen','Decorate'],[1,'Befördern','Promote'],[-1,'Degradieren','Demote']].map(([step,de,en])=>'<button type="button" onclick="warCareer(\''+id+'\','+step+')"'+
-   (step===1&&(p?.xp??0)<(p?.rank??0)*12+8||step===-1&&!p?.rank||warBlocked()?' disabled':'')+'>'+warL(de,en)+'</button>').join('')+'</div>')+'</details>';
+   (step===0&&(p?.xp??0)<((p?.honors??0)+1)*8||step===1&&(p?.xp??0)<(p?.rank??0)*12+8||step===-1&&!p?.rank||warBlocked()?' disabled':'')+'>'+warL(de,en)+'</button>').join('')+'</div>')+'</details>';
 }
 
 function warDesk(){
@@ -8735,7 +8876,7 @@ function warDesk(){
     (incoming?warL('Angriff gemeldet','Attack reported'):risk>=80?warL('Kritisch','Critical'):risk>=60?warL('Hoch','High'):risk>=40?warL('Mittel','Medium'):risk>=20?warL('Gering','Low'):warL('Sehr gering','Very low'))+
     '</td><td>'+defense+' / 120</td><td><button onclick="warPlanner('+i+',\''+f+'\',\'defend\')">'+warL('Verteidigen','Defend')+'</button></td></tr>').join('')+'</tbody></table>';
  }
- if(warView==='forces')section='<div class="war-metrics">'+[[cap.total,'Gesamt','Total'],[cap.free,'Verfügbar','Available'],[cap.bound,'Gebunden','Committed'],[cap.rest,'Erholung','Recovering']].map(
+ if(warView==='forces')section='<div class="war-metrics">'+[[cap.total,'Gesamt','Total'],[cap.free,'Verfügbar','Available'],[cap.bound,'Gebunden','Committed'],[cap.rest,'Erholung','Recovering'],[cap.damaged,'Beschädigt','Damaged']].map(
   ([set,de,en])=>'<span>'+warL(de,en)+' <b>'+set.join(' / ')+'</b></span>').join('')+'</div><p>'+warL('Flottenstärke / Bodentruppen','Fleet strength / ground forces')+'</p>'+
   [...castNames.keys()].filter(id=>characterActive(id)&&warAllegiance(id)===f&&id!=='palpatine').map(id=>'<article class="war-card"><h4>'+warOfficer(id)+'</h4>'+warProfile(id)+'</article>').join('');
  const title=f==='rep'?warL('Republikanisches Oberkommando','Republic High Command'):f==='sep'?warL('Separatistisches Oberkommando','Separatist High Command'):warL('Imperiales Oberkommando','Imperial High Command');
@@ -8780,7 +8921,7 @@ function warStats(f){
   readiness:Math.round((upkeep.free[0]+upkeep.free[1])*100/Math.max(1,upkeep.total[0]+upkeep.total[1])),
   ...warWorldStats(f),
   duration:ended.length?Math.round(duration/ended.length):0,longest:ended.reduce((n,o)=>Math.max(n,o.ended-o.started),0),
-  biggest:ended.reduce((n,o)=>Math.max(n,o.cost),0),bound:upkeep.bound[0]+upkeep.bound[1],free:upkeep.free[0]+upkeep.free[1],rest:upkeep.rest[0]+upkeep.rest[1],
+  biggest:ended.reduce((n,o)=>Math.max(n,o.cost),0),bound:upkeep.bound[0]+upkeep.bound[1],free:upkeep.free[0]+upkeep.free[1],rest:upkeep.rest[0]+upkeep.rest[1],damaged:upkeep.damaged[0]+upkeep.damaged[1],
   lost:warData().operations.filter(o=>o.newOwner&&o.previousOwner===f&&o.newOwner!==f).length};
 }
 function registerWarStatistics(){
@@ -8794,7 +8935,7 @@ function registerWarStatistics(){
   readiness:['Militärische Einsatzbereitschaft','Military readiness','percent'],stability:['Stabilität betreuter Planeten','Stability of administered planets','index'],
   loyalty:['Loyalität betreuter Planeten','Loyalty of administered planets','index'],unrest:['Aufstandsrisiko betreuter Planeten','Risk of unrest on administered planets','index'],
   defense:['Verteidigung betreuter Planeten','Defense of administered planets','index'],contested:['Umkämpfte Systeme','Contested systems'],
-  bound:['Gebundene Einsatzstärke','Committed strength'],free:['Freie Einsatzstärke','Uncommitted strength'],rest:['Streitkräfte in Erholung','Forces in recovery']};
+  bound:['Gebundene Einsatzstärke','Committed strength'],free:['Freie Einsatzstärke','Uncommitted strength'],rest:['Streitkräfte in Erholung','Forces in recovery'],damaged:['Beschädigte Streitkräfte','Damaged forces']};
  let last=null,lastSave=null,cache={};
  function metric(f,key){
   if(!g.warfare||!warSides().includes(f))return null;
