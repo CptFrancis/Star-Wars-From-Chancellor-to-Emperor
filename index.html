@@ -10098,7 +10098,7 @@ const fiscalNames={
  tax:['Steuerzuschlag beschließen','Approve tax surcharge'],cut:['Sparhaushalt beschließen','Approve austerity budget'],
  normal:['Regulären Haushalt wiederherstellen','Restore standard budget'],
  audit:['Korruption prüfen','Audit corruption'],trade:['Handelsabkommen schließen','Sign trade agreement'],
- sell:['Staatsvermögen verkaufen','Sell state assets'],priority:['Haushaltspriorität ändern','Change budget priority'],budget:['Budgetvorlage übernehmen','Apply budget template']
+ sell:['Staatsvermögen verkaufen','Sell state assets'],priority:['Haushaltspriorität ändern','Change budget priority'],budget:['Budgetvorlage übernehmen','Apply budget template'],allocation:['Budgetanteile festlegen','Set budget shares']
 };
 const fiscalPriorities=['military','public','activity','debt'];
 const fiscalTemplates={
@@ -10107,6 +10107,14 @@ const fiscalTemplates={
  public:{label:['Wirtschaftlicher Schwerpunkt','Economic focus'],military:.9,public:1.15,activity:1},
  emergency:{label:['Krisenhaushalt','Emergency budget'],military:.85,public:.85,activity:.8}
 };
+function fiscalAllocationValid(value){
+ return value&&typeof value==='object'&&Object.keys(value).length===fiscalPriorities.length&&
+  fiscalPriorities.every(id=>Number.isInteger(value[id])&&value[id]>=0&&value[id]<=100)&&
+  fiscalPriorities.reduce((sum,id)=>sum+value[id],0)<=100;
+}
+function fiscalPaymentOrder(a,id,priority=a.policy.priority,allocation=a.policy.allocation){
+ return id===priority?200:allocation?.[id]??(id==='debt'?-1:0);
+}
 function fiscalBudgetFactor(a,id,template=a.policy.template,cut=a.policy.cut){
  return (fiscalTemplates[template]?.[id]??1)*(id==='military'&&cut?.78:1);
 }
@@ -10125,8 +10133,9 @@ function fiscalModel(f,s=g){
  const economy=f==='rep'?s.R.wir:f==='sep'?s.S.wirs:f==='imp'?s.im.iw:s.im.c?.rebels?.morale||0;
  const stability=f==='rep'?s.R.sen:f==='sep'?s.S.doo:f==='imp'?s.im.st:s.im.c?.rebels?.morale||0;
  const revenue=a.last?.income??Math.round(economy*10),expenses=a.last?.expense??Math.round(revenue*.9);
- const score=C(Math.round(42+economy*.21+stability*.21+(revenue-expenses)/Math.max(40,revenue)*17+
-  Math.min(7,(Math.max(0,cash)+a.reserve)/150)-debt/Math.max(200,revenue)*14-a.pressure*4),0,100);
+ const ratingFactors=[42,economy*.21,stability*.21,(revenue-expenses)/Math.max(40,revenue)*17,
+  Math.min(7,(Math.max(0,cash)+a.reserve)/150),-debt/Math.max(200,revenue)*14,-a.pressure*4];
+ const score=C(Math.round(ratingFactors.reduce((sum,n)=>sum+n,0)),0,100);
  const rating=['D','CCC','B','BB','BBB','A','AA','AAA'][[12,25,38,51,64,76,88].filter(min=>score>=min).length];
  const limit=Math.round(Math.max(0,revenue*(.3+score/55)/(DF[s.d]?.m||1)));
  const headroom=Math.max(0,limit-debt);
@@ -10136,7 +10145,7 @@ function fiscalModel(f,s=g){
  if(a.pressure>=4&&arrears>0&&cash<=0)stage=5;
  if(a.pressure>=7&&stage===5&&stability<=25)stage=6;
  if(a.recovery>0&&a.recovery<3&&stage<4)stage=Math.max(stage,1);
- return {cash,available:Math.max(0,cash),overdraft,principal,arrears,debt,revenue,expenses,stability,score,rating,limit,headroom,stage};
+ return {cash,available:Math.max(0,cash),overdraft,principal,arrears,debt,revenue,expenses,stability,score,rating,ratingFactors,limit,headroom,stage};
 }
 function fiscalRecord(f,title,details={}){
  if(!g.journal)return;
@@ -10164,7 +10173,7 @@ function fiscalValidSave(s){
  if(!validObject(s.fiscal)||!Object.keys(s.fiscal).every(f=>keys.includes(f)))return false;
  return Object.entries(s.fiscal).every(([f,a])=>{
   if(!validObject(a)||![a.reserve,a.pressure,a.recovery,a.sequence,a.tradeUntil,a.auditUntil].every(count)||!round(a.lastRound)||
-    !validObject(a.policy)||![0,1].includes(a.policy.tax)||typeof a.policy.cut!=='boolean'||!fiscalPriorities.includes(a.policy.priority)||a.policy.template!==undefined&&!Object.hasOwn(fiscalTemplates,a.policy.template)||
+    !validObject(a.policy)||![0,1].includes(a.policy.tax)||typeof a.policy.cut!=='boolean'||!fiscalPriorities.includes(a.policy.priority)||a.policy.allocation!==undefined&&!fiscalAllocationValid(a.policy.allocation)||a.policy.template!==undefined&&!Object.hasOwn(fiscalTemplates,a.policy.template)||
     !validObject(a.arrears)||!Object.entries(a.arrears).every(([id,n])=>Object.hasOwn(fiscalCategories,id)&&count(n))||
     !validObject(a.used)||!Object.entries(a.used).every(([action,n])=>Object.hasOwn(fiscalNames,action)&&round(n))||
     !Array.isArray(a.loans)||a.loans.length>6||new Set(a.loans.map(d=>d?.id)).size!==a.loans.length||
@@ -10217,17 +10226,18 @@ function fiscalSettle(f,baseIncome,items,notes,territory=0){
  const cap=Math.max(0,-before)+Math.min(prior.headroom,Math.round(income*.55));
  const priority=a.policy.priority;
  const lines=items.map(([id,n])=>[id,Math.max(0,Math.round(n*fiscalBudgetFactor(a,id)*(id==='corruption'&&a.auditUntil>0&&a.auditUntil>=g.r?.55:1)))]);
- lines.sort(([id],[other])=>Number(other===priority)-Number(id===priority));
+ lines.sort(([id],[other])=>fiscalPaymentOrder(a,other)-fiscalPaymentOrder(a,id));
  const result={income,baseIncome,territory,surcharge,trade,expense:0,paid:0,interest:0,principal:0,lines:[]};
  const service=()=>fiscalServiceDebt(f,before,result);
- if(priority==='debt')service();
+ let debtSettled=false;
  for(const [id,quote] of lines){
+  if(!debtSettled&&fiscalPaymentOrder(a,'debt')>fiscalPaymentOrder(a,id)){service();debtSettled=true;}
   const suspended=a.pressure>=5&&pool[key]<=0&&id!==priority&&id!=='debt';
   const assessed=suspended?0:quote;
   const paid=fiscalObligation(f,assessed,id,cap);
   result.lines.push({id,assessed,paid,suspended});result.expense+=assessed;result.paid+=paid;
  }
- if(priority!=='debt')service();
+ if(!debtSettled)service();
  if(f==='imp'&&before<=16000)pool[key]=Math.min(pool[key],16000);
  recordSpending(fiscalCategories.activity,f,before+income,before+income-result.paid-result.principal);
  a.last=result;a.lastRound=g.r;
@@ -10262,12 +10272,18 @@ function fiscalServiceDebt(f,before,result){
   const interest=Math.ceil(d.principal*d.rate);
   const principal=Math.min(d.principal,Math.ceil(d.original/d.term));
   const paid=fiscalObligation(f,interest,'debt',0);
+  d.interestPaid=(d.interestPaid||0)+paid;d.interestDue=(d.interestDue||0)+interest;
   const paidPrincipal=Math.min(principal,Math.max(0,pool[key]));
   pool[key]-=paidPrincipal;d.principal-=paidPrincipal;
-  d.pastDue=paidPrincipal<principal;d.due=g.r+1;
+  d.pastDue=paidPrincipal<principal||paid<interest;d.shortfall=principal-paidPrincipal+interest-paid;d.due=g.r+1;
   result.interest+=interest;result.principal+=paidPrincipal;result.expense+=interest;result.paid+=paid;
  }
- // Only active contracts need processing. Finished contracts remain in the journal.
+ fiscalArchiveLoans(f,a);
+}
+function fiscalArchiveLoans(f,a){
+ const completed=a.loans.filter(d=>d.principal===0);
+ for(const d of completed)fiscalRecord(f,['Finanzvertrag vollständig getilgt','Financing contract fully repaid'],
+  {contractId:d.id,amount:d.original,interestPaid:d.interestPaid||0});
  a.loans=a.loans.filter(d=>d.principal>0);
 }
 function fiscalQuote(f,action,amount){
@@ -10290,7 +10306,7 @@ function fiscalQuote(f,action,amount){
   cash=amount;
  }
  if(action==='extend'){
-  const contract=a.loans.find(d=>!d.extended);
+  const contract=a.loans.find(d=>!d.extended&&(amount===undefined||d.id===amount));
   if(!contract)return null;
   quote.contract=contract.id;cash=-Math.ceil(contract.principal*.02);
  }
@@ -10305,6 +10321,7 @@ function fiscalQuote(f,action,amount){
  if(action==='tax'&&a.policy.tax||action==='cut'&&a.policy.cut||action==='normal'&&!a.policy.cut&&!a.policy.tax)return null;
  if(action==='priority'&&(!fiscalPriorities.includes(amount)||a.policy.priority===amount))return null;
  if(action==='budget'&&(!Object.hasOwn(fiscalTemplates,amount)||(a.policy.template||'standard')===amount))return null;
+ if(action==='allocation'&&!fiscalAllocationValid(amount))return null;
  if(cash<0&&-cash>m.available)return null;
  quote.cash=cash;
  return quote;
@@ -10318,7 +10335,8 @@ function fiscalApply(f,action,amount){
  if(action==='loan'||action==='bond'){
   // Incoming finance first clears any existing bank overdraft.
   a.loans.push({id:f+'-'+(++a.sequence),kind:action,original:amount,principal:amount,
-   rate:q.rate,term:q.term,due:g.r+1,pastDue:false,extended:false});
+   rate:q.rate,term:q.term,due:g.r+1,opened:g.r,interestPaid:0,interestDue:0,shortfall:0,
+   lender:f==='imp'?'imperial':'bank',pastDue:false,extended:false});
  }
  if(action==='repay'){
   let remaining=amount;
@@ -10327,7 +10345,7 @@ function fiscalApply(f,action,amount){
    if(!a.arrears[id])delete a.arrears[id];
   }
   for(const d of a.loans){const paid=Math.min(remaining,d.principal);d.principal-=paid;remaining-=paid}
-  a.loans=a.loans.filter(d=>d.principal>0);
+  fiscalArchiveLoans(f,a);
  }
  if(action==='extend'){
   const d=a.loans.find(item=>item.id===q.contract);
@@ -10338,13 +10356,14 @@ function fiscalApply(f,action,amount){
  if(action==='normal'){a.policy.cut=false;a.policy.tax=0}
  if(action==='priority')a.policy.priority=amount;
  if(action==='budget')a.policy.template=amount;
+ if(action==='allocation')a.policy.allocation=Object.fromEntries(fiscalPriorities.map(id=>[id,amount[id]]));
  if(action==='audit'){a.auditUntil=g.r+5;if(f==='imp')ce('corrupt-5')}
  if(action==='trade')a.tradeUntil=g.r+5;
  if(action==='sell'){a.sold=true;ap({rep:'wir-3',sep:'wirs-3',imp:'iw-3'}[f])}
  pool[key]+=q.cash;
  a.used[action]=g.r;
  if(q.cash<0&&!['reserve','repay'].includes(action))recordSpending(fiscalNames[action],f,before,pool[key]);
- fiscalRecord(f,fiscalNames[action],{cashBefore:before,cashAfter:pool[key],change:q.cash,financeAction:action,characterId:q.advisor});
+ fiscalRecord(f,fiscalNames[action],{cashBefore:before,cashAfter:pool[key],change:q.cash,financeAction:action,contractId:q.contract,allocation:action==='allocation'?a.policy.allocation:undefined,characterId:q.advisor});
  if(!g.ov){statsSnapshot('action');auto()}
  return true;
 }
@@ -10415,7 +10434,8 @@ function fiscalForecast(f,action=null,amount=0){
   const priority=action==='priority'&&q?amount:a.policy.priority;
  const interest=Math.round(Math.max(0,-opening)*.025),debt=service+additional+interest;
  const payments=[...lines,['debt',debt]];
- payments.sort(([id],[other])=>Number(other===priority)-Number(id===priority));
+ const allocation=action==='allocation'&&q?amount:a.policy.allocation;
+ payments.sort(([id],[other])=>fiscalPaymentOrder(a,other,priority,allocation)-fiscalPaymentOrder(a,id,priority,allocation));
  let cash=opening+income,creditLimit=Math.max(0,-opening)+Math.min(m.headroom,Math.round(income*.55));
  const shortfalls=payments.map(([id,due])=>{
   const paid=Math.min(due,Math.max(0,cash+(id==='debt'?0:creditLimit)));
@@ -10498,6 +10518,26 @@ function fiscalHandbook(reading){
   tr('Bei knapper Kasse können verpflichtende Ausgaben zur begrenzten Kontoüberziehung oder zu Rückständen führen. Genehmigte Operationsbudgets bleiben gebunden.','When funds run low, mandatory costs can use limited overdraft or create arrears. Approved operations keep their committed budgets.')+'</p><p>'+
   tr('Kredite, Anleihen, Reservefreigaben und Sparmaßnahmen erfordern deine Genehmigung. Vor der Bestätigung zeigt das Spiel den geschätzten Effekt.','Loans, bonds, reserve releases and cuts require your approval. The game shows the projected impact before you confirm.')+'</p>';
 }
+const fiscalRatingLabels=[
+ ['Ausgangswert','Base score'],['Wirtschaftskraft','Economic strength'],['Stabilität','Stability'],
+ ['Laufende Bilanz','Budget balance'],['Liquidität','Liquidity'],['Verbindlichkeiten','Liabilities'],['Dauer der Belastung','Duration of strain']
+];
+function fiscalLoanDetails(d,f){
+ const opening=Number.isSafeInteger(d.opened)?d.opened:'–';
+ const lender=(d.lender==='imperial'||d.id.startsWith('imp-'))?tr('Imperiale Finanzverwaltung','Imperial financial administration'):tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan');
+ const state=d.pastDue?tr('Im Rückstand','Past due'):d.extended&&d.due>g.r+1?tr('Zahlungsaufschub','Payment deferral'):
+  d.principal<d.original?tr('Teilweise getilgt','Partially repaid'):tr('Aktiv','Active');
+ const rows=[
+  ['Gläubiger','Lender',lender],['Fraktion','Faction',factionText(f)],['Beginn in Runde','Opened in round',opening],
+  ['Ursprünglicher Betrag','Original amount',fiscalCredits(d.original)],['Bereits getilgt','Principal repaid',fiscalCredits(d.original-d.principal)],
+  ['Fälliges Kapital je Runde','Principal due each round',fiscalCredits(Math.min(d.principal,Math.ceil(d.original/d.term)))],
+  ['Nächste Rate in Runde','Next instalment in round',d.due],['Laufzeit','Term',d.term],
+  ['Aufgelaufene Zinsen','Accrued interest',fiscalCredits(d.interestDue)],['Bezahlt an Zinsen','Interest paid',fiscalCredits(d.interestPaid)],
+  ['Fehlbetrag der letzten Rate','Shortfall on last instalment',fiscalCredits(d.shortfall)]
+ ];
+ return '<li><details><summary>'+guideEscape(d.id)+' · '+tr(...fiscalNames[d.kind])+' · '+fiscalCredits(d.principal)+' · '+(d.rate*100).toFixed(2)+' % · '+state+
+  '</summary><dl class="fiscal-values">'+rows.map(([de,en,v])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl></details></li>';
+}
 function fiscalCard(f){
  const a=fiscalLedger(f),m=fiscalModel(f),p=fiscalForecast(f);
  const values=[
@@ -10510,8 +10550,10 @@ function fiscalCard(f){
  const list=rows=>'<dl class="fiscal-values">'+rows.map(([de,en,n])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+(n===undefined?'–':fiscalCredits(n))+'</dd></div>').join('')+'</dl>';
  const options=Object.keys(fiscalNames).map(key=>'<button type="button" data-faction="'+f+'" data-fiscal-action="'+key+'">'+tr(...fiscalNames[key])+'</button>').join('');
  const advisor=fiscalAdvisor(f);
- const loans=a.loans.map(d=>'<li>'+tr(...fiscalNames[d.kind])+' · '+guideEscape(d.id)+' · '+fiscalCredits(d.principal)+' · '+(d.rate*100).toFixed(1)+'% · '+tr('Ursprünglicher Betrag','Original amount')+' '+fiscalCredits(d.original)+' · '+tr('Laufzeit','Term')+' '+d.term+' · '+tr('Nächste Rate in Runde','Next instalment in round')+' '+d.due+' · '+(d.pastDue?tr('Im Rückstand','Past due'):tr('Aktiv','Active'))+'</li>').join('');
+ const loans=a.loans.map(d=>fiscalLoanDetails(d,f)).join('');
  const emergency=m.stage>=4?'<button class="ch" type="button" data-faction="'+f+'" data-fiscal-action="emergency">'+tr('Finanzielle Notfallsitzung','Emergency finance session')+'</button>':'';
+ const ratingDetails='<dl class="fiscal-values">'+fiscalRatingLabels.map(([de,en],i)=>'<div><dt>'+tr(de,en)+'</dt><dd>'+new Intl.NumberFormat(gameLanguage,{maximumFractionDigits:1,signDisplay:'exceptZero'}).format(m.ratingFactors[i])+'</dd></div>').join('')+'</dl>';
+ const distribution=a.policy.allocation?'<ul>'+fiscalPriorities.map(id=>'<li>'+tr(...fiscalCategories[id])+' '+a.policy.allocation[id]+' % · '+tr('Haushaltsziel','Budget target')+' '+fiscalCredits(p.income*a.policy.allocation[id]/100)+'</li>').join('')+'</ul>':'';
  const costs=a.last?.lines?.map(l=>'<li>'+tr(...fiscalCategories[l.id])+' · '+tr('Fällig','Assessed')+' '+fiscalCredits(l.assessed)+' · '+tr('Bezahlt','Paid')+' '+fiscalCredits(l.paid)+(l.suspended?' · '+tr('Ausgesetzt','Suspended'):'')+'</li>').join('')||'';
  const state=tr(...fiscalStages[m.stage]);
  const notice=m.stage>=4?'<p class="dn" role="status">'+tr('Notfallberatung empfiehlt zuerst, die nächste Runde zu sichern. Prüfe Reserve, Sparhaushalt oder tragfähige Finanzierung.','Emergency advisers recommend securing the next round first. Review reserves, an austerity budget or affordable financing.')+'</p>':'';
@@ -10520,14 +10562,14 @@ function fiscalCard(f){
  '<p>'+tr('Wirtschaft, Stabilität, verfügbare Mittel, laufende Bilanz, Schulden und die Dauer der Krise beeinflussen das Rating. Der Schwierigkeitsgrad beeinflusst das Kreditlimit.','The economy, stability, liquidity, budget balance, total debt and crisis duration determine the rating. Difficulty affects the credit limit.')+'</p>'+
  '<p>'+tr('Finanzierung','Financing')+' · '+(f==='imp'?tr('Imperiale Finanzverwaltung','Imperial financial administration'):tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan'))+'</p>'+
  (advisor?'<p>'+tr('Finanzberatung','Financial adviser')+' · '+guideEscape(characterTitle(advisor.id))+'</p>':'')+
- (loans?'<ul>'+loans+'</ul>':'<p>'+tr('Keine laufenden Verträge.','No active contracts.')+'</p>')+'</details>'+
+ ratingDetails+(loans?'<ul>'+loans+'</ul>':'<p>'+tr('Keine laufenden Verträge.','No active contracts.')+'</p>')+'</details>'+
  '<details><summary>'+tr('Haushaltsprognose für die nächste Runde','Next-round budget forecast')+'</summary>'+
  list([['Einnahmen','Revenue',p.income],['Laufende Kosten','Operating costs',p.spend],['Schuldendienst','Debt service',p.service],['Voraussichtliche Staatskasse','Projected treasury',p.closing]])+
  '<p>'+tr('Geschätzte Liquidität bei gleichbleibendem Haushalt und vollständiger Bedienung fälliger Raten','Estimated liquidity with a steady budget and all instalments paid on time')+'</p>'+list(fiscalProjection(f).map(([round,cash])=>['Nach '+round+' Runden','After '+round+' rounds',cash]))+
  '<p>'+tr('Kampagnenereignisse und neue Maßnahmen können die Schätzung verändern.','Campaign events and new measures may affect the estimate.')+'</p>'+
  (costs?'<ul>'+costs+'</ul>':'')+'</details>'+
  '<p>'+tr('Haushaltspriorität','Budget priority')+' · '+tr(...fiscalCategories[a.policy.priority])+' · '+tr(...fiscalTemplates[a.policy.template||'standard'].label)+'</p>'+
- '<div class="fiscal-actions">'+emergency+options+'</div></article>';
+ distribution+'<div class="fiscal-actions">'+emergency+options+'</div></article>';
 }
 const fiscalImpacts={
  reserve:['Der Betrag wird aus der Staatskasse in die getrennte Notfallreserve verschoben.','The amount moves from the treasury to the separate emergency reserve.'],
@@ -10541,6 +10583,7 @@ const fiscalImpacts={
  trade:['Die einmalige Zahlung bringt fünf Runden zusätzliche Handelseinnahmen.','The one-off payment yields additional trade revenue for five rounds.'],
  sell:['Der einmalige Verkauf schwächt die Wirtschaftskraft um drei Punkte vor Schwierigkeitsanpassung.','The one-off sale reduces economic strength by three points before difficulty modifiers.'],
  priority:['Diese Ausgaben werden bei knappen Mitteln zuerst bedient.','These expenses are paid first when funds run short.'],
+ allocation:['Die Anteile ergeben Haushaltsziele und bestimmen nach dem gewählten Vorrang die Zahlungsreihenfolge. Offene Verpflichtungen und freie Mittel bleiben bestehen.','The shares set budget targets and determine payment order after the selected priority. Outstanding obligations and unallocated funds carry forward.'],
  budget:['Die Vorlage verändert die laufenden Ausgaben. Militärische und wirtschaftliche Schwerpunkte erhöhen bei voller Finanzierung alle drei Runden die zugehörige Stärke.','The template changes recurring costs. Military and economic focuses increase the relevant strength every three rounds when fully funded.']
 };
 function fiscalEmergency(f){
@@ -10573,15 +10616,28 @@ function fiscalDialog(f,action){
  let picker='';
  if(amountAction)picker='<label>'+tr('Betrag','Amount')+' <input inputmode="numeric" type="number" step="1" min="1" max="'+max+'" value="'+Math.min(200,max)+'"></label>';
  if(action==='priority')picker='<label>'+tr('Priorität','Priority')+' <select>'+fiscalPriorities.map(id=>'<option value="'+id+'" '+(a.policy.priority===id?'selected':'')+'>'+tr(...fiscalCategories[id])+'</option>').join('')+'</select></label>';
+ if(action==='allocation'){
+  const shares=a.policy.allocation||{military:45,public:25,activity:15,debt:15};
+  picker=fiscalPriorities.map(id=>'<label class="fiscal-share">'+tr(...fiscalCategories[id])+
+   ' <input type="range" min="0" max="100" step="1" value="'+shares[id]+'" data-slider="'+id+'" aria-label="'+tr(...fiscalCategories[id])+'">'+
+   ' <input type="number" min="0" max="100" step="1" value="'+shares[id]+'" data-share="'+id+'"> %</label>').join('')+
+   '<p data-allocation></p><button type="button" data-reset>'+tr('Zurücksetzen','Reset')+'</button>';
+ }
+ if(action==='extend')picker='<label>'+tr('Vertrag','Contract')+' <select>'+a.loans.filter(d=>!d.extended).map(d=>'<option value="'+guideEscape(d.id)+'">'+guideEscape(d.id)+' · '+d.principal+' Credits</option>').join('')+'</select></label>';
  if(action==='budget')picker='<label>'+tr('Vorlage','Template')+' <select>'+Object.entries(fiscalTemplates).map(([id,t])=>'<option value="'+id+'" '+((a.policy.template||'standard')===id?'selected':'')+'>'+tr(...t.label)+'</option>').join('')+'</select></label>';
  dialog.dataset.untranslated='';
  dialog.innerHTML='<header class="guide-title"><h2>'+tr(...fiscalNames[action])+'</h2></header><form><p>'+factionText(f)+'</p>'+(fiscalImpacts[action]?'<p>'+tr(...fiscalImpacts[action])+'</p>':'')+picker+
  '<p data-estimate aria-live="polite"></p><button type="submit" class="ch">'+tr('Genehmigen','Approve')+'</button> <button type="button" data-cancel>'+tr('Abbrechen','Cancel')+'</button></form>';
  const form=dialog.querySelector('form'),estimate=dialog.querySelector('[data-estimate]'),submit=form.querySelector('[type=submit]');
- const getAmount=()=>amountAction?form.querySelector('input').valueAsNumber:form.querySelector('select')?.value;
+ const getAmount=()=>action==='allocation'?Object.fromEntries([...form.querySelectorAll('[data-share]')].map(e=>[e.dataset.share,e.valueAsNumber])):
+  amountAction?form.querySelector('input').valueAsNumber:form.querySelector('select')?.value;
  const render=()=>{
   const number=getAmount(),q=fiscalQuote(f,action,number);
   submit.disabled=!q;
+  if(action==='allocation'){
+   const total=Object.values(number).reduce((sum,n)=>sum+(Number(n)||0),0);
+   form.querySelector('[data-allocation]').textContent=tr('Gesamtverteilung','Total allocation')+' '+total+' % / 100 %';
+  }
   if(!q){estimate.textContent=tr('Voraussetzungen fehlen. Prüfe Kasse, Kreditrahmen, Vertrag oder die bereits genehmigte Maßnahme.','Requirements not met. Check the treasury, credit limit, contract or existing approval.');return}
   const p=fiscalForecast(f,action,number);
   estimate.innerHTML=tr('Änderung der Staatskasse','Treasury change')+' '+fiscalCredits(q.cash)+'<br>'+
@@ -10590,7 +10646,13 @@ function fiscalDialog(f,action){
    tr('Geschätzte Kasse in der nächsten Runde','Estimated treasury next round')+' '+fiscalCredits(p.closing)+
    (p.shortfalls.length?'<br>'+tr('Voraussichtlich unterfinanziert','Likely funding shortfalls')+' · '+p.shortfalls.map(([id,n])=>tr(...fiscalCategories[id])+' '+fiscalCredits(n)).join(' · '):'');
  };
- form.addEventListener('input',render);
+ form.addEventListener('input',event=>{
+  const {slider,share}=event.target.dataset;
+  if(slider)form.querySelector('[data-share="'+slider+'"]').value=event.target.value;
+  if(share&&event.target.validity.valid)form.querySelector('[data-slider="'+share+'"]').value=event.target.value;
+  render();
+ });
+ form.querySelector('[data-reset]')?.addEventListener('click',()=>{form.reset();render()});
  dialog.querySelector('[data-cancel]').onclick=holder.close;
  form.addEventListener('submit',event=>{
   event.preventDefault();
