@@ -1223,7 +1223,7 @@ const CD=[
 XT.cha=()=>characterList('Charaktere',CD.map((person,index)=>{
  const [loyal,trust,influence]=person.v(g).map(v=>Math.round(C(v,0,100)));
  return {id:castRepublicIds[index],name:person.n,role:person.p,loyal,trust,influence,person,index};
-}),({person:c,index,loyal:l,trust:t,influence:i})=>{return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}${characterProfilePanel(castRepublicIds[index])}${warProfile(castRepublicIds[index])}</div>`});
+}),({person:c,index,loyal:l,trust:t,influence:i})=>{return`<div class="pan">${characterAvatar(c.n,c.col)} <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}${characterProfilePanel(castRepublicIds[index])}${warProfile(castRepublicIds[index])}</div>`});
 function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  u('cg',S.mils>55?1:-1);u('cn',S.res>800&&S.wirs>45?1:-1);u('cm',R.sen>55?1:-1);u('cc',R.vol>50?1:-1);u('cw',(R.jed>55?1:-1)-(g.ver>40?1:0));u('co',R.jed>55?1:-1);u('ca',(g.f.anakin?1:0)-(R.jed<40?1:0));
  [['cg','mils-6 fro-3','Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
@@ -2294,7 +2294,7 @@ function characterTurnImperial(L){
 function characterCampaignPanel(){
  const f=g.im.c.figures,age=imperialAge(g);
  characterList('Figuren des Imperiums und seiner Gegner',Object.entries(f).filter(([id,p])=>characterVisible(id)).map(([id,p])=>({...p,id,name:characterTitle(id)})),p=>
-  `<article class="pan"><h4>${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
+  `<article class="pan"><h4>${characterAvatar(characterName(p.id))} ${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
   <p>Ziel: ${p.goal}. Verhältnis zu Palpatine: ${p.trust>=65?'vertraut':p.trust>=35?'distanziert':'misstrauisch'}.</p>
   ${empireBar([['loyal','Loyalität'],['trust','Vertrauen'],['influence','Einfluss'],['power','Macht'],['threat','Bedrohung']],p)}
   ${p.past.length?'<ul>'+p.past.slice(0,3).map(h=>`<li>${h.when} · ${h.note}</li>`).join('')+'</ul>':''}${characterProfilePanel(p.id)}${warProfile(p.id)}</article>`);
@@ -5066,6 +5066,11 @@ const characterAliases={
 };
 let activeCharacterQuery='',characterSorting=LS.get('sc_character_sort')||'name:asc';
 const charSortLabels={name:['Name','Name'],loyal:['Loyalität','Loyalty'],trust:['Vertrauen','Trust'],influence:['Einfluss','Influence']};
+function characterAvatar(name,color='#80662f'){
+ const initials=name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]||'').join('').toLocaleUpperCase(gameLanguage);
+ return '<svg class="character-avatar" viewBox="0 0 40 40" aria-hidden="true" focusable="false" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none">'+
+  '<circle cx="20" cy="20" r="19" fill="'+guideEscape(color)+'"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">'+guideEscape(initials)+'</text></svg>';
+}
 function characterRoster(entries){
  const ids=new Map();
  for(const id of castNames.keys()){
@@ -5114,7 +5119,7 @@ function characterRosterDetails(entry){
 function characterRosterProfile(entry){
  const {id,name,known,profile,dossier,archive,status}=entry;
  if(dossier&&!archive)return expansionProfile(dossier,entry);
- return '<article class="pan"><h4>'+guideEscape(name)+'</h4><p>'+guideEscape(status)+'</p>'+
+ return '<article class="pan"><h4>'+characterAvatar(characterName(id))+' '+guideEscape(name)+'</h4><p>'+guideEscape(status)+'</p>'+
   (archive?.[2]?'<p>'+guideEscape(archive[2])+'</p>':'')+characterRosterDetails(entry)+
   (known?characterProfilePanel(id)+warProfile(id):profile?'<p>'+guideEscape(tr(profile[4],profile[5]))+'</p>':'')+'</article>';
 }
@@ -14189,7 +14194,7 @@ function expansionProfile(p, rosterEntry=null){
  const current=live?(g.warfare?.operations||[]).find(o=>warActive(o)&&warTeam(o).includes(id)):null;
  const repair=person?.status==='dead'&&expansionDroidIds.has(id)&&warSides().includes(expansionSide(id))&&!warBlocked();
  const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
- return '<article class="pan"><h4>'+guideEscape(rosterEntry?.name||(live?characterTitle(id):p.name))+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
+ return '<article class="pan"><h4>'+(rosterEntry?characterAvatar(p.name)+' ':'')+guideEscape(rosterEntry?.name||(live?characterTitle(id):p.name))+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
   (p.historical?tr('Historische Referenz','Historical reference'):person?.status==='captured'?tr('Gefangen','In custody'):
    person?.status==='dead'?tr('Verstorben oder zerstört','Deceased or destroyed'):
    live?tr('Aktuell verfügbar','Currently available'):rosterEntry?.status||tr('Derzeit inaktiv','Currently inactive'))+'</p>'+
