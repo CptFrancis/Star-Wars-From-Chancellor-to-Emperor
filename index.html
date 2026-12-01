@@ -193,10 +193,28 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 
 #power-balance {background:#0e1420;border:1px solid #49412e;border-radius:6px;padding:.45rem .7rem;margin:0 0 .45rem;font-size:.88rem}
 #power-balance span {padding-inline:.25em}
-.power-track {height:.45rem;background:#ce8c42;border-radius:999px;overflow:hidden;margin-top:.35rem}
-.power-track i {display:block;height:100%;background:#6094da}
-.imperial .power-track {background:#82abd8}
-.imperial .power-track i {background:#ce596d}
+.power-track {display:flex;height:.45rem;border-radius:999px;overflow:hidden;margin-top:.35rem}
+#power-balance .power-label,#power-balance .power-segment {font:inherit;color:inherit;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer}
+#power-balance .power-label {min-height:1.55rem}
+#power-balance .power-label:focus-visible {outline:1px solid #d5ab56;outline-offset:2px}
+#power-balance .power-segment {flex:1;background:var(--power-second)}
+#power-balance .power-segment:first-child {flex:0 0 var(--power-share);background:var(--power-first)}
+#power-info {position:fixed;z-index:3000;width:min(34rem,calc(100vw - 16px));box-sizing:border-box;overflow:auto;overscroll-behavior:contain;background:#0d1420;border:1px solid #816839;border-radius:7px;padding:.8rem;color:#e7dfcd;font-size:.88rem;line-height:1.45;box-shadow:0 6px 24px #000b}
+#power-info.power-info-hover {pointer-events:none}
+#power-info h3 {color:var(--power-faction);margin:0 0 .35rem}
+#power-info h4 {margin:0 0 .35rem;color:#e4ca94;font-size:.97rem}
+#power-info p {margin:.3rem 0;color:#c9bfac}
+.power-info-summary {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.2rem .7rem}
+#power-info section {border-top:1px solid #334053;margin-top:.75rem;padding-top:.6rem}
+#power-info dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.35rem .7rem;margin:0}
+#power-info dl div {display:grid;grid-template-columns:1fr auto;align-content:start;gap:.18rem .35rem}
+#power-info dd {margin:0;font-weight:bold}
+.power-info-meter {grid-column:1/-1;height:.23rem;border-radius:999px;background:#293548;overflow:hidden}
+.power-info-meter i {display:block;height:100%;background:var(--power-faction)}
+.power-info-factors {list-style:none;padding:0;margin:.4rem 0 0}
+.power-info-factors li {display:grid;grid-template-columns:1fr auto;gap:0 .4rem;padding:.2rem 0}
+.power-info-factors span {grid-row:2;color:#c9bfac}
+.power-info-factors b {grid-row:1;grid-column:2;white-space:nowrap}
 .campaign-wallet,.character-filters,.save-slot-row {display:flex;align-items:center;gap:.45rem .85rem;flex-wrap:wrap}
 .campaign-wallet {font-size:.87rem}
 .campaign-wallet span {white-space:nowrap;max-width:100%}
@@ -446,7 +464,7 @@ function ap(s){const m=DF[g.d].m;String(s||'').replace(/([a-z]+)([+-]\d+)/g,(_,k
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
 function neu(withTutorial=false){clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;round()}
-function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
+function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=x.l||'Alte Entscheidungen holen dich ein.';journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  const available=EV.filter(e=>!e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
@@ -2471,7 +2489,7 @@ function campaignCheck(atRound=false,L=[]){
 }
 function imperialRound(){
  const c=g.im.c;
- g.r++;c.turn++;g.m='ev';g.qi=0;g.nt=[];g.fx='';VH='';g.pl='';tab='throne';
+ rememberPowerShare();g.r++;c.turn++;g.m='ev';g.qi=0;g.nt=[];g.fx='';VH='';g.pl='';tab='throne';
  productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);
  if(g.operations.length)resolveOperations();
  g.p=g.p.filter(job=>{
@@ -4558,20 +4576,6 @@ function journalPanel(){
  $('#journal-filter').onchange=e=>{filters[type]=e.target.value;journalUI.limit=50;journalPanel();};
 }
 function setJournalView(type){journalUI.type=type;journalUI.limit=50;journalPanel();}
-function controlBalance(){
- if(!g.im.on){
-  const territory=g.pn.slice(0,atlasCoreCount).reduce((score,p)=>score+(p.s===0?1:p.s===1?-1:0),0)/atlasCoreCount;
-  return Math.round(C(g.fro*.6+20+(g.R.mil-g.S.mils)*.13+(g.R.wir-g.S.wirs)*.08+territory*12,0,100));
- }
- const m=g.im,c=m.c,r=c.rebels,owned=g.pn.slice(0,atlasCoreCount).filter(p=>p.imperial.control==='Imperium').length/atlasCoreCount;
- return Math.round(C(50+(m.fl-r.fleet)*.14+(m.ss-r.forces)*.12+(c.authority-r.politics)*.09+(m.st-50)*.08+(owned-.5)*24,0,100));
-}
-function refreshConflict(){
- const header=$('#power-balance');
- if(!header||!g)return;
- const share=controlBalance(),first=g.im.on?'imp':'rep',second=g.im.on?tr('Rebellenallianz','Rebel Alliance'):factionText('sep');
- header.innerHTML=`<div>${factionText(first)} <b>${share}%</b> <span>·</span> <b>${100-share}%</b> ${second}</div><div class="power-track" aria-hidden="true"><i style="width:${share}%"></i></div>`;
-}
 const sharedOperations=new Set(['sp','sa','be','da','pb','iv','iq','bo','bv','fs','sg','pm']);
 let chosenFunding=null;
 function actionFunding(fn,price,callback){
@@ -5073,5 +5077,225 @@ function roundReportView(markup){
  return creditReport(markup);
 }
 
-initializeLanguage();home();
+function powerBreakdown(){
+ const imperial=Boolean(g.im.on);
+ const m=g.im,c=m.c,r=c?.rebels;
+ const planets=g.pn.slice(0,atlasCoreCount);
+ const left=planets.filter(p=>imperial?p.imperial?.control==='Imperium':p.s===0).length;
+ const right=planets.filter(p=>imperial?p.imperial?.control==='Rebellenallianz':p.s===1).length;
+ const factor=(de,en,value,weight,inputs,neutral=0)=>({label:tr(de,en),value,weight,inputs,neutral});
+ const pair=(a,b)=>a+' / '+b;
+ const rows=imperial?[
+  factor('Flottenstärke','Fleet strength',m.fl-r.fleet,.14,pair(m.fl,r.fleet)),
+  factor('Militärische Kontrolle / Rebellenstreitkräfte','Military control / Rebel forces',m.ss-r.forces,.12,pair(m.ss,r.forces)),
+  factor('Autorität / politische Unterstützung','Authority / political support',c.authority-r.politics,.09,pair(c.authority,r.politics)),
+  factor('Imperiale Stabilität','Imperial stability',m.st-50,.08,pair(m.st,50)),
+  factor('Imperial kontrollierte Kernsysteme','Imperial control of core systems',left/atlasCoreCount-.5,24,left+' / '+atlasCoreCount)
+ ]:[
+  factor('Frontlage zugunsten der Republik','Front balance toward the Republic',g.fro,.6,g.fro+'/100',50),
+  factor('Militärische Stärke','Military strength',g.R.mil-g.S.mils,.13,pair(g.R.mil,g.S.mils)),
+  factor('Wirtschaftsstärke','Economic strength',g.R.wir-g.S.wirs,.08,pair(g.R.wir,g.S.wirs)),
+  factor('Kontrollierte Kernsysteme','Controlled core systems',(left-right)/atlasCoreCount,12,pair(left,right)+' ('+atlasCoreCount+')')
+ ];
+ const raw=rows.reduce((sum,row)=>sum+row.value*row.weight,imperial?50:20);
+ return {share:Math.round(C(raw,0,100)),rows};
+}
+function controlBalance(){return powerBreakdown().share;}
+function rememberPowerShare(){
+ if(g.r>0)g.previousPowerShare={round:g.r,imperial:Boolean(g.im.on),share:controlBalance()};
+}
+
+const powerNames={
+ rep:['Galaktische Republik','Galactic Republic'],sep:['Allianz der Separatisten','Separatist Alliance'],
+ imp:['Galaktisches Imperium','Galactic Empire'],reb:['Rebellenallianz','Rebel Alliance']
+};
+const powerColor={rep:'#6094da',sep:'#ce8c42',imp:'#ce596d',reb:'#82abd8'};
+const powerName=id=>tr(...powerNames[id]);
+const powerNumber=(value,digits=2)=>Number.isFinite(value)?new Intl.NumberFormat(gameLanguage,{maximumFractionDigits:digits}).format(value):'–';
+const powerSigned=value=>(value>0?'+':'')+powerNumber(value);
+const powerSign=value=>value>0?'up':value<0?'dn':'';
+function powerMetrics(id){
+ const {R,S,im:m,st}=g,c=m.c,r=c?.rebels;
+ const owned=g.pn.filter(p=>id==='rep'?p.s===0:id==='sep'?p.s===1:p.imperial?.control===(id==='imp'?'Imperium':'Rebellenallianz')).length;
+ const row=(de,en,value,scale)=>[tr(de,en),value,scale];
+ const index=(de,en,value)=>row(de,en,value,100);
+ const military=(value)=>index('Militärische Stärke','Military strength',value);
+ const fleet=(value)=>index('Flottenstärke','Fleet strength',value);
+ const worldCount=row('Kontrollierte Systeme','Controlled systems',owned);
+ const finances=(cash,income,expense)=>[
+  row('Verfügbare Credits','Available credits',Number.isFinite(cash)?credit(cash):null),
+  row('Einnahmen der letzten Abrechnung','Revenue in the last budget report',Number.isFinite(income)?credit(income):null),
+  row('Ausgaben der letzten Abrechnung','Spending in the last budget report',Number.isFinite(expense)?credit(expense):null)
+ ];
+ if(id==='rep')return [
+  [military(R.mil),index('Kontrolle über die Klonarmee','Clone army control',R.klo)],
+  [index('Wirtschaftsstärke','Economic strength',R.wir),...finances(R.kas,st.inc,st.exp)],
+  [worldCount,index('Senatsvertrauen','Senate confidence',R.sen),index('Rückhalt der Bevölkerung','Public support',R.vol),
+   index('Politische Bedrohung durch Padmé und Bail','Political threat from Padmé and Bail',thr()),index('Verdacht der Jedi','Jedi suspicion',g.ver)]
+ ];
+ if(id==='sep')return [
+  [military(S.mils),index('Droidenproduktion','Droid production',S.dro)],
+  [index('Wirtschaftsstärke','Economic strength',S.wirs),...finances(S.res,st.si,st.se)],
+  [worldCount,index('Loyalität der Separatistenführer','Separatist leaders’ loyalty',S.fue),
+   index('Rückhalt der Mitgliedssysteme','Member system support',S.sys),index('Vertrauen von Count Dooku','Count Dooku’s trust',S.doo)]
+ ];
+ if(id==='imp')return [
+  [fleet(m.fl),index('Militärische Kontrolle','Military control',m.ss),row('Klonkohorten','Clone cohorts',c.cloneCohorts),
+   ...[['storm','Sturmtruppen','Stormtroopers'],['garrison','Imperiale Garnisonen','Imperial garrisons'],
+    ['tie','TIE-Jäger','TIE fighters'],['interceptor','TIE-Abfangjäger','TIE interceptors'],['bomber','TIE-Bomber','TIE bombers'],
+    ['destroyer','Sternenzerstörer','Star Destroyers'],['super','Supersternzerstörer','Super Star Destroyers'],
+    ['atat','AT-AT','AT-AT'],['atst','AT-ST','AT-ST']].map(([key,de,en])=>row(de,en,c.units?.[key]))],
+  [index('Wirtschaftsstärke','Economic strength',m.iw),...finances(m.ik,m.i1,m.i2),row('Schiffswerften','Shipyards',c.units?.shipyard),
+   row('Rohstoffe','Raw materials',c.raw),row('Belegte Produktionsplätze','Occupied production slots',c.builds?.length,4)],
+  [worldCount,index('Stabilität','Stability',m.st),index('Autorität','Authority',c.authority),index('Öffentliche Loyalität','Public loyalty',m.pl),
+   index('Rebellenbedrohung','Rebel threat',m.rb),row('Jedi-Netze','Jedi networks',c.jedi)]
+ ];
+ return [
+  [index('Stärke der Streitkräfte','Armed forces strength',r.forces),fleet(r.fleet),index('Moral','Morale',r.morale)],
+  [index('Finanzierungsindex','Funding index',r.funds),index('Versorgung','Supplies',r.supply)],
+  [worldCount,index('Politische Unterstützung','Political support',r.politics),index('Öffentlicher Rückhalt','Public support',r.public),
+   index('Stärke der Führung','Leadership strength',r.command),row('Widerstandszellen','Resistance cells',r.cells?.length),
+   row('Stützpunkte','Bases',r.bases?.length),row('Organisation','Organization',r.organized?tr('Koordinierte Allianz','Coordinated alliance'):tr('Lokale Gruppen','Local groups'))]
+ ];
+}
+function powerDetails(id){
+ const {share,rows}=powerBreakdown(),first=id==='rep'||id==='imp';
+ const current=first?share:100-share;
+ const previous=g.previousPowerShare;
+ const comparable=previous?.round===g.r-1&&previous.imperial===Boolean(g.im.on)&&Number.isInteger(previous.share)&&previous.share>=0&&previous.share<=100;
+ const change=comparable?(share-previous.share)*(first?1:-1):null;
+ const position=current>50?tr('Vorteil','Has the advantage'):current<50?tr('Im Nachteil','At a disadvantage'):tr('Ausgeglichen','Evenly matched');
+ const factors=rows.map(row=>{
+  const impact=Math.round((row.value-row.neutral)*row.weight*(first?1:-1)*100)/100;
+  return `<li><strong>${row.label}</strong><span>${row.inputs} · ${tr('Gewicht','Weight')} ${powerNumber(row.weight)}</span><b class="${powerSign(impact)}">${powerSigned(impact)} ${tr('Pkt.','pts')}</b></li>`;
+ }).join('');
+ const sections=[tr('Militär','Military'),tr('Wirtschaft und Finanzen','Economy and finances'),tr('Strategische Lage','Strategic situation')];
+ const stats=powerMetrics(id).map((group,i)=>`<section><h4>${sections[i]}</h4><dl>${group.map(([label,value,max])=>{
+  const visible=typeof value==='number'?powerNumber(value):value??'–';
+  return `<div><dt>${label}</dt><dd>${visible}${max&&Number.isFinite(value)?'/'+max:''}</dd>
+  ${max&&Number.isFinite(value)?`<i class="power-info-meter" aria-hidden="true"><i style="width:${C(value/max*100,0,100)}%"></i></i>`:''}</div>`;
+ }).join('')}</dl></section>`).join('');
+ return `<h3>${powerName(id)}</h3><div class="power-info-summary"><strong>${current}% · ${position}</strong>
+ <small>${tr('Seit der letzten Runde','Since last round')}: <b class="${powerSign(change)}">${comparable?powerSigned(change)+' '+tr('Prozentpunkte','percentage points'):tr('Kein Vergleich verfügbar','No comparison available')}</b></small></div>
+ <section><h4>${tr('Machtberechnung','Power calculation')}</h4>
+ <p>${tr('50 % bei ausgeglichener Lage. Die Beiträge zeigen den Vorteil (+) oder Nachteil (−) für diese Fraktion. Das Ergebnis wird auf 0–100 % begrenzt und gerundet.','50% at neutral balance. Contributions show advantages (+) or disadvantages (−) for this faction. The result is limited to 0–100% and rounded.')}</p>
+ <p>${g.im.on?tr('Werte in Reihenfolge Imperium / Rebellen oder Wert / Referenz. Systemfaktor als Anteil (0–1) mit 50 % als Referenz.','Values are Empire / Rebels or value / reference. The systems factor uses a proportion (0–1) with 50% as the reference.'):tr('Vergleichswerte in Reihenfolge Republik / Separatisten. Der neutrale Frontwert ist 50. Beim Systemfaktor wird die Differenz durch die Anzahl der Kernsysteme geteilt.','Comparison values are Republic / Separatists. The neutral front value is 50. The systems factor divides the difference by the number of core systems.')}</p>
+ <ul class="power-info-factors">${factors}</ul></section>${stats}`;
+}
+
+const powerInfo={root:null,anchor:null,id:null,mode:null,card:null,timer:0,x:0,y:0};
+function closePowerInfo(){
+ clearTimeout(powerInfo.timer);
+ powerInfo.root?.querySelectorAll('[data-power-faction]').forEach(button=>button.setAttribute('aria-expanded','false'));
+ powerInfo.card?.remove();
+ Object.assign(powerInfo,{id:null,anchor:null,mode:null,card:null,timer:0});
+}
+function positionPowerInfo(){
+ const {card,anchor,root,mode,x}=powerInfo;
+ if(!card||!anchor?.isConnected)return;
+ const rect=(mode==='hover'?root:anchor).getBoundingClientRect();
+ const width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
+ const margin=8,below=height-rect.bottom-margin,above=rect.top-margin;
+ const useBelow=below>=Math.min(card.scrollHeight+2,above);
+ card.style.maxHeight=Math.max(0,(useBelow?below:above)-margin)+'px';
+ const left=mode==='hover'?x:(rect.left+rect.right)/2;
+ card.style.left=C(left-card.offsetWidth/2,margin,Math.max(margin,width-card.offsetWidth-margin))+'px';
+ card.style.top=(useBelow?rect.bottom+margin:Math.max(margin,rect.top-margin-card.offsetHeight))+'px';
+}
+function paintPowerInfo(){
+ const {id,mode,card}=powerInfo;
+ if(!card||!id)return;
+ card.innerHTML=powerDetails(id);
+ card.style.setProperty('--power-faction',powerColor[id]);
+ card.classList.toggle('power-info-hover',mode==='hover');
+ positionPowerInfo();
+}
+function openPowerInfo(button,mode){
+ powerInfo.timer=0;
+ const {powerFaction:id}=button.dataset,isNew=powerInfo.id!==id;
+ if(isNew&&powerInfo.card)powerInfo.card.scrollTop=0;
+ powerInfo.anchor=button;powerInfo.mode=mode;powerInfo.id=id;
+ powerInfo.root.querySelectorAll('[data-power-faction]').forEach(trigger=>trigger.setAttribute('aria-expanded',String(trigger.dataset.powerFaction===id)));
+ if(!powerInfo.card){
+  const card=document.createElement('aside');
+  card.id='power-info';card.setAttribute('role','region');card.tabIndex=0;
+  document.body.append(card);powerInfo.card=card;
+ }
+ powerInfo.card.setAttribute('aria-label',powerName(id));
+ paintPowerInfo();
+}
+function mountPowerBalance(header,ids){
+ clearTimeout(powerInfo.timer);
+ powerInfo.timer=0;
+ powerInfo.root=header;
+ header.innerHTML=`<div class="power-labels"><button type="button" class="power-label" data-power-faction="${ids[0]}"></button><span>·</span><button type="button" class="power-label" data-power-faction="${ids[1]}"></button></div>
+ <div class="power-track" style="--power-first:${powerColor[ids[0]]};--power-second:${powerColor[ids[1]]}">
+ ${ids.map(id=>`<button type="button" class="power-segment" tabindex="-1" data-power-faction="${id}"></button>`).join('')}</div>`;
+ for(const button of header.querySelectorAll('[data-power-faction]')){
+  button.setAttribute('aria-controls','power-info');button.setAttribute('aria-expanded','false');
+  button.onpointerenter=event=>{
+   if(event.pointerType==='touch'||powerInfo.mode==='pinned')return;
+   powerInfo.x=event.clientX;powerInfo.y=event.clientY;
+   clearTimeout(powerInfo.timer);
+   if(powerInfo.card)openPowerInfo(button,'hover');
+   else powerInfo.timer=setTimeout(()=>openPowerInfo(button,'hover'),150);
+  };
+  button.onclick=event=>{
+   if(event.pointerType==='mouse'&&event.detail>0)return;
+   if(powerInfo.mode==='pinned'&&powerInfo.id===button.dataset.powerFaction){closePowerInfo();return;}
+   clearTimeout(powerInfo.timer);
+   openPowerInfo(button,'pinned');
+  };
+ }
+ header.onpointermove=event=>{
+  if(event.pointerType!=='touch'){powerInfo.x=event.clientX;powerInfo.y=event.clientY;}
+  if(!event.target.closest('[data-power-faction]')&&powerInfo.mode!=='pinned')closePowerInfo();
+ };
+ header.onpointerleave=()=>{if(powerInfo.mode!=='pinned')closePowerInfo();};
+ header.addEventListener('wheel',event=>{
+  const card=powerInfo.card;
+  if(powerInfo.mode!=='hover'||card.scrollHeight<=card.clientHeight||!event.deltaY)return;
+  event.preventDefault();
+  card.scrollTop+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?card.clientHeight:1);
+ },{passive:false});
+}
+function refreshConflict(){
+ const header=$('#power-balance');
+ if(!header||!g||!inG){closePowerInfo();return;}
+ const share=controlBalance(),ids=g.im.on?['imp','reb']:['rep','sep'];
+ if(header!==powerInfo.root||header.querySelector('.power-label')?.dataset.powerFaction!==ids[0]){
+  if(header===powerInfo.root)closePowerInfo();
+  mountPowerBalance(header,ids);
+ }
+ const track=header.querySelector('.power-track');
+ track.style.setProperty('--power-share',share+'%');
+ ids.forEach((id,index)=>{
+  const percent=(index?100-share:share)+'%',name=powerName(id);
+  const label=header.querySelector('.power-label[data-power-faction="'+id+'"]');
+  label.innerHTML=index?`<b>${percent}</b> ${name}`:`${name} <b>${percent}</b>`;
+  const button=track.children[index];
+  button.setAttribute('aria-label',name+' '+percent);
+  button.hidden=index?share===100:share===0;
+ });
+ if(powerInfo.card){
+  if(!ids.includes(powerInfo.id)){closePowerInfo();return;}
+  const anchor=powerInfo.mode==='hover'?document.elementFromPoint(powerInfo.x,powerInfo.y)?.closest('[data-power-faction]'):
+   header.querySelector('.power-label[data-power-faction="'+powerInfo.id+'"]');
+  if(!header.contains(anchor)){closePowerInfo();return;}
+  openPowerInfo(anchor,powerInfo.mode);
+ }
+}
+function bindPowerInfo(){
+ new MutationObserver(()=>{
+  if((powerInfo.card||powerInfo.timer)&&(!powerInfo.root?.isConnected||document.querySelector('dialog[open]')))closePowerInfo();
+ }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+ document.addEventListener('pointerdown',event=>{
+  if(powerInfo.card&&!powerInfo.root.contains(event.target)&&!powerInfo.card.contains(event.target))closePowerInfo();
+ });
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&powerInfo.card)closePowerInfo();});
+ window.addEventListener('resize',positionPowerInfo);
+ window.addEventListener('scroll',positionPowerInfo,{passive:true});
+}
+
+initializeLanguage();bindPowerInfo();home();
 </script></body></html>
