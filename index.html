@@ -7837,14 +7837,17 @@ function characterProfilePanel(id){
  const row=characterState(id),repIndex=castRepublic.get(id);
  const hasStats=g.im.on&&g.im.c.figures[id]||repIndex!==undefined||castSenate.has(id)||id==='yularen';
  const role=tr(...castDomains[profile[1]]);
+ const member=expansionNew.has(id)?expansionPeople.get(id):null;
+ const disposition=member?expansionProfileGroup(member):profile.slice(2,4);
+ const biography=member?expansionProfileBiography(member):profile.slice(4,6);
  const notes=(row?.notes||[]).slice(0,6).map(record=>'<li>'+tr('Runde','Round')+' '+record.round+' · '+journalText(record.note)+'</li>').join('');
  const history=notes?'<ol>'+notes+'</ol>':'<p>'+tr('Noch keine Einträge im neuen Charaktergedächtnis.','No entries in the new character history yet.')+'</p>';
  const metricLabel=tr('Charakterverlauf öffnen','Open character history');
  const historyButton=hasStats?'<button type="button" onclick="openCharacterStatistics(\''+id+'\')">'+metricLabel+'</button>':'';
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
-  '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
+  '<p><strong>'+tr(...disposition)+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(...biography)+'</p>'+
   '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
-  fiscalCharacterAdvice(id)+castCareerPanel(id)+hierarchyCharacterPanel(id,{withSources:false})+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  fiscalCharacterAdvice(id)+castCareerPanel(id)+hierarchyCharacterPanel(id,{withSources:false,includeHistorical:Boolean(g.im.on)})+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
@@ -8144,7 +8147,8 @@ function castCareerPanel(id){
  if(!castCareerEligible(id))return '';
  const stage=castCareerStage(id);
  return '<h5>'+tr('Laufbahn und Mandat','Career and mandate')+'</h5><p>'+castMandateLabel(id,stage)+'</p>'+
- '<p>'+tr('Erfahrung, Zusammenarbeit und freie Stellen ermöglichen mehr Verantwortung. Im Imperium zählen außerdem Loyalität und Vertrauen.','Experience, cooperation and available posts can unlock greater responsibility. In the Empire, loyalty and trust also matter.')+'</p>'+
+ '<p>'+tr('Erfahrung, Zusammenarbeit und freie Stellen ermöglichen mehr Verantwortung.','Experience, cooperation and available posts can unlock greater responsibility.')+
+ (g.im.on?' '+tr('Im Imperium zählen außerdem Loyalität und Vertrauen.','In the Empire, loyalty and trust also matter.'):'')+'</p>'+
  '<button type="button" onclick="setCastCareer(\''+id+'\',1)" '+(!castCareerAvailable(id,1)?'disabled':'')+'>'+tr('Mandat erweitern','Expand mandate')+'</button> '+
  '<button type="button" onclick="setCastCareer(\''+id+'\',-1)" '+(!castCareerAvailable(id,-1)?'disabled':'')+'>'+tr('Mandat einschränken','Restrict mandate')+'</button>';
 }
@@ -12546,7 +12550,7 @@ function hierarchyRecommendation(id){
   '<p>'+tr('Gebühr','Fee')+' '+fiscalCredits(90)+' · '+tr('Zulage pro Runde','Allowance per round')+' '+fiscalCredits(allowance)+'</p>'+
   '<p>'+ (missing.length?missing.join(' · '):tr('Voraussetzungen erfüllt. Eine Genehmigung ist erforderlich.','Requirements met. Approval is required.'))+'</p></details>';
 }
-function hierarchyCharacterPanel(id,{withActions=true,withSources=true}={}){
+function hierarchyCharacterPanel(id,{withActions=true,withSources=true,includeHistorical=withActions||handbookMode!=='safe'}={}){
  if(!id||!hierarchyVisible(id))return '';
  const row=hierarchyRecord(id);
  const choices=[['promote'],['exceptional'],['demote'],['decorate'],['suspended'],['retired'],['dismissed'],['active'],['relieve']];
@@ -12558,7 +12562,7 @@ function hierarchyCharacterPanel(id,{withActions=true,withSources=true}={}){
   return '<button type="button" '+(['promote','exceptional'].includes(kind)?'title="'+guideEscape(hierarchyPromotionPreview(id,kind,q).replace(/<[^>]*>/g,' '))+'" ':'')+'onclick="hierarchyConfirm(\''+id+'\',\''+kind+'\',\''+(office||'')+'\')">'+label+'</button>';
  }).join(' ');
  return '<details class="hierarchy-profile" data-untranslated><summary>'+tr('Dienstgrad und Laufbahn','Grade and career')+' · '+hierarchyLabel(row.rank)+'</summary>'+
-  hierarchyRankDetails(id,{includeHistorical:withActions||handbookMode!=='safe',withSources})+(withActions?hierarchyRecommendation(id):'')+(actions?'<div class="war-actions">'+actions+'</div>':'')+'</details>';
+  hierarchyRankDetails(id,{includeHistorical,withSources})+(withActions?hierarchyRecommendation(id):'')+(actions?'<div class="war-actions">'+actions+'</div>':'')+'</details>';
 }
 function hierarchyPromotionPreview(id,kind,q){
  const target=hierarchyRanks.get(q.target),current=hierarchyRank(id),reward=hierarchyReward(id,kind,q.target);
@@ -13329,6 +13333,14 @@ const expansionSpecial={
  chopper:{side:'reb',start:10,world:'Lothal'},'k-2so':{side:'reb',start:18,world:'Yavin'},
  'bd-1':{start:3,world:'Bracca'},'ap-5':{side:'reb',start:13},'0-0-0':{start:20},'bt-1':{start:20},
  'wac-47':{side:'rep'},'qt-kt':{side:'rep'},'u9-c4':{side:'rep'},'m5-bz':{side:'rep'}
+};
+const expansionRepublicBiographies={
+ 'ahsoka-tano':['Anakins Padawan übernimmt Aufklärungs- und Feldeinsätze für den Jedi-Orden.','Anakin’s Padawan undertakes reconnaissance and field missions for the Jedi Order.'],
+ 'cal-kestis':['Jaro Tapals Padawan lernt den Umgang mit der Macht.','Jaro Tapal’s Padawan learns to use the Force.'],
+ kanan:['Caleb Dume wird im Jedi-Orden zum Padawan ausgebildet.','Caleb Dume trains as a Padawan in the Jedi Order.'],
+ crosshair:['Präzisionsschütze der Kloneinheit 99.','Marksman of Clone Force 99.'],
+ scorch:['Dient als Klonkommando in Delta Squad.','Serves as a clone commando in Delta Squad.'],
+ 'saw-gerrera':['Koordiniert den örtlichen Widerstand auf Onderon.','Coordinates the local resistance on Onderon.']
 };
 // Sources describe the characters. Round and age gates below are campaign values.
 const expansionAliases={sidious:'palpatine',vader:'anakin',tyranus:'dooku','caleb-dume':'kanan','c1-10p':'chopper','triple-zero':'0-0-0','trilla-suduri':'zweite-schwester','reva-sevander':'reva','lyn-rakish':'vierte-schwester','bil-valen':'sechster-bruder','masana-tide':'neunte-schwester','prosset-dibs':'zehnter-bruder'};
@@ -14242,16 +14254,24 @@ const expansionTitle=['Verbände und Netzwerke','Units and networks'];
 const expansionPersonName=id=>expansionPeople.get(id)?.name||castNames.get(id)||id;
 const expansionLoreLabel=lore=>({canon:tr('Canon','Canon'),legends:'Legends',mixed:tr('Canon mit Legends-Ergänzungen','Canon with Legends material'),reference:tr('Historische Referenz','Historical reference')})[lore]||lore;
 const expansionTypeLabels={team:['Einsatzteam','Team'],legion:['Legion','Legion'],battalion:['Truppenverband','Ground formation'],fleet:['Flottenverband','Fleet formation'],air:['Jagdverband','Fighter formation'],network:['Netzwerk','Network']};
+function expansionProfileGroup(p){
+ const [side,,,,de,en]=expansionGroups[p.group];
+ return !g.im.on&&['imp','reb'].includes(side)?castDomains[p.role]:[de,en];
+}
+function expansionProfileBiography(p){
+ const [de,en]=expansionProfileGroup(p);
+ return (!g.im.on&&expansionRepublicBiographies[p.id])||[p.de||de,p.en||en];
+}
 function expansionProfile(p, rosterEntry){
  const id=expansionOriginalId(p.id),live=castNames.has(id)&&expansionMemberAvailable(p.id);
- const [,,,,de,en]=expansionGroups[p.group];
  const affiliations=[...expansionTeams.values()].filter(t=>t.crew.includes(p.id)&&expansionTeamPresent(t));
- const bio=tr(p.de||de,p.en||en);
+ const bio=tr(...expansionProfileBiography(p));
  const person=g.warfare?.people?.[id],style=expansionPersonality.get(p.id);
  const transfer=live&&expansionTransferOptions(id).length>0;
+ const weakness=id==='crosshair'&&!g.im.on?['Abstimmung mit Kloneinheit 99','Coordination with Clone Force 99']:style?.focus.slice(2,4);
  const details=style&&live?'<details><summary>'+tr('Persönlichkeit und Einsatzprofil','Personality and mission profile')+'</summary><p>'+
   tr('Spielwerte','Gameplay attributes')+' · '+tr(...style.disposition)+' · '+tr('Einsatztalent','Mission aptitude')+' '+style.specialty+'/8</p><p>'+
-  tr('Stärke','Strength')+' · '+tr(...style.focus.slice(0,2))+'<br>'+tr('Schwäche','Weakness')+' · '+tr(...style.focus.slice(2,4))+
+  tr('Stärke','Strength')+' · '+tr(...style.focus.slice(0,2))+'<br>'+tr('Schwäche','Weakness')+' · '+tr(...weakness)+
   '<br>'+tr('Persönliches Ziel','Personal goal')+' · '+tr(...style.focus.slice(4,6))+'</p></details>':'';
  const current=live?(g.warfare?.operations||[]).find(o=>warActive(o)&&warTeam(o).includes(id)):null;
  const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
