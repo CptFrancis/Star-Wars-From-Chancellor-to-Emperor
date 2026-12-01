@@ -312,6 +312,14 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 
 .stat-allocation {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.5rem;align-items:center}.stat-allocation canvas {display:block;width:100%;height:230px}.stat-allocation .stat-legend span {border-inline-start:3px solid var(--series);padding-inline-start:.35rem}
 .stat-pin {border:1px solid #334053;border-radius:6px;padding:.55rem;margin:.5rem 0}.stat-pin canvas {width:100%;height:230px;display:block}
+.stat-widgets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.65rem;align-items:start}
+.stat-widget {min-width:0;border:1px solid #334053;border-radius:6px;padding:.65rem;background:#111827}
+.stat-widget[data-stat-widget=campaign] {grid-column:1/-1}
+.stat-widget header {display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+.stat-widget h4 {margin:0;color:#e3cda4}
+.stat-widget-handle {cursor:grab}
+.stat-widget-handle:active {cursor:grabbing}
+.stat-widget-content ul {padding-inline-start:1.35rem}
 
 </style></head><body><div id="app"></div>
 <script>
@@ -600,7 +608,7 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,f
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
-function over(){clearInterval(debateTimer);recordFinalStatistics();const autosave=playSaveKey('a',g.testMode);if(!statSaveFailed&&activeSaveKey!==statFinalKey(g.testMode)&&saveData(autosave)?.saveId===g.saveId)LS.set(autosave,'');inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
+function over(){clearInterval(debateTimer);recordFinalStatistics();const autosave=playSaveKey('a',g.testMode);if(!statSaveFailed&&activeSaveKey!==statArchiveViewKey&&activeSaveKey!==statFinalKey(g.testMode)&&(saveData(autosave)?.saveId===g.saveId||statExtendedWrites.get(autosave)?.saveId===g.saveId))clearStatGameSlot(autosave);inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
  A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3><p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="finalStatistics()">Kampagnenstatistik</button> <button onclick="home()">Hauptmenü</button></div>`}
 
 /* ===== OBERFLÄCHE ===== */
@@ -633,14 +641,15 @@ function tabv(){if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab
 function home(){mainScreen();}
 function opt(){const markup=`<div class="mid"><h2>Einstellungen</h2>${languageSettingsMarkup()}<p>Schwierigkeit (für neue Spiele)<br><select onchange="cfg.d=+this.value;cf()">${DF.map((d,i)=>`<option value="${i}" ${cfg.d==i?'selected':''}>${d.n}</option>`).join('')}</select></p><p><label><input type="checkbox" ${cfg.a?'checked':''} onchange="cfg.a=+this.checked;cf()"> Automatisch speichern</label></p>${guidePreferencesMarkup()}<button onclick="confirmDeleteSaves()">Alle Spielstände löschen</button>${inG?currentDeleteButton():''}<p aria-live="polite" data-save-deletion-status></p><button onclick="settingsBack()">Zurück</button></div>`;renderSettings(markup);}
 function slots(mode){slotMenu(mode);}
-function sv(i){
- const saved=writeCampaignSave(i);
+async function sv(i){
+ const saved=await writeCampaignSave(i);
  alert(localizeText(saved?'Gespeichert.':'Speichern nicht möglich: Der Browser blockiert den lokalen Speicher.'));
  go();
 }
 function ld(slot,test=false){
  const key=playSaveKey(slot,test),x=saveData(key);
  if(!x||x.ov){alert(localizeText('Kein gültiger Spielstand.'));return;}
+ if(x.extended){loadExtendedStatistics(key,x);return;}
  dismissManagement($('#campaign-slots'));loadGameData(x,key);
 }
 
@@ -1396,7 +1405,7 @@ function resolveOperations(){
    const result=operationResult(k,ok,found);
    if(g.im.on)ap(found?'rb+3 st-1':ok?'pk+2':'rb+1');
    return result;
-  },result=>({summary:a.t,answer:result,outcome:ok?'success':'failure',actors:peopleForText(a.n,a.t)}),g.im.on?'imp':operation.source||(a.cs?'sep':'rep'),operation.actionId);
+  },result=>({summary:a.t,answer:result,operationId:'covert.'+k,outcome:ok?'success':'failure',actors:peopleForText(a.n,a.t)}),g.im.on?'imp':operation.source||(a.cs?'sep':'rep'),operation.actionId);
   g.nt.push(note);log(note);
   return false;
  });
@@ -2343,14 +2352,14 @@ function missionsTurn(L){
  c.missions=c.missions.filter(job=>{
   if(job.due>c.turn)return true;
   const row=missions[job.i];
-  if(row[8]&&!row[8]()){const answer=row[1]+': Auftrag gegenstandslos.';L.push(answer);journalEntry('decisions',{title:row[1],answer,stage:true,outcome:'cancelled',actionId:job.actionId},'imp');return false;}
+  if(row[8]&&!row[8]()){const answer=row[1]+': Auftrag gegenstandslos.';L.push(answer);journalEntry('decisions',{title:row[1],answer,stage:true,outcome:'cancelled',operationId:'imperial.'+job.i,actionId:job.actionId},'imp');return false;}
   const win=RI(100)<job.chance,exposed=RI(100)<job.risk;
   const note=row[1]+': '+(win?'Erfolg':'Fehlschlag')+(exposed?' · bekannt geworden':'');
   journalStage(row[1],()=>{
    ce(win?row[5]:row[6]);
    if(win&&row[7])row[7]();
    if(exposed)ce('infiltration+4 stealth+3 pub+2');
-  },()=>({answer:note,outcome:win?'success':'failure',actors:peopleForText(row[1])}),'imp',job.actionId);
+  },()=>({answer:note,operationId:'imperial.'+job.i,outcome:win?'success':'failure',actors:peopleForText(row[1])}),'imp',job.actionId);
   recordCampaign('Missionsbericht',note);L.push(note);return false;
  });
 }
@@ -2664,7 +2673,7 @@ function saveTransfer(){
  overlay.querySelector('input').onchange=async event=>{
   const file=event.target.files[0];
   if(!file)return;
-  if(file.size>8000000){status.textContent='Die Datei ist zu groß.';return;}
+  if(file.size>statSaveLimit){status.textContent='Die Datei ist zu groß.';return;}
   try{area.value=await file.text();status.textContent='Datei eingelesen. Bestätige den Import.';}catch{status.textContent='Die Datei konnte nicht gelesen werden.';}
  };
  if(inGame){
@@ -2683,8 +2692,8 @@ function saveTransfer(){
  overlay.addEventListener('close',()=>overlay.remove(),{once:true});
  document.body.append(overlay);overlay.showModal();
 }
-function readSaveText(text){
- if(typeof text!=='string'||!text.trim()||text.length>8000000)throw Error('Ungültiger Export');
+function readSaveText(text,limit=statSaveLimit){
+ if(typeof text!=='string'||!text.trim()||text.length>limit)throw Error('Ungültiger Export');
  const x=JSON.parse(text,(k,v)=>k==='__proto__'||k==='constructor'||k==='prototype'?undefined:v);
  if(!x||![0,1,2].includes(x.d)||!Number.isInteger(x.r)||x.r<1||![undefined,1,2,3,4,5].includes(x.v)||!['ev','fx','rep'].includes(x.m)||!x.R||!x.S||!x.st||
   !Number.isFinite(x.ver)||!Number.isFinite(x.fro)||!Number.isFinite(x.R.kas)||!Number.isFinite(x.S.res)||RS.some(([k])=>!Number.isFinite(x.R[k]))||SS.some(([k])=>!Number.isFinite(x.S[k]))||
@@ -4322,6 +4331,7 @@ function confirmDeleteSaves(){
    dialog.querySelector('[data-delete-error]').textContent='Der Browser konnte nicht alle Spielstände löschen.';
    return;
   }
+  clearStatArchives().catch(()=>{A.insertAdjacentHTML('beforeend','<p role="alert">'+tr('Das Statistikarchiv konnte nicht gelöscht werden.','The statistics archive could not be deleted.')+'</p>');});
   LS.set(statPrefsKey,'{}');statView=null;
   modal.close();
   if(inG){dismissManagement($('#campaign-settings'));home();A.insertAdjacentHTML('beforeend','<p role="status">Alle Spielstände wurden gelöscht.</p>');}
@@ -4347,18 +4357,27 @@ function migrateManagement(x){
   x.journal[type]=x.journal[type].filter(row=>row&&typeof row==='object');
  }
 }
-const saveData=key=>{try{return readSaveText(LS.get(key));}catch{return null;}};
+const saveData=key=>{const raw=LS.get(key);try{return readStatSavePointer(raw)||readSaveText(raw);}catch{return null;}};
 const canContinue=()=>{const save=saveData('sc_auto');return Boolean(save&&!save.ov&&!save.testMode);};
 function writeCampaignSave(slot='a'){
  if(!inG||!g||g.ov)return 0;
  const key=playSaveKey(slot,g.testMode);
- const finish=statsSaveTimestamp();
- const payload=JSON.stringify(g);
- const saved=payload.length<=8000000&&LS.set(key,payload);
- finish(Boolean(saved));
- statSaveFailed=!saved;
- if(saved&&(slot!=='a'||!activeSaveKey))activeSaveKey=key;
- return saved;
+ const save=g,ticket={saveId:g.saveId},older=readStatSavePointer(LS.get(key));
+ statExtendedWrites.set(key,ticket);
+ const finish=statsSaveTimestamp(),payload=JSON.stringify(g);
+ if(payload.length<=8000000&&LS.set(key,payload)){
+  finish(true);statSaveFailed=false;deleteStatSaveBlob(older?.token);
+  if(slot!=='a'||!activeSaveKey)activeSaveKey=key;
+  return true;
+ }
+ finish(false);statSaveFailed=true;
+ return persistLargeStatSave(key,save,payload,ticket,older).then(saved=>{
+  if(statExtendedWrites.get(key)===ticket&&g===save){
+   statSaveFailed=!saved;
+   if(saved&&(slot!=='a'||!activeSaveKey))activeSaveKey=key;
+  }
+  return saved;
+ });
 }
 function stopCampaign(){
  clearInterval(debateTimer);debateTimer=0;inG=0;g=null;activeSaveKey=null;VH=MS=MC=MT='';
@@ -4405,17 +4424,17 @@ function slotMenu(mode){
    return `<div class="save-slot-row"><button data-slot="${slot}" data-test="${test}" ${mode&&!x?'disabled':''}>${name}: ${description}</button>${x?`<button data-remove-slot="${key}">${tr('Löschen','Delete')}</button>`:''}</div>`;
   }).join('');
   return `<h3>${test?tr('Testspielstände','Test saves'):tr('Reguläre Spielstände','Campaign saves')}</h3>${rows}`;
- }).join('')+(mode?modes.map(test=>{
-  const completed=saveData(statFinalKey(test));
-  return completed?.ov?`<div class="save-slot-row"><button type="button" data-stat-archive="${test}">${test?tr('Letzter Testabschluss','Latest completed test'):tr('Letzter Kampagnenabschluss','Latest completed campaign')} · ${localizeText(EN[completed.ov]?.[0]||'')} · ${tr('Runde','Round')} ${completed.r}</button> <button type="button" data-remove-slot="${statFinalKey(test)}">${tr('Löschen','Delete')}</button></div>`:'';
- }).join(''):'')+`<button data-slot-close>Zurück</button>`;
- for(const button of dialog.querySelectorAll('[data-stat-archive]'))button.onclick=()=>loadFinalStatistics(button.dataset.statArchive==='true');
+ }).join('')+(mode?'<section data-stat-archives></section>':'')+`<button data-slot-close>Zurück</button>`;
+ if(mode)renderStatArchives(dialog.querySelector('[data-stat-archives]'));
  dialog.querySelector('[data-slot-close]').onclick=()=>dismissManagement(dialog);
- dialog.querySelectorAll('[data-slot]').forEach(button=>button.onclick=()=>{
+ dialog.querySelectorAll('[data-slot]').forEach(button=>button.onclick=async()=>{
   const {slot,test}=button.dataset;
   if(mode)ld(slot,test==='true');
-  else if(writeCampaignSave(slot)){dismissManagement(dialog);}
-  else alert(tr('Speichern fehlgeschlagen.','Saving failed.'));
+  else{
+   button.disabled=true;
+   if(await writeCampaignSave(slot))dismissManagement(dialog);
+   else if(dialog.isConnected){button.disabled=false;alert(tr('Speichern fehlgeschlagen.','Saving failed.'));}
+  }
  });
  dialog.querySelectorAll('[data-remove-slot]').forEach(button=>button.onclick=()=>confirmCampaignRemoval(button.dataset.removeSlot,dialog,()=>slotMenu(mode)));
 }
@@ -4449,7 +4468,8 @@ function confirmCampaignRemoval(key,parent,refresh){
    }
    cleared.push(originals[cleared.length]);
   }
-  for(const [,value] of originals){
+  for(const [key,value] of originals){
+   statExtendedWrites.delete(key);deleteStatSaveBlob(readStatSavePointer(value)?.token);
    let id;
    try{id=JSON.parse(value)?.saveId;}catch{}
    if(id&&!scSlots.some(slot=>saveData(slot)?.saveId===id))statForget(id);
@@ -4493,6 +4513,9 @@ function campaignToolBar(){
 function currentDeleteButton(){
  return `<button onclick="confirmCampaignRemoval(null,document.getElementById('campaign-settings'))">${tr('Aktuellen Spielstand löschen','Delete current save')}</button>`;
 }
+
+
+
 
 
 
@@ -5082,7 +5105,7 @@ orderDecision=trackAction(orderDecision,(choice,step)=>{
  const row=orderStages[step],answer=row?.[2][choice]?.[0];
  return answer?{title:row[0],summary:row[1],answer,actors:peopleForText(row[0],row[1],answer),faction:'rep'}:null;
 });
-startOperation=trackAction(startOperation,k=>{const action=AC[k];return action?{title:action.n,summary:action.t,faction:g.im.on?'imp':(chosenFunding|| (action.cs?'sep':'rep'))}:null;});
+startOperation=trackAction(startOperation,k=>{const action=AC[k];return action?{title:action.n,summary:action.t,operationId:'covert.'+k,faction:g.im.on?'imp':(chosenFunding|| (action.cs?'sep':'rep'))}:null;});
 intrigue=trackAction(intrigue,(i,k)=>intrigues[k]&&delegates[i]?{title:intrigues[k][0],summary:delegates[i][2],actor:delegates[i][0],faction:chosenFunding||'rep'}:null);
 pa=trackAction(pa,i=>({title:['Truppen verlegen','Republik greift an','Separatisten greifen an','Blockade verhängen','Verteidigung ausbauen','Ressourcenabkommen aushandeln'][i],summary:PD[PS]?.[0],faction:i===2?'sep':'rep'}));
 atlasTrade=trackAction(atlasTrade,i=>({title:'Handelsabkommen',summary:PD[PS]?.[0],faction:g.im.on?'imp':i===1?'sep':'rep'}));
@@ -5097,7 +5120,7 @@ vaderAction=trackAction(vaderAction,i=>vaderActions[i]?{title:vaderActions[i][0]
 familyAction=trackAction(familyAction,(id,i)=>skyOffers[i]?{title:skyOffers[i][0],actor:g.im.c.figures[id]?.name}:null);
 traceSky=trackAction(traceSky,id=>({title:tr('Nachforschungen','Trace'),actor:g.im.c.figures[id]?.name}));
 captureSky=trackAction(captureSky,id=>({title:tr('Gefangennahme','Capture'),actor:g.im.c.figures[id]?.name}));
-assignMission=trackAction(assignMission,i=>missions[i]?{title:missions[i][1]}:null);
+assignMission=trackAction(assignMission,i=>missions[i]?{title:missions[i][1],operationId:'imperial.'+i}:null);
 takeAgencyTraining=trackAction(takeAgencyTraining,()=>({title:'Personal ausbilden'}));
 deathBuild=trackAction(deathBuild,()=>deathProgram[g.im.c.death.phase]?{title:deathProgram[g.im.c.death.phase][0]}:null);
 deathRepair=trackAction(deathRepair,()=>({title:'Instand setzen'}));
@@ -5130,6 +5153,7 @@ audienceAnswer=function(index){
  return withJournalContext({title:hearingById(state.id)[2],id:state.journalId},()=>previousAudienceAnswer(index));
 };
 launchOrder=trackAction(launchOrder,()=>({title:'Order 66',answer:['Ausführung bewusst begonnen','Execution deliberately started'],observe:()=>Boolean(g.campaign.transition)}));
+
 
 function roundReport(title,context,status,budgets,news){
  const metrics=rows=>`<dl>${rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
@@ -5830,7 +5854,7 @@ function statSample(points,limit=340){
 }
 function statNearest(points,round){
  let a=0,b=points.length;
- while(a<b){const m=(a+b)>>1;if(points[m].round<round)a=m+1;else b=m;}
+ while(a<b){const m=(a+b)>>1;if(points[m].round<=round)a=m+1;else b=m;}
  if(!a)return points[0];
  return a===points.length||round-points[a-1].round<=points[a].round-round?points[a-1]:points[a];
 }
@@ -5961,12 +5985,13 @@ function statChart(canvas,series,options={}){
 
 
 
+
 const statGroups=[
  ['overview','history','power','records','comparison'],['finance','military','territory','politics','sessions','opposition','operations','evidence','clones','empire','rebels'],
  ['people','sky','rankings','goals','decisions','chronicle'],['favorites','export']
 ];
 const statPrefsKey='sc_stat_views';
-const statDefaults=()=>({category:'overview',faction:'all',epoch:0,period:'all',type:'line',trend:'',favorites:[],pins:[],hidden:[],sections:[],sort:[],markers:true});
+const statDefaults=()=>({category:'overview',faction:'all',epoch:0,period:'all',type:'line',trend:'',favorites:[],pins:[],hidden:[],sections:[],sort:[],widgets:[],hiddenWidgets:[],markers:true});
 let statView=null,statRenderTarget=null,statResize=null;
 function statPreferences(){
  if(statView?.owner===g.saveId)return statView;
@@ -5976,9 +6001,9 @@ function statPreferences(){
  return statView;
 }
 function statPersist(){
- const {owner,category,faction,epoch,period,type,trend,favorites,pins,hidden,sections,sort,markers,metric,compare,start,end}=statView;
+ const {owner,category,faction,epoch,period,type,trend,favorites,pins,hidden,sections,sort,widgets,hiddenWidgets,markers,metric,person,journalKind,compare,start,end}=statView;
  let all={};try{all=JSON.parse(LS.get(statPrefsKey)||'{}')||{};}catch{}
- Object.defineProperty(all,owner,{value:{category,faction,epoch,period,type,trend,favorites,pins,hidden,sections,sort,markers,metric,compare,start,end},enumerable:true,configurable:true});
+ Object.defineProperty(all,owner,{value:{category,faction,epoch,period,type,trend,favorites,pins,hidden,sections,sort,widgets,hiddenWidgets,markers,metric,person,journalKind,compare,start,end},enumerable:true,configurable:true});
  LS.set(statPrefsKey,JSON.stringify(all));
 }
 function statForget(id){
@@ -6016,7 +6041,9 @@ function statExplanation(def){
   def.source==='atlas'?tr('Gebietszuordnung der galaktischen Karte.','Territory ownership from the galactic map.'):
   def.source==='character'?tr('Sichtbarer Charakterwert aus der Kampagne.','Visible character value from the campaign.'):
    tr('Aktueller Wert aus der Kampagne.','Current value from the campaign.');
- return source+' '+tr('Historie ab der ersten Aufzeichnung.','History begins with the first recorded observation.');
+ const unit=def.unit==='credits'?tr('Maßeinheit: Credits.','Unit: credits.'):def.unit==='percent'?tr('Maßeinheit: Prozent. Vergleiche zeigen Prozentpunkte.','Unit: percent. Comparisons show percentage points.'):def.unit==='index'?tr('Maßeinheit: Spielindex, normalerweise 0 bis 100.','Unit: game index, normally zero to one hundred.'):tr('Maßeinheit: Anzahl.','Unit: count.');
+ const impact=def.trend===1?tr('Ein höherer Wert verbessert diese Kennzahl strategisch.','Higher values are strategically favorable for this metric.'):def.trend===-1?tr('Ein höherer Wert verschlechtert diese Kennzahl strategisch.','Higher values are strategically unfavorable for this metric.'):'';
+ return [source,unit,impact,tr('Historie ab der ersten Aufzeichnung.','History begins with the first recorded observation.')].filter(Boolean).join(' ');
 }
 function statDelta(def,current,previous){
  if(!Number.isFinite(current)||!Number.isFinite(previous))return '—';
@@ -6042,7 +6069,7 @@ function statMetricTable(defs,range){
 function statOverview(){
  const data=g.analytics,complete=g.ov?EN[g.ov]?.[0]:tr('Laufende Kampagne','Campaign in progress');
  const seconds=Number.isFinite(data?.activeMs)?Math.floor(data.activeMs/1000):null;
- const source=activeSaveKey?activeSaveKey===playSaveKey('a',g.testMode)?tr('Autospeicher','Autosave'):tr('Speicherplatz','Save slot')+' '+activeSaveKey.slice(-1):'—';
+ const source=activeSaveKey===statArchiveViewKey?tr('Kampagnenarchiv','Campaign archive'):activeSaveKey?activeSaveKey===playSaveKey('a',g.testMode)?tr('Autospeicher','Autosave'):tr('Speicherplatz','Save slot')+' '+activeSaveKey.slice(-1):'—';
  const warnings=[];
  if(statSaveFailed)warnings.push(tr('Die letzte Speicherung war nicht möglich. Der bisherige Spielstand blieb erhalten. Exportiere die Kampagne, bevor du das Fenster schließt.','The last save failed. The previous save was preserved. Export the campaign before closing this window.'));
  if(g.statisticsRecovery)warnings.push(tr('Die gespeicherte Statistikhistorie war ungültig. Neue Messwerte werden wieder erfasst.','The saved statistics history was invalid. New observations are being recorded again.'));
@@ -6054,17 +6081,16 @@ function statOverview(){
   for(const [key,active] of Object.entries(campaignSignals()))if(active&&g.im.c.lossSignals[key])warnings.push(localizeText(signalText[key]));
   if(g.im.ik<0)warnings.push(tr('Die imperiale Staatskasse ist verschuldet.','The Imperial treasury is in debt.'));
  }
- return statGrid([[tr('Status','Status'),safeText(localizeText(complete||''))],[tr('Spielrunde','Round'),g.r],
+ const campaign=statGrid([[tr('Status','Status'),safeText(localizeText(complete||''))],[tr('Spielrunde','Round'),g.r],
   [tr('Epoche','Era'),statEpoch(g.campaign.epoch)],[tr('Galaktisches Jahr','Galactic year'),localizeText(campaignDate())],
   [tr('Schwierigkeit','Difficulty'),localizeText(DF[g.d].n)],[tr('Entscheidungen','Decisions'),g.n],
   [tr('Spielstand','Save'),source],[tr('Erstellt','Created'),statDate(data?.created)],[tr('Gespeichert','Saved'),statDate(data?.saved)],
-  [tr('Erfasste aktive Spielzeit','Recorded active play time'),seconds===null?'—':Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min '+seconds%60+' s']])+
-  (warnings.length?'<section class="stat-warnings"><h4>'+tr('Warnungen','Warnings')+'</h4><ul>'+warnings.map(line=>'<li>'+safeText(line)+'</li>').join('')+'</ul></section>':'')+
-  '<p class="stat-note">'+tr('Historische Daten beginnen mit dem ersten erfassten Spielstand. Frühere Protokolle bleiben separat lesbar.','History starts with the first recorded sample. Earlier journal entries remain available separately.')+'</p>'+
-  (statView.pins.length?'<h4>'+tr('Angeheftete Diagramme','Pinned charts')+'</h4>'+statView.pins.filter(id=>statDefinitions.has(id)&&statAvailable(statDefinitions.get(id),statView)).map(id=>{
+  [tr('Erfasste aktive Spielzeit','Recorded active play time'),seconds===null?'—':Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min '+seconds%60+' s']]);
+ const pins=statView.pins.filter(id=>statDefinitions.has(id)&&statAvailable(statDefinitions.get(id),statView)).map(id=>{
    const name=safeText(statMetric(statDefinitions.get(id)));
    return '<details class="stat-pin"><summary>'+name+'</summary><canvas aria-label="'+name+'" data-stat-preview="'+safeText(id)+'"></canvas>'+statButton('metric',tr('Diagramm öffnen','Open chart'),id)+'</details>';
-  }).join(''):'');
+  }).join('');
+ return statOverviewWidgets(campaign,warnings,pins,statRange(statView));
 }
 function statPower(range){
  const historical=Boolean(g.im.on&&(range.phase&&range.phase<3||['rep','sep'].includes(statView.faction)));
@@ -6087,11 +6113,12 @@ function statJournal(range,category){
  const view=statView;
  const rows=statJournalEntries().filter(x=>(!range.phase||x.era===range.phase)&&x.round>=range.start&&x.round<=range.end&&
   (view.faction==='all'||x.faction===view.faction||x.to===view.faction)&&
-  (category==='chronicle'||x.category===category)&&(!view.search||guideNormalize(journalTextPlain(x.title)).includes(guideNormalize(view.search))));
+  (category==='chronicle'?(!view.journalKind||view.journalKind==='all'||x.category===view.journalKind):x.category===category)&&(!view.search||guideNormalize(journalTextPlain(x.title)).includes(guideNormalize(view.search))));
  rows.sort((a,b)=>b.round-a.round||(b.time||0)-(a.time||0));
  const slice=rows.slice(view.page*35,view.page*35+35);
  const summary=category==='sessions'?statSessionSummary(rows):null;
- return (summary?statGrid([[tr('Abgeschlossene Sitzungen','Completed sessions'),summary.done],[tr('Fragen','Questions'),summary.questions],
+ return (category==='chronicle'?statChronicleFilter():category==='decisions'?statDecisionMix(rows):'')+
+  (summary?statGrid([[tr('Abgeschlossene Sitzungen','Completed sessions'),summary.done],[tr('Fragen','Questions'),summary.questions],
   [tr('Antworten','Answers'),summary.answered],[tr('Zeitüberschreitungen','Timeouts'),summary.timed],
   [tr('Gewonnene / ausgewertete Abstimmungen','Won / recorded votes'),summary.votes?summary.positives+' / '+summary.votes:'—'],
   [tr('Zustimmung Ø / Min. / Max.','Support avg. / min. / max.'),summary.votes?[summary.support.sum/summary.votes,summary.support.min,summary.support.max].map(n=>statFormat(n,'')).join(' / '):'—'],
@@ -6180,6 +6207,10 @@ function statDownload(format,defs,range,category='all'){
  const a=document.createElement('a');a.href=url;a.download='campaign-statistics.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
  return data.length+journal.length;
 }
+
+
+
+
 
 
 
@@ -6285,7 +6316,7 @@ function statRecordTable(defs,range){
 function statCustomize(view,available){
  const ordered=[...new Set([...view.sections,...available])].filter(key=>available.includes(key));
  return '<details class="stat-customize"><summary>'+tr('Dashboard anpassen','Customize dashboard')+'</summary><div class="stat-actions">'+
-  statButton('reset',tr('Standard wiederherstellen','Restore defaults'))+'</div><ul>'+
+  statButton('reset',tr('Standard wiederherstellen','Restore defaults'))+'</div><h4>'+tr('Karten der Übersicht','Overview cards')+'</h4><ul>'+statWidgetOrder(view).map(key=>'<li><label><input type="checkbox" data-stat-widget-visibility="'+key+'" '+(!view.hiddenWidgets.includes(key)?'checked':'')+'> '+statWidgetLabel(key)+'</label> '+statButton('widget-up',tr('Nach oben','Move up'),key)+' '+statButton('widget-down',tr('Nach unten','Move down'),key)+'</li>').join('')+'</ul><h4>'+tr('Navigation','Navigation')+'</h4><ul>'+
   ordered.map(key=>'<li><label><input type="checkbox" data-stat-section="'+key+'" '+(!view.sort.includes(key)?'checked':'')+'> '+statText(key)+'</label> '+
    statButton('section-up','↑',key)+' '+statButton('section-down','↓',key)+'</li>').join('')+'</ul></details>';
 }
@@ -6295,17 +6326,49 @@ function statFavorites(defs){
   statFormat(statRead(def),def.unit)+'</p><div class="stat-actions">'+statButton('metric',tr('Diagramm','Chart'),def.id)+statButton('favorite',tr('Entfernen','Remove'),def.id)+
   statButton('favorite-up','↑',def.id)+statButton('favorite-down','↓',def.id)+'</div></section>').join('')+'</div>':statMissing();
 }
-function statOperations(range){
- const rows=g.journal.decisions.filter(entry=>!range.phase||entry.era===range.phase).filter(entry=>entry.round>=range.start&&entry.round<=range.end&&
-  (statView.faction==='all'||entry.faction===statView.faction)&&entry.outcome!==undefined);
- const completed=rows.filter(x=>['success','failure',true,false].includes(x.outcome));
- const success=completed.filter(x=>x.outcome==='success'||x.outcome===true).length;
- return statGrid([[tr('Erfasste Abschlüsse','Recorded outcomes'),completed.length],[tr('Erfolgreich','Successful'),success],[tr('Fehlgeschlagen','Failed'),completed.length-success],
-  [tr('Abgebrochen','Cancelled'),rows.filter(x=>x.outcome==='cancelled').length],
-  [tr('Erfolgsquote','Success rate'),completed.length?statFormat(100*success/completed.length,'percent'):'—']])+
-  statTable([tr('Runde','Round'),tr('Auftrag','Operation'),tr('Ergebnis','Outcome')],rows.slice(-75).reverse().map(x=>[x.round,journalText(x.title),
-   x.outcome===true||x.outcome==='success'?tr('Erfolg','Success'):x.outcome===false||x.outcome==='failure'?tr('Fehlschlag','Failure'):
-   x.outcome==='cancelled'?tr('Abgebrochen','Cancelled'):tr('Beauftragt','Assigned')]));
+function statOperationData(range,scope='all'){
+ const eligible=row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
+  (statView.faction==='all'||row.faction===statView.faction);
+ const knownTitles=new Map([...Object.entries(AC).map(([id,action])=>[action.n,'covert.'+id]),...missions.map((row,index)=>[row[1],'imperial.'+index])]);
+ const scopeMatches=id=>{
+  if(scope==='all')return true;
+  if(scope==='evidence'&&id?.startsWith('covert.'))return AC[id.slice(7)]?.g.split(' ').includes('iv');
+  if(scope==='evidence'&&id?.startsWith('imperial.'))return ['isb','intel','inq'].includes(missions[Number(id.slice(9))]?.[0]);
+  return false;
+ };
+ const rows=g.journal.decisions.filter(row=>eligible(row)&&(row.operationId||row.outcome!==undefined||knownTitles.has(row.title))&&scopeMatches(row.operationId||knownTitles.get(row.title)));
+ const paid=new Map();
+ for(const row of g.journal.credits){
+  if(!eligible(row)||row.to||!row.actionId||!Number.isFinite(row.amount))continue;
+  const entry=paid.get(row.actionId)||[];
+  entry.push(row.amount);paid.set(row.actionId,entry);
+ }
+ const groups=new Map(),paidActions=new Set();
+ const classify=value=>value===true||value==='success'?'success':value===false||value==='failure'?'failure':value==='cancelled'?'cancelled':'assigned';
+ for(const row of rows){
+  const key=row.operationId||knownTitles.get(row.title)||row.title,name=journalTextPlain(row.title);
+  const group=groups.get(key)||{name,success:0,failure:0,cancelled:0,assigned:0,paid:0,cost:0,largest:0};
+  group[classify(row.outcome)]++;
+  if(!paidActions.has(row.actionId)&&paid.has(row.actionId)){
+   paidActions.add(row.actionId);
+   const cost=paid.get(row.actionId).reduce((sum,amount)=>sum+amount,0);
+   group.paid++;group.cost+=cost;group.largest=Math.max(group.largest,cost);
+  }
+  groups.set(key,group);
+ }
+ return {rows,groups,classify};
+}
+function statOperations(range,scope){
+ const {rows,groups,classify}=statOperationData(range,scope);
+ const labels={success:tr('Erfolgreich','Successful'),failure:tr('Fehlgeschlagen','Failed'),cancelled:tr('Abgebrochen','Cancelled'),assigned:tr('Beauftragt','Assigned')};
+ const summary=[...groups.values()].reduce((acc,row)=>{for(const key of Object.keys(acc))acc[key]+=row[key];return acc;},{success:0,failure:0,cancelled:0,assigned:0,cost:0});
+ const rate=row=>row.success+row.failure?statFormat(100*row.success/(row.success+row.failure),'percent'):'—';
+ return statGrid([...['assigned','success','failure','cancelled'].map(key=>[labels[key],summary[key]]),[tr('Erfasste Kosten','Recorded cost'),statFormat(summary.cost,'credits')],[tr('Erfolgsquote','Success rate'),rate(summary)]])+
+  statTable([tr('Operationsart','Operation type'),labels.assigned,labels.success,labels.failure,labels.cancelled,
+   tr('Erfolgsquote','Success rate'),tr('Kosten','Cost'),tr('Ø Kosten','Avg. cost'),tr('Teuerster Auftrag','Most expensive order')],
+   [...groups.values()].sort((a,b)=>b.assigned-a.assigned||b.cost-a.cost).map(row=>[safeText(row.name),row.assigned,row.success,row.failure,row.cancelled,
+    rate(row),row.paid?statFormat(row.cost,'credits'):'—',row.paid?statFormat(row.cost/row.paid,'credits'):'—',row.paid?statFormat(row.largest,'credits'):'—']))+
+  statTable([tr('Runde','Round'),tr('Auftrag','Operation'),tr('Ergebnis','Outcome')],rows.slice(-75).reverse().map(row=>[row.round,journalText(row.title),labels[classify(row.outcome)]]));
 }
 
 
@@ -6320,6 +6383,11 @@ function statConnectPreviews(root,range){
   };
  }
 }
+
+
+
+
+
 
 
 function renderStats(root){
@@ -6355,6 +6423,10 @@ function renderStats(root){
  else if(category==='finance'){body=statFinance(range)+statMetricTable(categoryDefs,range);chartDefs=categoryDefs;}
  else if(['sessions','decisions','chronicle'].includes(category)){body=statJournal(range,category);}
  else if(category==='rankings'){body=statRankings(view);}
+ else if(['people','sky'].includes(category)){
+  const person=statPersonView(categoryDefs,category,range);
+  body=person.html+(view.person&&view.person!=='all'?'':statMetricTable(categoryDefs,range));chartDefs=person.definitions;
+ }
  else if(category==='comparison'){body=statComparison(defs,range);}
  else if(category==='records'){body=statRecordTable(defs,range);}
  else if(category==='favorites'){body=statFavorites(defs);}
@@ -6366,7 +6438,8 @@ function renderStats(root){
  }else{
   if(category==='goals'&&g.im.on)body=goalList();
   if(category==='clones'&&!g.im.on)body='<ul>'+orderEligibility().map(([name,met])=>'<li>'+(met?'✓ ':'○ ')+safeText(localizeText(name))+'</li>').join('')+'</ul>';
-  if(category==='operations')body=statOperations(range);
+  if(category==='operations'||category==='evidence')body=statOperations(range,category==='evidence'?'evidence':'all');
+  if(category==='territory')body=statTerritoryTable(range);
   body+=statMetricTable(categoryDefs,range);chartDefs=categoryDefs.length?categoryDefs:[];
  }
  if(chartDefs.length)body=statChartPane(view,chartDefs,chartRange)+body;
@@ -6387,11 +6460,14 @@ function renderStats(root){
   }else if(input.dataset.statSection){
    const id=input.dataset.statSection;
    view.sort=input.checked?view.sort.filter(item=>item!==id):[...new Set([...view.sort,id])];
+  }else if(input.dataset.statWidgetVisibility){
+   const id=input.dataset.statWidgetVisibility;
+   view.hiddenWidgets=input.checked?view.hiddenWidgets.filter(key=>key!==id):[...new Set([...view.hiddenWidgets,id])];
   }else if(!key||key==='search')return;
   else if(key==='compare'){view.compare=[...input.selectedOptions].map(item=>item.value).slice(0,4);}
   else if(['roundA','roundB','epoch','start','end'].includes(key))view[key]=input.value===''?undefined:Number(input.value);
   else view[key]=input.value;
-  if(['search','faction','epoch','period','start','end'].includes(key)){view.page=0;view.chartOffset=view.chartSpan=0;}
+  if(['search','faction','epoch','period','start','end','journalKind','person'].includes(key)){view.page=0;view.chartOffset=view.chartSpan=0;}
   statPersist();renderStats(root);
   if(key)root.querySelector('[data-stat-field="'+key+'"]')?.focus({preventScroll:true});
  };
@@ -6404,6 +6480,7 @@ function renderStats(root){
  root.querySelector('.stat-customize').open=customizeOpen;
  statConnectChart(root,view,chartDefs,chartRange);
  statConnectPreviews(root,range);
+ connectStatWidgets(root);
 }
 function statAction(action,value,root){
  const view=statView,range=statRange(view),span=range.end-range.start+1;
@@ -6436,6 +6513,7 @@ function statAction(action,value,root){
   case 'favorite':view.favorites=toggle(view.favorites,value);break;
   case 'pin':view.pins=toggle(view.pins,value);break;
   case 'favorite-up':case 'favorite-down':view.favorites=swap(view.favorites,value,action.endsWith('up')?-1:1);break;
+  case 'widget-up':case 'widget-down':view.widgets=swap(statWidgetOrder(view),value,action.endsWith('up')?-1:1);break;
   case 'section-up':case 'section-down':view.sections=swap([...new Set([...view.sections,...Object.keys(statCategories)])],value,action.endsWith('up')?-1:1);break;
   case 'zoom-in':view.chartSpan=Math.max(2,Math.ceil((view.chartSpan||span)/2));break;
   case 'zoom-out':view.chartSpan=Math.min(span,(view.chartSpan||span)*2);break;
@@ -6456,19 +6534,6 @@ function finalStatistics(){
  dialog.querySelector('[data-close]').onclick=()=>dismissManagement(dialog);
  renderStats(dialog.querySelector('.stat-finished-body'));
 }
-function statFinalKey(test){return test?'sc_test_final':'sc_final';}
-function recordFinalStatistics(){
- if(activeSaveKey===statFinalKey(g.testMode)||!g.ov)return;
- statsSnapshot('final');
- const finish=statsSaveTimestamp();
- const payload=JSON.stringify(g),saved=payload.length<=8000000&&LS.set(statFinalKey(g.testMode),payload);
- statSaveFailed=!saved;finish(Boolean(saved));
-}
-function loadFinalStatistics(test){
- const key=statFinalKey(test),save=saveData(key);
- if(!save?.ov)return;
- dismissManagement($('#campaign-slots'));loadGameData(save,key);
-}
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'){
   document.querySelector('.stat-fullscreen')?.classList.remove('stat-fullscreen');
@@ -6483,6 +6548,344 @@ new MutationObserver(()=>{
 
 
 
+
+
+
+
+
+
+
+
+const statArchiveDatabase='sw_campaign_archive_v1';
+let statArchiveOpening,statArchiveQueue=Promise.resolve();
+const statArchiveViewKey='statistics-archive';
+function openStatArchive(){
+ if(!statArchiveOpening)statArchiveOpening=new Promise(resolve=>{
+  let request;
+  try{request=indexedDB.open(statArchiveDatabase,2);}catch{resolve(null);return;}
+  request.onupgradeneeded=()=>{
+   const db=request.result;
+   if(!db.objectStoreNames.contains('campaigns'))db.createObjectStore('campaigns',{keyPath:'id'});
+   if(!db.objectStoreNames.contains('summaries'))db.createObjectStore('summaries',{keyPath:'id'});
+   if(!db.objectStoreNames.contains('active'))db.createObjectStore('active',{keyPath:'id'});
+  };
+  request.onsuccess=()=>{
+   const db=request.result;
+   db.onversionchange=()=>{db.close();statArchiveOpening=null;};
+   resolve(db);
+  };
+  request.onerror=request.onblocked=()=>resolve(null);
+ });
+ return statArchiveOpening;
+}
+function statArchiveTransaction(stores,mode,start){
+ const pending=statArchiveQueue.then(async()=>{
+  const db=await openStatArchive();
+  if(!db)return null;
+  return new Promise((resolve,reject)=>{
+   const transaction=db.transaction(stores,mode);
+   let request;
+   try{request=start(transaction);}catch(error){reject(error);transaction.abort();return;}
+   transaction.oncomplete=()=>resolve(request?.result??true);
+   transaction.onerror=transaction.onabort=()=>reject(transaction.error||Error('Archive operation failed'));
+  });
+ });
+ statArchiveQueue=pending.catch(()=>null);
+ return pending;
+}
+const statFinalKey=test=>test?'sc_test_final':'sc_final';
+const statArchiveSummary=save=>({
+ id:save.saveId,test:save.testMode,round:save.r,outcome:save.ov,epoch:save.campaign.epoch,time:save.analytics?.saved??null
+});
+function recordFinalStatistics(){
+ if(activeSaveKey===statArchiveViewKey||activeSaveKey===statFinalKey(g.testMode)||!g.ov)return;
+ statsSnapshot('final');
+ const finish=statsSaveTimestamp(),save=g;
+ const payload=JSON.stringify(g),summary=statArchiveSummary(g);
+ const mirrored=payload.length<=8000000&&LS.set(statFinalKey(g.testMode),payload);
+ statSaveFailed=!mirrored;finish(Boolean(mirrored));
+ statArchiveTransaction(['campaigns','summaries'],'readwrite',tx=>{
+  tx.objectStore('campaigns').put({id:summary.id,payload});
+  tx.objectStore('summaries').put(summary);
+ }).then(saved=>{
+  if(!saved||mirrored)return;
+  if(g!==save||!g.ov)return;
+  statSaveFailed=false;
+  const autoKey=playSaveKey('a',summary.test);
+  if(saveData(autoKey)?.saveId===summary.id||statExtendedWrites.get(autoKey)?.saveId===summary.id)clearStatGameSlot(autoKey);
+ }).catch(()=>{});
+}
+function clearStatArchives(){
+ statExtendedWrites.clear();
+ return statArchiveTransaction(['campaigns','summaries','active'],'readwrite',tx=>{
+  tx.objectStore('campaigns').clear();
+  tx.objectStore('summaries').clear();
+  tx.objectStore('active').clear();
+ });
+}
+async function statArchiveRecords(){
+ const items=await statArchiveTransaction(['summaries'],'readonly',tx=>tx.objectStore('summaries').getAll()).catch(()=>null);
+ const records=new Map((Array.isArray(items)?items:[]).map(row=>[row.id,row]));
+ for(const test of [false,true]){
+  const save=saveData(statFinalKey(test));
+  if(save?.ov&&!records.has(save.saveId))records.set(save.saveId,statArchiveSummary(save));
+ }
+ return [...records.values()].sort((a,b)=>(b.time??0)-(a.time??0)||a.id.localeCompare(b.id));
+}
+async function openArchivedStatistics(id,container){
+ const archived=await statArchiveTransaction(['campaigns'],'readonly',tx=>tx.objectStore('campaigns').get(id)).catch(()=>null);
+ if(!container.isConnected||!container.closest('dialog[open]'))return;
+ let save;
+ try{if(archived?.payload)save=readSaveText(archived.payload,Number.MAX_SAFE_INTEGER);}catch{}
+ if(!save)save=[false,true].map(test=>saveData(statFinalKey(test))).find(row=>row?.saveId===id);
+ if(!save?.ov){container.querySelector('[role=status]').textContent=tr('Der Abschluss konnte nicht geladen werden.','The completed campaign could not be loaded.');return;}
+ dismissManagement(container.closest('dialog'));
+ loadGameData(save,statArchiveViewKey);
+ finalStatistics();
+}
+function confirmStatArchiveRemoval(id,container){
+ const modal=makeGuideDialog(tr('Kampagnenabschluss löschen?','Delete completed campaign?'),'guide-choice save-danger',true);
+ if(!modal)return;
+ const {dialog}=modal;
+ dialog.innerHTML='<h3>'+tr('Kampagnenabschluss löschen?','Delete completed campaign?')+'</h3><p>'+
+  tr('Dieser Abschluss und seine Statistik werden gelöscht.','This deletes the completed campaign and its statistics.')+'</p>'+
+  '<p role="alert"></p><button type="button" data-archive-cancel>'+tr('Abbrechen','Cancel')+'</button> '+
+  '<button type="button" class="save-danger-confirm" data-archive-confirm>'+tr('Löschen','Delete')+'</button>';
+ dialog.querySelector('[data-archive-cancel]').onclick=modal.close;
+ const confirm=dialog.querySelector('[data-archive-confirm]');
+ confirm.onclick=async()=>{
+  confirm.disabled=true;
+  try{
+   await statArchiveTransaction(['campaigns','summaries'],'readwrite',tx=>{
+    tx.objectStore('campaigns').delete(id);tx.objectStore('summaries').delete(id);
+   });
+   for(const test of [false,true]){
+    const key=statFinalKey(test);
+    if(saveData(key)?.saveId===id&&!LS.set(key,''))throw Error('Local archive could not be removed');
+   }
+   if(!scSlots.some(key=>saveData(key)?.saveId===id))statForget(id);
+   modal.close();
+   renderStatArchives(container);
+  }catch{
+   confirm.disabled=false;
+   dialog.querySelector('[role=alert]').textContent=tr('Der Abschluss konnte nicht gelöscht werden.','The completed campaign could not be deleted.');
+  }
+ };
+ modal.open();
+ dialog.querySelector('[data-archive-cancel]').focus();
+}
+async function renderStatArchives(container){
+ if(!container?.isConnected)return;
+ const records=await statArchiveRecords();
+ if(!container.isConnected)return;
+ const sections=[false,true].map(test=>{
+  const rows=records.filter(row=>row.test===test);
+  if(!rows.length)return '';
+  return '<h3>'+ (test?tr('Abgeschlossene Testkampagnen','Completed test campaigns'):tr('Abgeschlossene Kampagnen','Completed campaigns'))+'</h3>'+
+   rows.map(row=>{
+    const title=localizeText(EN[row.outcome]?.[0]||tr('Kampagnenabschluss','Completed campaign'));
+    const label=title+' · '+tr('Runde','Round')+' '+row.round+' · '+statDate(row.time);
+    return '<div class="save-slot-row"><button type="button" data-stat-archive="'+safeText(row.id)+'">'+safeText(label)+'</button>'+
+     '<button type="button" data-remove-archive="'+safeText(row.id)+'">'+tr('Löschen','Delete')+'</button></div>';
+   }).join('');
+ }).join('');
+ container.innerHTML=sections+'<p role="status"></p>';
+ container.onclick=event=>{
+  const open=event.target.closest('[data-stat-archive]'),remove=event.target.closest('[data-remove-archive]');
+  if(open)openArchivedStatistics(open.dataset.statArchive,container);
+  if(remove)confirmStatArchiveRemoval(remove.dataset.removeArchive,container);
+ };
+}
+
+
+
+
+
+const statWidgetLabels={
+ campaign:['Kampagne','Campaign'],risk:['Warnungen','Warnings'],balance:['Machtverhältnis','Power balance'],cash:['Staatskassen','Treasuries'],
+ progress:['Kampagnenfortschritt','Campaign progress'],activity:['Letzte Entscheidungen','Recent decisions'],charts:['Angeheftete Diagramme','Pinned charts']
+};
+const statWidgetOrder=view=>[...new Set([...(view.widgets||[]),...Object.keys(statWidgetLabels)])].filter(key=>Object.hasOwn(statWidgetLabels,key));
+const statWidgetLabel=key=>tr(...statWidgetLabels[key]);
+function statWidgetFrame(key,content){
+ const move=tr('Ziehen oder Pfeiltasten verwenden','Drag or use arrow keys');
+ return '<section class="stat-widget" data-stat-widget="'+key+'"><header><h4>'+statWidgetLabel(key)+'</h4>'+
+  '<button class="stat-widget-handle" type="button" draggable="true" data-stat-drag="'+key+'" title="'+move+'" aria-label="'+statWidgetLabel(key)+' · '+move+'">⠿</button></header>'+
+  '<div class="stat-widget-content">'+content+'</div></section>';
+}
+function statOverviewWidgets(campaign,warnings,pins,range){
+ const view=statView,imperial=Boolean(g.im.on),historic=range.phase&&range.phase!==g.campaign.epoch;
+ const factions=imperial?['imp','reb']:['rep','sep'],funds=imperial?['imp']:factions;
+ const visible=id=>view.faction==='all'||view.faction===id;
+ const power=historic?null:controlBalance();
+ const recent=g.journal.decisions.filter(row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&visible(row.faction)).slice(-5).reverse();
+ const progress=imperial?campaignGoals():orderEligibility();
+ const cards={
+  campaign,
+  risk:warnings.length?'<ul class="stat-warnings">'+warnings.map(text=>'<li>'+safeText(text)+'</li>').join('')+'</ul>':
+   '<p>'+tr('Keine aktiven Warnungen.','No active warnings.')+'</p>',
+  balance:power===null?statMissing():statGrid(factions.flatMap((id,i)=>visible(id)?[[statFaction(id),statFormat(i?100-power:power,'percent')]]:[]))+
+   statButton('category',tr('Machtanalyse öffnen','Open power analysis'),'power'),
+  cash:historic?statMissing():statGrid(funds.flatMap(id=>visible(id)?[[statFaction(id),statFormat(balance(id),'credits')]]:[]))+
+   statButton('category',tr('Finanzanalyse öffnen','Open financial analysis'),'finance'),
+  progress:'<p>'+progress.filter(([,met])=>met).length+' / '+progress.length+' '+tr('erfüllt','met')+'</p>'+
+   statButton('category',tr('Details ansehen','View details'),imperial?'goals':'clones'),
+  activity:recent.length?'<ul>'+recent.map(row=>'<li>'+row.round+' · '+journalText(row.title)+'</li>').join('')+'</ul>':statMissing(),
+  charts:pins||'<p>'+tr('Du kannst Diagramme aus der Verlaufsansicht hier anheften.','Pin charts here from the trends view.')+'</p>'
+ };
+ return '<div class="stat-widgets">'+statWidgetOrder(view).filter(key=>!view.hiddenWidgets.includes(key)).map(key=>statWidgetFrame(key,cards[key])).join('')+
+  '</div><p class="stat-note">'+tr('Historische Daten beginnen mit dem ersten erfassten Spielstand. Frühere Protokolle bleiben separat lesbar.','History starts with the first recorded sample. Earlier journal entries remain available separately.')+'</p>';
+}
+function moveStatWidget(root,id,target,after=false){
+ const order=statWidgetOrder(statView),start=order.indexOf(id);
+ if(start<0||target===id||!order.includes(target))return;
+ order.splice(start,1);
+ order.splice(order.indexOf(target)+(after?1:0),0,id);
+ statView.widgets=order;statPersist();renderStats(root);
+}
+function connectStatWidgets(root){
+ const board=root.querySelector('.stat-widgets');
+ if(!board)return;
+ let dragging='';
+ board.ondragstart=event=>{
+  const handle=event.target.closest('[data-stat-drag]');
+  if(!handle)return;
+  dragging=handle.dataset.statDrag;
+  event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',dragging);
+ };
+ board.ondragover=event=>{
+  if(dragging&&event.target.closest('[data-stat-widget]')){event.preventDefault();event.dataTransfer.dropEffect='move';}
+ };
+ board.ondrop=event=>{
+  const widget=event.target.closest('[data-stat-widget]');
+  if(!widget||!dragging)return;
+  event.preventDefault();
+  const id=dragging,rect=widget.getBoundingClientRect();
+  const multipleColumns=getComputedStyle(board).gridTemplateColumns.split(' ').length>1;
+  moveStatWidget(root,id,widget.dataset.statWidget,multipleColumns?event.clientX>rect.left+rect.width/2:event.clientY>rect.top+rect.height/2);
+  root.querySelector('[data-stat-drag="'+id+'"]')?.focus({preventScroll:true});
+ };
+ board.ondragend=()=>{dragging='';};
+ board.onkeydown=event=>{
+  const handle=event.target.closest('[data-stat-drag]');
+  if(!handle||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
+  event.preventDefault();
+  const id=handle.dataset.statDrag,after=['ArrowRight','ArrowDown'].includes(event.key);
+  const keys=statWidgetOrder(statView).filter(key=>!statView.hiddenWidgets.includes(key));
+  const target=keys[keys.indexOf(id)+(after?1:-1)];
+  if(target)moveStatWidget(root,id,target,after);
+  root.querySelector('[data-stat-drag="'+id+'"]')?.focus({preventScroll:true});
+ };
+}
+
+
+
+function statPersonView(definitions,category,range){
+ const view=statView,people=new Map(),rest=[];
+ for(const definition of definitions){
+  const match=definition.id.match(/^(rep|imp)\.person\.([^.]+)\./u);
+  if(!match){rest.push(definition);continue;}
+  const id=match[1]+'.'+match[2];
+  const name=match[1]==='rep'?CD[Number(match[2])]?.n:g.im.c?.figures[match[2]]?.name;
+  if(!name)continue;
+  const entry=people.get(id)||{name,definitions:[]};
+  entry.definitions.push(definition);people.set(id,entry);
+ }
+ const id=people.has(view.person)?view.person:'all',entry=people.get(id);
+ const controls=statSelect('person',tr('Charakter','Character'),[['all',tr('Alle sichtbaren Charaktere','All visible characters')],...Array.from(people,([key,value])=>[key,value.name])],id);
+ if(!entry)return {definitions,html:controls};
+ const defs=entry.definitions;
+ const history=statSeries(defs.map(def=>def.id),{...range,settled:true});
+ const records=statTable([tr('Kennzahl','Metric'),tr('Aktuell','Current'),tr('Min. / Max.','Min. / max.'),tr('Durchschnitt','Average'),tr('Letzte Änderung','Latest change')],
+  defs.map(def=>{
+   const points=history[def.id].filter(row=>Number.isFinite(row.value)),record=statRecords(points);
+   const name=statButton('metric',safeText(tr(def.de,def.en)),def.id);
+   const current=range.phase&&range.phase!==g.campaign.epoch?null:statRead(def);
+   return [name,statFormat(current,def.unit),record?statFormat(record.min.value,def.unit)+' / '+statFormat(record.max.value,def.unit):'—',
+    record?statFormat(record.mean,def.unit):'—',statDelta(def,points.at(-1)?.value,points.at(-2)?.value)];
+  }));
+ const events=g.journal.decisions.filter(row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
+  (row.actor===entry.name||row.actors?.includes(entry.name)||row.states?.some(state=>state.label===entry.name)));
+ return {definitions:defs,html:controls+records+'<h4>'+tr('Protokollierte Entwicklungen','Recorded developments')+'</h4>'+
+  statTable([tr('Runde','Round'),tr('Ereignis','Event'),tr('Folgen','Effects')],events.slice(-40).reverse().map(row=>[row.round,journalText(row.title),journalText(row.answer)]))};
+}
+function statDecisionMix(rows){
+ const counts={benefit:0,drawback:0,mixed:0,unrated:0},hits=new Map();
+ for(const row of rows){
+  const changes=journalChanges(row.changes),positive=changes.includes('class="up"'),negative=changes.includes('class="dn"');
+  counts[positive&&negative?'mixed':positive?'benefit':negative?'drawback':'unrated']++;
+  for(const [key,value] of Object.entries(row.changes||{}))if(Number.isFinite(value))hits.set(key,(hits.get(key)||0)+1);
+ }
+ const labels={benefit:tr('Vorteile','Benefits'),drawback:tr('Nachteile','Drawbacks'),mixed:tr('Gemischt','Mixed'),unrated:tr('Ohne Wertänderung im Protokoll','No recorded value change')};
+ return statGrid(Object.entries(counts).map(([key,value])=>[labels[key],value]))+
+  statTable([tr('Häufig veränderte Werte','Most frequently changed values'),tr('Einträge','Entries')],
+   [...hits].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([key,n])=>[safeText(localizeText(LB[key]||journalMetricNames[key]||'')),n]).filter(([label])=>label));
+}
+function statChronicleFilter(){
+ const choices=[['all',tr('Alle Einträge','All entries')],['era',tr('Epochenwechsel','Era changes')],['decisions',statText('decisions')],
+  ['sessions',statText('sessions')],['finance',statText('finance')]];
+ return statSelect('journalKind',tr('Eintragstyp','Entry type'),choices,statView.journalKind||'all');
+}
+
+function statTerritoryTable(range){
+ if(range.phase&&range.phase!==g.campaign.epoch||range.end<g.r)return '';
+ const owners={rep:'Republik',sep:'Separatisten',imp:'Imperium',reb:'Rebellenallianz'};
+ const rows=g.pn.map((planet,i)=>({name:PD[i][0],owner:atlasOwner(i),economic:PD[i][3],strategic:PD[i][4],garrison:planet.t,loyalty:planet.imperial?.loyalty}))
+  .filter(row=>statView.faction==='all'||row.owner===owners[statView.faction])
+  .sort((a,b)=>b.strategic-a.strategic||b.economic-a.economic||a.name.localeCompare(b.name,gameLanguage));
+ return '<h4>'+tr('Strategisch wichtigste Systeme','Top strategic systems')+'</h4>'+
+  statTable([tr('System','System'),tr('Kontrolle','Control'),tr('Strategischer Wert','Strategic value'),tr('Wirtschaft','Economy'),tr('Garnison','Garrison'),tr('Loyalität','Loyalty')],
+   rows.slice(0,20).map(row=>[safeText(row.name),safeText(localizeText(atlasOwnerLabel(row.owner))),row.strategic+'/10',row.economic+'/10',statFormat(row.garrison,'count'),statFormat(row.loyalty,'index')]));
+}
+
+
+const statSaveLimit=64000000;
+const statExtendedWrites=new Map();
+function readStatSavePointer(raw){
+ if(!raw?.startsWith('{"extended":1,'))return null;
+ try{
+  const pointer=JSON.parse(raw);
+  if(pointer.extended===1&&typeof pointer.token==='string'&&typeof pointer.saveId==='string'&&
+   Number.isInteger(pointer.r)&&pointer.r>0&&[0,1,2].includes(pointer.d)&&typeof pointer.testMode==='boolean')return pointer;
+ }catch{}
+ return null;
+}
+function deleteStatSaveBlob(token){
+ if(token)return statArchiveTransaction(['active'],'readwrite',tx=>tx.objectStore('active').delete(token)).catch(()=>null);
+}
+function clearStatGameSlot(key){
+ statExtendedWrites.delete(key);
+ const pointer=readStatSavePointer(LS.get(key));
+ const cleared=LS.set(key,'');
+ if(cleared)deleteStatSaveBlob(pointer?.token);
+ return cleared;
+}
+function persistLargeStatSave(key,save,payload,ticket,older){
+ if(payload.length>statSaveLimit)return Promise.resolve(false);
+ const token=createSaveId(),pointer=JSON.stringify({extended:1,token,saveId:save.saveId,r:save.r,d:save.d,testMode:save.testMode,ov:''});
+ return statArchiveTransaction(['active'],'readwrite',tx=>tx.objectStore('active').put({id:token,payload}))
+  .then(saved=>{
+   if(saved&&statExtendedWrites.get(key)===ticket&&LS.set(key,pointer)){
+    deleteStatSaveBlob(older?.token);
+    return true;
+   }
+   deleteStatSaveBlob(token);
+   return false;
+  }).catch(()=>false);
+}
+async function loadExtendedStatistics(key,pointer){
+ const priorCampaign=g,priorPanel=$('#campaign-slots');
+ const record=await statArchiveTransaction(['active'],'readonly',tx=>tx.objectStore('active').get(pointer.token)).catch(()=>null);
+ if(g!==priorCampaign||priorPanel&&!priorPanel.isConnected||readStatSavePointer(LS.get(key))?.token!==pointer.token)return;
+ let save;
+ try{if(record?.payload)save=readSaveText(record.payload);}catch{}
+ if(!save||save.saveId!==pointer.saveId||save.ov){
+  alert(tr('Der erweiterte Spielstand ist nicht erreichbar.','The extended save could not be loaded.'));
+  return;
+ }
+ dismissManagement(priorPanel);
+ loadGameData(save,key);
+}
 
 
 initializeLanguage();bindPowerInfo();statsInit();home();
