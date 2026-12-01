@@ -7972,6 +7972,7 @@ function changeCastCareer(id,step,automatic=false){
  const note=castCareerMessage(step,automatic);
  journalStage(title,()=>{
   row['career'+phase]=after;row.careerChanged=g.r;g.characterSystem.careerTurn=g.r;
+  if(step>0)hierarchyMeritRecord(id,'public',1,'mandate-'+g.r);
   changeCharacter(id,{favor:step>0?2:-2,pressure:step>0?-2:3,note});
   const figure=g.im.c?.figures[id];
   if(g.im.on&&figure){
@@ -8488,6 +8489,8 @@ function warFinish(o,status,result,{era=false}={}){
   p.until=g.r+2;p.rep=C(p.rep+(success?4:status==='lost'?-4:0),-40,60);
   const xp=era||status==='canceled'?0:success?4:2;
   p.xp=C(p.xp+xp,0,70);o.personnel.push({id,xp:p.xp-experience,rep:p.rep-reputation});changeCharacter(id,{expertise:xp,favor:success?2:status==='lost'?-2:0,pressure:status==='lost'?6:0});
+  if(!era&&success)hierarchyMeritRecord(id,['recon','covert','rescue'].includes(o.type)?'intelligence':
+   ['aid','trade','diplomacy','treaty','council'].includes(o.type)?'public':'command',o.lead===id?2:1,'operation-'+o.id);
   if(!era&&result==='disaster'&&warRandom(o)<.45){
    // Campaign figures retain their original death and conversion paths.
    p.status=warRandom(o)<.23?'captured':warRandom(o)<.25?'missing':'injured';
@@ -11773,7 +11776,7 @@ function hierarchyRecord(id,s=g){
  const e=hierarchyEntry(id,s),row=s?.rankSystem?.people[id];
  if(row?.org===e.org&&row.faction===e.faction)return row;
  return {rank:e.start,start:e.start,highest:e.start,org:e.org,faction:e.faction,service:'active',office:null,
-  since:s?.r??0,entered:s?.r??0,history:row?.history||[]};
+  since:s?.r??0,entered:s?.r??0,history:row?.history||[],merits:row?.merits,meritScore:row?.meritScore,decorations:row?.decorations};
 }
 function hierarchyRank(id,s=g){return hierarchyRanks.get(hierarchyRecord(id,s).rank)}
 function hierarchyTitle(id,s=g){
@@ -11849,9 +11852,33 @@ const hierarchyActionNames={
 function hierarchyExperience(id){
  return (g.warfare?.people[id]?.xp||0)+(characterState(id)?.expertise||0)+(id==='thrawn'?(g.characterSystem.thrawn?.experience||0):0);
 }
+const hierarchyMeritLabels={
+ command:['Militärischer Einsatz','Operational service'],intelligence:['Geheimdienstarbeit','Intelligence service'],
+ public:['Politisches und ziviles Mandat','Political and public service'],decoration:['Auszeichnung','Decoration']
+};
+const hierarchyDecorations={
+ command:['Auszeichnung für Einsatzführung','Operational command citation'],
+ intelligence:['Auszeichnung für Aufklärung','Intelligence citation'],
+ public:['Auszeichnung für zivile Verdienste','Public service citation']
+};
+function hierarchyMeritRecord(id,kind,points,source){
+ if(!Object.hasOwn(hierarchyPeople,id)||!Object.hasOwn(hierarchyMeritLabels,kind)||!Number.isInteger(points)||points<=0)return;
+ const row=hierarchyEnsure(id);
+ const items=row.merits??=[];
+ if(items.some(item=>item.source===source&&item.kind===kind))return;
+ items.push({kind,points,source,round:g.r,era:g.campaign.epoch});if(items.length>30)items.shift();
+ row.meritScore=Math.min(60,(row.meritScore||0)+points);
+}
+function hierarchyDecorationKind(id){
+ const marks=hierarchyRecord(id).merits||[];
+ const totals={command:0,intelligence:0,public:0};
+ for(const m of marks)if(Object.hasOwn(totals,m.kind))totals[m.kind]+=m.points;
+ const leading=Object.keys(totals).sort((a,b)=>totals[b]-totals[a])[0];
+ return totals[leading]>0?leading:castProfiles[id]?.[1]==='intel'?'intelligence':['politics','civic','finance'].includes(castProfiles[id]?.[1])?'public':'command';
+}
 function hierarchyMerit(id){
  const p=g.warfare?.people[id];
- return (p?.win||p?.victories||0)+(p?.honors||0)+(id==='thrawn'?g.characterSystem.thrawn.merits||0:0)+Math.floor(Math.max(0,characterState(id)?.favor||0)/5);
+ return (hierarchyRecord(id).meritScore||0)+(p?.honors||0)+(id==='thrawn'?g.characterSystem.thrawn.merits||0:0)+Math.floor(Math.max(0,characterState(id)?.favor||0)/5);
 }
 function hierarchyStaffAvailable(id,reactivate=false){
  const e=hierarchyEntry(id),f=e.faction==='bank'?bankingRead().controller:e.faction;
@@ -11941,9 +11968,11 @@ function hierarchyExecute(id,kind,office,persist=true){
     for(const [key,holder] of Object.entries(g.im.c?.flotillas||{}))if(holder===id)delete g.im.c.flotillas[key];
    }
   }
-  if(kind==='decorate'){const p=warPerson(id);p.honors++;p.rep=C(p.rep+3,-40,60);}
+  const decoration=kind==='decorate'?hierarchyDecorationKind(id):undefined;
+  if(decoration){const p=warPerson(id);p.honors++;p.rep=C(p.rep+3,-40,60);
+   (row.decorations??=[]).push({kind:decoration,round:g.r});if(row.decorations.length>24)row.decorations.shift();}
   row.changed=g.r;
-  hierarchyLog(id,kind,row.rank,row.rank,{beforeOffice:before,office:kind==='deputy'?office:row.office});
+  hierarchyLog(id,kind,row.rank,row.rank,{beforeOffice:before,office:kind==='deputy'?office:row.office,decoration});
  }
  const note=hierarchyActionNames[kind];
  changeCharacter(id,{favor:kind==='demote'?-3:2,pressure:kind==='demote'?4:-1,note});
@@ -12053,6 +12082,9 @@ function hierarchyValidSave(s){
    const ranks=[row?.rank,row?.start,row?.highest].map(k=>hierarchyRanks.get(k));
    return row&&Object.hasOwn(hierarchyPeople,id)&&ranks.every(r=>r?.org===row.org)&&Object.hasOwn(hierarchyServiceLabels,row.service)&&
     (row.office===null||Object.hasOwn(hierarchyOffices,row.office)&&hierarchyOffices[row.office][2].includes(row.rank))&&
+    (!row.merits||Array.isArray(row.merits)&&row.merits.length<=30&&row.merits.every(m=>m&&Object.hasOwn(hierarchyMeritLabels,m.kind)&&Number.isSafeInteger(m.points)&&m.points>0&&typeof m.source==='string'&&Number.isInteger(m.round)&&m.round<=s.r))&&
+    (!row.decorations||Array.isArray(row.decorations)&&row.decorations.length<=24&&row.decorations.every(d=>d&&Object.hasOwn(hierarchyDecorations,d.kind)&&Number.isInteger(d.round)&&d.round<=s.r))&&
+    (row.meritScore===undefined||Number.isInteger(row.meritScore)&&row.meritScore>=0&&row.meritScore<=60)&&
     [row.since,row.entered].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=s.r)&&Array.isArray(row.history)&&row.history.length<=36&&row.history.every(h=>h&&Object.hasOwn(hierarchyActionNames,h.kind)&&
    (h.before===null||hierarchyRanks.has(h.before))&&hierarchyRanks.has(h.after)&&Number.isSafeInteger(h.round)&&h.round<=s.r);
   });
@@ -12100,8 +12132,35 @@ function hierarchyRankDetails(id,includeHistorical=true){
  const link=source?' · <a href="'+source+'" target="_blank" rel="noopener">'+tr('Offizieller Databank-Eintrag','Official Databank entry')+'</a>':'';
  const history=r.history.slice().reverse().map(item=>'<li>'+tr('Runde','Round')+' '+item.round+' · '+tr(...(hierarchyActionNames[item.kind]||hierarchyActionNames.transfer))+
   ' · '+hierarchyLabel(item.before)+' → '+hierarchyLabel(item.after)+'</li>').join('');
+ const merits=(r.merits||[]).slice().reverse().map(m=>'<li>'+tr('Runde','Round')+' '+m.round+' · '+tr(...hierarchyMeritLabels[m.kind])+' · +'+m.points+'</li>').join('');
+ const decorations=(r.decorations||[]).slice().reverse().map(d=>'<li>'+tr(...hierarchyDecorations[d.kind])+' · '+tr('Runde','Round')+' '+d.round+'</li>').join('');
  return '<dl class="fiscal-values">'+info.map(([de,en,value])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+guideEscape(String(value))+'</dd></div>').join('')+'</dl>'+
- '<p>'+hierarchyRankBasis(id)+link+'</p>'+(history?'<ol>'+history+'</ol>':'');
+ '<p>'+hierarchyRankBasis(id)+link+'</p>'+(history?'<ol>'+history+'</ol>':'')+
+ (merits?'<details><summary>'+tr('Erfasste Leistungen','Recorded merit')+'</summary><ol>'+merits+'</ol></details>':'')+
+ (decorations?'<details><summary>'+tr('Verliehene Auszeichnungen','Awarded citations')+'</summary><ol>'+decorations+'</ol></details>':'');
+}
+function hierarchyRecommendation(id){
+ const row=hierarchyRecord(id),e=hierarchyEntry(id);
+ const current=hierarchyRanks.get(row.rank),next=hierarchyRanks.get(current.above);
+ if(!next||next.level>hierarchyRanks.get(e.high).level||!characterPlayerAccess(id))return '';
+ const missing=[];
+ const experience=Math.max(0,next.training-hierarchyExperience(id));
+ if(experience)missing.push(tr('Fehlende Erfahrung','Experience still required')+' '+experience);
+ const waiting=Math.max(0,2-(g.r-row.entered));
+ if(waiting)missing.push(tr('Weitere Runden im Rang','More rounds in grade')+' '+waiting);
+ const f=hierarchyFaction(id),trust=g.im.c?.figures?.[id]?.trust;
+ if(Number.isFinite(trust)&&trust<35)missing.push(tr('Vertrauen unter 35','Trust below 35'));
+ if(['rep','sep','imp'].includes(f)&&balance(f)<90)missing.push(tr('Staatskasse unter 90 Credits','Treasury below 90 credits'));
+ const q=hierarchyPlan(id,'promote');
+ if(!q&&!missing.length)missing.push(tr('Person noch nicht für die Entscheidung verfügbar','Personnel decision currently unavailable'));
+ const allowance=next.cost-current.cost;
+ const roleGain=hierarchyCanCommand(id,'command')||['impLieutenant','cloneLieutenant','cisOfficer','administrator'].includes(next.id)?'':
+  ' · '+tr('Erweiterte Kommandobefugnisse','Expanded command authority');
+ return '<details><summary>'+tr('Beförderungsempfehlung','Promotion recommendation')+' · '+hierarchyLabel(next.id)+'</summary>'+
+  '<p>'+hierarchyLabel(row.rank)+' → '+hierarchyLabel(next.id)+' · '+tr('Erfasste Verdienste','Recorded merit')+' '+hierarchyMerit(id)+'</p>'+
+  '<p>'+tr('Eine höhere Rangstufe kann das Kommando stärken und den Zugang zu weiteren Stellen eröffnen.','A higher grade can improve command performance and qualify the officer for additional posts.')+roleGain+'</p>'+
+  '<p>'+tr('Gebühr','Fee')+' '+fiscalCredits(90)+' · '+tr('Zulage pro Runde','Allowance per round')+' '+fiscalCredits(allowance)+'</p>'+
+  '<p>'+ (missing.length?missing.join(' · '):tr('Voraussetzungen erfüllt. Eine Genehmigung ist erforderlich.','Requirements met. Approval is required.'))+'</p></details>';
 }
 function hierarchyCharacterPanel(id,withActions=true){
  if(!id||!hierarchyVisible(id))return '';
@@ -12115,7 +12174,7 @@ function hierarchyCharacterPanel(id,withActions=true){
   return '<button type="button" onclick="hierarchyConfirm(\''+id+'\',\''+kind+'\',\''+(office||'')+'\')">'+label+'</button>';
  }).join(' ');
  return '<details class="hierarchy-profile" data-untranslated><summary>'+tr('Dienstgrad und Laufbahn','Grade and career')+' · '+hierarchyLabel(row.rank)+'</summary>'+
-  hierarchyRankDetails(id,withActions||handbookMode!=='safe')+(actions?'<div class="war-actions">'+actions+'</div>':'')+'</details>';
+  hierarchyRankDetails(id,withActions||handbookMode!=='safe')+(withActions?hierarchyRecommendation(id):'')+(actions?'<div class="war-actions">'+actions+'</div>':'')+'</details>';
 }
 function hierarchyConfirm(id,kind,office=''){
  const q=hierarchyPlan(id,kind,office);
