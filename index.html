@@ -576,7 +576,7 @@ function pick(i){
  clearInterval(debateTimer);g.office=null;
  const s0=snap();let fx=c.e,t='';
  if(c.p!=null&&Math.random()>c.p){fx=c.f;t='<p class="dn">Dein Plan scheitert – die Lage verschärft sich.</p>'}else if(c.k)g.f[c.k]=1;
- ap(fx);if(c.h&&!t)c.h();if(c.d&&!t)g.p.push({t:g.r+c.d[0],e:c.d[1],l:c.d[2],actionId:journalContext?.id,title:PP(e.t),actors:peopleForText(e.t,e.x,c.t)});
+ ap(fx);if(c.h&&!t)c.h();if(c.d&&!t)g.p.push({t:g.r+c.d[0],e:c.d[1],l:c.d[2],actionId:journalContext?.id,faction:journalContext?.faction,title:PP(e.t),actors:peopleForText(e.t,e.x,c.t)});
  g.h.push({r:g.r,e:PP(e.t),c:PP(c.t)});if(g.h.length>100)g.h.shift();g.n++;log(PP(e.t)+' → '+PP(c.t));rememberEvent(e.id,PP(e.t)+' · '+PP(c.t));
  if(c.z=='imp')return chancellorCoup();if(c.z){g.ov=c.z;return over()}
  g.m='fx';g.fx=`<h3>Folgen</h3>${t}${dif(s0)}<button class="ch" onclick="nx()">Weiter</button>`;
@@ -4541,6 +4541,14 @@ const factions={
 };
 const factionText=id=>Object.hasOwn(factions,id)?tr(...factions[id]):tr('Fraktion nicht erfasst','Faction not recorded');
 const activeFaction=()=>g.im.on?'imp':'rep';
+function effectFaction(effect){
+ if(g.im.on)return 'imp';
+ for(const [,key] of String(effect??'').matchAll(/([a-z]+)[+-]\d+/gu)){
+  if(Object.hasOwn(g.S,key))return 'sep';
+  if(Object.hasOwn(g.R,key))return 'rep';
+ }
+ return 'rep';
+}
 const pools=()=>({rep:[g.R,'kas'],sep:[g.S,'res'],imp:[g.im,'ik']});
 const balance=id=>pools()[id][0][pools()[id][1]];
 const ledgerStats=()=>{
@@ -4889,6 +4897,7 @@ function addSeparatistInvestments(){
  element.innerHTML=`<h3>${tr('Separatistische Investitionen','Separatist investments')}</h3>${separatistInvestments.map(([title,cost],i)=>`<button onclick="investSeparatists(${i})" ${g.financedAt===g.r||g.S.res<cost?'disabled':''}>${tr(...title)} · ${credit(cost)}</button>`).join('')}<button onclick="transferFunds()" ${g.lastTransfer===g.r?'disabled':''}>${tr('Geheimer Geldtransfer','Covert transfer')}</button>`;
  $('#mn').append(element);
 }
+
 
 
 
