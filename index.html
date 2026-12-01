@@ -191,6 +191,24 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .credit-icon {display:inline-block;width:.82em;height:.84em;background:var(--credit-icon) center/contain no-repeat;flex:none;align-self:center}
 .credit-unit {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
+#power-balance {background:#0e1420;border:1px solid #49412e;border-radius:6px;padding:.45rem .7rem;margin:0 0 .45rem;font-size:.88rem}
+#power-balance span {padding-inline:.25em}
+.power-track {height:.45rem;background:#ce8c42;border-radius:999px;overflow:hidden;margin-top:.35rem}
+.power-track i {display:block;height:100%;background:#6094da}
+.imperial .power-track {background:#82abd8}
+.imperial .power-track i {background:#ce596d}
+.campaign-wallet,.character-filters,.save-slot-row {display:flex;align-items:center;gap:.45rem .85rem;flex-wrap:wrap}
+.campaign-wallet {font-size:.87rem}
+.campaign-wallet span {white-space:nowrap;max-width:100%}
+.credit-shortfall {display:block}
+.character-filters {margin:.75rem 0}
+.character-filters input,.character-filters select,.management-dialog input,.management-dialog select,#journal-filter {max-width:100%;color:#e7dfcd;background:#121a28;border:1px solid #685731;border-radius:4px;padding:.35rem}
+.save-slot-row {margin:.35rem 0}
+.management-dialog {max-height:90vh;overflow:auto}
+.management-dialog .mid {margin:0;max-width:none;padding:.2rem}
+.management-dialog label {display:block;margin:.4rem 0}
+.test-status {color:#ffd47c;font-weight:bold}
+
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -398,13 +416,13 @@ const SC=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" aria-labe
 </svg>`;
 
 /* ===== SPIELLOGIK ===== */
-const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(cfg.a&&!g.ov)LS.set('sc_auto',JSON.stringify(g))},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
+const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(cfg.a)writeCampaignSave()},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
 function ap(s){const m=DF[g.d].m;String(s||'').replace(/([a-z]+)([+-]\d+)/g,(_,k,v)=>{v=+v;const t=k in g.R?g.R:k in g.S?g.S:k in g.o?g.o:k in g.im?g.im:k in g.cv?g.cv:g,w=(k=='ver'||k=='mis'||k=='rb'||k in g.o)?v>0:(v<0&&k!='fro');if(w)v=Math.round(v*m);t[k]+=v;if(k!='kas'&&k!='res'&&k!='ik')t[k]=C(t[k],0,100);return''})}
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
-function neu(withTutorial=false){clearInterval(debateTimer);MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;round()}
+function neu(withTutorial=false){clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
- g.p=g.p.filter(x=>{if(x.t>g.r)return 1;ap(x.e);const l=x.l||'Alte Entscheidungen holen dich ein.';g.nt.push(l);log('Nachwirkung: '+l);return 0});
+ g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const funds=walletStats();ap(x.e);const l=x.l||'Alte Entscheidungen holen dich ein.';logTreasuryDifferences(l,funds);g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  const available=EV.filter(e=>!e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
  const q=[],priority=available.filter(e=>e.pr);
@@ -452,11 +470,13 @@ function nextEvent(){
 }
 function office(e){
  if(!g.office||g.office.id!==e.id){g.office={id:e.id,deadline:Date.now()+e.seconds*1000};g.u[e.id]=g.r;auto();}
- A.innerHTML=`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><span>Runde ${g.r}</span></div><div class="pan">${SC}<h2>${e.t}</h2><p>${e.x}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${c.t}</button>`).join('')}</div>`;
+ A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><span>Runde ${g.r}</span></div><div class="pan">${SC}<h2>${e.t}</h2><p>${e.x}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${c.t}</button>`).join('')}</div>`;
  runCountdown(g.office.deadline,e.seconds,()=>pick(-1));
 }
 function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,L=[];
  const ri=Math.round(R.wir*10+R.vol*2),re=Math.round(R.mil*12*BM[b[0]])+(R.kas<0?Math.round(-R.kas*.05):0),si=Math.round(S.wirs*10+S.sys*2),se=Math.round((S.mils*7+S.dro*5)*BM[b[1]])+(S.res<0?Math.round(-S.res*.05):0);
+ recordSpending(tr('Laufende Militärausgaben','Military operating costs'),'rep',R.kas+ri,R.kas+ri-re);
+ recordSpending(tr('Laufende Militärausgaben','Military operating costs'),'sep',S.res+si,S.res+si-se);
  R.kas+=ri-re;S.res+=si-se;g.st={inc:ri,exp:re,si:si,se:se};
  if(R.kas<0){ap('wir-'+Math.round(3*d.ec)+' sen-2');L.push('Die Staatsschulden lähmen die Republik.')}
  if(S.res<0){ap('wirs-'+Math.round(3*d.ec)+' sys-2 fue-2');L.push('Ressourcenmangel erschüttert die Separatisten.')}
@@ -473,26 +493,25 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,L
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
-function over(){clearInterval(debateTimer);LS.set('sc_auto','');inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
+function over(){clearInterval(debateTimer);const autosave=playSaveKey('a',g.testMode);if(saveData(autosave)?.saveId===g.saveId)LS.set(autosave,'');inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
  A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3><p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="home()">Hauptmenü</button></div>`}
 
 /* ===== OBERFLÄCHE ===== */
 const bars=(l,o,c)=>l.map(([k,n])=>`<div class="st"><span>${n}</span><b>${Math.round(o[k])}</b></div><div class="bar"><i style="width:${o[k]}%;background:${o[k]<25?'#d33':c}"></i></div>`).join('');
 function view(h){VH=h;const e=$('#ev');if(e)e.innerHTML=h;upd()}
 function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
- if(t)t.innerHTML=`Runde <b>${g.r}</b> · ${DF[g.d].n} · Republik <b>${credit(g.R.kas)}</b> · Separatisten <b>${credit(g.S.res)}</b>`;
+ if(t)t.innerHTML=`Runde <b>${g.r}</b> · ${DF[g.d].n}`;
+ refreshConflict();
  if(L)L.innerHTML='<h3>Galaktische Republik</h3>'+bars(RS,g.R,'#4a86d8')+`<div class="st"><span>Staatskasse</span><b>${credit(g.R.kas)}</b></div>`;
  if(Q)Q.innerHTML='<h3>Separatisten-Allianz</h3>'+bars(SS,g.S,'#e0883a')+`<div class="st"><span>Credits</span><b>${credit(g.S.res)}</b></div>`;
  if(cs)cs.innerHTML=bars([['ver','Verdacht der Jedi']],g,'#c33')+bars([['th','Politische Bedrohung – Padmé &amp; Bail']],{th:thr()},'#c33')+`<div class="st"><span>Frontlage</span><b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b></div><div class="bar"><i style="width:${g.fro}%;background:linear-gradient(90deg,#e0883a,#4a86d8)"></i></div>`;
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
 function campaignNavigation(tabs){
  return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${label}</button>`).join('')}</nav>
- <nav class="campaign-tools" aria-labelledby="campaign-tools-label"><span id="campaign-tools-label" class="campaign-tools-label">Spielverwaltung</span><div class="campaign-tools-actions">
- <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button><button onclick="home()">Menü</button>
- </div></nav>`;
+ ${campaignToolBar()}`;
 }
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
- A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div>${campaignProgress()}${campaignNavigation(TB)}<div id="mn"></div>`;
+ A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div><div id="power-balance"></div>${campaignProgress()}${campaignNavigation(TB)}<div id="mn"></div>`;
  upd();tabv()}
 function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&creditReport(g.fx))||VH||(creditReport(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
@@ -500,22 +519,22 @@ function tabv(){if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil')Q(`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
- else if(tab=='opp')Q(`<h3>Opposition: Padmé &amp; Bail</h3>${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${senateVotes().against} von 56 · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`);else if(tab=='log')Q('<h3>Ereignisprotokoll</h3>'+g.lg.slice(-40).reverse().map(l=>`<p>${l}</p>`).join(''));
+ else if(tab=='opp')Q(`<h3>Opposition: Padmé &amp; Bail</h3>${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${senateVotes().against} von 56 · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`);else if(tab=='log')journalPanel();
  else Q(`<h3>Spielstatistiken</h3><p>Runde: ${g.r}<br>Entscheidungen: ${g.n}<br>Schwierigkeit: ${DF[g.d].n}<br>Verdacht der Jedi: ${g.ver}<br>Vertrauen von Dooku: ${S.doo}<br>Frontlage: ${g.fro} von 100</p>`)}
 
 /* ===== MENÜS & SPEICHERN ===== */
-function home(){clearInterval(debateTimer);document.body.classList.remove('imperial');inG=0;const c=LS.get('sc_auto');
- A.innerHTML=`<div class="mid"><h1>Star Wars:</h1><h2 style="text-align:center">From Chancellor to Emperor</h2><p style="font-style:italic">The Road to Absolute Power</p><button onclick="chooseGameLanguage()">Neues Spiel</button><button onclick="openHandbook('intro')">Spielanleitung</button>${c?`<button onclick="ld('a')">Spiel fortsetzen</button>`:''}<button onclick="slots(1)">Spielstand laden</button><button onclick="opt()">Einstellungen</button><button onclick="saveTransfer()">Spielstand importieren</button><button onclick="bye()">Spiel beenden</button></div>`}
-function opt(){A.innerHTML=`<div class="mid"><h2>Einstellungen</h2>${languageSettingsMarkup()}<p>Schwierigkeit (für neue Spiele)<br><select onchange="cfg.d=+this.value;cf()">${DF.map((d,i)=>`<option value="${i}" ${cfg.d==i?'selected':''}>${d.n}</option>`).join('')}</select></p><p><label><input type="checkbox" ${cfg.a?'checked':''} onchange="cfg.a=+this.checked;cf()"> Automatisch speichern</label></p>${guidePreferencesMarkup()}<button onclick="confirmDeleteSaves()">Alle Spielstände löschen</button><p aria-live="polite" data-save-deletion-status></p><button onclick="${inG?'go()':'home()'}">Zurück</button></div>`}
-function bye(){window.close();A.innerHTML='<div class="mid"><h2>Bis bald</h2><p>Du kannst diesen Browser-Tab jetzt schließen.</p><button onclick="home()">Zurück</button></div>'}
-function slots(m){const row=i=>{let t='leer';try{const x=JSON.parse(LS.get(i=='a'?'sc_auto':'sc'+i));t='Runde '+x.r+' · '+DF[x.d].n}catch(e){}return`<button onclick="${m?'ld':'sv'}('${i}')">${i=='a'?'Autospeicher':'Platz '+i}: ${t}</button>`};
- A.innerHTML=`<div class="mid"><h2>${m?'Spielstand laden':'Speichern'}</h2>${(m?['a',1,2,3]:[1,2,3]).map(row).join('')}<button onclick="${inG?'go()':'home()'}">Zurück</button></div>`}
-function sv(i){alert(localizeText(LS.set('sc'+i,JSON.stringify(g))?'Gespeichert.':'Speichern nicht möglich: Der Browser blockiert den lokalen Speicher.'));go()}
-function ld(i){
- let x;
- try{x=readSaveText(LS.get(i==='a'?'sc_auto':'sc'+i));}
- catch{alert(localizeText('Kein gültiger Spielstand.'));if(inG)go();else home();return;}
- loadGameData(x);
+function home(){mainScreen();}
+function opt(){const markup=`<div class="mid"><h2>Einstellungen</h2>${languageSettingsMarkup()}<p>Schwierigkeit (für neue Spiele)<br><select onchange="cfg.d=+this.value;cf()">${DF.map((d,i)=>`<option value="${i}" ${cfg.d==i?'selected':''}>${d.n}</option>`).join('')}</select></p><p><label><input type="checkbox" ${cfg.a?'checked':''} onchange="cfg.a=+this.checked;cf()"> Automatisch speichern</label></p>${guidePreferencesMarkup()}<button onclick="confirmDeleteSaves()">Alle Spielstände löschen</button>${inG?currentDeleteButton():''}<p aria-live="polite" data-save-deletion-status></p><button onclick="$settingsBack()">Zurück</button></div>`;renderSettings(markup);}
+function slots(mode){slotMenu(mode);}
+function sv(i){
+ const saved=writeCampaignSave(i);
+ alert(localizeText(saved?'Gespeichert.':'Speichern nicht möglich: Der Browser blockiert den lokalen Speicher.'));
+ go();
+}
+function ld(slot,test=false){
+ const key=playSaveKey(slot,test),x=saveData(key);
+ if(!x||x.ov){alert(localizeText('Kein gültiger Spielstand.'));return;}
+ dismissManagement($('#campaign-slots'));loadGameData(x,key);
 }
 
 /* ===== ERWEITERUNG v2: Opposition (Padmé & Bail) und Live-Senatsdebatten ===== */
@@ -528,7 +547,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.operations=(x.operations||[]).filter(o=>AC[o.k]);
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
  if(x.im.on)restorePlanets(x);
- campaignMigrate(x);migrateGuideTraining(x);return x}
+ campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);return x}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -742,24 +761,25 @@ function deb(){
   const stats=snap();
   const opening=Object.fromEntries(Object.keys(LB).filter(key=>Number.isFinite(stats[key])).map(key=>[key,stats[key]]));
   g.sitting={type,step:0,tone:0,hard:false,stage:'intro',opening,unanswered:0,answered:0};
+  journalSession(g.sitting,sessionTypes[type][0],sessionTypes[type][3]);
   auto();
  }
  const s=g.sitting, [title,,,motion]=sessionTypes[s.type];
  const heading=stage=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${title}</b><span>${stage}</span></div>`;
  if(s.stage==='intro'){
-  A.innerHTML=campaignProgress()+heading('Beginn')+chamber('')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
+  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Beginn')+chamber('')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
   return;
  }
  const q=senateQuestion(s.question);
  if(s.stage==='answer'){
-  A.innerHTML=campaignProgress()+heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${creditReport(s.result)}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
+  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${creditReport(s.result)}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
   return;
  }
  if(s.stage==='vote'){
-  A.innerHTML=campaignProgress()+heading('Abstimmung')+chamber('')+`<div class="pan">${creditReport(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
+  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Abstimmung')+chamber('')+`<div class="pan">${creditReport(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
   return;
  }
- A.innerHTML=campaignProgress()+heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${q.a[index][0]}</button>`).join('')}</div>`;
+ A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${q.a[index][0]}</button>`).join('')}</div>`;
  runCountdown(s.deadline,questionTime(),()=>dans(-1));
 }
 function countdownMarkup(seconds){
@@ -769,7 +789,8 @@ function runCountdown(deadline,seconds,expire){
  clearInterval(debateTimer);
  const update=()=>{
   const left=deadline-Date.now(), bar=$('#tb');
-  if(!bar||left<=0){clearInterval(debateTimer);if(bar)expire();return;}
+  if(left<=0){clearInterval(debateTimer);expire();return;}
+  if(!bar)return;
   $('#tn').textContent=Math.ceil(left/1000);
   bar.style.width=C(left/(seconds*10),0,100)+'%';
   if(left<4000)bar.style.background='#d33';
@@ -819,6 +840,7 @@ function dans(i){
   s.result=`<p><i>Du antwortest: „${answer}“</i></p>`;
   log('Senat: '+q.w+' – '+answer);
  }
+ journalQuestion(s,sessionTypes[s.type][0],sessionTypes[s.type][3],q.w,q.t,i<0?'Keine Antwort vor Ablauf der Frist':q.a[s.order[i]][0],i<0,before);
  s.step++;s.result+=dif(before);
  if(chkEnd())return;
  auto();deb();
@@ -842,6 +864,8 @@ function vote(){
  if(g.h.length>100)g.h.shift();
  g.n++;log('Abstimmung im Senat '+(win?'gewonnen':'verloren')+' ('+title+').');
  g.nd=g.r+4+RI(3);g.lastSession=s.type;
+ finishJournalSession(s,title,sessionTypes[s.type][3],(win?'Mehrheit für den Kanzler':'Mehrheit gegen den Kanzler')+' · '+seats.loyal+' dafür · '+seats.against+' dagegen · '+seats.abstain+' Enthaltungen',s.opening||before);
+ logTreasuryDifferences(title,{rep:before.kas,sep:before.res});
  s.stage='vote';
  s.result=`<h3>${win?'Mehrheit für den Kanzler':'Mehrheit gegen den Kanzler'}</h3><p>${seats.loyal} dafür · ${seats.against} dagegen · ${seats.abstain} Enthaltungen</p>`+
   (s.unanswered?'<p class="dn">Unbeantwortete Fragen: '+s.unanswered+'.</p>':'')+
@@ -909,7 +933,12 @@ mi:{g:'im',n:'Militär',t:'Flotte und Sturmtruppen ausbauen.',c:500,p:.85,e:'fl+
 ve:{g:'im',n:'Verwaltung',t:'Gouverneure überwachen und austauschen.',c:250,p:.7,e:'gv+8 pk+4',f:'gv-4 st-3'}};
 const pc=a=>{const o=a.m?(a.m in g.R?g.R[a.m]:g.S[a.m]):50;return C(a.p+(o-50)/250+(g.d==0?.1:g.d==2?-.1:0)-g.ver/500-g.dt*.01+(g.cv.cm-g.cv.cw)/1000,.05,.95)},dr=a=>C((a.r||0)*[.7,1,1.3][g.d]+g.o.ij/400,0,.9);
 const acl=group=>actionList(group);
-function act(k){startOperation(k);}
+function act(k){
+ const a=AC[k];
+ if(!a)return;
+ if(!g.im.on&&sharedOperations.has(k))return actionFunding(a.n,a.c,()=>startOperation(k));
+ startOperation(k);
+}
 XT.ops=()=>Q2('<h3>Geheimoperationen</h3><p>Aufträge kosten Mittel und werden nach der angegebenen Dauer abgeschlossen. Entdeckte Operationen liefern der Opposition und den Jedi Hinweise.</p><h4>Laufende Aufträge</h4>'+activeOperations()+acl('op'));
 XT.sen=()=>senatePanel();
 XT.ivs=()=>Q2(`<h3>Ermittlungen</h3><p>Die Jedi ermitteln unabhängig, Padmé und Bail treiben die politische Untersuchung voran. Je mehr Beweise sich häufen, desto näher rückt die Entlarvung.</p>${bars([['ij','Ermittlung der Jedi'],['inv','Politische Ermittlung (Padmé &amp; Bail)']],g.o,'#c33')}<h3>Beweislage</h3>${bars(EVI.map((n,i)=>['e'+'abcdefg'[i],n]),g.o,'#c33')}${g.dl>0?`<p><i>Der Aufschub der Senatskommission wirkt noch ${g.dl} Runden.</i></p>`:''}${acl('iv')}`);
@@ -931,7 +960,10 @@ const CD=[
 {n:'Mace Windu',p:'Mitglied des Jedi-Rates',col:'#6a3a8a',r:'Misstrauisch gegenüber dem Kanzler',z:'Die Wahrheit über Sidious finden.',m:{anakin:'Er verübelt dir, dass du Anakin umwirbst.'},v:g=>[g.cv.cw,g.cv.cw-g.o.ij/2,g.R.jed]},
 {n:'Obi-Wan Kenobi',p:'Jedi-Meister und General',col:'#8a6a3a',r:'Loyal zur Republik, aufmerksam',z:'Den Krieg beenden, die Republik bewahren.',m:{},v:g=>[g.cv.co,g.cv.co+5-g.ver/4,g.R.jed-10]},
 {n:'Anakin Skywalker',p:'Jedi-Ritter und General',col:'#3a5a8a',r:'Sieht in dir einen Mentor',z:'Anerkennung und Macht, Padmé schützen.',m:{anakin:'Er sucht deine Nähe.'},v:g=>[g.cv.ca,g.cv.ca+(g.f.anakin?10:0),40]}];
-XT.cha=()=>Q2('<h3>Charaktere</h3>'+CD.map((c,index)=>{const[l,t,i]=c.v(g).map(v=>Math.round(C(v,0,100)));return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}</div>`}).join(''));
+XT.cha=()=>characterList('Charaktere',CD.map((person,index)=>{
+ const [loyal,trust,influence]=person.v(g).map(v=>Math.round(C(v,0,100)));
+ return {name:person.n,role:person.p,loyal,trust,influence,person,index};
+}),({person:c,index,loyal:l,trust:t,influence:i})=>{return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}</div>`});
 function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  u('cg',S.mils>55?1:-1);u('cn',S.res>800&&S.wirs>45?1:-1);u('cm',R.sen>55?1:-1);u('cc',R.vol>50?1:-1);u('cw',(R.jed>55?1:-1)-(g.ver>40?1:0));u('co',R.jed>55?1:-1);u('ca',(g.f.anakin?1:0)-(R.jed<40?1:0));
  [['cg','mils-6 fro-3','Grievous führt eigenmächtig einen Vernichtungsfeldzug.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
@@ -951,9 +983,9 @@ const ORDER_GUIDE_RULES=[
 XT.o66=()=>{const r=orderEligibility(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button>${ok&&!g.im.on?`<p>Günstigkeit der Ausgangslage: ${Math.round(orderChance()*100)} %</p>`:''}<p><i>Gelingt Order 66, beginnt das Imperium. Entscheidungen während der Ausführung bestimmen das Überleben der Jedi und das Schicksal der Separatisten.</i></p>`)};
 const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.cv.ca-50)/300,.1,.9);
 function o6x(){launchOrder();}
-function legacyFoundEmpire(o){const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+S.res),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
+function legacyFoundEmpire(o){const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+(g.testMode?S.res:0)),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
  g.h.push({r:g.r,e:'Machtübernahme',c:'Order 66 · '+g.campaign.order});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
- restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
+ imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
 XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Es beginnt nach der von dir ausgelösten Order 66. Unter „Klonarmee / Order 66“ stehen alle Voraussetzungen. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
  Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${credit(m.ik)}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${credit(m.i1)}, Ausgaben ${credit(m.i2)}</p><button onclick="tab='map';go()">Imperiale Planeten verwalten</button>${acl('im')}${g.m=='rep'?NB:''}`)};
 function iEnd(){imperialEnd();}
@@ -1132,11 +1164,13 @@ function senateVotes(s){
  });
  return seats;
 }
-function intrigue(i,k){
+function intrigue(i,k,paymentConfirmed=false){
  const person=delegates[i], deal=intrigues[k], bond=g.delegates[i];
  if(!person||!deal||g.im.on||bond.last===g.r||bond.until>g.r||kindBlocked(i,k)||(k===3&&bond.allied))return;
- if(g.R.kas<deal[1]){MS='Nicht genug Mittel für diese Verhandlung.';MC='dn';MT='sen';return tabv();}
- g.R.kas-=deal[1];bond.last=g.r;
+ if(k===1&&!paymentConfirmed)return actionFunding(deal[0],deal[1],()=>intrigue(i,k,true));
+ const [treasury,key]=pools()[k===1&&chosenFunding?chosenFunding:'rep'];
+ if(treasury[key]<deal[1]){MS='Nicht genug Mittel für diese Verhandlung.';MC='dn';MT='sen';return tabv();}
+ treasury[key]-=deal[1];bond.last=g.r;
  const ok=k===0||Math.random()<C(.69+g.R.inf/300+bond.favor/170-g.o.inv/300,.15,.93);
  if(ok){
   bond.favor=C(bond.favor+deal[2],-55,55);
@@ -1215,7 +1249,7 @@ Object.assign(AC,{
 });
 function operationBudget(a){
  if(a.g==='im')return [g.im,'ik'];
- return a.cs?[g.S,'res']:[g.R,'kas'];
+ return chosenFunding==='sep'||!chosenFunding&&a.cs?[g.S,'res']:[g.R,'kas'];
 }
 function operationChance(a){
  const [pool,key]=operationBudget(a);
@@ -1250,7 +1284,10 @@ function resolveOperations(){
   if(operation.due>g.r)return true;
   const {k,chance,risk}=operation;
   const ok=Math.random()<chance,found=Math.random()<risk;
+  const funds=walletStats(),stats=ledgerStats();
   const note=operationResult(k,ok,found);
+  logTreasuryDifferences(AC[k].n,funds);
+  journalEntry('decisions',{title:AC[k].n,answer:note,changes:journalDiff(stats)},g.im.on?'imp':operation.source||(AC[k].cs?'sep':'rep'));
   if(g.im.on)ap(found?'rb+3 st-1':ok?'pk+2':'rb+1');
   g.nt.push(note);log(note);
   return false;
@@ -1265,7 +1302,7 @@ function startOperation(k){
   const duration=covertDurations[k],chance=operationChance(a),risk=g.im.on?0:dr(a);
   pool[key]-=a.c;g.ac[k]=g.r;g.n++;
   if(duration){
-   g.operations.push({k,due:g.r+duration,chance,risk});
+   g.operations.push({k,due:g.r+duration,chance,risk,source:g.im.on?'imp':key==='res'?'sep':'rep'});
    MS=a.n+' begonnen. Abschluss in Runde '+(g.r+duration)+'.';MC='up';log(MS);
   }else{
    const before=snap(),ok=Math.random()<chance;
@@ -1488,7 +1525,7 @@ function launchOrder(){
 function orderPanel(){
  const state=g.campaign.transition;
  const [title,message,choices]=orderStages[state.step];
- A.innerHTML=campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong></div><section class="pan">${SC}<h3>${title}</h3><p>${message}</p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
+ A.innerHTML=campaignToolBar()+campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong></div><section class="pan">${SC}<h3>${title}</h3><p>${message}</p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
 }
 function orderDecision(choice,step){
  const t=g.campaign.transition;
@@ -1714,6 +1751,7 @@ function economyTurn(L){
  const construction=c.death.task?60+c.death.phase*19:0;
  const institutes=c.research*14+c.security*13+c.infrastructure*10+c.missions.length*10+c.builds.length*12+58;
  const inc=taxes+production+trade,exp=forces+occupied+construction+institutes+loss;
+ recordSpending(tr('Laufende imperiale Ausgaben','Imperial operating costs'),'imp',m.ik+inc,m.ik+inc-exp);
  m.ik=Math.min(16000,m.ik+inc-exp);m.i1=inc;m.i2=exp;
  c.budget={inc,exp,items:[['Steuern',taxes],['Planetare Produktion',production],['Handelsrouten',trade],['Militär, Werften und Rekrutierung',-forces],['Besatzung',-occupied],['Forschung, Infrastruktur und Geheimdienste',-institutes],['Todesstern',-construction],['Korruptionsverluste',-loss]]};
  c.raw=C(c.raw+Math.round(owned.reduce((s,p)=>s+p.imperial.ore,0)/3)-c.defense-c.builds.length,0,160);
@@ -1788,7 +1826,7 @@ function imperialFleetPanel(){
  <ul>${fleetUnits.map((key,k)=>`<li>${unitPlans.find(plan=>plan[0]===key)[1]} · zugeteilt ${c.fleetLoadouts[i]?.[key]||0} · Reserve ${reserveCount(key)}
  <button aria-label="Einheit zuteilen" onclick="allocateFleet(${i},${k},1)" ${!reserveCount(key)?'disabled':''}>+</button>
  <button aria-label="Einheit in die Reserve versetzen" onclick="allocateFleet(${i},${k},-1)" ${!c.fleetLoadouts[i]?.[key]?'disabled':''}>−</button></li>`).join('')}</ul>
- <button onclick="fleetAction(${i},0)">Rebellenflotte angreifen</button> <button onclick="fleetAction(${i},1)">Stützpunkt angreifen</button> <button onclick="fleetAction(${i},2)">Blockade errichten</button>
+ <button onclick="fleetAction(${i},0)">Rebellenflotte angreifen (${credit(310)})</button> <button onclick="fleetAction(${i},1)">Stützpunkt angreifen (${credit(390)})</button> <button onclick="fleetAction(${i},2)">Blockade errichten (${credit(180)})</button>
  </div>`).join('')}`);
 }
 function fleetAction(division,action){
@@ -2043,11 +2081,11 @@ function characterTurnImperial(L){
 }
 function characterCampaignPanel(){
  const f=g.im.c.figures,age=imperialAge(g);
- Q2('<h3>Figuren des Imperiums und seiner Gegner</h3>'+Object.values(f).filter(p=>p.since<=age&&p.status!=='Verstorben'&&p.status!=='Unbekannt').map(p=>
+ characterList('Figuren des Imperiums und seiner Gegner',Object.values(f).filter(p=>p.since<=age&&p.status!=='Verstorben'&&p.status!=='Unbekannt'),p=>
   `<article class="pan"><h4>${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
   <p>Ziel: ${p.goal}. Verhältnis zu Palpatine: ${p.trust>=65?'vertraut':p.trust>=35?'distanziert':'misstrauisch'}.</p>
   ${empireBar([['loyal','Loyalität'],['trust','Vertrauen'],['influence','Einfluss'],['power','Macht'],['threat','Bedrohung']],p)}
-  ${p.past.length?'<ul>'+p.past.slice(0,3).map(h=>`<li>${h.when} · ${h.note}</li>`).join('')+'</ul>':''}</article>`).join(''));
+  ${p.past.length?'<ul>'+p.past.slice(0,3).map(h=>`<li>${h.when} · ${h.note}</li>`).join('')+'</ul>':''}</article>`);
 }
 function archivePanel(){
  Q2('<h3>Historisches Charakterarchiv</h3>'+Object.values(g.campaign.archive).map(([name,status,reason])=>`<p><strong>${name} · ${status}</strong><br>${reason}</p>`).join(''));
@@ -2264,7 +2302,7 @@ function deathPanel(){
  Q2(`<h3>Todesstern ${d.number===2?'II':'I'}</h3><p>${d.damage>=100?'Zerstört':deathReady(d)?'Einsatzbereit':'In Entwicklung'} · Schäden ${d.damage}/100 · Rohstoffe ${c.raw} · Forschung ${c.research}.</p>
  ${d.first?`<p>Erste Station: ${d.first.finished?'einsatzbereit bei Freigabe der zweiten Station':'zerstört'}.</p>`:''}
  <ol>${deathProgram.map(([n,k,o,t,level],i)=>`<li class="${i<d.phase?'up':''}">${n} · ${i<d.phase?'abgeschlossen':credit(k)+' Credits, '+o+' Rohstoffe, '+t+' Rd., Forschung '+level}</li>`).join('')}</ol>
- ${d.task?`<p>Projektphase läuft. Noch ${d.task.due-c.turn} Runden.</p>`:row&&d.damage<100?`<button onclick="deathBuild()" ${c.research<row[4]||c.raw<row[2]?'disabled':''}>${row[0]} starten</button>`:''}
+ ${d.task?`<p>Projektphase läuft. Noch ${d.task.due-c.turn} Runden.</p>`:row&&d.damage<100?`<button onclick="deathBuild()" ${c.research<row[4]||c.raw<row[2]?'disabled':''}>${row[0]} starten (${credit(row[1])})</button>`:''}
  <button onclick="deathRepair()" ${!d.damage||d.damage>=100?'disabled':''}>Instand setzen (440)</button>
  <button onclick="deathSecond()" ${d.number!==1||(!deathReady(d)&&d.damage<100)||imperialAge(g)<14||c.research<3?'disabled':''}>Todesstern II freigeben (1350)</button>
  <p>Zielsystem: ${PD[PS][0]}. Ziel kann im Menü „Galaktische Karte“ gewählt werden.</p>
@@ -2306,13 +2344,14 @@ function openAudience(queued=false){
  if(!id){c.dueAudience=c.turn+4+RI(3);if(queued)nextEvent();else{auto();go();}return;}
  rememberHearing(id);
  const followUp=chooseHearing([...g.q,id]);
- c.audience={id,followUp,queued,step:0,stage:'intro',answers:[],weighted:false};
+ c.audience={id,followUp,queued,step:0,stage:'intro',answers:[],weighted:false,opening:ledgerStats()};
+ const row=hearingById(id);journalSession(c.audience,row[2],row[3]);
  auto();renderAudience();
 }
 function renderAudience(){
  const a=g.im.c.audience,row=hearingById((a.step===1&&a.stage==='question'||a.step===2)?(a.followUp||a.id):a.id);
  document.body.classList.add('imperial');
- const title=row[2],opening=campaignProgress()+`<section class="pan"><h2>${title}</h2>${a.stage==='intro'?throneScene:''}`;
+ const title=row[2],opening=campaignToolBar()+campaignProgress()+`<section class="pan"><h2>${title}</h2>${a.stage==='intro'?throneScene:''}`;
  if(a.stage==='intro'){A.innerHTML=opening+`<p>${row[3]}</p><button class="ch" onclick="startAudienceQuestion()">Audienz beginnen</button></section>`;return;}
  if(a.stage==='answer'){A.innerHTML=opening+`<p>${a.result}</p><button class="ch" onclick="${a.step<2?'startAudienceQuestion()':'closeAudience()'}">Weiter</button></section>`;return;}
  const followUp=a.followUp?row[3]:a.weighted?'Die Runde bleibt skeptisch und bittet um eine verbindliche Entscheidung.':'Die Runde fragt, welche Konsequenz aus der ersten Antwort folgt.';
@@ -2335,6 +2374,7 @@ function audienceAnswer(i){
  if(Date.now()>=a.deadline)i=-1;
  clearInterval(debateTimer);
  const row=hearingById(a.step===1?(a.followUp||a.id):a.id);
+ const before=ledgerStats();
  const label=i<0?'Die Frist verstreicht. Der Rat deutet dein Schweigen als Schwäche.':row[4][i*2];
  ce(i<0?row[0]==='vader'?'va-6 vt-5':'auth-4 officers-3':row[4][i*2+1]);
  if(a.step===1){
@@ -2343,6 +2383,10 @@ function audienceAnswer(i){
  }
  if(row[1]&&alive(c.figures[row[1]]))figureMemory(row[1],label);
  a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step+=a.step===0&&a.followUp===null?2:1;a.result=label;a.stage='answer';
+ const initial=hearingById(a.id);
+ journalQuestion(a,initial[2],initial[3],row[1]?c.figures[row[1]]?.name:'',row[3],label,i<0,before);
+ logTreasuryDifferences(initial[2],{imp:before.ik});
+ if(a.step===2)finishJournalSession(a,initial[2],initial[3],label,a.opening||before);
  recordCampaign(row[2],label);
  if(campaignCheck())return;auto();renderAudience();
 }
@@ -2401,8 +2445,10 @@ function imperialRound(){
  if(g.operations.length)resolveOperations();
  g.p=g.p.filter(job=>{
   if(job.t>g.r)return true;
+  const funds=walletStats();
   if(job.campaign||/^(?:fl|pl|gv|st|rb|iw|pk|ss|ik)[+-]/.test(job.e))ce(job.e);
   else{ce('intel+2');if(/(?:oi|inv|ver)[+]/.test(job.e))ce('infiltration+3');}
+  logTreasuryDifferences(job.l||'Nachwirkung',funds);
   if(job.l)g.nt.push(job.l);
   return false;
  });
@@ -2424,7 +2470,7 @@ function imperialRound(){
 }
 function imperialEnd(){
  const c=g.im.c,m=g.im,L=[];
- economyTurn(L);rebelTurn(L);characterTurnImperial(L);
+ economyTurn(L);const funds=walletStats();rebelTurn(L);characterTurnImperial(L);logTreasuryDifferences(['Folgen des Widerstands','Resistance effects'],funds);
  if(c.fear>69){ap('pl-2');ce('pub+2');}
  if(c.rebels.infiltration>60)ce('officers-2 corrupt+1');
  if(c.jedi===0)ce('sith+1');
@@ -2469,19 +2515,19 @@ const campaignPanels={
  throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,fleet:imperialFleetPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
  rebels:rebelPanel,isb:()=>agencyPanel('isb'),intel:()=>agencyPanel('intel'),inq:()=>agencyPanel('inq'),vader:vaderPanel,sky:familyPanel,death:deathPanel,aud:audiencePanel,
  goals:()=>Q2('<h3>Ziele der Kampagne</h3>'+goalList()+(g.campaign.legacyImperium?`<p>Der alte Spielstand weist keinen erfolgreichen Abschluss von Order 66 nach. Nötig sind Aufklärung 55, höchstens zwei Jedi-Netze und 450 Credits.</p><button onclick="legacyOrderResolution()">Verbliebene Klonkommandos einsetzen</button>`:'')),archive:archivePanel,
- log:()=>Q2('<h3>Ereignisprotokoll</h3>'+g.lg.slice(-45).reverse().map(note=>`<p>${note}</p>`).join(''))
+ log:journalPanel
 };
 function imperialGo(){
  document.body.classList.add('imperial');
  if(g.im.c.audience){renderAudience();return;}
  if(!campaignPanels[tab])tab='throne';
- A.innerHTML=`<div class="top"><strong>Star Wars: From Chancellor to Emperor</strong><span>The Road to Absolute Power</span></div>
+ A.innerHTML=`<div class="top"><strong>Star Wars: From Chancellor to Emperor</strong><span>The Road to Absolute Power</span></div><div id="power-balance"></div>
  ${campaignProgress()}${campaignNavigation(imperialTabs)}<div id="mn"></div>`;
  tabv();
 }
 
-function loadGameData(x){
- clearInterval(debateTimer);
+function loadGameData(x,key=null){
+ clearInterval(debateTimer);activeSaveKey=key;
  g=mig(x);displayLanguage(settingsLanguage||(supportedLanguage(g.language)?g.language:preferredLanguage||gameLanguage));g.language=gameLanguage;rememberLoadedQuestions();inG=1;VH='';MS=MT=MC='';PS=0;tab=g.im.on?'throne':'lage';
  if(g.m==='fx'&&!g.fx){nextEvent();return;}
  auto();go();
@@ -2503,7 +2549,7 @@ function saveTransfer(){
  overlay.querySelector('input').onchange=async event=>{
   const file=event.target.files[0];
   if(!file)return;
-  if(file.size>1500000){status.textContent='Die Datei ist zu groß.';return;}
+  if(file.size>8000000){status.textContent='Die Datei ist zu groß.';return;}
   try{area.value=await file.text();status.textContent='Datei eingelesen. Bestätige den Import.';}catch{status.textContent='Die Datei konnte nicht gelesen werden.';}
  };
  if(inGame){
@@ -2523,7 +2569,7 @@ function saveTransfer(){
  document.body.append(overlay);overlay.showModal();
 }
 function readSaveText(text){
- if(typeof text!=='string'||!text.trim()||text.length>1500000)throw Error('Ungültiger Export');
+ if(typeof text!=='string'||!text.trim()||text.length>8000000)throw Error('Ungültiger Export');
  const x=JSON.parse(text,(k,v)=>k==='__proto__'||k==='constructor'||k==='prototype'?undefined:v);
  if(!x||![0,1,2].includes(x.d)||!Number.isInteger(x.r)||x.r<1||![undefined,1,2,3,4,5].includes(x.v)||!['ev','fx','rep'].includes(x.m)||!x.R||!x.S||!x.st||
   !Number.isFinite(x.ver)||!Number.isFinite(x.fro)||!Number.isFinite(x.R.kas)||!Number.isFinite(x.S.res)||RS.some(([k])=>!Number.isFinite(x.R[k]))||SS.some(([k])=>!Number.isFinite(x.S[k]))||
@@ -2915,8 +2961,8 @@ function guideExcerpt(value,word){
 function timedGuideScreen(){
  return !!(inG&&g&&(g.sitting?.stage==='question'||g.office||g.im.c?.audience?.stage==='question'));
 }
-function makeGuideDialog(label,classes=''){
- if(document.querySelector('dialog[open]'))return null;
+function makeGuideDialog(label,classes='',allowNested=false){
+ if(!allowNested&&document.querySelector('dialog[open]'))return null;
  const origin=document.activeElement,dialog=document.createElement('dialog');
  dialog.className='guide-dialog '+classes;
  dialog.setAttribute('aria-label',label);
@@ -2932,14 +2978,15 @@ function openHandbook(id=handbookChapter,context=null){
  const modal=makeGuideDialog('Spielanleitung','handbook');
  if(!modal)return;
  const {dialog}=modal;
- let selected=guideChapterIndex.has(id)||id==='glossary'?id:'intro',entry='',note=context;
+ let selected=guideChapterIndex.has(id)||id==='glossary'||id==='characters'?id:'intro',entry='',note=context;
  dialog.innerHTML=`<header class="guide-title"><span class="guide-holocron" aria-hidden="true">◇</span><h2>Spielanleitung</h2><button type="button" class="guide-close" aria-label="Spielanleitung schließen">Schließen</button></header>
  <div class="guide-filters"><label>Handbuch durchsuchen <input type="search" autocomplete="off" placeholder="z. B. Order 66"></label>
  <label>Spoiler <select><option value="safe">Spoilerfreie Anleitung</option><option value="full">Vollständige Anleitung</option></select></label></div>
  ${timedGuideScreen()?'<p class="guide-note guide-live">Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.</p>':''}
  <div class="guide-layout"><details class="guide-side" open><summary>Kapitel und Glossar</summary><nav aria-label="Kapitel der Spielanleitung">
  ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> ${title}</button>`).join('')}
- <button type="button" data-guide-chapter="glossary">Glossar</button></nav></details>
+ <button type="button" data-guide-chapter="glossary">Glossar</button>
+ <button type="button" data-guide-chapter="characters">${tr('Charakterlexikon','Character Encyclopedia')}</button></nav></details>
  <main class="guide-reading" tabindex="0" aria-label="Handbuchinhalt"></main></div>`;
  const search=dialog.querySelector('input'),mode=dialog.querySelector('select'),reading=dialog.querySelector('main'),side=dialog.querySelector('.guide-side');
  mode.value=handbookMode;
@@ -2954,6 +3001,7 @@ function openHandbook(id=handbookChapter,context=null){
   dialog.querySelectorAll('[data-guide-chapter]').forEach(button=>{
    if(button.dataset.guideChapter===selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
+  if(selected==='characters'){renderEncyclopedia(reading);return;}
   const glossaryOnly=selected==='glossary',query=search.value.trim();
   if(guideNormalize(query)){
    const hits=guideHits(query,glossaryOnly);
@@ -3936,7 +3984,7 @@ function saveLanguage(language){
  LS.set(LANGUAGE_KEY,gameLanguage);
 }
 function languageSettingsMarkup(){
- return `<p><label>Sprache<br><select id="settings-language" onchange="changeSettingsLanguage(this.value)">
+ return `<p><label><span data-untranslated>${tr('Sprache / Language','Language / Sprache')}</span><br><select id="settings-language" onchange="changeSettingsLanguage(this.value)">
   <option value="en" lang="en" data-untranslated ${gameLanguage==='en'?'selected':''}>English</option>
   <option value="de" lang="de" data-untranslated ${gameLanguage==='de'?'selected':''}>Deutsch</option>
  </select></label></p>`;
@@ -3947,6 +3995,7 @@ function changeSettingsLanguage(language){
  LS.set(SETTINGS_LANGUAGE_KEY,language);
  saveLanguage(language);
  if(inG&&g){g.language=language;auto();}
+ if(inG)go();
  opt();
  $('#settings-language').focus();
 }
@@ -4109,7 +4158,7 @@ const localizeText=(()=>{
 })();
 
 function confirmDeleteSaves(){
- const modal=makeGuideDialog('Alle Spielstände löschen?','guide-choice save-danger');
+ const modal=makeGuideDialog('Alle Spielstände löschen?','guide-choice save-danger',true);
  if(!modal)return;
  const {dialog}=modal;
  dialog.setAttribute('aria-labelledby','save-danger-title');
@@ -4127,17 +4176,594 @@ function confirmDeleteSaves(){
   modal.close();
  });
  dialog.querySelector('[data-delete-confirm]').onclick=()=>{
-  const cleared=['sc_auto','sc1','sc2','sc3'].map(key=>LS.set(key,'')).every(Boolean);
+  const cleared=scSlots.map(key=>LS.set(key,'')).every(Boolean);
   if(!cleared){
    dialog.querySelector('[data-delete-error]').textContent='Der Browser konnte nicht alle Spielstände löschen.';
    return;
   }
   modal.close();
-  $('[data-save-deletion-status]').textContent='Alle Spielstände wurden gelöscht.';
+  if(inG){dismissManagement($('#campaign-settings'));home();A.insertAdjacentHTML('beforeend','<p role="status">Alle Spielstände wurden gelöscht.</p>');}
+  else $('[data-save-deletion-status]').textContent='Alle Spielstände wurden gelöscht.';
  };
  modal.open();
  dialog.querySelector('[data-delete-cancel]').focus();
 }
+
+const tr=(de,en)=>gameLanguage==='de'?de:en;
+const scSlots=['sc_auto','sc1','sc2','sc3','sc_test_auto','sc_test1','sc_test2','sc_test3'];
+const playSaveKey=(slot,test)=>slot==='a'?(test?'sc_test_auto':'sc_auto'):(test?'sc_test':'sc')+slot;
+let activeSaveKey=null;
+const createSaveId=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+function migrateManagement(x){
+ if(typeof x.saveId!=='string'||!x.saveId)x.saveId=createSaveId();
+ x.testMode=x.testMode===true;
+ if(!x.journal||typeof x.journal!=='object'||Array.isArray(x.journal)){
+  x.journal={legacy:x.h.map(row=>({r:row.r,title:row.e,answer:row.c})),legacyNotes:[...x.lg]};
+ }
+ for(const type of ['decisions','sessions','credits','legacy']){
+  if(!Array.isArray(x.journal[type]))x.journal[type]=[];
+  x.journal[type]=x.journal[type].filter(row=>row&&typeof row==='object');
+ }
+}
+const saveData=key=>{try{return readSaveText(LS.get(key));}catch{return null;}};
+const canContinue=()=>{const save=saveData('sc_auto');return Boolean(save&&!save.ov&&!save.testMode);};
+function writeCampaignSave(slot='a'){
+ if(!inG||!g||g.ov)return 0;
+ const key=playSaveKey(slot,g.testMode);
+ const saved=LS.set(key,JSON.stringify(g));
+ if(saved&&(slot!=='a'||!activeSaveKey))activeSaveKey=key;
+ return saved;
+}
+function stopCampaign(){
+ clearInterval(debateTimer);debateTimer=0;inG=0;g=null;activeSaveKey=null;VH=MS=MC=MT='';
+}
+function mainScreen(){
+ stopCampaign();
+ document.body.classList.remove('imperial');
+ A.innerHTML=`<div class="mid"><h1>Star Wars:</h1><h2 style="text-align:center">From Chancellor to Emperor</h2><p style="font-style:italic">The Road to Absolute Power</p>
+ ${canContinue()?'<button onclick="ld(\'a\',false)">Spiel fortsetzen</button>':''}<button onclick="chooseGameLanguage()">Neues Spiel</button><button onclick="openHandbook('intro')">Spielanleitung</button><button onclick="opt()">Einstellungen</button><button onclick="slots(1)">Spielstand laden</button><button onclick="saveTransfer()">Spielstand importieren</button></div>`;
+}
+function managementDialog(id,title){
+ let node=document.getElementById(id);
+ if(node?.open)return node;
+ const modal=makeGuideDialog(title,'guide-choice management-dialog');
+ if(!modal)return null;
+ modal.dialog.id=id;modal.open();
+ return modal.dialog;
+}
+function dismissManagement(node){
+ if(node?.open)node.close();
+ node?.remove();
+}
+function renderSettings(markup){
+ if(!inG){A.innerHTML=markup;return;}
+ const dialog=managementDialog('campaign-settings','Einstellungen');
+ if(!dialog)return;
+ dialog.innerHTML=markup;
+}
+function settingsBack(){
+ const dialog=$('#campaign-settings');
+ if(dialog){dismissManagement(dialog);return;}
+ home();
+}
+function slotMenu(mode){
+ const dialog=managementDialog('campaign-slots',mode?'Spielstand laden':'Speichern');
+ if(!dialog)return;
+ const modes=mode?(inG&&g.testMode?[true,false]:[false,true]):[Boolean(g?.testMode)];
+ dialog.innerHTML=`<h2>${mode?'Spielstand laden':'Speichern'}</h2>`+modes.map(test=>{
+  const rows=(mode?['a',1,2,3]:[1,2,3]).map(slot=>{
+   const key=playSaveKey(slot,test),x=saveData(key);
+   const name=slot==='a'?'Autospeicher':tr('Platz ','Slot ')+slot;
+   const description=x?tr('Runde ','Round ')+x.r+' · '+localizeText(DF[x.d].n):tr('leer','Empty');
+   return `<div class="save-slot-row"><button data-slot="${slot}" data-test="${test}" ${mode&&!x?'disabled':''}>${name}: ${description}</button>${x?`<button data-remove-slot="${key}">${tr('Löschen','Delete')}</button>`:''}</div>`;
+  }).join('');
+  return `<h3>${test?tr('Testspielstände','Test saves'):tr('Reguläre Spielstände','Campaign saves')}</h3>${rows}`;
+ }).join('')+`<button data-slot-close>Zurück</button>`;
+ dialog.querySelector('[data-slot-close]').onclick=()=>dismissManagement(dialog);
+ dialog.querySelectorAll('[data-slot]').forEach(button=>button.onclick=()=>{
+  const {slot,test}=button.dataset;
+  if(mode)ld(slot,test==='true');
+  else if(writeCampaignSave(slot)){dismissManagement(dialog);}
+  else alert(tr('Speichern fehlgeschlagen.','Saving failed.'));
+ });
+ dialog.querySelectorAll('[data-remove-slot]').forEach(button=>button.onclick=()=>confirmCampaignRemoval(button.dataset.removeSlot,dialog,()=>slotMenu(mode)));
+}
+function deleteMatchingCampaign(key){
+ const saved=key&&saveData(key);
+ const active=activeSaveKey&&saveData(activeSaveKey);
+ const autoKey=playSaveKey('a',g?.testMode);
+ const current=inG&&g&&(key==null||key===activeSaveKey&&(!saved?.saveId||saved.saveId===g.saveId)||key===autoKey&&saved?.saveId===g.saveId);
+ const currentSlot=key||((!active?.saveId||active.saveId===g?.saveId)?activeSaveKey:null);
+ const keys=current?[...new Set([currentSlot,saveData(autoKey)?.saveId===g.saveId?autoKey:null])].filter(Boolean):[key];
+ return {current,keys};
+}
+function confirmCampaignRemoval(key,parent,refresh){
+ const {current,keys}=deleteMatchingCampaign(key);
+ const title=current?tr('Aktuellen Spielstand löschen?','Delete current save?'):tr('Spielstand löschen?','Delete save?');
+ const description=current?tr('Möchtest du den aktuellen Spielstand wirklich unwiderruflich löschen? Die laufende Kampagne wird beendet und du wirst zum Hauptmenü zurückgeleitet.','Are you sure you want to permanently delete your current save? The ongoing campaign will end, and you will be returned to the main menu.'):tr('Dieser Spielstand wird unwiderruflich gelöscht.','This save will be permanently deleted.');
+ const dialog=document.createElement('dialog');
+ dialog.className='guide-dialog guide-choice save-danger';
+ dialog.innerHTML=`<h2>${title}</h2><p>${description}</p><p role="alert"></p><div class="guide-choices"><button data-cancel>Abbrechen</button><button class="save-danger-confirm" data-remove>${tr('Spielstand löschen','Delete save')}</button></div>`;
+ document.body.append(dialog);dialog.showModal();
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.querySelector('[data-cancel]').onclick=()=>dismissManagement(dialog);
+ dialog.querySelector('[data-cancel]').focus();
+ dialog.querySelector('[data-remove]').onclick=()=>{
+  const originals=keys.map(slot=>[slot,LS.get(slot)]),cleared=[];
+  for(const [slot] of originals){
+   if(!LS.set(slot,'')){
+    for(const [name,value] of cleared)LS.set(name,value??'');
+    dialog.querySelector('[role=alert]').textContent=tr('Der Spielstand konnte nicht gelöscht werden.','The save could not be deleted.');
+    return;
+   }
+   cleared.push(originals[cleared.length]);
+  }
+  dismissManagement(dialog);
+  if(!current){refresh?.();return;}
+  dismissManagement(parent);
+  home();
+  const success=managementDialog('save-removed',tr('Spielstand gelöscht','Save deleted'));
+  success.innerHTML=`<h2>${tr('Spielstand gelöscht','Save deleted')}</h2><p>${tr('Der Spielstand, in dem du dich zuletzt befunden hast, wurde erfolgreich gelöscht. Du befindest dich nun wieder im Hauptmenü.','The save you were currently playing has been successfully deleted. You have been returned to the main menu.')}</p><button>OK</button>`;
+  success.querySelector('button').onclick=()=>dismissManagement(success);
+ };
+}
+function developerTools(){
+ const dialog=managementDialog('developer-tools',tr('Entwickler- und Testfunktionen','Developer and Testing Functions'));
+ if(!dialog||g.im.on)return;
+ dialog.innerHTML=`<h2>${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</h2><p>${tr('Eine getrennte Kopie der Kampagne wird als Testspiel gestartet.','A separate copy of the campaign starts in test mode.')}</p><button data-test-start>${tr('Zur Imperiumsphase wechseln (Testmodus)','Switch to Imperial Era (Test Mode)')}</button><button data-close>Zurück</button>`;
+ dialog.querySelector('[data-close]').onclick=()=>dismissManagement(dialog);
+ dialog.querySelector('[data-test-start]').onclick=()=>{
+  if(!confirm(tr('Eine Testkopie im Imperium starten?','Start a test copy in the Imperial era?')))return;
+  dismissManagement(dialog);startEmpireTest();
+ };
+}
+function startEmpireTest(){
+ if(!inG||!g||g.im.on)return;
+ clearInterval(debateTimer);debateTimer=0;
+ g=JSON.parse(JSON.stringify(g));g.saveId=createSaveId();g.testMode=true;activeSaveKey=null;
+ g.campaign.transition=null;g.sitting=g.office=null;g.campaign.order='vollständig';g.campaign.founded=true;
+ g.campaign.foundingFlags={anakin:g.cv.ca,escaped:2};
+ for(const [id,name] of [['padme','Padmé Amidala'],['dooku','Count Dooku'],['grievous','General Grievous'],['gunray','Nute Gunray'],['windu','Mace Windu']]){
+  g.campaign.archive[id]=[name,'Ausgeschieden','Ende der Klonkriege'];
+ }
+ legacyFoundEmpire(1);
+}
+function campaignToolBar(){
+ return `<nav class="campaign-tools" aria-label="Spielverwaltung"><span class="campaign-tools-label">Spielverwaltung</span>${g.testMode?`<span class="test-status">${tr('Testmodus','Test mode')}</span>`:''}<div class="campaign-tools-actions">
+ <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button>
+ <button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
+ <button onclick="home()">Menü</button></div></nav>`;
+}
+function currentDeleteButton(){
+ return `<button onclick="confirmCampaignRemoval(null,document.getElementById('campaign-settings'))">${tr('Aktuellen Spielstand löschen','Delete current save')}</button>`;
+}
+
+const factions={
+ rep:['Galaktische Republik','Galactic Republic'],sep:['Separatisten','Separatists'],imp:['Galaktisches Imperium','Galactic Empire']
+};
+const factionText=id=>Object.hasOwn(factions,id)?tr(...factions[id]):tr('Fraktion nicht erfasst','Faction not recorded');
+const activeFaction=()=>g.im.on?'imp':'rep';
+const pools=()=>({rep:[g.R,'kas'],sep:[g.S,'res'],imp:[g.im,'ik']});
+const balance=id=>pools()[id][0][pools()[id][1]];
+const walletStats=()=>Object.fromEntries(Object.keys(factions).map(id=>[id,balance(id)]));
+const ledgerStats=()=>{
+ const x=snap(),c=g.im.c;
+ if(c)Object.assign(x,{authority:c.authority,officers:c.officers,intel:c.intel,raw:c.raw});
+ return Object.fromEntries(Object.entries(x).filter(([,value])=>Number.isFinite(value)));
+};
+function journalDiff(before){
+ const now=ledgerStats();
+ return Object.fromEntries([...Object.keys(LB),'authority','officers','intel','raw'].filter(key=>Number.isFinite(before[key])&&Number.isFinite(now[key])&&before[key]!==now[key]).map(key=>[key,now[key]-before[key]]));
+}
+function journalEntry(deck,fields,faction=activeFaction()){
+ const item={time:Date.now(),round:g.r,era:g.im.on?3:1,faction,...fields};
+ g.journal[deck].push(item);return item;
+}
+function recordSpending(title,faction,before,after,extra={}){
+ if(before<=after||!Number.isFinite(before)||!Number.isFinite(after))return;
+ journalEntry('credits',{title,before,after,amount:before-after,...extra},faction);
+}
+function logTreasuryDifferences(title,before){
+ for(const [id,value] of Object.entries(before))recordSpending(title,id,value,balance(id));
+}
+function journalSession(state,title,summary){
+ if(!state.journalId){
+  state.journalId=createSaveId();
+  journalEntry('sessions',{id:state.journalId,title,summary,questions:[]});
+ }
+ return g.journal.sessions.find(entry=>entry.id===state.journalId);
+}
+function journalQuestion(state,title,summary,speaker,prompt,answer,timedOut,before){
+ const entry=journalSession(state,title,summary);
+ if(entry)entry.questions.push({time:Date.now(),speaker,prompt,answer,timedOut,changes:journalDiff(before)});
+}
+function finishJournalSession(state,title,summary,result,before){
+ const entry=journalSession(state,title,summary);
+ if(entry){entry.result=result;entry.changes=journalDiff(before);}
+}
+let activeJournalAction=false;
+function trackAction(fn,describe){
+ return function(...args){
+  if(!g||activeJournalAction)return Reflect.apply(fn,this,args);
+  const detail=describe(...args);
+  if(!detail)return Reflect.apply(fn,this,args);
+  const previous=g,stats=ledgerStats(),funds=walletStats(),faction=detail.faction||activeFaction(),round=g.r,era=g.im.on?3:1,n=g.n,history=g.h.at(-1),past=g.campaign.history.at(-1);
+  const observed=detail.observe?.();
+  activeJournalAction=true;
+  let result;
+  try{result=Reflect.apply(fn,this,args);}finally{activeJournalAction=false;}
+  if(g!==previous)return result;
+  const changes=journalDiff(stats),after=g.campaign.history.at(-1);
+  const spent=Object.entries(funds).filter(([id,value])=>Number.isFinite(value)&&value>balance(id));
+  if(spent.length||Object.keys(changes).length||n!==g.n||history!==g.h.at(-1)||past!==after||observed!==detail.observe?.()){
+   if(era===3||!g.im.on)for(const [id,value] of spent)recordSpending(detail.title,id,value,balance(id),{round,era});
+   const {session,timedOut,observe,...entry}=detail;
+   if(session){
+    journalQuestion(session,entry.title,entry.summary,entry.actor,entry.summary,entry.answer,timedOut,stats);
+    finishJournalSession(session,entry.title,entry.summary,entry.answer,stats);
+   }else journalEntry('decisions',{...entry,answer:entry.answer||(past!==after?after?.choice:undefined),changes,round,era},faction);
+   auto();
+  }
+  refreshConflict();refreshCredits();
+  return result;
+ };
+}
+const journalUI={type:'decisions',filters:{decisions:'all',sessions:'all',credits:'all'},limit:50};
+const journalNames={decisions:['Entscheidungen','Decisions'],sessions:['Senatssitzungen / Imperiale Audienzen','Senate sessions / Imperial audiences'],credits:['Credit-Ausgaben','Credit spending']};
+const safeText=value=>guideEscape(String(value??''));
+const journalText=value=>safeText(Array.isArray(value)?tr(...value):value);
+const journalDate=time=>Number.isFinite(time)&&Math.abs(time)<=8.64e15?new Intl.DateTimeFormat(tr('de-DE','en-GB'),{dateStyle:'short',timeStyle:'medium'}).format(time):tr('Zeitpunkt nicht erfasst','Time not recorded');
+function journalMeta(item,type){
+ const phase=item.era===3?tr('Imperiumsphase','Imperial era'):item.era===1?tr('Kanzlerphase','Chancellor era'):tr('Epoche nicht erfasst','Era not recorded');
+ return `<small>${safeText(journalDate(item.time))} · ${tr('Runde','Round')} ${item.round} · ${phase} · ${item.faction?factionText(item.faction):tr('Fraktion nicht erfasst','Faction not recorded')} · ${tr(...journalNames[type])}</small>`;
+}
+const journalMetricNames={authority:'Autorität',officers:'Loyalität der Offiziere',intel:'Aufklärung',raw:'Rohstoffe'};
+function journalChanges(changes){
+ return Object.entries(changes||{}).filter(([k,v])=>Number.isFinite(v)&&(Object.hasOwn(LB,k)||Object.hasOwn(journalMetricNames,k))).map(([k,v])=>{
+  const label=LB[k]||journalMetricNames[k];
+  const good=(k==='ver'||k==='th'||k==='rb'||k in g.o)?v<0:v>0;
+  return `<li class="${good?'up':'dn'}">${label}: ${['kas','res','ik'].includes(k)?credit(sg(v)):sg(v)}</li>`;
+ }).join('');
+}
+function journalBody(item,type){
+ if(type==='credits'){
+  const detail=item.to?`<p>${factionText(item.faction)} → ${factionText(item.to)} · ${tr('Gebühr','Fee')}: ${credit(item.fee||0)}</p>`:'';
+  return `<p>${tr('Ausgabe','Debit')}: ${credit(item.amount)} · ${tr('Vorheriges Guthaben','Previous balance')}: ${credit(item.before)} · ${tr('Verbleibendes Guthaben','Remaining balance')}: ${credit(item.after)}</p>${detail}`;
+ }
+ const description=`${item.summary?`<p>${journalText(item.summary)}</p>`:''}${item.actor?`<p>${journalText(item.actor)}</p>`:''}${item.answer?`<p>${journalText(item.answer)}</p>`:''}`;
+ const questions=(item.questions||[]).map(q=>`<li><small>${journalDate(q.time)}</small><p><strong>${safeText(q.speaker)}</strong> ${safeText(q.prompt)}</p><p>${q.timedOut?tr('Zeit abgelaufen','Time expired')+': ':''}${safeText(q.answer)}</p><ul>${journalChanges(q.changes)}</ul></li>`).join('');
+ return description+(questions?`<ol>${questions}</ol>`:'')+(item.result?`<p>${safeText(item.result)}</p>`:'')+`<ul>${journalChanges(item.changes)}</ul>`;
+}
+function journalPanel(){
+ const {type,filters,limit}=journalUI;
+ const options=g.im.on?['all','imp','rep','sep']:['all','rep','sep'];
+ const filter=options.includes(filters[type])?filters[type]:'all';
+ const old=type==='decisions'?(g.journal.legacy||[]).map(row=>({round:row.r,title:row.title,answer:row.answer})):[]; 
+ const entries=[...old,...g.journal[type]].filter(item=>filter==='all'||item.faction===filter);
+ const creditStats=type==='credits'?`<p>${tr('Gesamtausgaben','Total spending')}: ${credit(entries.reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))} · ${tr('Buchungen','Transactions')}: ${entries.length}</p><p>${options.filter(id=>id!=='all'&&(filter==='all'||id===filter)).map(id=>factionText(id)+': '+credit(entries.filter(e=>e.faction===id).reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))).join(' · ')}</p>`:'';
+ Q2(`<h3>Ereignisprotokoll</h3><div class="nav">${Object.entries(journalNames).map(([id,name])=>`<button class="${type===id?'on':''}" onclick="setJournalView('${id}')">${tr(...name)}</button>`).join('')}</div>
+ <label>${tr('Fraktion','Faction')} <select id="journal-filter">${options.map(id=>`<option value="${id}" ${id===filter?'selected':''}>${id==='all'?tr('Alle Fraktionen','All factions'):factionText(id)+(g.im.on&&id!=='imp'?tr(' – Archiv',' – Archive'):'')}</option>`).join('')}</select></label>${creditStats}
+ ${entries.length?entries.slice(-limit).reverse().map(e=>`<details class="pan"><summary>${journalText(e.title)}</summary>${journalMeta(e,type)}${journalBody(e,type)}</details>`).join(''):`<p>${tr('Keine Einträge vorhanden.','No entries yet.')}</p>`}
+ ${entries.length>limit?`<button onclick="journalUI.limit+=50;journalPanel()">${tr('Ältere Einträge anzeigen','Show older entries')}</button>`:''}
+ ${type==='decisions'&&filter==='all'&&Array.isArray(g.journal.legacyNotes)&&g.journal.legacyNotes.length?`<details class="pan"><summary>${tr('Altes Ereignisprotokoll','Legacy event log')}</summary><p>${tr('Uhrzeit und Fraktion wurden für diese Einträge nicht erfasst.','Time and faction were not recorded for these entries.')}</p>${g.journal.legacyNotes.slice().reverse().map(note=>'<p>'+safeText(note)+'</p>').join('')}</details>`:''}`);
+ $('#journal-filter').onchange=e=>{filters[type]=e.target.value;journalUI.limit=50;journalPanel();};
+}
+function setJournalView(type){journalUI.type=type;journalUI.limit=50;journalPanel();}
+function controlBalance(){
+ if(!g.im.on){
+  const territory=g.pn.slice(0,atlasCoreCount).reduce((score,p)=>score+(p.s===0?1:p.s===1?-1:0),0)/atlasCoreCount;
+  return Math.round(C(g.fro*.6+20+(g.R.mil-g.S.mils)*.13+(g.R.wir-g.S.wirs)*.08+territory*12,0,100));
+ }
+ const m=g.im,c=m.c,r=c.rebels,owned=g.pn.slice(0,atlasCoreCount).filter(p=>p.imperial.control==='Imperium').length/atlasCoreCount;
+ return Math.round(C(50+(m.fl-r.fleet)*.14+(m.ss-r.forces)*.12+(c.authority-r.politics)*.09+(m.st-50)*.08+(owned-.5)*24,0,100));
+}
+function refreshConflict(){
+ const header=$('#power-balance');
+ if(!header||!g)return;
+ const share=controlBalance(),first=g.im.on?'imp':'rep',second=g.im.on?tr('Rebellenallianz','Rebel Alliance'):factionText('sep');
+ header.innerHTML=`<div>${factionText(first)} <b>${share}%</b> <span>·</span> <b>${100-share}%</b> ${second}</div><div class="power-track" aria-hidden="true"><i style="width:${share}%"></i></div>`;
+}
+const walletTabs={rep:new Set(['wirt','mil','sen','ops','ivs','o66','cha','map','imp']),imp:new Set(['gov','economy','army','fleet','map','governors','people','isb','intel','inq','vader','sky','death','goals'])};
+const sharedOperations=new Set(['sp','sa','be','da','pb','iv','iq','bo','bv','fs','sg','pm']);
+let chosenFunding=null;
+function actionFunding(fn,price,callback){
+ const dialog=managementDialog('funding-dialog',tr('Finanzierung wählen','Choose funding'));
+ if(!dialog)return;
+ const defaultWallet=['rep','sep'].find(source=>balance(source)>=price);
+ dialog.innerHTML=`<h2>${tr('Finanzierung wählen','Choose funding')}</h2><p>${safeText(fn)} · ${credit(price)}</p>${['rep','sep'].map(source=>{
+  const funds=balance(source),left=funds-price;
+  return `<label><input type="radio" name="campaign-funding" data-source="${source}" ${source===defaultWallet?'checked':''} ${left<0?'disabled':''}>${factionText(source)} · ${credit(funds)} · ${left<0?tr('Es fehlen','Shortfall'):tr('Restguthaben','Remaining balance')}: ${credit(Math.abs(left))}</label>`;
+ }).join('')}<button data-pay ${defaultWallet?'':'disabled'}>${tr('Finanzierung bestätigen','Confirm payment')}</button><button data-cancel>Abbrechen</button>`;
+ dialog.querySelector('[data-cancel]').onclick=()=>dismissManagement(dialog);
+ dialog.querySelector('[data-pay]').onclick=()=>{
+  const source=dialog.querySelector('[data-source]:checked')?.dataset.source;
+  if(!source||balance(source)<price)return;
+  dismissManagement(dialog);chosenFunding=source;
+  try{callback();}finally{chosenFunding=null;}
+ };
+}
+const separatistInvestments=[
+ [['Droidenproduktion ausbauen','Expand droid production'],180,'dro+6'],
+ [['Droidenflotte aufrüsten','Expand the droid fleet'],250,'mils+5 fro-2'],
+ [['Dookus Führung unterstützen','Support Dooku’s leadership'],155,'doo+5 mis-2'],
+ [['Grievous mit Ausrüstung versorgen','Equip Grievous'],190,'cg+6 mils+2'],
+ [['Handelsföderation unterstützen','Support the Trade Federation'],220,'cn+6 wirs+3'],
+ [['Geheime Droidenforschung fördern','Fund covert droid research'],270,'dro+4 wirs+3 ver+1']
+];
+function investSeparatists(i){
+ const row=separatistInvestments[i];
+ if(!row||g.im.on||g.financedAt===g.r||balance('sep')<row[1])return;
+ const before=balance('sep'),stats=ledgerStats();
+ g.S.res-=row[1];ap(row[2]);g.financedAt=g.r;
+ const title=row[0];
+ recordSpending(title,'sep',before,balance('sep'));
+ journalEntry('decisions',{title,changes:journalDiff(stats)},'sep');
+ auto();tabv();
+}
+function transferFunds(){
+ const dialog=managementDialog('funds-transfer',tr('Geheimer Geldtransfer','Covert transfer'));
+ if(!dialog)return;
+ dialog.innerHTML=`<h2>${tr('Geheimer Geldtransfer','Covert transfer')}</h2><p>${tr('10 % Gebühren, einmal pro Runde. Transfers können Misstrauen auslösen oder Ermittlungen nach sich ziehen.','10% fee, once per round. Transfers can draw suspicion or trigger investigations.')}</p>
+ <label>${tr('Absender','Source')} <select><option value="rep">${factionText('rep')}</option><option value="sep">${factionText('sep')}</option></select></label>
+ <label>${tr('Betrag','Amount')} <input type="number" min="1" step="1" value="100" required></label><p data-preview aria-live="polite"></p><button data-transfer>${tr('Überweisen','Transfer')}</button><button data-cancel>Abbrechen</button>`;
+ const select=dialog.querySelector('select'),input=dialog.querySelector('input'),status=dialog.querySelector('[data-preview]'),confirmButton=dialog.querySelector('[data-transfer]');
+ function info(){
+  const source=select.value,amount=input.valueAsNumber,fee=Math.ceil(amount/10),left=balance(source)-amount-fee;
+  confirmButton.disabled=!Number.isSafeInteger(amount)||amount<1||left<0||g.lastTransfer===g.r;
+  status.textContent=Number.isSafeInteger(amount)?`${tr('Gebühr','Fee')}: ${credit(fee)} · ${left<0?tr('Es fehlen','Shortfall'):tr('Restguthaben','Remaining balance')}: ${credit(Math.abs(left))}`:'';
+ }
+ select.onchange=input.oninput=info;info();
+ confirmButton.onclick=()=>{if(executeTransfer(select.value,input.valueAsNumber)){dismissManagement(dialog);tabv();}else info();};
+ dialog.querySelector('[data-cancel]').onclick=()=>dismissManagement(dialog);
+}
+function executeTransfer(source,amount){
+ if(g.im.on||!['rep','sep'].includes(source)||g.lastTransfer===g.r||!Number.isSafeInteger(amount)||amount<=0)return false;
+ const fee=Math.ceil(amount/10),before=balance(source);
+ if(before<amount+fee)return false;
+ const target=source==='rep'?'sep':'rep',stats=ledgerStats();
+ const [from,key]=pools()[source],[to,dest]=pools()[target];
+ from[key]-=amount+fee;to[dest]+=amount;g.lastTransfer=g.r;
+ const detected=Math.random()<Math.min(.8,.19+amount/4200+g.ver/300);
+ ap(source==='sep'?'mis+2':'ver+1');
+ if(detected)ap('ver+5 inv+4 oi+3 sen-3 mis+3');
+ const title=['Geheimer Geldtransfer','Covert transfer'];
+ recordSpending(title,source,before,balance(source),{to:target,fee,received:amount});
+ journalEntry('decisions',{title,answer:detected?['Transfer entdeckt.','Transfer detected.']:['Transfer blieb unentdeckt.','Transfer went undetected.'],changes:journalDiff(stats)},source);
+ auto();return true;
+}
+function imperialReserve(){
+ if(g.testMode||g.campaign.reserveTaken)return;
+ const amount=Math.max(0,g.S.res);
+ g.campaign.reserveTaken=true;
+ if(!amount)return;
+ const before=g.S.res;
+ g.S.res-=amount;g.im.ik+=amount;
+ recordSpending(['Separatistische Reserve übernommen','Separatist reserves transferred'],'sep',before,g.S.res,{to:'imp',fee:0,received:amount,era:1});
+}
+function walletForButton(button){
+ if(g.im.on)return 'imp';
+ const call=button.getAttribute('onclick')||'';
+ if(call.startsWith('act(')){
+  const a=AC[call.split("'")[1]];
+  return a?.cs?'sep':'rep';
+ }
+ if(call.startsWith('atlasTrade('))return call.includes('(1)')?'sep':'rep';
+ if(call.startsWith('pa(')){
+  const side=g.pn[PS].s,action=Number(call[3]);
+  return (action===2||action===3&&side!==1||[0,4,5].includes(action)&&side===1)?'sep':'rep';
+ }
+ if(call.startsWith('investSeparatists('))return 'sep';
+ return 'rep';
+}
+function refreshCredits(){
+ const root=$('#mn');
+ if(!root||!g||!walletTabs[activeFaction()].has(tab))return;
+ root.querySelector('.campaign-wallet')?.remove();
+ const ids=g.im.on?['imp']:['wirt','mil','sen','ops','ivs','o66','map'].includes(tab)?['rep','sep']:['rep'];
+ const banner=document.createElement('section');banner.className='pan campaign-wallet';
+ banner.innerHTML=`<strong>${tr('Verfügbare Credits','Available credits')}</strong> ${ids.map(id=>`<span>${factionText(id)} ${credit(balance(id))}</span>`).join(' ')}`;
+ root.prepend(banner);
+ for(const button of root.querySelectorAll('button[onclick]')){
+  button.querySelector('.credit-shortfall')?.remove();
+  const call=button.getAttribute('onclick');
+  const match=button.textContent.match(/\uE000(\d+)\uE001|\((\d+)\)\s*$/u);
+  const visible=button.querySelector('.credit-amount');
+  const cost=match?Number(match[1]??match[2]):visible?Number(visible.textContent.replace(' Credits','')):0;
+  if(!(cost>0))continue;
+  const key=call.startsWith('act(')?call.split("'")[1]:null;
+  const available=!g.im.on&&(sharedOperations.has(key)||/^intrigue\(\d+,1\)/.test(call))?Math.max(balance('rep'),balance('sep')):balance(walletForButton(button));
+  if(available>=cost)continue;
+  const warning=document.createElement('small');warning.className='credit-shortfall dn';
+  warning.textContent=tr(' · Es fehlen ',' · Shortfall ')+credit(cost-available);
+  button.append(warning);
+ }
+}
+function addSeparatistInvestments(){
+ if(g.im.on||tab!=='wirt'||!$('#mn')||$('#separatist-investments'))return;
+ const element=document.createElement('section');element.id='separatist-investments';element.className='pan';
+ element.innerHTML=`<h3>${tr('Separatistische Investitionen','Separatist investments')}</h3>${separatistInvestments.map(([title,cost],i)=>`<button onclick="investSeparatists(${i})" ${g.financedAt===g.r||g.S.res<cost?'disabled':''}>${tr(...title)} · ${credit(cost)}</button>`).join('')}<button onclick="transferFunds()" ${g.lastTransfer===g.r?'disabled':''}>${tr('Geheimer Geldtransfer','Covert transfer')}</button>`;
+ $('#mn').append(element);
+}
+
+const characterAliases={
+ 'Count Dooku':'Darth Tyranus Graf Dooku','Anakin Skywalker':'Darth Vader','Darth Vader':'Anakin Skywalker',
+ 'Padmé Amidala':'Padme Padmé Naberrie Queen Amidala','Obi-Wan Kenobi':'Ben Kenobi',
+ 'Senatorin Chuchi':'Riyo Chuchi','Riyo Chuchi':'Senator Chuchi Senatorin Chuchi','Captain Rex':'CT-7567 Captain Rex',
+ 'Großadmiral Thrawn':'Mitth raw nuruodo Grand Admiral Thrawn','Großmoff Tarkin':'Wilhuff Tarkin Grand Moff',
+ 'Dritte Schwester':'Reva Sevander Third Sister','Großinquisitor':'Grand Inquisitor','Gouverneurin Pryce':'Arihnda Pryce Governor',
+ 'Direktor Orson Krennic':'Director Krennic','Leia Organa':'Princess Leia','Admiral Ackbar':'Gial Ackbar'
+};
+let activeCharacterQuery='',characterSorting=LS.get('sc_character_sort')||'name:asc';
+const charSortLabels={name:['Name','Name'],loyal:['Loyalität','Loyalty'],trust:['Vertrauen','Trust'],influence:['Einfluss','Influence']};
+function characterList(title,entries,render){
+ Q2(`<h3>${title}</h3><div class="character-filters"><label>${tr('Charakter suchen','Find a character')} <input id="character-query" type="search"></label>
+ <button id="character-clear">${tr('Suche leeren','Clear search')}</button><label>${tr('Sortierung','Sort by')} <select id="character-sort">${Object.entries(charSortLabels).flatMap(([key,text])=>['asc','desc'].map(order=>`<option value="${key}:${order}">${tr(...text)} · ${key==='name'?(order==='asc'?'A–Z':'Z–A'):order==='asc'?tr('Niedrigste zuerst','Lowest first'):tr('Höchste zuerst','Highest first')}</option>`)).join('')}</select></label></div><div id="character-results"></div>`);
+ const input=$('#character-query'),sort=$('#character-sort');
+ input.value=activeCharacterQuery;sort.value=characterSorting;
+ if(!sort.value)sort.value='name:asc';
+ const redraw=()=>{
+  const words=guideNormalize(input.value).split(' ').filter(Boolean);
+  const [key,order]=sort.value.split(':'),direction=order==='asc'?1:-1;
+  const list=entries.filter(item=>{const haystack=guideNormalize([item.name,item.role,characterAliases[item.name]||''].join(' '));return words.every(word=>haystack.includes(word));});
+  list.sort((a,b)=>{
+   const aValue=a[key],bValue=b[key],name=a.name.localeCompare(b.name,gameLanguage);
+   if(key==='name')return direction*name;
+   if(!Number.isFinite(aValue))return Number.isFinite(bValue)?1:name;
+   if(!Number.isFinite(bValue))return -1;
+   return direction*(aValue-bValue)||name;
+  });
+  $('#character-results').innerHTML=list.length?list.map(render).join(''):`<p role="status">${tr('Keine passenden Charaktere.','No matching characters.')}</p>`;
+ };
+ input.oninput=()=>{activeCharacterQuery=input.value;redraw();};
+ sort.onchange=()=>{characterSorting=sort.value;LS.set('sc_character_sort',characterSorting);redraw();};
+ $('#character-clear').onclick=()=>{input.value=activeCharacterQuery='';redraw();input.focus();};
+ redraw();
+}
+const profileContext={
+ 'Palpatine':['Das Kanzleramt und der Einfluss auf beide Kriegsparteien halten seine Doppelstrategie am Leben.','The chancellorship and influence over both sides sustain his double strategy.'],
+ 'Count Dooku':['Ein aristokratischer Verhandler, der separatistische Autonomie mit eigener Macht verbindet. Sinkendes Vertrauen lässt ihn nach eigenen Bündnissen suchen.','An aristocratic negotiator who links Separatist autonomy with personal power. Dwindling trust drives him to seek alliances of his own.'],
+ 'General Grievous':['Ein offensiver Kommandant, der militärischen Handlungsspielraum verlangt. Eine schwache Droidenflotte lässt seine Loyalität sinken.','An aggressive commander who demands operational freedom. A weakened droid fleet erodes his loyalty.'],
+ 'Nute Gunray':['Der Handelspolitiker schützt Verträge und Vermögen. Bei schwacher Wirtschaft hält er Ersatzteile zurück oder zweigt Mittel ab.','The trade politician protects contracts and wealth. A weak economy can prompt him to withhold parts or divert funds.'],
+ 'Padmé Amidala':['Sie verteidigt zivile Rechte und drängt auf Frieden. An der Seite von Bail setzt sie auf öffentliche Glaubwürdigkeit, Untersuchungen und Koalitionen gegen ausufernde Vollmachten.','She defends civil rights and seeks peace. Alongside Bail she builds public credibility, investigations, and coalitions against sweeping emergency powers.'],
+ 'Bail Organa':['Der Senator von Alderaan organisiert Mehrheiten gegen die Machtkonzentration. In Senatssitzungen verlangt er Aufsicht und überprüfbare Zusagen.','The senator from Alderaan organizes opposition to concentrated power. In the Senate he calls for oversight and verifiable commitments.'],
+ 'Mas Amedda':['Als Verfahrenspolitiker schützt er seinen Einfluss über Tagesordnung und Mehrheiten. Er kann dem Kanzler Rückhalt geben oder Informationen an Bail weiterreichen.','A procedural politician who protects his influence over the agenda and voting blocs. He can back the Chancellor or pass information to Bail.'],
+ 'Riyo Chuchi':['Die Senatorin aus Pantora knüpft ihre Unterstützung an konkrete zivile Entlastung. Ihr Rückhalt steigt, wenn die zivile Versorgung tragfähig ist.','The senator from Pantora ties her support to tangible civilian relief. Sound civilian provision improves her backing.'],
+ 'Mace Windu':['Der Jedi-Meister misstraut unkontrollierten Vollmachten. Ein hoher Verdacht oder politische Einflussnahme verschärfen seine Ermittlungen.','The Jedi Master distrusts unchecked emergency powers. High suspicion or political interference intensifies his investigations.'],
+ 'Obi-Wan Kenobi':['Der Jedi-General verbindet republikanische Loyalität mit unabhängiger Kontrolle. Bei Misstrauen hinterfragt er Entscheidungen im Senat.','The Jedi general combines loyalty to the Republic with independent scrutiny. When trust falls, he challenges decisions in the Senate.'],
+ 'Anakin Skywalker':['Der Jedi-Ritter sucht Anerkennung und will Padmé schützen. Gute Beziehungen können seine Bindung erhöhen, ohne den Verdacht des Rates zu beseitigen.','The Jedi Knight seeks recognition and wants to protect Padmé. A good relationship can strengthen his loyalty while leaving the Council’s suspicions intact.'],
+ 'Yoda':['Der erfahrene Jedi-Meister verteidigt die Unabhängigkeit des Rates. Seine Initiative verstärkt die Aufsicht über die Klonarmee.','The veteran Jedi Master defends the Council’s independence. His initiative strengthens scrutiny of the clone army.'],
+ 'Captain Rex':['Rex stellt Schutz und Versorgung seiner Soldaten in den Vordergrund. Seine eigene Initiative kann die Bereitschaft der Klontruppen beeinflussen.','Rex prioritizes the protection and supply of his soldiers. His initiative can influence clone troop readiness.'],
+ 'Mon Mothma':['Sie setzt auf parlamentarische Aufsicht und zivilen Zusammenhalt. Ihre Delegation bewertet Ermittlungen und die Stärke der Opposition.','She favors parliamentary oversight and civilian unity. Her delegation responds to investigations and the strength of the opposition.'],
+ 'Orn Free Taa':['Der Vertreter Ryloths achtet besonders auf sichere Handelswege. Die republikanische Wirtschaft und Absprachen verändern seine Abstimmungshaltung.','Ryloth’s representative prioritizes secure trade routes. The Republic’s economy and political deals influence his vote.'],
+ 'Ask Aak':['Der Vertreter Malastares unterstützt eine starke Verteidigung. Eine einsatzfähige Republikflotte verbessert seine Haltung.','Malastare’s representative favors strong defense. A capable Republic military improves his stance.'],
+ 'Onaconda Farr':['Der Senator Rodias verlangt verlässliche Versorgung der Randwelten. Ziviler Rückhalt zählt bei seiner Delegation stärker als militärisches Prestige.','Rodia’s senator demands reliable supplies for the Rim. Civilian support matters more to his delegation than military prestige.'],
+ 'Bana Breemu':['Die Delegation Humbarines fordert verlässliche zivile Haushalte. Untersuchungen und politische Kontrolle prägen ihre Haltung.','Humbarine’s delegation calls for stable civilian budgets. Investigations and political oversight shape its stance.'],
+ 'Chi Eekway':['Die Delegierte aus Wroona sucht verlässliche Zollabkommen. Sie bewertet die Wirtschaftslage und kann durch Verhandlungen gewonnen werden.','The delegate from Wroona seeks dependable customs agreements. She weighs the economy and can be won over through negotiations.'],
+ 'Giddean Danu':['Der Vertreter Kuats will die Werften schützen. Die militärische Lage und Verträge prägen seine Unterstützung im Senat.','Kuat’s representative wants to protect the shipyards. Military conditions and deals shape his Senate support.'],
+ 'Terr Taneel':['Die Delegierte aus Neelanon verteidigt lokale Autonomie und Frieden. Notstandsvollmachten können ihre Zustimmung schwächen.','The delegate from Neelanon defends local autonomy and peace. Emergency powers can reduce her support.'],
+ 'Admiral Yularen':['Der republikanische Admiral stellt bei militärischen Anhörungen Fragen zur Einsatzbereitschaft und zur Finanzierung der Flotte.','The Republic admiral questions fleet readiness and funding in military hearings.'],
+ 'Darth Vader':['Der imperiale Vollstrecker verbindet Ehrgeiz mit einem Bedürfnis nach Anerkennung. Eigene Entscheidungen beeinflussen Vertrauen, Loyalität und seine Bindung an die Macht.','The Imperial enforcer combines ambition with a need for recognition. Your choices shape his trust, loyalty, and alignment with the Force.'],
+ 'Großmoff Tarkin':['Tarkin setzt auf Abschreckung und zentrale Kontrolle. Er kann eine imperiale Flotte führen und verteidigt seine Strategie in Audienzen.','Tarkin relies on deterrence and central control. He can command an Imperial fleet and defend his strategy at audiences.'],
+ 'Großadmiral Thrawn':['Thrawn sucht Muster in gegnerischen Bewegungen. Als Flottenkommandant und Gesprächspartner belohnt er strategische Aufklärung.','Thrawn looks for patterns in enemy moves. His fleet command and audiences reward strategic intelligence.'],
+ 'Admiral Piett':['Piett priorisiert die Einsatzfähigkeit und den Zusammenhalt seiner Schiffe. Seine Verfügbarkeit erweitert die Auswahl an Flottenkommandanten.','Piett prioritizes fleet readiness and cohesion. His availability increases your choice of fleet commanders.'],
+ 'Admiral Ozzel':['Ozzel strebt einen unabhängigen Oberbefehl an. Seine Verfügbarkeit und Loyalität bestimmen, ob er eine Formation führen kann.','Ozzel seeks independent command. His availability and loyalty determine whether he can lead a formation.'],
+ 'Direktor Orson Krennic':['Krennic betrachtet die Station als sein Vermächtnis. Seine Rolle ist mit dem Baufortschritt und der Sicherheit des Todessternprogramms verbunden.','Krennic sees the station as his legacy. His role is tied to construction and Death Star security.'],
+ 'Großinquisitor':['Als Leiter des Inquisitorius richtet er seine Arbeit gegen überlebende Jedi. Beobachte die Zahl aktiver Jedi-Netzwerke.','As head of the Inquisitorius, he targets surviving Jedi. Watch the number of active Jedi networks.'],
+ 'Dritte Schwester':['Die Inquisitorin will in Vaders inneren Kreis vorstoßen. Ihre Karriere ist an den Inquisitorius und ihre Stellung beim Imperium gebunden.','The Inquisitor seeks a place in Vader’s inner circle. Her career is tied to the Inquisitorius and her standing in the Empire.'],
+ 'Agent Kallus':['Der Aufklärungsagent muss Erfolg und zivile Schäden miteinander abwägen. Angst und mangelnde Loyalität können seine Haltung verändern.','The intelligence agent weighs results against civilian harm. Fear and low loyalty can alter his allegiance.'],
+ 'Gouverneurin Pryce':['Pryce will Rohstofflieferungen und ihre Stellung absichern. Sie vertritt die Interessen der imperialen Sektorverwaltung.','Pryce wants to secure raw material shipments and protect her position. She represents sector administration interests.'],
+ 'Admiral Motti':['Motti setzt auf die Macht der Flotte und unabhängige militärische Kontrolle. Seine Interessen stehen neben denen von Inquisitorius und Sektorverwaltung.','Motti favors fleet power and autonomous military control. His interests sit alongside those of the Inquisitorius and sector administration.'],
+ 'Leia Organa':['Sie verbindet Diplomatie mit Widerstand und achtet besonders auf zivile Verluste. Vertrauen und ihre Beziehungen beeinflussen persönliche Entscheidungen.','She combines diplomacy with resistance and pays particular attention to civilian casualties. Trust and relationships shape personal decisions.'],
+ 'Luke Skywalker':['Der Pilot sucht seine Herkunft und Orientierung in der Macht. Persönliche Gespräche wirken schrittweise auf Vertrauen und Bindung.','The pilot seeks his origins and a path in the Force. Personal conversations gradually affect trust and allegiance.'],
+ 'Han Solo':['Han schätzt Freiheit und zuverlässige Verbündete. Seine Rolle verbindet Fracht, Mobilität und die militärische Entwicklung der Allianz.','Han values freedom and dependable allies. His role connects transport, mobility, and Alliance military development.'],
+ 'Chewbacca':['Der Pilot aus Kashyyyk schützt Freunde und Heimat. Im Spiel gehört er zu den Verbündeten der Allianz.','The pilot from Kashyyyk protects friends and home. In the game he is an ally of the Alliance.'],
+ 'Lando Calrissian':['Der Unternehmer sucht Spielraum zwischen Handel und politischer Bindung. Er tritt zunächst als unabhängige Figur in Erscheinung.','The entrepreneur seeks room between trade and political commitments. He initially appears as an independent figure.'],
+ 'Admiral Ackbar':['Ackbar will eine einsatzfähige Allianzflotte aufbauen. Seine Rolle hängt mit Flottenstärke und der Führung des Widerstands zusammen.','Ackbar aims to make the Alliance fleet operational. His role is tied to fleet strength and resistance leadership.'],
+ 'General Dodonna':['Dodonna plant die Verteidigung von Stützpunkten und sucht gegnerische Schwächen. Er gehört zur erfassten Führung der Allianz.','Dodonna plans base defenses and exploits enemy weaknesses. He is part of the tracked Alliance leadership.'],
+ 'Jedi im Exil':['Diese Gruppe steht für verstreute ehemalige Ratsmitglieder. Ihre Netzwerke beeinflussen die Arbeit des Inquisitorius und die imperialen Bedrohungen.','This group represents scattered former Council members. Their networks affect Inquisitorius work and Imperial threats.']
+};
+const profileFaction=name=>['Count Dooku','General Grievous','Nute Gunray'].includes(name)?'sep':['Yoda','Mace Windu','Obi-Wan Kenobi','Anakin Skywalker'].includes(name)?'jedi':'rep';
+const canonicalProfileName=name=>name==='Senatorin Chuchi'?'Riyo Chuchi':name;
+function encyclopediaEntries(){
+ const rows=new Map();
+ function add(name,role,phase,faction,place='',goal='',spoiler=false){
+  name=canonicalProfileName(name);
+  if(!rows.has(name))rows.set(name,{name,roles:[],factions:new Set(),phases:new Set(),places:new Set(),goals:new Set(),spoiler});
+  const item=rows.get(name);
+  item.roles.push({phase,faction,role});item.phases.add(phase);item.factions.add(faction);
+  if(place)item.places.add(place);if(goal)item.goals.add(goal);
+  if(!spoiler)item.spoiler=false;
+ }
+ for(const p of CD)add(p.n,p.p,'rep',profileFaction(p.n),'',p.z);
+ for(const [name,world,goal] of delegates)add(name,tr('Senatsdelegation','Senate delegation'),'rep','rep',world,goal);
+ for(const [,name,role,faction,since,,goal] of figureRoster)add(name,role,'imp',({Imperium:'imp',Allianz:'alliance',Jedi:'jedi',Unabhängig:'neutral'})[faction],'',goal,since>0);
+ add('Palpatine',tr('Oberster Kanzler','Supreme Chancellor'),'rep','rep','Naboo');
+ add('Admiral Yularen',tr('Flottenoffizier','Fleet officer'),'rep','rep');
+ return [...rows.values()];
+}
+const encyclopediaFactions={...factions,jedi:['Jedi-Orden','Jedi Order'],alliance:['Rebellenallianz','Rebel Alliance'],neutral:['Unabhängig','Independent']};
+function renderEncyclopedia(root){
+ root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedia')}</h3><div class="character-filters"><label>${tr('Charakter suchen','Find a character')} <input type="search"></label>
+ <label>${tr('Fraktion','Faction')} <select data-ency-faction><option value="">${tr('Alle Fraktionen','All factions')}</option></select></label>
+ <label>${tr('Epoche','Era')} <select data-ency-era><option value="">${tr('Alle Epochen','All eras')}</option><option value="rep">${tr('Kanzlerphase','Chancellor era')}</option><option value="imp">${tr('Imperiumsphase','Imperial era')}</option></select></label>
+ <label>${tr('Name','Name')} <select data-ency-sort><option value="1">A–Z</option><option value="-1">Z–A</option></select></label></div><div data-ency-results></div>`;
+ const [input,faction,phase,sort]=root.querySelectorAll('input,select'),results=root.querySelector('[data-ency-results]');
+ const safe=handbookMode==='safe';
+ const entries=encyclopediaEntries().filter(e=>!safe||!e.spoiler);
+ for(const id of Object.keys(encyclopediaFactions)){
+  if(entries.some(entry=>entry.factions.has(id)))faction.add(new Option(tr(...encyclopediaFactions[id]),id));
+ }
+ function redraw(){
+  const target=guideNormalize(input.value);
+  const list=entries.filter(e=>(!faction.value||e.factions.has(faction.value))&&(!phase.value||e.phases.has(phase.value))&&guideNormalize(e.name+(safe?'':' '+(characterAliases[e.name]||''))).includes(target)).sort((a,b)=>a.name.localeCompare(b.name,gameLanguage)*Number(sort.value));
+  results.innerHTML=list.map(e=>{
+   const roles=e.roles.filter(row=>(!faction.value||row.faction===faction.value)&&(!phase.value||row.phase===phase.value)&&(row.phase==='rep'||!safe||!e.phases.has('rep')));
+   const roleText=roles.map(row=>`<li>${safeText(row.role)} · ${tr(...encyclopediaFactions[row.faction])} · ${row.phase==='rep'?tr('Kanzlerphase','Chancellor era'):tr('Imperiumsphase','Imperial era')}</li>`).join('');
+   const context=profileContext[e.name];
+   return `<details class="pan"><summary>${safeText(e.name)}</summary><ul>${roleText}</ul>
+    ${e.places.size?`<p>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
+    ${context?`<p>${tr(...context)}</p>`:''}
+    ${!safe&&characterAliases[e.name]?`<p>${tr('Namen und Titel','Names and titles')}: ${safeText(characterAliases[e.name])}</p>`:''}
+    ${!safe&&e.goals.size?`<details><summary>${tr('Ziele und Motivation','Goals and motivation')}</summary><ul>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
+  }).join('')||`<p>${tr('Keine passenden Charaktere.','No matching characters.')}</p>`;
+ }
+ input.oninput=faction.onchange=phase.onchange=sort.onchange=redraw;redraw();
+}
+
+const originalRenderTab=tabv;
+tabv=function(){
+ const result=originalRenderTab();
+ addSeparatistInvestments();refreshCredits();refreshConflict();
+ return result;
+};
+const originalGo=go;
+go=function(){
+ const result=originalGo();
+ refreshConflict();
+ return result;
+};
+pick=trackAction(pick,i=>{
+ if(g.m!=='ev'||!g.q[g.qi])return null;
+ const e=ev(g.q[g.qi]);
+ if(!e?.ch)return null;
+ const timeout=e.seconds&&(i<0||g.office?.deadline<=Date.now());
+ const answer=timeout?'Keine Antwort vor Ablauf der Frist':e.ch[i]?.t;
+ if(!answer)return null;
+ const title=PP(e.t),summary=PP(e.x);
+ const actor=e.actor?g.im.c?.figures[e.actor]?.name:CD.find(person=>summary.includes(person.n))?.n;
+ const faction=g.im.on?'imp':/Separatist|Dooku|Grievous|Gunray/.test(e.c)||/^(doo|res|mils|dro)/.test(e.ch[i]?.e||'')?'sep':'rep';
+ return {title,summary,answer:PP(answer),actor,faction,session:e.seconds?g.office:null,timedOut:timeout};
+});
+orderDecision=trackAction(orderDecision,(choice,step)=>{
+ const row=orderStages[step],answer=row?.[2][choice]?.[0];
+ return answer?{title:row[0],summary:row[1],answer,faction:'rep'}:null;
+});
+startOperation=trackAction(startOperation,k=>{const action=AC[k];return action?{title:action.n,summary:action.t,faction:g.im.on?'imp':(chosenFunding|| (action.cs?'sep':'rep'))}:null;});
+intrigue=trackAction(intrigue,(i,k)=>intrigues[k]&&delegates[i]?{title:intrigues[k][0],summary:delegates[i][2],actor:delegates[i][0],faction:chosenFunding||'rep'}:null);
+pa=trackAction(pa,i=>({title:['Truppen verlegen','Republik greift an','Separatisten greifen an','Blockade verhängen','Verteidigung ausbauen','Ressourcenabkommen aushandeln'][i],summary:PD[PS]?.[0],faction:i===2?'sep':'rep'}));
+atlasTrade=trackAction(atlasTrade,i=>({title:'Handelsabkommen',summary:PD[PS]?.[0],faction:g.im.on?'imp':i===1?'sep':'rep'}));
+sectorAction=trackAction(sectorAction,i=>({title:['Gouverneur ernennen','Gouverneur entlassen','Truppen stationieren','Wiederaufbau fördern','System einnehmen','Unabhängigkeit verhandeln'][i],summary:PD[PS]?.[0]}));
+decree=trackAction(decree,i=>decrees[i]?{title:decrees[i][0]}:null);
+investImperium=trackAction(investImperium,key=>({title:({research:'Forschung',security:'Sicherheitsapparat',infrastructure:'Infrastruktur'})[key]||key}));
+setEconomy=trackAction(setEconomy,(key,value)=>({title:key==='tax'?'Steuern':'Verteidigungsausgaben',answer:BN[value]}));
+buildUnit=trackAction(buildUnit,i=>unitPlans[i]?{title:unitPlans[i][1]}:null);
+retireClones=trackAction(retireClones,()=>({title:'Klonkohorte ablösen und Rekruten versorgen'}));
+fleetAction=trackAction(fleetAction,(i,action)=>({title:['Rebellenflotte angreifen','Stützpunkt angreifen','Blockade errichten'][action],summary:PD[PS]?.[0]}));
+vaderAction=trackAction(vaderAction,i=>vaderActions[i]?{title:vaderActions[i][0],actor:'Darth Vader'}:null);
+familyAction=trackAction(familyAction,(id,i)=>skyOffers[i]?{title:skyOffers[i][0],actor:g.im.c.figures[id]?.name}:null);
+traceSky=trackAction(traceSky,id=>({title:tr('Nachforschungen','Trace'),actor:g.im.c.figures[id]?.name}));
+captureSky=trackAction(captureSky,id=>({title:tr('Gefangennahme','Capture'),actor:g.im.c.figures[id]?.name}));
+assignMission=trackAction(assignMission,i=>missions[i]?{title:missions[i][1]}:null);
+takeAgencyTraining=trackAction(takeAgencyTraining,()=>({title:'Personal ausbilden'}));
+deathBuild=trackAction(deathBuild,()=>deathProgram[g.im.c.death.phase]?{title:deathProgram[g.im.c.death.phase][0]}:null);
+deathRepair=trackAction(deathRepair,()=>({title:'Instand setzen'}));
+deathSecond=trackAction(deathSecond,()=>({title:'Todesstern II freigeben'}));
+deathStrike=trackAction(deathStrike,()=>({title:'Bekannten Stützpunkt angreifen',summary:PD[PS]?.[0]}));
+legacyOrderResolution=trackAction(legacyOrderResolution,()=>({title:'Verbliebene Klonkommandos'}));
+dissolveSenate=trackAction(dissolveSenate,()=>({title:'Imperialen Senat auflösen'}));
+bd=trackAction(bd,(i,value)=>({title:['Militärbudget anpassen','Adjust military budget'],answer:BN[value],faction:i===1?'sep':'rep',observe:()=>g.b[i]}));
+assignFleet=trackAction(assignFleet,(officer,formation)=>({title:['Flottenkommando zuweisen','Assign fleet command'],actor:commandOfficers[officer]?.[1],observe:()=>g.im.c.flotillas[formation]}));
+allocateFleet=trackAction(allocateFleet,(formation,index,delta)=>({title:delta>0?['Einheit zuteilen','Allocate unit']:['Einheit in die Reserve versetzen','Move unit to reserve'],observe:()=>g.im.c.fleetLoadouts[formation]?.[fleetUnits[index]]}));
 
 initializeLanguage();home();
 </script></body></html>
