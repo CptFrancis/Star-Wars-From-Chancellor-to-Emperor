@@ -5526,11 +5526,11 @@ function paintPowerCard(card,id,hover){
 function paintPowerInfo(){
  const {id,mode,card,root,comparing}=powerInfo;
  if(!card||!id)return;
- paintPowerCard(card,id,mode==='hover'&&!comparing);
+ paintPowerCard(card,id,mode==='hover');
  if(comparing){
   const rival=[...root.querySelectorAll('.power-label')].find(label=>label.dataset.powerFaction!==id).dataset.powerFaction;
   powerInfo.other??=createPowerCard('power-info-other');
-  paintPowerCard(powerInfo.other,rival,false);
+  paintPowerCard(powerInfo.other,rival,mode==='hover');
  }else{
   powerInfo.other?.remove();
   powerInfo.other=null;
@@ -5580,9 +5580,9 @@ function mountPowerBalance(header,ids){
  }
  header.onpointermove=event=>{
   if(event.pointerType!=='touch'){powerInfo.x=event.clientX;powerInfo.y=event.clientY;}
-  if(!event.target.closest('[data-power-faction]')&&!powerInfo.comparing&&powerInfo.mode!=='pinned')closePowerInfo();
+  if(!event.target.closest('[data-power-faction]')&&powerInfo.mode!=='pinned')closePowerInfo();
  };
- header.onpointerleave=()=>{if(!powerInfo.comparing&&powerInfo.mode!=='pinned')closePowerInfo();};
+ header.onpointerleave=()=>{if(powerInfo.mode!=='pinned')closePowerInfo();};
  header.addEventListener('wheel',event=>{
   const card=powerInfo.card;
   if(powerInfo.mode!=='hover'||!card||card.scrollHeight<=card.clientHeight||!event.deltaY)return;
@@ -5610,7 +5610,7 @@ function refreshConflict(){
  });
  if(powerInfo.card){
   if(!ids.includes(powerInfo.id)){closePowerInfo();return;}
-  const anchor=powerInfo.mode==='hover'&&!powerInfo.comparing?document.elementFromPoint(powerInfo.x,powerInfo.y)?.closest('[data-power-faction]'):
+  const anchor=powerInfo.mode==='hover'?document.elementFromPoint(powerInfo.x,powerInfo.y)?.closest('[data-power-faction]'):
    header.querySelector('.power-label[data-power-faction="'+powerInfo.id+'"]');
   if(!header.contains(anchor)){closePowerInfo();return;}
   openPowerInfo(anchor,powerInfo.mode);
