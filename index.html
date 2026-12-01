@@ -660,6 +660,8 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  }
  if(g.r>=g.nd&&briefingCards[0].filter(card=>!Object.hasOwn(g.u,card.id)).length>=q.length+4)q.unshift(EVM.deb);
  if(!q.length)q.push(available[0]||quietTurn);
+ if(fiscalHearingDue('rep')&&!q.includes(EVM.deb))q.unshift(EVM.deb);
+ if(fiscalHearingDue('sep'))q.push(EVM[fiscalSeparatistId]);
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
 function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
@@ -668,6 +670,7 @@ function pick(i){
  if(g.m!=='ev')return;
  const e=ev(g.q[g.qi]);
  if(!e||e.deb||e.special||e.quiet)return;if(g.im.on)return empirePick(i,e);
+ if(e.id===fiscalSeparatistId)return fiscalSeparatistAnswer(i);
  if(e.seconds){
   const visit=g.office;
   if(!visit||visit.id!==e.id)return;
@@ -698,6 +701,7 @@ function office(e){
 }
 function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[];
  const ri=Math.round(R.wir*10+R.vol*2),si=Math.round(S.wirs*10+S.sys*2);
+ fiscalRegionalRound();
  const [rTerritory,sTerritory]=fiscalTerritoryRevenue();
  const repBudget=fiscalSettle('rep',ri,[['military',R.mil*12*BM[b[0]]],['corruption',ri*(100-R.sen)*.0004]],finance,rTerritory);
  const sepBudget=fiscalSettle('sep',si,[['military',(S.mils*7+S.dro*5)*BM[b[1]]],['corruption',si*(100-S.doo)*.0004]],finance,sTerritory);
@@ -1033,7 +1037,9 @@ function dq(){
  const [ ,first,third]=sessionTypes[s.type];
  const original=[first,s.hard?'b1':'b2',third,'m1'][s.step];
  const card=Object.hasOwn(g.u,'senate:'+original)?selectBriefing(0,g.q):null;
- if(card){
+ if(s.step===0&&fiscalHearingDue('rep')){
+  s.question=fiscalSenateId;fiscalLedger('rep').hearingRound=g.r;
+ }else if(card){
   s.question=card.id;
   seeBriefing(card);
  }else if(!Object.hasOwn(g.u,'senate:'+original)){
@@ -1065,8 +1071,9 @@ function dans(i){
  }else{
   s.answered=(s.answered||0)+1;
   const [answer,effect,style]=q.a[s.order[i]];
+  const fiscalResult=s.question===fiscalSenateId?fiscalHearingApply('rep',s.order[i]):'';
   ap(effect);s.hard=style==='h';s.tone+=s.hard?1:-1;
-  s.result=`<p><i>Du antwortest: „${answer}“</i></p>`;
+  s.result=`<p><i>Du antwortest: „${answer}“</i></p>${fiscalResult?'<p>'+fiscalResult+'</p>':''}`;
   log('Senat: '+q.w+' – '+answer);
  }
  journalQuestion(s,sessionTypes[s.type][0],sessionTypes[s.type][3],q.w,q.t,i<0?'Keine Antwort vor Ablauf der Frist':q.a[s.order[i]][0],i<0,before);
@@ -2524,9 +2531,10 @@ function openAudience(queued=false){
  const c=g.im.c;
  if(c.audience){renderAudience();return;}
  if(c.turn<c.dueAudience&&!queued)return;
- const id=chooseHearing();
+ const id=fiscalHearingDue('imp')?fiscalHearingId:chooseHearing();
  if(!id){c.dueAudience=c.turn+4+RI(3);if(queued)nextEvent();else{auto();go();}return;}
- rememberHearing(id);
+ if(id===fiscalHearingId)fiscalLedger('imp').hearingRound=g.r;
+ else rememberHearing(id);
  const followUp=chooseHearing([...g.q,id]);
  c.audience={id,followUp,queued,step:0,stage:'intro',answers:[],weighted:false,admitted:true,opening:ledgerStats()};
  const row=hearingById(id);journalSession(c.audience,row[2],row[3]);
@@ -2570,13 +2578,14 @@ function audienceAnswer(i){
  const before=ledgerStats(),effectsBefore=audienceMetricSnapshot();
  const label=i<0?'Die Frist verstreicht. Der Rat deutet dein Schweigen als Schwäche.':row[4][i*2];
  ce(i<0?row[0]==='vader'?'va-6 vt-5':'auth-4 officers-3':row[4][i*2+1]);
+ const fiscalResult=row[0]===fiscalHearingId&&i>=0?fiscalHearingApply('imp',i):'';
  if(a.step===1){
   if(i===a.previous)ce('auth-2');
   else if(a.weighted&&i>=0)ce('st+2');
  }
  if(row[1]&&alive(c.figures[row[1]]))figureMemory(row[1],label);
  if(row[1]==='thrawn')applyThrawnAudience(i,label);
- a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step+=a.step===0&&a.followUp===null?2:1;a.result=label;a.responseChanges=audienceMetricChanges(effectsBefore);a.stage='answer';
+ a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step+=a.step===0&&a.followUp===null?2:1;a.result=fiscalResult?label+' · '+fiscalResult:label;a.responseChanges=audienceMetricChanges(effectsBefore);a.stage='answer';
  const initial=hearingById(a.id);
  const channel=holoEntry(a.commsId);
  if(channel){channel.communicationActions.push({time:Date.now(),round:g.r,label,command:'answer'});channel.answer=label;}
@@ -2651,7 +2660,7 @@ function imperialRound(){
  updateEpoch();
  const available=EV.filter(e=>e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
  const queue=[];
- if(c.turn>=c.dueAudience)queue.push('caudience');
+ if(c.turn>=c.dueAudience||fiscalHearingDue('imp'))queue.push('caudience');
  const initiative=nextCharacterEvent(true);
  if(initiative)queue.push(initiative.id);
  if(!initiative&&available.length&&c.turn%3===0){
@@ -2669,7 +2678,7 @@ function imperialRound(){
 }
 function imperialEnd(){
  const c=g.im.c,m=g.im,finance=[],resistance=[],people=[],alerts=[];
- economyTurn(finance);rebelTurn(resistance);fiscalRebelRound();characterTurnImperial(people);updateCastRound(people);
+ fiscalRegionalRound();economyTurn(finance);rebelTurn(resistance);fiscalRebelRound();characterTurnImperial(people);updateCastRound(people);
  if(c.fear>69){ap('pl-2');ce('pub+2');}
  if(c.rebels.infiltration>60)ce('officers-2 corrupt+1');
  if(c.jedi===0)ce('sith+1');
@@ -2787,10 +2796,10 @@ function readSaveText(text,limit=statSaveLimit){
     figureRoster.some(([id])=>!c.figures[id]||typeof c.figures[id].status!=='string'||!Array.isArray(c.figures[id].past))||
     [...c.rebels.cells,...c.rebels.bases].some(item=>!item||!PD[item.world])||c.missions.some(item=>!item||!missions[item.i])||
     !x.pn?.every(p=>p.imperial&&worldNames.includes(p.imperial.control)))throw Error('Unvollständiges Imperium');
-  if(c.audience&&(!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
+  if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
  if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
- if(!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
+ if(!fiscalRegionsValid(x)||!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
  if(!warValidSave(x))throw Error(tr('Ungültige militärische Spielstanddaten','Invalid military save data'));
  if(x.campaign?.transition&&!orderStages[x.campaign.transition.step])throw Error('Ungültige Order 66');
  const trustedMarkup=new Set(['rep','fx','result']);
@@ -3355,7 +3364,7 @@ function decorateGuideHelp(){
 const guideLessons={
  republic:[
   {title:'Dein Kanzlerbüro',text:'Hier bearbeitest du Ereignisse. Links siehst du die Republik, rechts die Separatisten. Die Werte oben zeigen die Runde und die Credits beider Seiten.',focus:'#tp'},
-  {title:'Die Republik verwalten',text:'Vergleiche den politischen Rückhalt mit der wirtschaftlichen Lage.',task:'Die Staatskasse steht in der linken Seitenleiste der Hauptübersicht. Öffne „Wirtschaft“, um die Bilanz zu prüfen.',tabs:['wirt']},
+  {title:'Die Republik verwalten',text:['Vergleiche im Wirtschaftsreiter die getrennten Staatskassen. Bei Engpässen kannst du Reserven freigeben oder Ausgaben priorisieren.','Compare the separate treasuries on the Economy tab. If funds run low, release reserves or prioritize spending.'],task:'Die Staatskasse steht in der linken Seitenleiste der Hauptübersicht. Öffne „Wirtschaft“, um die Bilanz zu prüfen.',tabs:['wirt']},
   {title:'Die zweite Fraktion im Blick behalten',text:'Dookus Vertrauen und die verfügbaren Credits bestimmen, wie verlässlich deine zweite Fraktion bleibt.',task:'Dookus Vertrauen siehst du in der Separatisten-Seitenleiste. Öffne „Beziehungen“ und prüfe auch seinen Argwohn.',tabs:['bez']},
   {title:'Mehrheiten im Senat',text:'Delegationen bringen unterschiedlich viele Sitze mit. Ihre Haltung ändert sich durch Verhandlungen und deine Entscheidungen.',task:'Öffne „Senat“ und sieh dir eine Delegation an.',tabs:['sen']},
   {title:'Ein System erkunden',text:'Die galaktische Karte zeigt Kontrolle, Garnison und strategischen Wert. Die Auswahl eines Planeten kostet keine Mittel.',task:'Öffne „Galaktische Karte“ und wähle einen anderen Planeten.',tabs:['map'],planet:true},
@@ -3366,7 +3375,7 @@ const guideLessons={
  imperial:[
   {title:'Der imperiale Thronsaal',text:'Der Lagebericht zeigt Wirtschaft, Stabilität und Bedrohungen. Du regierst jetzt mit imperialen Menüs. Die Epochenanzeige führt die sechs Siegbedingungen.',focus:'.campaign-progress'},
   {title:'Regierung und Sektoren',text:'Autorität, Angst und Loyalität haben unterschiedliche Folgen. Die Verwaltung einzelner Systeme findest du unter „Gouverneure“.',task:'Öffne „Imperiale Regierung“ oder „Gouverneure“.',tabs:['gov','governors']},
-  {title:'Den Haushalt prüfen',text:'Steuern, Produktion und Handel bringen Mittel. Beschaffung, Besatzung und Forschung kosten laufend Credits.',task:'Öffne „Wirtschaft“ und prüfe die Bilanz.',tabs:['economy']},
+  {title:'Den Haushalt prüfen',text:['Steuern, Produktion und Handel finanzieren den imperialen Haushalt. Prüfe unter Wirtschaft die Prognose und die Fälligkeit laufender Verträge.','Taxes, production and trade fund the Imperial budget. Check the Economy tab for the forecast and upcoming debt payments.'],task:'Öffne „Wirtschaft“ und prüfe die Bilanz.',tabs:['economy']},
   {title:'Einheiten und Flotten',text:'Einheiten brauchen Zeit und Rohstoffe. In der Flottenansicht kannst du verfügbare Einheiten und Kommandanten zuweisen.',task:'Öffne „Militär“ oder „Imperiale Flotte“.',tabs:['army','fleet']},
   {title:'Die Rebellenallianz einschätzen',text:'Truppen, Flotten, Führung, Zellen und Stützpunkte sind getrennte Ziele. Informationen über unbekannte Standorte liefern Geheimdienstaufträge.',task:'Öffne „Rebellenallianz“, „ISB“ oder „Imperialer Geheimdienst“.',tabs:['rebels','isb','intel']},
   {title:'Vader und seine Familie',text:'Beobachte Loyalität, Familienbeziehungen und beide Seiten der Macht. Die Figuren entwickeln sich im Lauf mehrerer Epochen.',task:'Öffne „Darth Vader“ oder „Skywalker-Familie“.',tabs:['vader','sky']},
@@ -3702,7 +3711,7 @@ function atlasPlanetWeight(p,i){
 }
 function atlasTradeContribution(p){
  if(!p.atlasTrade||p.atlasTrade.until<g.r)return 0;
- return p.b>0?7:14;
+ return Math.floor((p.b>0?7:14)*fiscalRegionalTradeRate(p));
 }
 function atlasTrade(kind){
  const p=g.pn[PS],kindExists=g.im.on?kind===2:kind===0||kind===1;
@@ -3710,7 +3719,7 @@ function atlasTrade(kind){
  if(!kindExists||!['Huttenkartell','Eigenständig','Neutral','autonom','unabhängig'].includes(owner)||p.atlasTrade?.until>=g.r)return;
  const pool=g.im.on?g.im:kind===1?g.S:g.R,account=g.im.on?'ik':kind===1?'res':'kas';
  if(pool[account]<75){MS='Nicht genug Mittel für das Abkommen.';MT=tab;MC='dn';tabv();return;}
- postWalletEffect(pool,account,-75,'Handelsabkommen');p.atlasTrade={kind,until:g.r+6};
+ postWalletEffect(pool,account,-75,'Handelsabkommen');p.atlasTrade={kind,until:g.r+6};fiscalRegionalTradeFee(p,75);
  MS='Handelsabkommen mit '+PD[PS][0]+' vereinbart.';MT=tab;MC='';log(MS);
  if(g.im.on){recordCampaign(PD[PS][0],'Handelsabkommen vereinbart');afterImperialChange();}
  else{auto();tabv();}
@@ -3819,7 +3828,7 @@ function atlasSystemPanel(i,owner){
  <p class="atlas-affiliation"><i></i>${atlasOwnerLabel(owner)}</p><p>${guideEscape(d[1])}</p>
  <dl><div><dt>Wirtschaft</dt><dd>${d[3]}/10</dd></div><div><dt>Strategie</dt><dd>${d[4]}/10</dd></div><div><dt>Garnison</dt><dd>${warSides().includes(warOwner(i))?p.t:'—'}</dd></div><div><dt>Lage</dt><dd>${marked}</dd></div></dl>
  ${g.im.on?atlasImperialPanel(p,i):atlasRepublicPanel(p,i)}
- ${fiscalPlanet(i)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
+ ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
 }
 function atlasGridLabel({x,y,grid}){
  const sourceX=(x-20)/.49+800,sourceY=(y-17)/.425+710;
@@ -4136,6 +4145,7 @@ function renderQuietTurn(){
  $('#ev').innerHTML=`<h3>${quietTurn.t}</h3><p>${quietTurn.x}</p><button class="ch" onclick="nextEvent()">Runde abschließen</button>`;
 }
 function senateQuestion(id){
+ if(id===fiscalSenateId)return fiscalRepublicQuestion();
  if(DQ[id])return DQ[id];
  const card=EVM[id];
  if(!card||card.im||card.motif==null)return null;
@@ -4143,6 +4153,7 @@ function senateQuestion(id){
  return {w,t:card.t+' — '+card.x,a:card.ch.map(({t,e},i)=>[t,e,i%2?'h':'s'])};
 }
 const hearingById=id=>{
+ if(id===fiscalHearingId)return fiscalImperialHearing();
  const original=hearings.find(([key])=>key===id);
  if(original)return original;
  const card=EVM[id];
@@ -7599,7 +7610,7 @@ function characterProfilePanel(id){
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
   '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
   '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
-  holoProfile(id)+actions+castCareerPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  holoProfile(id)+fiscalCharacterAdvice(id)+actions+castCareerPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
@@ -10094,7 +10105,7 @@ const fiscalCategories={
 const fiscalNames={
  reserve:['Reserve bilden','Fund reserve'],release:['Reserve freigeben','Release reserve'],
  loan:['Bankkredit aufnehmen','Take out bank loan'],bond:['Staatsanleihe ausgeben','Issue government bond'],
- repay:['Schulden tilgen','Repay debt'],extend:['Kreditlaufzeit verlängern','Extend loan term'],
+ repay:['Schulden tilgen','Repay debt'],extend:['Kreditlaufzeit verlängern','Extend loan term'],defer:['Zahlungsaufschub vereinbaren','Arrange payment deferral'],
  tax:['Steuerzuschlag beschließen','Approve tax surcharge'],cut:['Sparhaushalt beschließen','Approve austerity budget'],
  normal:['Regulären Haushalt wiederherstellen','Restore standard budget'],
  audit:['Korruption prüfen','Audit corruption'],trade:['Handelsabkommen schließen','Sign trade agreement'],
@@ -10151,13 +10162,24 @@ function fiscalRecord(f,title,details={}){
  if(!g.journal)return;
  journalEntry('decisions',{title,actionId:details.fiscalId||'fiscal-'+f+'-'+g.r+'-'+(++fiscalLedger(f).sequence),stage:true,...details},f);
 }
-function fiscalObligation(f,amount,category,cap){
+function fiscalObligation(f,amount,category,cap,creditor=category){
  const [pool,key]=pools()[f],a=fiscalLedger(f);
  const paid=Math.min(amount,Math.max(0,pool[key]+cap));
  pool[key]-=paid;
  const unpaid=amount-paid;
- if(unpaid)a.arrears[category]=(a.arrears[category]||0)+unpaid;
+ if(unpaid){
+  a.arrears[category]=(a.arrears[category]||0)+unpaid;
+  const claims=a.claims??={};
+  const id=category+':'+creditor,entry=claims[id]??={category,creditor,first:g.r,last:g.r,due:0,paid:0};
+  entry.last=g.r;entry.due+=unpaid;
+ }
  return paid;
+}
+function fiscalPayArrears(a,category,amount){
+ let left=amount;
+ for(const claim of Object.values(a.claims||{}).filter(c=>c.category===category).sort((a,b)=>a.first-b.first)){
+  const paid=Math.min(left,claim.due);claim.due-=paid;claim.paid+=paid;left-=paid;
+ }
 }
 function fiscalEventDebit(f,amount){
  const cap=fiscalModel(f).headroom;
@@ -10173,12 +10195,15 @@ function fiscalValidSave(s){
  if(!validObject(s.fiscal)||!Object.keys(s.fiscal).every(f=>keys.includes(f)))return false;
  return Object.entries(s.fiscal).every(([f,a])=>{
   if(!validObject(a)||![a.reserve,a.pressure,a.recovery,a.sequence,a.tradeUntil,a.auditUntil].every(count)||!round(a.lastRound)||
-    !validObject(a.policy)||![0,1].includes(a.policy.tax)||typeof a.policy.cut!=='boolean'||!fiscalPriorities.includes(a.policy.priority)||a.policy.allocation!==undefined&&!fiscalAllocationValid(a.policy.allocation)||a.policy.template!==undefined&&!Object.hasOwn(fiscalTemplates,a.policy.template)||
+    a.hearingRound!==undefined&&!round(a.hearingRound)||!validObject(a.policy)||![0,1].includes(a.policy.tax)||typeof a.policy.cut!=='boolean'||!fiscalPriorities.includes(a.policy.priority)||a.policy.allocation!==undefined&&!fiscalAllocationValid(a.policy.allocation)||a.policy.template!==undefined&&!Object.hasOwn(fiscalTemplates,a.policy.template)||
     !validObject(a.arrears)||!Object.entries(a.arrears).every(([id,n])=>Object.hasOwn(fiscalCategories,id)&&count(n))||
     !validObject(a.used)||!Object.entries(a.used).every(([action,n])=>Object.hasOwn(fiscalNames,action)&&round(n))||
     !Array.isArray(a.loans)||a.loans.length>6||new Set(a.loans.map(d=>d?.id)).size!==a.loans.length||
     !a.loans.every(d=>validObject(d)&&typeof d.id==='string'&&d.id.length<=32&&['loan','bond'].includes(d.kind)&&
-    [d.original,d.principal,d.term,d.due].every(count)&&d.principal>0&&d.principal<=d.original&&d.term>=5&&d.term<=13&&d.rate>0&&d.rate<.1))return false;
+    [d.original,d.principal,d.term,d.due].every(count)&&d.principal>0&&d.principal<=d.original&&d.term>=5&&d.term<=13&&d.rate>0&&d.rate<.1&&(d.deferredInterest===undefined||count(d.deferredInterest))))return false;
+  if(a.claims!==undefined&&(!validObject(a.claims)||Object.keys(a.claims).length>20||!Object.values(a.claims).every(c=>
+   validObject(c)&&Object.hasOwn(fiscalCategories,c.category)&&typeof c.creditor==='string'&&c.creditor.length<40&&
+   [c.first,c.last,c.due,c.paid].every(count)&&c.first<=c.last&&c.last<=s.r)))return false;
   if(a.last===null)return true;
   if(!validObject(a.last)||![a.last.income,a.last.expense].every(count))return false;
   return f==='reb'?count(a.cash)&&count(a.last.cash):[a.last.paid,a.last.interest,a.last.principal,a.last.baseIncome,a.last.territory].every(count)&&
@@ -10266,12 +10291,13 @@ function fiscalServiceDebt(f,before,result){
  const a=fiscalLedger(f),[pool,key]=pools()[f];
  const overdraftInterest=Math.round(Math.max(0,-before)*.025);
  result.interest+=overdraftInterest;result.expense+=overdraftInterest;
- result.paid+=fiscalObligation(f,overdraftInterest,'debt',0);
+ result.paid+=fiscalObligation(f,overdraftInterest,'debt',0,'overdraft');
  for(const d of a.loans){
   if(g.r<d.due||d.principal<=0)continue;
-  const interest=Math.ceil(d.principal*d.rate);
+  const interest=Math.ceil(d.principal*d.rate)+(d.deferredInterest||0);
+  d.deferredInterest=0;
   const principal=Math.min(d.principal,Math.ceil(d.original/d.term));
-  const paid=fiscalObligation(f,interest,'debt',0);
+  const paid=fiscalObligation(f,interest,'debt',0,d.lender==='imperial'?'imperial':'bank');
   d.interestPaid=(d.interestPaid||0)+paid;d.interestDue=(d.interestDue||0)+interest;
   const paidPrincipal=Math.min(principal,Math.max(0,pool[key]));
   pool[key]-=paidPrincipal;d.principal-=paidPrincipal;
@@ -10305,6 +10331,11 @@ function fiscalQuote(f,action,amount){
   if(advisor){quote.advisor=advisor.id;quote.rate-=.003;}
   cash=amount;
  }
+ if(action==='defer'){
+  const contract=a.loans.find(d=>!d.deferred&&!d.pastDue&&(amount===undefined||d.id===amount));
+  if(!contract||m.score<25)return null;
+  quote.contract=contract.id;quote.addedInterest=Math.ceil(contract.principal*contract.rate)*2;
+ }
  if(action==='extend'){
   const contract=a.loans.find(d=>!d.extended&&(amount===undefined||d.id===amount));
   if(!contract)return null;
@@ -10326,7 +10357,7 @@ function fiscalQuote(f,action,amount){
  quote.cash=cash;
  return quote;
 }
-function fiscalApply(f,action,amount){
+function fiscalApply(f,action,amount,persist=true){
  const q=fiscalQuote(f,action,amount);
  if(!q)return false;
  const a=fiscalLedger(f),[pool,key]=pools()[f],before=pool[key];
@@ -10341,11 +10372,15 @@ function fiscalApply(f,action,amount){
  if(action==='repay'){
   let remaining=amount;
   for(const id of Object.keys(a.arrears)){
-   const paid=Math.min(remaining,a.arrears[id]);a.arrears[id]-=paid;remaining-=paid;
+   const paid=Math.min(remaining,a.arrears[id]);a.arrears[id]-=paid;remaining-=paid;fiscalPayArrears(a,id,paid);
    if(!a.arrears[id])delete a.arrears[id];
   }
   for(const d of a.loans){const paid=Math.min(remaining,d.principal);d.principal-=paid;remaining-=paid}
   fiscalArchiveLoans(f,a);
+ }
+ if(action==='defer'){
+  const d=a.loans.find(item=>item.id===q.contract);
+  d.deferred=true;d.due=Math.max(d.due,g.r+1)+2;d.deferredInterest=q.addedInterest;
  }
  if(action==='extend'){
   const d=a.loans.find(item=>item.id===q.contract);
@@ -10363,15 +10398,15 @@ function fiscalApply(f,action,amount){
  pool[key]+=q.cash;
  a.used[action]=g.r;
  if(q.cash<0&&!['reserve','repay'].includes(action))recordSpending(fiscalNames[action],f,before,pool[key]);
- fiscalRecord(f,fiscalNames[action],{cashBefore:before,cashAfter:pool[key],change:q.cash,financeAction:action,contractId:q.contract,allocation:action==='allocation'?a.policy.allocation:undefined,characterId:q.advisor});
- if(!g.ov){statsSnapshot('action');auto()}
+ fiscalRecord(f,fiscalNames[action],{cashBefore:before,cashAfter:pool[key],change:q.cash,financeAction:action,contractId:q.contract,addedInterest:q.addedInterest,allocation:action==='allocation'?a.policy.allocation:undefined,characterId:q.advisor});
+ if(persist&&!g.ov){statsSnapshot('action');auto()}
  return true;
 }
 function fiscalTransition(){
  if(g.fiscalTransition)return;
  const rep=fiscalLedger('rep'),sep=fiscalLedger('sep');
  const imp=JSON.parse(JSON.stringify(rep));
- imp.last=null;imp.lastRound=-1;imp.used={};imp.policy={tax:0,cut:false,priority:'military'};
+ imp.last=null;imp.lastRound=-1;imp.used={};delete imp.hearingRound;imp.policy={tax:0,cut:false,priority:'military'};
  const overdraft=Math.max(0,-g.R.kas);
  if(overdraft)imp.arrears.debt=(imp.arrears.debt||0)+overdraft;
  const liquidity=Math.max(0,g.R.kas);
@@ -10428,7 +10463,7 @@ function fiscalForecast(f,action=null,amount=0){
  const trade=action==='trade'||a.tradeUntil>=g.r+1;
  const income=base+territory+Math.round(base*(useTax?.12:0))+Math.round(base*(trade?.09:0));
  const contracts=a.loans.filter(d=>d.due<=g.r+1&&q?.contract!==d.id);
- const service=contracts.reduce((total,d)=>total+Math.ceil(d.principal*d.rate)+Math.min(d.principal,Math.ceil(d.original/d.term)),0);
+ const service=contracts.reduce((total,d)=>total+Math.ceil(d.principal*d.rate)+(d.deferredInterest||0)+Math.min(d.principal,Math.ceil(d.original/d.term)),0);
  const additional=q?.term?Math.ceil(amount*q.rate)+Math.ceil(amount/q.term):0;
  const opening=m.cash+(q?.cash||0);
   const priority=action==='priority'&&q?amount:a.policy.priority;
@@ -10456,8 +10491,8 @@ function fiscalProjection(f){
   for(const d of loans){
    if(round<d.due||d.principal<=0)continue;
    const payment=Math.min(d.principal,Math.ceil(d.original/d.term));
-   costs+=payment+Math.ceil(d.principal*d.rate);
-   d.principal-=payment;
+   costs+=payment+Math.ceil(d.principal*d.rate)+(d.deferredInterest||0);
+   d.deferredInterest=0;d.principal-=payment;
   }
   const trade=a.tradeUntil>=round?Math.round(base*.09):0;
   cash+=base+territory+trade+Math.round(base*(a.policy.tax?.12:0))-costs;
@@ -10506,6 +10541,16 @@ function fiscalMilitary(f,operations){
  return '<p>'+tr('Verbindlich reservierte Operationsbudgets','Committed operation budgets')+' '+fiscalCredits(reserved)+
   (fiscalSupplyPenalty(f)?' · <strong class="dn">'+tr('Unterfinanzierung belastet die Versorgung','Underfunding is straining supply')+'</strong>':'')+'</p>';
 }
+function fiscalCharacterAdvice(id){
+ if(castProfiles[id]?.[1]!=='finance'||!characterPlayerAccess(id))return '';
+ const contact=holoContact(id);
+ if(!fiscalActive().includes(contact.f)||!contact.personal&&!contact.remote)return '';
+ const lead=fiscalAdvisor(contact.f)?.id===id;
+ return '<p data-untranslated><strong>'+tr('Finanzberatung','Financial advice')+'</strong> · '+
+  (lead?tr('Berät diese Runde bei neuen Finanzierungsverträgen. Der Rundenzins sinkt um 0,3 Prozentpunkte.',
+   'Advises on new financing contracts this round. The per-round interest rate is 0.3 percentage points lower.'):
+   tr('Steht für Haushaltsberichte zur Verfügung.','Available for budget briefings.'))+'</p>';
+}
 function fiscalBrief(f){
  const m=fiscalModel(f),a=fiscalLedger(f);
  return '<p>'+tr(...fiscalStages[m.stage])+' · '+tr('Verfügbar','Available')+' '+fiscalCredits(m.available)+
@@ -10518,6 +10563,32 @@ function fiscalHandbook(reading){
   tr('Bei knapper Kasse können verpflichtende Ausgaben zur begrenzten Kontoüberziehung oder zu Rückständen führen. Genehmigte Operationsbudgets bleiben gebunden.','When funds run low, mandatory costs can use limited overdraft or create arrears. Approved operations keep their committed budgets.')+'</p><p>'+
   tr('Kredite, Anleihen, Reservefreigaben und Sparmaßnahmen erfordern deine Genehmigung. Vor der Bestätigung zeigt das Spiel den geschätzten Effekt.','Loans, bonds, reserve releases and cuts require your approval. The game shows the projected impact before you confirm.')+'</p>';
 }
+const fiscalCreditorLabels={
+ debt:['Gläubiger','Creditors'],bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],imperial:['Imperiale Finanzverwaltung','Imperial financial administration'],
+ overdraft:['Bankkonto','Bank account'],military:['Militärische Lieferanten','Military suppliers'],public:['Verwaltung und Dienstleister','Administration and contractors'],
+ activity:['Betriebliche Forderungen','Operating claims'],corruption:['Nicht verfügbare Mittel','Unavailable funds']
+};
+function fiscalClaims(a){
+ const entries=Object.values(a.claims||{}).filter(c=>c.due>0);
+ if(!entries.length)return '';
+ return '<details><summary>'+tr('Offene Forderungen nach Gläubiger','Outstanding claims by creditor')+'</summary><ul>'+entries.map(c=>
+  '<li>'+tr(...(Object.hasOwn(fiscalCreditorLabels,c.creditor)?fiscalCreditorLabels[c.creditor]:fiscalCreditorLabels.debt))+' · '+tr(...fiscalCategories[c.category])+' · '+
+  tr('Seit Runde','Since round')+' '+c.first+' · '+tr('Zuletzt fällig in Runde','Last due in round')+' '+c.last+
+  ' · '+tr('Offen','Outstanding')+' '+fiscalCredits(c.due)+' · '+tr('Teilzahlungen','Partial payments')+' '+fiscalCredits(c.paid)+'</li>').join('')+'</ul></details>';
+}
+function fiscalContractProjection(d){
+ const rows=[];
+ let remaining=d.principal,round=d.due;
+ while(remaining>0&&rows.length<14){
+  const principal=Math.min(remaining,Math.ceil(d.original/d.term));
+  const interest=Math.ceil(remaining*d.rate)+(rows.length?0:(d.deferredInterest||0));
+  remaining-=principal;
+  rows.push('<li>'+tr('Runde','Round')+' '+round+++' · '+tr('Rate','Instalment')+' '+fiscalCredits(principal+interest)+
+   ' · '+tr('Restkapital','Remaining principal')+' '+fiscalCredits(remaining)+'</li>');
+ }
+ return '<details><summary>'+tr('Voraussichtlicher Tilgungsplan','Projected repayment schedule')+'</summary><p>'+
+  tr('Unter der Annahme pünktlicher Zahlungen.','Assumes payments are made on time.')+'</p><ol>'+rows.join('')+'</ol></details>';
+}
 const fiscalRatingLabels=[
  ['Ausgangswert','Base score'],['Wirtschaftskraft','Economic strength'],['Stabilität','Stability'],
  ['Laufende Bilanz','Budget balance'],['Liquidität','Liquidity'],['Verbindlichkeiten','Liabilities'],['Dauer der Belastung','Duration of strain']
@@ -10525,7 +10596,7 @@ const fiscalRatingLabels=[
 function fiscalLoanDetails(d,f){
  const opening=Number.isSafeInteger(d.opened)?d.opened:'–';
  const lender=(d.lender==='imperial'||d.id.startsWith('imp-'))?tr('Imperiale Finanzverwaltung','Imperial financial administration'):tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan');
- const state=d.pastDue?tr('Im Rückstand','Past due'):d.extended&&d.due>g.r+1?tr('Zahlungsaufschub','Payment deferral'):
+ const state=d.pastDue?tr('Im Rückstand','Past due'):(d.extended||d.deferred)&&d.due>g.r+1?tr('Zahlungsaufschub','Payment deferral'):
   d.principal<d.original?tr('Teilweise getilgt','Partially repaid'):tr('Aktiv','Active');
  const rows=[
   ['Gläubiger','Lender',lender],['Fraktion','Faction',factionText(f)],['Beginn in Runde','Opened in round',opening],
@@ -10536,7 +10607,7 @@ function fiscalLoanDetails(d,f){
   ['Fehlbetrag der letzten Rate','Shortfall on last instalment',fiscalCredits(d.shortfall)]
  ];
  return '<li><details><summary>'+guideEscape(d.id)+' · '+tr(...fiscalNames[d.kind])+' · '+fiscalCredits(d.principal)+' · '+(d.rate*100).toFixed(2)+' % · '+state+
-  '</summary><dl class="fiscal-values">'+rows.map(([de,en,v])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl></details></li>';
+  '</summary><dl class="fiscal-values">'+rows.map(([de,en,v])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+fiscalContractProjection(d)+'</details></li>';
 }
 function fiscalCard(f){
  const a=fiscalLedger(f),m=fiscalModel(f),p=fiscalForecast(f);
@@ -10558,7 +10629,7 @@ function fiscalCard(f){
  const state=tr(...fiscalStages[m.stage]);
  const notice=m.stage>=4?'<p class="dn" role="status">'+tr('Notfallberatung empfiehlt zuerst, die nächste Runde zu sichern. Prüfe Reserve, Sparhaushalt oder tragfähige Finanzierung.','Emergency advisers recommend securing the next round first. Review reserves, an austerity budget or affordable financing.')+'</p>':'';
  return '<article class="pan"><h4>'+factionText(f)+'</h4><p><strong class="'+(m.stage>=4?'dn':'ch')+'">'+state+'</strong> · '+tr('Rating','Rating')+' <b>'+m.rating+'</b> ('+m.score+'/100)</p>'+
- notice+list(values)+'<details><summary>'+tr('Kreditwürdigkeit und laufende Verträge','Credit rating and active contracts')+'</summary>'+
+ notice+list(values)+fiscalClaims(a)+'<details><summary>'+tr('Kreditwürdigkeit und laufende Verträge','Credit rating and active contracts')+'</summary>'+
  '<p>'+tr('Wirtschaft, Stabilität, verfügbare Mittel, laufende Bilanz, Schulden und die Dauer der Krise beeinflussen das Rating. Der Schwierigkeitsgrad beeinflusst das Kreditlimit.','The economy, stability, liquidity, budget balance, total debt and crisis duration determine the rating. Difficulty affects the credit limit.')+'</p>'+
  '<p>'+tr('Finanzierung','Financing')+' · '+(f==='imp'?tr('Imperiale Finanzverwaltung','Imperial financial administration'):tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan'))+'</p>'+
  (advisor?'<p>'+tr('Finanzberatung','Financial adviser')+' · '+guideEscape(characterTitle(advisor.id))+'</p>':'')+
@@ -10575,7 +10646,8 @@ const fiscalImpacts={
  reserve:['Der Betrag wird aus der Staatskasse in die getrennte Notfallreserve verschoben.','The amount moves from the treasury to the separate emergency reserve.'],
  release:['Der Betrag wird einmalig aus der Reserve freigegeben. Bei Überziehung sinkt zuerst die Bankschuld.','This releases reserve funds once. Any overdraft is reduced first.'],
  repay:['Die Zahlung tilgt zuerst Rückstände, danach Kreditkapital.','This payment clears arrears first, then loan principal.'],
- extend:['Eine Gebühr verlängert die Laufzeit des ersten verfügbaren Vertrags um vier Runden.','A fee extends the first eligible contract by four rounds.'],
+ extend:['Eine Gebühr verlängert die Laufzeit des ausgewählten Vertrags um vier Runden.','A fee extends the selected contract by four rounds.'],
+ defer:['Verschiebt die nächste Rate um zwei Runden. Die zusätzlichen Zinsen werden mit der nächsten Rate fällig.','Postpones the next instalment by two rounds. Extra interest is due with the next instalment.'],
  tax:['Der Zuschlag hebt die regulären Einnahmen um 12 Prozent und senkt den gesellschaftlichen Rückhalt pro Runde.','The surcharge raises regular revenue by 12% and reduces public support each round.'],
  cut:['Der Sparhaushalt senkt die laufenden Militärausgaben um 22 Prozent.','Austerity reduces recurring military spending by 22%.'],
  normal:['Der Steuerzuschlag und die Kürzung laufender Militärausgaben enden.','The tax surcharge and military spending cuts end.'],
@@ -10623,7 +10695,7 @@ function fiscalDialog(f,action){
    ' <input type="number" min="0" max="100" step="1" value="'+shares[id]+'" data-share="'+id+'"> %</label>').join('')+
    '<p data-allocation></p><button type="button" data-reset>'+tr('Zurücksetzen','Reset')+'</button>';
  }
- if(action==='extend')picker='<label>'+tr('Vertrag','Contract')+' <select>'+a.loans.filter(d=>!d.extended).map(d=>'<option value="'+guideEscape(d.id)+'">'+guideEscape(d.id)+' · '+d.principal+' Credits</option>').join('')+'</select></label>';
+ if(action==='extend'||action==='defer')picker='<label>'+tr('Vertrag','Contract')+' <select>'+a.loans.filter(d=>action==='extend'?!d.extended:!d.deferred&&!d.pastDue).map(d=>'<option value="'+guideEscape(d.id)+'">'+guideEscape(d.id)+' · '+d.principal+' Credits</option>').join('')+'</select></label>';
  if(action==='budget')picker='<label>'+tr('Vorlage','Template')+' <select>'+Object.entries(fiscalTemplates).map(([id,t])=>'<option value="'+id+'" '+((a.policy.template||'standard')===id?'selected':'')+'>'+tr(...t.label)+'</option>').join('')+'</select></label>';
  dialog.dataset.untranslated='';
  dialog.innerHTML='<header class="guide-title"><h2>'+tr(...fiscalNames[action])+'</h2></header><form><p>'+factionText(f)+'</p>'+(fiscalImpacts[action]?'<p>'+tr(...fiscalImpacts[action])+'</p>':'')+picker+
@@ -10642,6 +10714,7 @@ function fiscalDialog(f,action){
   const p=fiscalForecast(f,action,number);
   estimate.innerHTML=tr('Änderung der Staatskasse','Treasury change')+' '+fiscalCredits(q.cash)+'<br>'+
    (q.advisor?tr('Beratung','Adviser')+' '+guideEscape(characterTitle(q.advisor))+'<br>':'')+
+   (q.addedInterest?tr('Zusätzliche Zinsen','Extra interest')+' '+fiscalCredits(q.addedInterest)+'<br>':'')+
    (q.term?tr('Laufzeit und Rundenzins','Term and interest per round')+' '+q.term+' · '+(100*q.rate).toFixed(1)+'%<br>':'')+
    tr('Geschätzte Kasse in der nächsten Runde','Estimated treasury next round')+' '+fiscalCredits(p.closing)+
    (p.shortfalls.length?'<br>'+tr('Voraussichtlich unterfinanziert','Likely funding shortfalls')+' · '+p.shortfalls.map(([id,n])=>tr(...fiscalCategories[id])+' '+fiscalCredits(n)).join(' · '):'');
@@ -10660,6 +10733,140 @@ function fiscalDialog(f,action){
   holder.close();go();
  });
  render();holder.open();
+}
+
+
+const fiscalHearingId='fiscal-audience';
+const fiscalSenateId='fiscal-senate';
+const fiscalSeparatistId='fiscal-separatist';
+const fiscalHearingTitle={
+ rep:['Haushaltskrise der Republik','Republic budget crisis'],
+ sep:['Separatistische Finanzierungskrise','Separatist funding crisis'],
+ imp:['Imperiale Finanzkrise','Imperial financial crisis']
+};
+function fiscalHearingDue(f){
+ const a=g.fiscal?.[f];
+ return !!(a&&fiscalModel(f).stage>=4&&g.r-(a.hearingRound??-10)>=6);
+}
+function fiscalHearingQuestion(f){
+ const m=fiscalModel(f);
+ const amount=Math.min(300,m.headroom);
+ const reserve=Math.min(300,fiscalLedger(f).reserve);
+ const text=tr('Die laufenden Verpflichtungen übersteigen die verfügbaren Mittel. Der Rat bittet um eine Entscheidung.',
+  'Current obligations exceed available funding. The council requests a decision.');
+ const review=[
+  {id:'loan',amount},{id:'tax'},{id:'cut'},
+  reserve>0?{id:'release',amount:reserve}:{id:'budget',amount:'emergency'}
+ ];
+ if(f==='sep')review[1]={id:'budget',amount:'emergency'};
+ if(f==='imp')review.push(...review.splice(0,1));
+ const q=review.map(item=>{
+  const quote=fiscalQuote(f,item.id,item.amount);
+  const title=tr(...fiscalNames[item.id]);
+  let label=title;
+  if(item.id==='loan'||item.id==='release')label+=' · '+credit(item.amount);
+  if(item.id==='loan'&&quote)label+=' · '+quote.term+' '+tr('Runden','rounds')+' · '+(100*quote.rate).toFixed(2)+' %';
+  if(item.id==='budget')label+=' · '+tr(...fiscalTemplates.emergency.label);
+  if(!quote)label+=' · '+tr('derzeit nicht verfügbar','currently unavailable');
+  return {...item,label,available:!!quote};
+ });
+ return {title:tr(...fiscalHearingTitle[f]),text,q};
+}
+function fiscalHearingApply(f,index){
+ if(!fiscalActive().includes(f)||!Number.isInteger(index)||index<0||index>3)return '';
+ const {q}=fiscalHearingQuestion(f),choice=q[index];
+ if(!choice.available){
+  fiscalRecord(f,['Finanzantrag ohne Deckung oder bereits beschlossen','Finance proposal unavailable or already approved'],{choice:choice.id});
+  return tr('Die Voraussetzungen für diese Maßnahme fehlen. Es wurde nichts gebucht.','This measure is unavailable. No funds changed hands.');
+ }
+ fiscalApply(f,choice.id,choice.amount,false);
+ return tr('Die Maßnahme ist beschlossen.','The measure has been approved.');
+}
+function fiscalRepublicQuestion(){
+ const q=fiscalHearingQuestion('rep');
+ const contact=characterActive('amedda')&&holoContact('amedda');
+ return {w:contact?.personal?'Mas Amedda':tr('Haushaltsausschuss','Budget committee'),t:q.text,a:q.q.map(item=>[item.label,'','s'])};
+}
+function fiscalImperialHearing(){
+ const q=fiscalHearingQuestion('imp');
+ return [fiscalHearingId,null,q.title,q.text,q.q.flatMap(item=>[item.label,''])];
+}
+EVM[fiscalSeparatistId]={
+ id:fiscalSeparatistId,c:'Separatisten',
+ get t(){return fiscalHearingQuestion('sep').title},
+ get x(){return fiscalHearingQuestion('sep').text},
+ get ch(){return fiscalHearingQuestion('sep').q.map(item=>({t:item.label,e:''}))}
+};
+function fiscalSeparatistAnswer(i){
+ if(g.im.on||g.q[g.qi]!==fiscalSeparatistId||g.m!=='ev'||![0,1,2,3].includes(i))return;
+ const event=fiscalHearingQuestion('sep');
+ fiscalLedger('sep').hearingRound=g.r;
+ const result=fiscalHearingApply('sep',i);
+ recordCampaign(event.title,event.q[i].label);
+ g.m='fx';
+ g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+result+'</p><button class="ch" onclick="nx()">'+tr('Weiter','Continue')+'</button>';
+ statsSnapshot('action');auto();view(g.fx);
+}
+
+
+const fiscalRegionalLabels={
+ hutt:['Huttenkartell','Hutt Cartel'],local:['Eigenständige Systeme','Independent systems'],neutral:['Neutrale und autonome Systeme','Neutral and autonomous systems']
+};
+function fiscalRegionalFaction(p){
+ if(g.im.on){
+  const owner=p.imperial?.control;
+  if(owner==='Huttenkartell')return 'hutt';
+  if(owner==='unabhängig')return 'local';
+  if(owner==='autonom')return 'neutral';
+ }else return {2:'neutral',3:'hutt',4:'local'}[p.s]||null;
+ return null;
+}
+function fiscalRegionalRecord(f){
+ const regions=g.fiscalRegions??={};
+ return regions[f]??={cash:0,turn:-1,pressure:0,tradeFees:0,income:0,expense:0,worlds:0};
+}
+function fiscalRegionalTradeFee(p,amount){
+ const f=fiscalRegionalFaction(p);
+ if(!f)return;
+ const a=fiscalRegionalRecord(f);
+ a.cash+=amount;a.tradeFees+=amount;
+}
+function fiscalRegionalTradeRate(p){
+ const f=fiscalRegionalFaction(p),a=f&&g.fiscalRegions?.[f];
+ return a?.pressure>=2?.75:1;
+}
+function fiscalRegionalRound(){
+ const totals={hutt:[0,0,0],local:[0,0,0],neutral:[0,0,0]};
+ for(const [i,p] of g.pn.entries()){
+  const f=fiscalRegionalFaction(p);
+  if(!f)continue;
+  const budget=totals[f],base=PD[i][3];
+  budget[0]+=Math.round(base*(p.b>0?.6:1)*(f==='hutt'?1.5:1));
+  budget[1]+=Math.round(2+p.t*.06+(f==='hutt'?1:0));
+  budget[2]++;
+ }
+ for(const [f,[income,expense,worlds]] of Object.entries(totals)){
+  const a=fiscalRegionalRecord(f);
+  if(a.turn===g.r)continue;
+  const closing=a.cash+income-expense;
+  a.cash=C(closing,0,8000);
+  a.pressure=closing<0?Math.min(12,a.pressure+1):Math.max(0,a.pressure-1);
+  Object.assign(a,{turn:g.r,income,expense,worlds});
+ }
+}
+function fiscalRegionsValid(s){
+ const records=s.fiscalRegions;
+ if(records===undefined)return true;
+ return records&&typeof records==='object'&&!Array.isArray(records)&&Object.entries(records).every(([f,a])=>
+  Object.hasOwn(fiscalRegionalLabels,f)&&a&&typeof a==='object'&&a.turn>=-1&&a.turn<=s.r&&
+  ['turn','cash','pressure','tradeFees','income','expense','worlds'].every(k=>Number.isSafeInteger(a[k])&&(k==='turn'||a[k]>=0)));
+}
+function fiscalRegionalReport(p){
+ const f=fiscalRegionalFaction(p),a=f&&g.fiscalRegions?.[f];
+ if(!a||a.turn<0)return '';
+ const signal=a.pressure>=2?tr('Versorgung angespannt','Supply under strain'):tr('Handel regulär','Trade stable');
+ return '<p data-untranslated>'+tr(...fiscalRegionalLabels[f])+' · '+signal+' · '+tr('Möglicher Rundenertrag eines Abkommens','Potential trade revenue per round')+' '+
+  fiscalCredits(Math.floor((p.b>0?7:14)*fiscalRegionalTradeRate(p)))+'</p>';
 }
 
 initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
