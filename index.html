@@ -421,6 +421,17 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .fiscal-panel summary{cursor:pointer}
 .finance-dialog input,.finance-dialog select{max-width:100%;margin:.35rem}
 
+
+.bank-desk{max-width:92rem;margin:auto}
+.bank-desk>header,.bank-tabs{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.bank-icon{font-size:2rem;color:#d9bd73}
+.bank-desk summary{cursor:pointer;font-weight:bold}
+.bank-desk details,.bank-map{margin:.5rem 0}
+.bank-site,.bank-route{padding:.6rem 0;border-bottom:1px solid #b5975540}
+.bank-influence{display:flex;background:#141a26;border-radius:.25rem;overflow:hidden;height:.8rem;margin:.75rem 0}
+.bank-rep{background:#5b9ce7}.bank-neutral{background:#c9a24a}.bank-sep{background:#d46873}
+.bank-desk [aria-pressed=true]{border-color:#e4c371}
+
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -662,9 +673,10 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(!q.length)q.push(available[0]||quietTurn);
  if(fiscalHearingDue('rep')&&!q.includes(EVM.deb))q.unshift(EVM.deb);
  if(fiscalHearingDue('sep'))q.push(EVM[fiscalSeparatistId]);
+ if(bankingQueueBrief())q.push(EVM[bankingBriefId]);
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
-function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
+function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${PP(e.t)}</h2><p>${e.narrative?e.narrative.map(localizeText).join(' '):PP(e.x)}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(c.t)}</button>`).join(''))}
 function pick(i){
  if(g.m!=='ev')return;
@@ -701,7 +713,7 @@ function office(e){
 }
 function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[];
  const ri=Math.round(R.wir*10+R.vol*2),si=Math.round(S.wirs*10+S.sys*2);
- fiscalRegionalRound();
+ bankingRound(finance);fiscalRegionalRound();
  const [rTerritory,sTerritory]=fiscalTerritoryRevenue();
  const repBudget=fiscalSettle('rep',ri,[['military',R.mil*12*BM[b[0]]],['corruption',ri*(100-R.sen)*.0004]],finance,rTerritory);
  const sepBudget=fiscalSettle('sep',si,[['military',(S.mils*7+S.dro*5)*BM[b[1]]],['corruption',si*(100-S.doo)*.0004]],finance,sTerritory);
@@ -740,7 +752,8 @@ function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
 function campaignNavigation(tabs){
  const count=holoCount();
- return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${key==='comms'||key==='aud'?`<span data-untranslated>${tr(...holoHeading)}${count?' ('+count+')':''}</span>`:label}</button>`).join('')}</nav>
+ if(!tabs.some(([key])=>key==='bank'))tabs=[...tabs,['bank','']];
+ return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${key==='comms'||key==='aud'?`<span data-untranslated>${tr(...holoHeading)}${count?' ('+count+')':''}</span>`:key==='bank'?'<span data-untranslated>'+bankingLabel()+'</span>':label}</button>`).join('')}</nav>
  ${campaignToolBar()}`;
 }
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
@@ -748,7 +761,7 @@ function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperi
  upd();tabv()}
 function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
-function tabv(){if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
+function tabv(){if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil')Q(warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
@@ -1218,7 +1231,7 @@ const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.
 function o6x(){launchOrder();}
 function legacyFoundEmpire(o){warTransfer();const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+(g.testMode?S.res:0)),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
  g.h.push({r:g.r,e:'Machtübernahme',c:'Order 66 · '+g.campaign.order});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
- fiscalTransition();imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);holoRevalidate();statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
+ fiscalTransition();bankingTransfer();imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);holoRevalidate();statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
 XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Es beginnt nach der von dir ausgelösten Order 66. Unter „Klonarmee / Order 66“ stehen alle Voraussetzungen. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
  Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${credit(m.ik)}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${credit(m.i1)}, Ausgaben ${credit(m.i2)}</p><button onclick="tab='map';go()">Imperiale Planeten verwalten</button>${acl('im')}${g.m=='rep'?NB:''}`)};
 function iEnd(){imperialEnd();}
@@ -2672,13 +2685,14 @@ function imperialRound(){
  if(card)queue.push(card.id);
  else if(available.length&&!queue.some(id=>id!=='caudience'))queue.push(available[0].id);
  if(!queue.length)queue.push(quietTurn.id);
+ if(bankingQueueBrief())queue.push(bankingBriefId);
  if(warQueueBrief())queue.push('warDispatch');
  g.q=queue;
  if(!campaignCheck()){auto();go();}
 }
 function imperialEnd(){
  const c=g.im.c,m=g.im,finance=[],resistance=[],people=[],alerts=[];
- fiscalRegionalRound();economyTurn(finance);rebelTurn(resistance);fiscalRebelRound();characterTurnImperial(people);updateCastRound(people);
+ bankingRound(finance);fiscalRegionalRound();economyTurn(finance);rebelTurn(resistance);fiscalRebelRound();characterTurnImperial(people);updateCastRound(people);
  if(c.fear>69){ap('pl-2');ce('pub+2');}
  if(c.rebels.infiltration>60)ce('officers-2 corrupt+1');
  if(c.jedi===0)ce('sith+1');
@@ -2723,7 +2737,7 @@ function empirePick(i,e){
  if(!campaignCheck()){auto();campaignThrone();}
 }
 EVM.caudience={id:'caudience',im:1,special:true};
-const campaignPanels={
+const campaignPanels={bank:bankingDesk,
  throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,fleet:imperialFleetPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
  rebels:rebelPanel,isb:()=>agencyPanel('isb'),intel:()=>agencyPanel('intel'),inq:()=>agencyPanel('inq'),vader:vaderPanel,sky:familyPanel,death:deathPanel,aud:audiencePanel,
  stat:statisticsPanel,goals:()=>Q2('<h3>Ziele der Kampagne</h3>'+goalList()+(g.campaign.legacyImperium?`<p>Der alte Spielstand weist keinen erfolgreichen Abschluss von Order 66 nach. Nötig sind Aufklärung 55, höchstens zwei Jedi-Netze und 450 Credits.</p><button onclick="legacyOrderResolution()">Verbliebene Klonkommandos einsetzen (${credit(450)})</button>`:'')),archive:archivePanel,
@@ -2799,7 +2813,7 @@ function readSaveText(text,limit=statSaveLimit){
   if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
  if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
- if(!fiscalRegionsValid(x)||!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
+ if(!bankingValidSave(x)||!fiscalRegionsValid(x)||!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
  if(!warValidSave(x))throw Error(tr('Ungültige militärische Spielstanddaten','Invalid military save data'));
  if(x.campaign?.transition&&!orderStages[x.campaign.transition.step])throw Error('Ungültige Order 66');
  const trustedMarkup=new Set(['rep','fx','result']);
@@ -3200,13 +3214,14 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  const modal=makeGuideDialog('Spielanleitung','handbook',false,onDismiss);
  if(!modal)return;
  const {dialog}=modal;
- let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications','finance'].includes(id)?id:'intro',entry='',note=context;
+ let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications','finance','banking'].includes(id)?id:'intro',entry='',note=context;
  dialog.innerHTML=`<header class="guide-title"><span class="guide-holocron" aria-hidden="true">◇</span><h2>Spielanleitung</h2><button type="button" class="guide-close" aria-label="Spielanleitung schließen">Schließen</button></header>
  <div class="guide-filters"><label>Handbuch durchsuchen <input type="search" autocomplete="off" placeholder="z. B. Order 66"></label>
  <label>Spoiler <select><option value="safe">Spoilerfreie Anleitung</option><option value="full">Vollständige Anleitung</option></select></label></div>
  ${timedGuideScreen()?'<p class="guide-note guide-live">Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.</p>':''}
  <div class="guide-layout"><details class="guide-side" open><summary>Kapitel und Glossar</summary><nav aria-label="Kapitel der Spielanleitung">
  ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> ${title}</button>`).join('')}
+ <button type="button" data-untranslated data-guide-chapter="banking">${tr(...bankingTitle)}</button>
  <button type="button" data-untranslated data-guide-chapter="finance">${tr(...fiscalHeading)}</button>
  <button type="button" data-untranslated data-guide-chapter="communications">${tr('Kommunikation','Communications')}</button>
  <button type="button" data-guide-chapter="military-command" data-untranslated>${tr('Militärisches Oberkommando','Military High Command')}</button>
@@ -3226,6 +3241,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
   dialog.querySelectorAll('[data-guide-chapter]').forEach(button=>{
    if(button.dataset.guideChapter===selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
+  if(selected==='banking'){bankingHandbook(reading);return;}
   if(selected==='finance'){fiscalHandbook(reading);return;}
   delete reading.dataset.untranslated;
   if(selected==='communications'){holoHandbook(reading);return;}
@@ -3828,7 +3844,7 @@ function atlasSystemPanel(i,owner){
  <p class="atlas-affiliation"><i></i>${atlasOwnerLabel(owner)}</p><p>${guideEscape(d[1])}</p>
  <dl><div><dt>Wirtschaft</dt><dd>${d[3]}/10</dd></div><div><dt>Strategie</dt><dd>${d[4]}/10</dd></div><div><dt>Garnison</dt><dd>${warSides().includes(warOwner(i))?p.t:'—'}</dd></div><div><dt>Lage</dt><dd>${marked}</dd></div></dl>
  ${g.im.on?atlasImperialPanel(p,i):atlasRepublicPanel(p,i)}
- ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
+ ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${bankingMap(i)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
 }
 function atlasGridLabel({x,y,grid}){
  const sourceX=(x-20)/.49+800,sourceY=(y-17)/.425+710;
@@ -5108,9 +5124,10 @@ function encyclopediaEntries(){
  for(const [,name,role,faction,since,,goal] of figureRoster)add(name,role,'imp',({Imperium:'imp',Allianz:'alliance',Jedi:'jedi',Unabhängig:'neutral'})[faction],'',goal,since>0);
  add('Palpatine',tr('Oberster Kanzler','Supreme Chancellor'),'rep','rep','Naboo');
  add('Admiral Yularen',tr('Flottenoffizier','Fleet officer'),'rep','rep');
+ for(const [id,[name,position,description]] of Object.entries(bankingLeaders))add(name,tr(...position),'rep','bank',bankingPlaces[id],tr(...description));
  return [...rows.values()];
 }
-const encyclopediaFactions={...factions,jedi:['Jedi-Orden','Jedi Order'],alliance:['Rebellenallianz','Rebel Alliance'],neutral:['Unabhängig','Independent']};
+const encyclopediaFactions={...factions,bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],jedi:['Jedi-Orden','Jedi Order'],alliance:['Rebellenallianz','Rebel Alliance'],neutral:['Unabhängig','Independent']};
 function renderEncyclopedia(root){
  root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedia')}</h3><div class="character-filters"><label>${tr('Charakter suchen','Find a character')} <input type="search"></label>
  <label>${tr('Fraktion','Faction')} <select data-ency-faction><option value="">${tr('Alle Fraktionen','All factions')}</option></select></label>
@@ -7272,6 +7289,8 @@ function characterState(id,create=false){
 function characterActive(id,save=g){
  if(!save)return false;
  if(id==='palpatine')return true;
+ const banking=bankingCharacter(id,save);
+ if(banking)return banking.active;
  if(save.im.on){
   const figure=save.im.c?.figures[id];
   if(!figure||figure.since>imperialAge(save)||!figureActive(figure))return false;
@@ -7371,7 +7390,7 @@ function updateCastRound(notes){
  if(!g.characterSystem||g.r%3!==0||g.ov)return;
  castCareerReview(notes);castFactionReview(notes);
  const imperial=g.im.on;
- const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&characterActive(id)&&g.r-(characterState(id)?.last??-99)>=8);
+ const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&!bankingCharacter(id)&&characterActive(id)&&g.r-(characterState(id)?.last??-99)>=8);
  if(!eligible.length)return;
  const bias=profile=>({S:3,A:2,B:1,C:0,D:0})[profile[0]];
  const index=(row,id)=>row+(g.r*7+id.length*13+id.charCodeAt(0))%11;
@@ -8066,6 +8085,7 @@ function warRolesFor(id){
  return [...new Set([...(warDomains[castProfiles[id]?.[1]]||[]),...Object.keys(warSpecial[id]||{})])];
 }
 function warAllegiance(id){
+ if(bankingCharacter(id))return 'bank';
  if(g.im.on){
   const faction=g.im.c.figures[id]?.faction;
   return faction==='Imperium'?'imp':['Allianz','Rebellenallianz'].includes(faction)?'reb':'other';
@@ -8132,7 +8152,7 @@ function warDefense(i){
  const local=Math.max(15,(w?.stability??60));
  const support=owner==='reb'?(p.imperial?.uprising??40)*.12:(w?.loyalty??p.imperial?.loyalty??55)*.1;
  const campaign=Math.max(0,g.campaign.epoch-1);
- return C(Math.round(p.t*.41+space*.15+installations+shield+(w?.fort??0)+(w?.shield??0)*.75+(w?.station??0)*.62+local*.09+support+campaign*1.1-(p.b?8:0)),12,120);
+ return C(Math.round(p.t*.41+space*.15+installations+shield+(w?.fort??0)+(w?.shield??0)*.75+(w?.station??0)*.62+local*.09+support+campaign*1.1+bankingGuardBonus(i)-(p.b?8:0)),12,120);
 }
 function warIntel(o){
  const found=warData().intel[o.faction]?.[o.world];
@@ -9886,6 +9906,8 @@ const difficultyRows=[
   detail:['Der Effekt-Parser skaliert negative Änderungen an eigenen Werten und Kassen sowie Zuwächse bei Verdacht, Argwohn, Widerstand und Oppositionswerten. Werte werden gerundet und gegebenenfalls begrenzt. Frontlage, günstige Änderungen und direkte Buchungen verwenden diesen Faktor nicht.','The effect parser scales negative changes to your stats and treasuries, and increases in suspicion, distrust, resistance and opposition stats. Results are rounded and capped where applicable. Front balance, favorable changes and direct transactions are outside this factor.']},
  {key:'m',group:'economy',scope:'all',unit:'factor',direction:-1,title:['Kreditrahmen · Teiler','Credit limit · divisor'],
   detail:['Der aus Einnahmen und Rating berechnete Kreditrahmen wird durch diesen Faktor geteilt. Bestehende Verbindlichkeiten bleiben bestehen.','The credit limit derived from income and rating is divided by this factor. Existing liabilities carry forward.']},
+ {key:'m',group:'economy',scope:'all',unit:'factor',direction:-1,title:['Bankenclan · Aufsichtsanträge','Banking Clan · oversight applications'],
+  detail:['Der Effektfaktor verringert die Erfolgsschätzung eines Übernahmeantrags um 12 mal die Abweichung von Normal. Kreditangebote hängen zusätzlich vom tatsächlichen Kreditrahmen ab.','The effect multiplier lowers takeover estimates by 12 times its difference from Normal. Loan offers also depend on actual borrowing headroom.']},
  {key:'m',group:'effects',scope:'later',unit:'factor',direction:-1,title:['Spätere Effekte aus dem gemeinsamen Effekt-Parser','Later effects handled by the shared parser'],
   detail:['Spätere Ereignisse verwenden für gemeinsame Werte denselben Parser. Eigene Spezialwerte bestimmter Figuren und Behörden werden in ihrer eigenen Berechnung verändert.','Later events use the same parser for shared stats. Special values for individual characters and agencies are handled by their own calculation.']},
  {key:'sn',group:'politics',scope:'chancellor',unit:'points',direction:1,title:['Senatsvertrauen · Grundänderung je Runde','Senate trust · base change each round'],
@@ -10179,6 +10201,7 @@ function fiscalPayArrears(a,category,amount){
  let left=amount;
  for(const claim of Object.values(a.claims||{}).filter(c=>c.category===category).sort((a,b)=>a.first-b.first)){
   const paid=Math.min(left,claim.due);claim.due-=paid;claim.paid+=paid;left-=paid;
+  if(claim.creditor==='bank')bankingReceive(null,0,paid);
  }
 }
 function fiscalEventDebit(f,amount){
@@ -10297,11 +10320,14 @@ function fiscalServiceDebt(f,before,result){
   const interest=Math.ceil(d.principal*d.rate)+(d.deferredInterest||0);
   d.deferredInterest=0;
   const principal=Math.min(d.principal,Math.ceil(d.original/d.term));
-  const paid=fiscalObligation(f,interest,'debt',0,d.lender==='imperial'?'imperial':'bank');
+  const paid=fiscalObligation(f,interest,'debt',0,bankingIsLoan(d)?'bank':'imperial');
   d.interestPaid=(d.interestPaid||0)+paid;d.interestDue=(d.interestDue||0)+interest;
   const paidPrincipal=Math.min(principal,Math.max(0,pool[key]));
   pool[key]-=paidPrincipal;d.principal-=paidPrincipal;
-  d.pastDue=paidPrincipal<principal||paid<interest;d.shortfall=principal-paidPrincipal+interest-paid;d.due=g.r+1;
+  if(bankingIsLoan(d))bankingReceive(f,paidPrincipal,paid);
+  d.shortfall=principal-paidPrincipal+interest-paid;
+  bankingDelinquency(f,d,d.shortfall);
+  d.pastDue=d.shortfall>0;d.due=g.r+1;
   result.interest+=interest;result.principal+=paidPrincipal;result.expense+=interest;result.paid+=paid;
  }
  fiscalArchiveLoans(f,a);
@@ -10329,6 +10355,11 @@ function fiscalQuote(f,action,amount){
   quote.rate=(action==='bond'?2:3)/100+(100-m.score)/4000;
   const advisor=fiscalAdvisor(f);
   if(advisor){quote.advisor=advisor.id;quote.rate-=.003;}
+  if(action==='loan'){
+   const bank=bankingCreditTerms(f,amount,m,quote.rate);
+   if(!bank)return null;
+   Object.assign(quote,bank);
+  }
   cash=amount;
  }
  if(action==='defer'){
@@ -10367,7 +10398,8 @@ function fiscalApply(f,action,amount,persist=true){
   // Incoming finance first clears any existing bank overdraft.
   a.loans.push({id:f+'-'+(++a.sequence),kind:action,original:amount,principal:amount,
    rate:q.rate,term:q.term,due:g.r+1,opened:g.r,interestPaid:0,interestDue:0,shortfall:0,
-   lender:f==='imp'?'imperial':'bank',pastDue:false,extended:false});
+   lender:q.lender||'sovereign',pastDue:false,extended:false});
+  if(q.lender==='bank')bankingPayBorrower(f,amount);
  }
  if(action==='repay'){
   let remaining=amount;
@@ -10375,7 +10407,7 @@ function fiscalApply(f,action,amount,persist=true){
    const paid=Math.min(remaining,a.arrears[id]);a.arrears[id]-=paid;remaining-=paid;fiscalPayArrears(a,id,paid);
    if(!a.arrears[id])delete a.arrears[id];
   }
-  for(const d of a.loans){const paid=Math.min(remaining,d.principal);d.principal-=paid;remaining-=paid}
+  for(const d of a.loans){const paid=Math.min(remaining,d.principal);d.principal-=paid;remaining-=paid;if(bankingIsLoan(d))bankingReceive(f,paid,0)}
   fiscalArchiveLoans(f,a);
  }
  if(action==='defer'){
@@ -10385,6 +10417,7 @@ function fiscalApply(f,action,amount,persist=true){
  if(action==='extend'){
   const d=a.loans.find(item=>item.id===q.contract);
   d.extended=true;d.term+=4;d.due=Math.max(d.due,g.r+2);
+  if(bankingIsLoan(d))bankingReceive(f,0,0,-q.cash);
  }
  if(action==='tax')a.policy.tax=1;
  if(action==='cut')a.policy.cut=true;
@@ -10595,7 +10628,7 @@ const fiscalRatingLabels=[
 ];
 function fiscalLoanDetails(d,f){
  const opening=Number.isSafeInteger(d.opened)?d.opened:'–';
- const lender=(d.lender==='imperial'||d.id.startsWith('imp-'))?tr('Imperiale Finanzverwaltung','Imperial financial administration'):tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan');
+ const lender=d.lender==='sovereign'?tr('Zeichner der Staatsanleihe','Government bondholders'):(d.lender==='imperial'||!d.lender&&d.id.startsWith('imp-'))?tr('Imperiale Finanzverwaltung','Imperial financial administration'):tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan');
  const state=d.pastDue?tr('Im Rückstand','Past due'):(d.extended||d.deferred)&&d.due>g.r+1?tr('Zahlungsaufschub','Payment deferral'):
   d.principal<d.original?tr('Teilweise getilgt','Partially repaid'):tr('Aktiv','Active');
  const rows=[
@@ -10631,7 +10664,7 @@ function fiscalCard(f){
  return '<article class="pan"><h4>'+factionText(f)+'</h4><p><strong class="'+(m.stage>=4?'dn':'ch')+'">'+state+'</strong> · '+tr('Rating','Rating')+' <b>'+m.rating+'</b> ('+m.score+'/100)</p>'+
  notice+list(values)+fiscalClaims(a)+'<details><summary>'+tr('Kreditwürdigkeit und laufende Verträge','Credit rating and active contracts')+'</summary>'+
  '<p>'+tr('Wirtschaft, Stabilität, verfügbare Mittel, laufende Bilanz, Schulden und die Dauer der Krise beeinflussen das Rating. Der Schwierigkeitsgrad beeinflusst das Kreditlimit.','The economy, stability, liquidity, budget balance, total debt and crisis duration determine the rating. Difficulty affects the credit limit.')+'</p>'+
- '<p>'+tr('Finanzierung','Financing')+' · '+(f==='imp'?tr('Imperiale Finanzverwaltung','Imperial financial administration'):tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan'))+'</p>'+
+ '<p>'+tr('Finanzierung','Financing')+' · '+tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan')+'</p>'+
  (advisor?'<p>'+tr('Finanzberatung','Financial adviser')+' · '+guideEscape(characterTitle(advisor.id))+'</p>':'')+
  ratingDetails+(loans?'<ul>'+loans+'</ul>':'<p>'+tr('Keine laufenden Verträge.','No active contracts.')+'</p>')+'</details>'+
  '<details><summary>'+tr('Haushaltsprognose für die nächste Runde','Next-round budget forecast')+'</summary>'+
@@ -10869,5 +10902,690 @@ function fiscalRegionalReport(p){
   fiscalCredits(Math.floor((p.b>0?7:14)*fiscalRegionalTradeRate(p)))+'</p>';
 }
 
-initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
+
+const bankingTitle=['Intergalaktischer Bankenclan','InterGalactic Banking Clan'];
+const bankingSites=[
+ ['scipio','Scipio',['Haupttresor und Kreditverwaltung','Main vault and loan administration'],92,32,95,12],
+ ['muunilinst','Muunilinst',['Finanzverwaltung','Financial administration'],63,23,75,8],
+ ['mygeeto','Mygeeto',['Industrie und Sicherheiten','Industry and collateral'],75,29,70,10]
+];
+const bankingLeaders={
+ hill:['San Hill',['Vorsitz und Finanzaufsicht','Chair and financial oversight'],['Sichert Rücklagen und sucht verlässliche Schuldner.','Protects reserves and seeks reliable borrowers.']],
+ clovis:['Rush Clovis',['Kreditpolitik und Reform','Credit policy and reform'],['Kann die Ermittlungen voranbringen, läuft aber Gefahr, politisch abhängig zu werden.','Can advance the investigation but risks becoming politically dependent.']],
+ nix:['Nix Card',['Vertretung der Bankenführung','Board representative'],['Vermittelt zwischen Senat und Bankenrat.','Mediates between the Senate and Banking Council.']]
+};
+const bankingStatuses={
+ independent:['Unabhängig','Independent'],supervision:['Unter Aufsicht','Under supervision'],
+ controlled:['Unter staatlicher Kontrolle','Under state control'],liquidation:['In Abwicklung','In liquidation']
+};
+const bankingRoutes={
+ political:['Politische Übernahme','Political takeover'],economic:['Wirtschaftliche Sanierung','Economic stabilization'],
+ covert:['Geheime Übernahme','Covert takeover'],security:['Militärisch unterstützte Aufsicht','Security-backed supervision']
+};
+const bankingSitesIndex=new Map(bankingSites.map(row=>[row[0],atlasSystemIds.get(atlasNameKey(row[1]))]));
+const bankingInitial=()=>({
+ cash:3600,reserve:1400,liabilities:0,losses:0,security:30,pressure:0,stress:0,evidence:0,legitimacy:68,trust:55,
+ influence:{rep:29,sep:25},prior:{rep:29,sep:25},privateInfl:0,reasons:{rep:'opening',sep:'opening'},
+ status:'independent',controller:null,supervisor:null,chair:'hill',hearing:null,used:{},seen:{},lastRound:-1,caseDelay:0,
+ deployments:[],sites:Object.fromEntries(bankingSites.map(([id,,, , ,integrity,guards])=>[id,{integrity,guards,open:true,owner:null}])),
+ people:{hill:{trust:50,status:'active',notes:[]},clovis:{trust:45,status:'active',notes:[]},nix:{trust:58,status:'active',notes:[]}},
+ policy:'standard',mandates:{},last:null,savedEra:null,scipio:0,takeover:null,progress:{rep:0,sep:0,imp:0},
+ records:[],counter:0
+});
+const bankingRead=(s=g)=>s.banking||bankingInitial();
+const bankingState=()=>g.banking??=bankingInitial();
+function bankingRecord(key,de,en,details={}){
+ const b=bankingState();
+ const id='igbc-'+(++b.counter);
+ b.records.push({id,key,round:g.r,era:g.campaign.epoch,...details});if(b.records.length>90)b.records.shift();
+ journalEntry('decisions',{title:[de,en],actionId:id,banking:key,stage:true,...details},details.side||activeFaction());
+ if(!details.secret&&['takeover','supervision','liquidation','recovery','siteLoss'].includes(key))recordCampaign(tr(...bankingTitle),tr(de,en));
+}
+function bankingLender(f){
+ return f==='rep'||f==='sep'||f==='imp'&&bankingRead().status!=='liquidation';
+}
+function bankingIsLoan(d){
+ return d.kind==='loan'&&(d.lender==='bank'||d.lender===undefined&&/^(rep|sep)-/.test(d.id));
+}
+function bankingReceivables(s=g){
+ const accounts=s.im.on?['imp','sep']:['rep','sep'];
+ const contracts=accounts.flatMap(f=>(s.fiscal?.[f]?.loans||[]).filter(bankingIsLoan).map(d=>({d,f})));
+ const principal=contracts.reduce((total,row)=>total+row.d.principal,0);
+ const interest=accounts.reduce((total,f)=>total+(s.fiscal?.[f]?.claims?.['debt:bank']?.due||0),0);
+ return{contracts,principal,interest,total:principal+interest};
+}
+function bankingRating(b,receivable=bankingReceivables().total){
+ return C(Math.round(43+b.legitimacy*.28+b.trust*.16+(b.cash+b.reserve-b.liabilities)/160-receivable/260-b.pressure*6),0,100);
+}
+function bankingCreditTerms(f,amount,m,rate){
+ const b=bankingRead();
+ if(!bankingLender(f)||b.status==='liquidation')return null;
+ const relationship=(f==='imp'?b.trust:b.influence[f])+(b.supervisor===f?8:0);
+ const sites=Object.values(b.sites).filter(s=>s.open&&s.integrity>=35).length;
+ if(!sites||b.controller&&b.controller!==f&&b.mandates[f]!==g.r)return null;
+ const liquidity=Math.max(0,b.cash-Math.max(300,Math.round(b.liabilities*.4)));
+ const cap=Math.max(0,Math.floor(liquidity*(b.pressure>=3?.15:b.policy==='cautious'?.25:.45)));
+ const creditRoom=Math.min(m.headroom,cap);
+ if(amount>creditRoom)return null;
+ return{rate:C(rate+(50-relationship)/6500+b.pressure*.002+(m.arrears>0?.004:0),.012,.09),bankLimit:creditRoom,lender:'bank'};
+}
+function bankingPayBorrower(f,amount){
+ const b=bankingState();
+ b.cash-=amount;
+ bankingShift(f,Math.max(1,Math.min(4,Math.round(amount/170))),'credit',false);
+ bankingRecord('loan','Bankenclan zahlt Kredit aus','Banking Clan funds loan',{side:f,amount});
+ b.mandates[f]=-1;
+}
+function bankingReceive(f,principal,interest,fee=0){
+ if(!principal&&!interest&&!fee)return;
+ const b=bankingState();
+ b.cash+=principal+interest+fee;
+ b.principalIn=(b.principalIn||0)+principal;
+ b.interestIn=(b.interestIn||0)+interest;
+}
+function bankingShift(f,amount,reason,secret=false){
+ if(!['rep','sep'].includes(f)||!amount)return;
+ const b=bankingState(),other=f==='rep'?'sep':'rep';
+ if(secret&&f==='sep'){b.privateInfl=C(b.privateInfl+amount,0,45);return}
+ b.prior={...b.influence};
+ const available=100-b.influence[other];
+ b.influence[f]=C(b.influence[f]+amount,0,available);
+ b.reasons[f]=reason;
+}
+function bankingWorld(id){const i=bankingSitesIndex.get(id);return Number.isInteger(i)?g.pn[i]:null}
+function bankingDelinquency(f,d,shortfall){
+ if(!bankingIsLoan(d)||!shortfall)return;
+ const b=bankingState();
+ if(!d.pastDue)bankingRecord('default','Kreditrate im Rückstand','Loan instalment past due',{side:f,amount:shortfall,contractId:d.id});
+ b.trust=Math.max(0,b.trust-1);
+}
+function bankingGuardBonus(i){
+ const site=[...bankingSitesIndex].find(([,index])=>index===i);
+ if(!site)return 0;
+ const record=bankingRead().sites[site[0]];
+ return record.open?Math.min(8,record.guards*.38):0;
+}
+function bankingTransfer(){
+ const b=bankingState();
+ if(b.savedEra)return;
+ b.savedEra={round:g.r,rep:b.influence.rep,sep:b.influence.sep};
+ b.hearing=null;b.takeover=null;b.mandates={};
+ if(b.controller)b.controller='imp';
+ if(b.supervisor)b.supervisor='imp';
+ if(b.chair==='clovis')b.chair='nix';
+ for(const id of ['hill','clovis','nix'])b.people[id].status='archived';
+ bankingRecord('transition','Finanzverwaltung nach der Reichsgründung','Financial administration after the founding of the Empire',{side:'imp'});
+}
+function bankingRound(notes){
+ const b=bankingState();
+ if(b.lastRound===g.r)return;
+ const before=b.cash;
+ b.deployments=(b.deployments||[]).filter(job=>{
+  if(job.due>g.r)return true;
+  b.sites[job.site].guards=C(b.sites[job.site].guards+job.guards,0,30);
+  bankingRecord('patrolArrival','Bankwache trifft ein','Bank guard arrives',{site:job.site,side:b.controller||activeFaction()});
+  return false;
+ });
+ let fee=0,expense=42,damage=0;
+ for(const [id,,,income,maintenance] of bankingSites){
+  const site=b.sites[id],p=bankingWorld(id);
+  if(!p)continue;
+  const i=bankingSitesIndex.get(id);
+  const hostile=p.b>0||g.warfare?.operations.some(o=>o.world===i&&warActive(o)&&['capture','blockade','retake'].includes(o.type));
+  const owner=atlasOwner(i);
+  if(site.owner&&site.owner!==owner&&(hostile||site.threatened)){
+   const loss=Math.min(b.reserve,Math.max(0,60-site.guards*3));
+   b.reserve-=loss;b.losses+=loss;
+   bankingRecord('siteLoss','Finanzanlagen beim Kontrollwechsel beschädigt','Financial facilities damaged during contested transfer',{site:id,amount:loss});
+  }
+  site.owner=owner;site.threatened=hostile;
+  if(hostile){site.integrity=Math.max(0,site.integrity-Math.max(1,12-site.guards));damage++;}
+  if(site.integrity<=24)site.open=false;
+  if(site.open)fee+=Math.round(income*site.integrity/100*(hostile?.5:1));
+  expense+=maintenance+site.guards;
+ }
+ expense+=Math.ceil(b.security*.55);
+ const funds=b.cash+fee;
+ const paid=Math.min(funds,expense);
+ b.cash=funds-paid;
+ b.liabilities+=expense-paid;
+ if(!b.controller&&b.cash>1300&&b.liabilities){
+  const amount=Math.min(b.cash-900,b.liabilities,120);
+  b.cash-=amount;b.liabilities-=amount;
+ }
+ if(!b.controller&&b.cash<550&&b.reserve>300){
+  const amount=Math.min(220,b.reserve-300);
+  b.reserve-=amount;b.cash+=amount;
+ }
+ if(!b.controller&&damage&&b.cash>=300&&b.security>0){
+  const site=Object.values(b.sites).find(s=>s.integrity<70);
+  if(site){b.cash-=18;site.integrity=Math.min(100,site.integrity+5);if(site.integrity>=35)site.open=true;}
+ }
+ const missed=b.liabilities>0||b.cash<250;
+ b.pressure=C(b.pressure+(missed?1:-1),0,18);
+ b.stress=C(b.stress+(damage?2:-1),0,100);
+ if(b.pressure>=9&&b.reserve<=300&&b.status!=='liquidation'){
+  b.status='liquidation';
+  bankingRecord('liquidation','Bankenclan stellt neue Kredite ein','Banking Clan suspends new lending');
+ }
+ if(b.status==='liquidation'&&b.pressure===0&&b.cash>=750){b.status=b.controller?'controlled':'independent';
+  bankingRecord('recovery','Bankenclan nimmt Kreditvergabe wieder auf','Banking Clan resumes lending');}
+ if(b.pressure>=3&&b.pressure%4===3)notes?.push(tr('Der Bankenclan meldet angespannte Liquidität.','The Banking Clan reports liquidity pressure.'));
+ if(!g.im.on&&g.r%5===0){
+  const rep=g.R.sen>=60&&g.R.wir>=50?1:0,sep=g.S.wirs>=60&&g.S.doo>=55?1:0;
+  bankingShift('rep',rep,'relations');bankingShift('sep',sep,'relations');
+ }
+ if(b.evidence>=35&&b.chair==='hill')bankingOffer('board');
+ if(b.takeover&&b.takeover.due<=g.r)bankingResolve();
+ b.lastRound=g.r;b.last={income:fee,expense,opening:before,closing:b.cash};
+}
+function bankingProgress(f,route){
+ const b=bankingRead(),scipio=b.sites.scipio;
+ const influence=f==='imp'?Math.round(b.trust*.7):b.influence[f]+(f==='sep'?b.privateInfl:0);
+ const backing=f==='rep'?g.R.sen:f==='sep'?g.S.doo:g.im.c?.authority||0;
+ const connected=scipio.owner&&(f==='imp'?scipio.owner==='Imperium':f==='rep'?scipio.owner==='Republik':scipio.owner==='Separatisten');
+ const safeguards=connected?22:Math.round(scipio.integrity*.08)+Math.min(8,scipio.guards);
+ const checks={
+  political:[influence>=42,backing>=55,b.evidence>=30],
+  economic:[b.trust>=55,b.progress[f]>=24,b.cash>=350],
+  covert:[f==='sep',b.privateInfl>=15,b.evidence>=20],
+  security:[b.scipio>=1,connected,b.security>=15]
+ };
+ const requirements=checks[route];
+ const strength=C(Math.round(influence*.55+backing*.20+b.progress[f]*.36+safeguards/2-b.pressure*2-(DF[g.d].m-1)*12),0,100);
+ return {influence,backing,safeguards,strength,eligible:requirements?.every(Boolean)||false};
+}
+function bankingOffer(type){const b=bankingState();if(!b.hearing&&!b.seen[type])b.hearing=type;}
+function bankingResolve(){
+ const b=bankingState(),t=b.takeover;
+ const estimate=bankingProgress(t.f,t.route);
+ const successful=estimate.eligible&&t.roll< C(estimate.strength,24,90);
+ b.takeover=null;
+ if(successful){b.status='controlled';b.controller=t.f;b.supervisor=null;b.legitimacy=C(b.legitimacy-8,0,100);}
+ else if(estimate.eligible&&t.roll<estimate.strength+18){b.status='supervision';b.controller=null;b.supervisor=t.f;}
+ else {b.legitimacy=C(b.legitimacy-6,0,100);b.trust=C(b.trust-4,0,100);}
+ bankingRecord(successful?'takeover':b.status==='supervision'?'supervision':'takeoverFailed',
+  successful?'Bankenclan übernommen':b.status==='supervision'?'Bankenclan unter Aufsicht':'Bankenclan wahrt Eigenständigkeit',
+  successful?'Banking Clan taken over':b.status==='supervision'?'Banking Clan placed under oversight':'Banking Clan retains independence',
+  {side:t.f,route:t.route,secret:t.route==='covert'});
+}
+function bankingValidSave(s){
+ const b=s.banking;
+ if(b===undefined)return true;
+ const counter=x=>Number.isSafeInteger(x)&&x>=0;
+ return b&&typeof b==='object'&&Object.hasOwn(bankingStatuses,b.status)&&[null,'rep','sep','imp'].includes(b.controller)&&
+  [undefined,null,'rep','sep','imp'].includes(b.supervisor)&&['standard','cautious'].includes(b.policy)&&
+  b.prior&&['rep','sep'].every(f=>counter(b.prior[f]))&&b.reasons&&counter(b.caseDelay)&&
+  (b.deployments===undefined||Array.isArray(b.deployments)&&b.deployments.length<=6&&b.deployments.every(j=>j&&bankingSitesIndex.has(j.site)&&counter(j.due)&&j.guards===5))&&
+  Object.hasOwn(bankingLeaders,b.chair)&&['cash','reserve','liabilities','losses','security','evidence','legitimacy','trust','counter','pressure','stress','privateInfl','scipio'].every(k=>counter(b[k]))&&
+  Number.isInteger(b.lastRound)&&b.lastRound>=-1&&b.lastRound<=s.r&&
+  b.influence&&['rep','sep'].every(f=>counter(b.influence[f]))&&b.influence.rep+b.influence.sep<=100&&
+  b.sites&&bankingSites.every(([id])=>{const x=b.sites[id];return x&&counter(x.integrity)&&x.integrity<=100&&counter(x.guards)&&x.guards<=30&&typeof x.open==='boolean'})&&
+  b.people&&Object.keys(bankingLeaders).every(id=>['active','archived','detained','dead'].includes(b.people[id]?.status)&&counter(b.people[id].trust)&&Array.isArray(b.people[id].notes)&&b.people[id].notes.length<=10&&b.people[id].notes.every(note=>counter(note.round)&&Array.isArray(note.title)&&note.title.length===2&&note.title.every(s=>typeof s==='string')))&&
+  Array.isArray(b.records)&&b.records.length<=90&&b.seen&&b.used&&b.mandates&&b.progress&&['rep','sep','imp'].every(f=>counter(b.progress[f]))&&
+  (!b.takeover||['rep','sep','imp'].includes(b.takeover.f)&&Object.hasOwn(bankingRoutes,b.takeover.route)&&counter(b.takeover.due)&&counter(b.takeover.roll)&&b.takeover.roll<100)&&
+  (!b.brief||['rep','imp'].includes(b.brief.side)&&bankCases.some(row=>row[0]===b.brief.id)&&counter(b.brief.round)&&b.brief.round<=s.r);
+}
+function bankingStatistics(){
+ for(const [id,[name]] of Object.entries(bankingLeaders))statRegister('rep.person.bank-'+id+'.trust','people','rep',name+' · Vertrauen',name+' · Trust','index',s=>s.banking?.people?.[id]?.trust,0,'character');
+ for(const f of ['rep','sep','imp'])for(const [key,de,en,unit,read] of [
+  ['rating','Bankenclan · Kreditwürdigkeit','Banking Clan · creditworthiness','index',(b,s)=>bankingRating(b,bankingReceivables(s).total)],
+  ['cash','Bankenclan · Liquidität','Banking Clan · liquidity','credits',b=>b.cash],
+  ['claims','Bankenclan · Forderungen','Banking Clan · receivables','credits',(b,s)=>bankingReceivables(s).total],
+  ['creditor-income','Bankenclan · Zinseinnahmen','Banking Clan · interest income','credits',b=>b.interestIn||0],
+  ['pressure','Bankenclan · Krisendauer','Banking Clan · crisis duration','count',b=>b.pressure]
+ ])statRegister(f+'.igbc.'+key,'finance',f,de,en,unit,s=>s.banking?read(s.banking,s):undefined,0,'treasury');
+}
+
+
+const bankingActions={
+ audit:['Unabhängige Prüfung beauftragen','Commission an independent audit'],
+ coalition:['Senatsunterstützung gewinnen','Build Senate support'],
+ leverage:['Kreditgeber unter Druck setzen','Pressure lenders'],
+ talks:['Mit dem Bankenrat verhandeln','Negotiate with the Banking Council'],
+ covert:['Geheimes Einflussnetz ausbauen','Expand covert influence'],
+ stabilize:['Einlagen absichern','Secure deposits'],
+ scipio:['Aufsicht über Scipio vorbereiten','Prepare oversight at Scipio'],
+ reserve:['Bankreserve freigeben','Release bank reserves'],
+ rebuild:['Bankeinrichtung instand setzen','Repair bank facility'],
+ patrol:['Sicherheitskräfte verlegen','Reassign security forces'],
+ recruit:['Bankwache verstärken','Reinforce bank guard'],
+ mandate:['Ein Kreditmandat freigeben','Authorize one loan mandate'],
+ cautious:['Vorsichtige Kreditpolitik beschließen','Approve cautious lending'],
+ standard:['Reguläre Kreditpolitik wiederherstellen','Restore standard lending']
+};
+function bankingActionQuote(f,action,target){
+ if(!fiscalActive().includes(f)||!Object.hasOwn(bankingActions,action)||g.ov)return null;
+ const b=bankingRead(),site=b.sites[target];
+ if(b.used[f+':'+action]===g.r)return null;
+ const management=['reserve','rebuild','patrol','recruit','mandate','cautious','standard'].includes(action);
+ if(management&&b.controller!==f)return null;
+ if(action==='audit'&&b.evidence>=85||action==='coalition'&&f!=='rep'||action==='covert'&&f!=='sep'||
+    action==='scipio'&&(!bankingWorld('scipio')||!b.scipio)||action==='leverage'&&b.trust<=10||
+    action==='reserve'&&b.reserve<180||action==='rebuild'&&(!site||site.integrity>=96)||
+    action==='patrol'&&(!site||site.guards>=25||b.security<5||(b.deployments||[]).some(job=>job.site===target))||action==='recruit'&&b.security>=60||
+    action==='mandate'&&(!['rep','sep','imp'].includes(target)||!fiscalActive().includes(target)||target===f)||
+    action==='cautious'&&b.policy==='cautious'||action==='standard'&&b.policy==='standard')return null;
+ const costs={audit:95,coalition:80,leverage:55,talks:75,covert:100,stabilize:140,scipio:105,
+  reserve:0,rebuild:100,patrol:50,recruit:100,mandate:0,cautious:0,standard:0};
+ const cost=costs[action];
+ if(cost&&cost>(management?b.cash:balance(f)))return null;
+ return {cost,management};
+}
+function bankingAction(f,action,target){
+ const q=bankingActionQuote(f,action,target);
+ if(!q)return false;
+ const b=bankingState(),site=b.sites[target];
+ if(q.management)b.cash-=q.cost;
+ else if(q.cost){const [pool,key]=pools()[f];postWalletEffect(pool,key,-q.cost,bankingActions[action]);}
+ if(action==='audit'){b.evidence=C(b.evidence+14,0,100);b.trust=C(b.trust-2,0,100);}
+ if(action==='coalition'){bankingShift(f,8,'senate');ap('sen+2');}
+ if(action==='leverage'){bankingShift(f,5,'pressure');b.trust=C(b.trust-8,0,100);b.stress=C(b.stress+6,0,100);}
+ if(action==='talks'){
+  b.trust=C(b.trust+6,0,100);b.people[b.chair].trust=C(b.people[b.chair].trust+5,0,100);bankingShift(f,3,'talks');
+ }
+ if(action==='covert'){bankingShift(f,8,'network',true);b.evidence=C(b.evidence+5,0,100);ap('ver+2 mis+1');}
+ if(action==='stabilize'){b.cash+=q.cost;b.trust=C(b.trust+5,0,100);b.progress[f]=C(b.progress[f]+12,0,100);}
+ if(action==='scipio'){b.scipio=Math.min(3,b.scipio+1);b.progress[f]=C(b.progress[f]+8,0,100);b.stress=C(b.stress+6,0,100);}
+ if(action==='reserve'){b.reserve-=180;b.cash+=180;}
+ if(action==='rebuild'){site.integrity=C(site.integrity+20,0,100);if(site.integrity>=35)site.open=true;}
+ if(action==='patrol'){b.security-=5;(b.deployments??=[]).push({site:target,guards:5,due:g.r+1});}
+ if(action==='recruit')b.security+=6;
+ if(action==='mandate')b.mandates[target]=g.r;
+ if(action==='cautious'||action==='standard')b.policy=action;
+ b.used[f+':'+action]=g.r;
+ bankingRemember(b.chair,bankingActions[action]);
+ bankingRecord(action,...bankingActions[action],{side:f,amount:q.cost,secret:action==='covert',target});
+ statsSnapshot('action');auto();
+ return true;
+}
+function bankingRemember(actor,title){
+ const p=bankingState().people[actor];
+ if(!p||p.status!=='active')return;
+ p.notes.unshift({round:g.r,title});if(p.notes.length>10)p.notes.pop();
+ changeCharacter('bank-'+actor,{expertise:1,note:title});
+}
+function bankingTakeoverQuote(f,route){
+ const b=bankingRead();
+ if(!fiscalActive().includes(f)||!Object.hasOwn(bankingRoutes,route)||!['independent','supervision'].includes(b.status)||
+  b.controller||b.takeover||g.ov||b.used[f+':takeover']>=g.r-4)return null;
+ const progress=bankingProgress(f,route),cost={political:190,economic:260,covert:160,security:215}[route];
+ if(!progress.eligible||balance(f)<cost)return null;
+ return{cost,chance:C(progress.strength,24,90)};
+}
+function bankingTakeover(f,route){
+ const q=bankingTakeoverQuote(f,route);
+ if(!q)return false;
+ const b=bankingState(),[pool,key]=pools()[f];
+ postWalletEffect(pool,key,-q.cost,bankingRoutes[route]);
+ if(route==='economic')b.cash+=q.cost;
+ b.takeover={f,route,due:g.r+2,roll:RI(100)};
+ b.used[f+':takeover']=g.r;
+ bankingRecord('application',...bankingRoutes[route],{side:f,amount:q.cost,secret:route==='covert'});
+ statsSnapshot('action');auto();return true;
+}
+const bankLevers={
+ audit:[['Belege sichern','Secure evidence'],{evidence:9,trust:-2},45],
+ publish:[['Befunde veröffentlichen','Publish findings'],{evidence:5,legitimacy:-6,rep:3},0],
+ seal:[['Akten unter Verschluss halten','Seal the files'],{evidence:3,trust:3,ver:2},0],
+ delay:[['Vertagen','Defer'],{stress:2},0],
+ rep:[['Republikanische Aufsicht fördern','Support Republic oversight'],{rep:5,sep:-1,legitimacy:-2},0],
+ sep:[['Verdeckten Druck ausüben','Apply covert pressure'],{secret:5,ver:3},55],
+ protect:[['Neutralität absichern','Safeguard neutrality'],{rep:-3,sep:-3,legitimacy:5},0],
+ remedy:[['Rückstellungen finanzieren','Fund stabilization reserves'],{trust:5,progress:6,deposit:1},85],
+ reform:[['Kontrollen verschärfen','Tighten controls'],{evidence:4,legitimacy:4,trust:-3},30],
+ board:[['Clovis als Vorsitzenden unterstützen','Back Clovis for chair'],{chair:'clovis',trust:3,rep:3},0],
+ nix:[['Nix Card mit der Vermittlung betrauen','Appoint Nix Card as mediator'],{chair:'nix',trust:4,legitimacy:2},0],
+ defense:[['Tresorwache ausstatten','Equip the vault guard'],{guards:4,stress:-3},70],
+ repair:[['Reparaturkosten übernehmen','Fund repairs'],{integrity:11},80],
+ scipio:[['Scipios Aufsicht vorbereiten','Prepare oversight for Scipio'],{scipio:1,progress:7,stress:5},45],
+ boycott:[['Verträge politisch prüfen','Review contracts publicly'],{trust:-6,legitimacy:-4,rep:3},0],
+ settle:[['Vermittlung akzeptieren','Accept mediation'],{trust:6,stress:-5},0],
+ rescue:[['Liquidität gegen Auflagen zusagen','Provide conditional liquidity'],{deposit:1,progress:10,trust:4},110],
+ custody:[['Clovis in Schutzgewahrsam nehmen','Place Clovis in protective custody'],{detain:'clovis',chair:'nix',trust:-4,legitimacy:2},0],
+ strict:[['Risikogrenze empfehlen','Recommend tighter lending limits'],{policy:'cautious',legitimacy:4},0],
+ standard:[['Reguläre Kreditvergabe empfehlen','Recommend standard lending'],{policy:'standard',trust:2},0]
+};
+const bankCases=[
+ ['audit',['Verdeckte Konten','Hidden accounts'],['Zahlungen fehlen in zwei Büchern. Die Wirtschaftsprüfung benötigt Zugriff.','Payments are absent from two books. Auditors need access.'],(b)=>b.evidence<18,['audit','publish','seal','delay']],
+ ['witness',['Die verschwundene Buchhalterin','Missing accountant'],['Eine Zeugin bietet Kopien an, wenn ihre Identität geschützt bleibt.','A witness offers copies if her identity is protected.'],b=>b.evidence>=9,['seal','audit','reform','delay']],
+ ['board',['Die Führung in der Krise','Leadership in crisis'],['Der Rat berät über Hill, Clovis und eine unabhängige Vermittlung.','The council is weighing Hill, Clovis and independent mediation.'],b=>b.evidence>=35&&b.chair==='hill',['board','nix','protect','publish']],
+ ['surcharge',['Auseinandersetzung um Zinsen','Disputed interest rates'],['Neue Kreditkonditionen spalten die Kriegsparteien.','Revised lending terms divide the belligerents.'],b=>bankingReceivables().total>250,['boycott','settle','strict','delay']],
+ ['dooku',['Dookus Verbindungsmann','Dooku’s intermediary'],['Ein Verbindungsmann bietet vertraulichen Zugang zum Rat.','An intermediary offers confidential access to the board.'],b=>bankingSide==='sep'&&b.privateInfl>=4,['sep','seal','settle','delay']],
+ ['padme',['Padmés Prüfbericht','Padmé’s audit report'],['Der Senat fordert belastbare Beweise, bevor er sich festlegt.','The Senate wants reliable evidence before taking a position.'],b=>!g.im.on&&b.evidence>=21&&characterActive('padme'),['publish','audit','protect','delay']],
+ ['bail',['Aufsicht für die Senatoren','Senate oversight proposal'],['Bail fordert Einsicht in die Vergabe öffentlicher Garantien.','Bail requests access to records of public guarantees.'],b=>!g.im.on&&b.influence.rep>=35&&characterActive('bail'),['rep','reform','seal','protect']],
+ ['clovis',['Clovis und die Reform','Clovis and reform'],['Die neue Führung will Garantien für eine unabhängige Prüfung.','The new leadership wants guarantees for an independent audit.'],b=>b.chair==='clovis',['reform','rescue','boycott','settle']],
+ ['scipio',['Krisensitzung auf Scipio','Crisis on Scipio'],['Die Sicherheit des Haupttresors ist gefährdet. Der Rat prüft verschiedene Schutzmaßnahmen.','The main vault is under threat. The council is weighing protective measures.'],b=>!g.im.on&&(b.stress>=10||b.chair==='clovis'),['defense','scipio','repair','protect']],
+ ['evacuation',['Reservetransport von Scipio','Scipio reserve convoy'],['Eine Blockade gefährdet die Sicherung der letzten intakten Tresorkammer.','A blockade threatens the last intact vault chamber.'],b=>b.sites.scipio.integrity<75,['defense','repair','audit','delay']],
+ ['muun',['Streit um Muunilinst','Dispute over Muunilinst'],['Die Verwaltung zweifelt, ob ihre Akten geschützt werden können.','Administrators doubt that their records can be safeguarded.'],b=>b.sites.muunilinst.integrity<70,['repair','seal','scipio','reform']],
+ ['ore',['Sicherheiten auf Mygeeto','Mygeeto collateral'],['Die Industrie will ihre unbelasteten Anlagen klar von den Bankpfändern trennen.','Industrial owners want to distinguish unencumbered property from bank collateral.'],b=>b.sites.mygeeto.integrity<66||bankingReceivables().principal>=600,['audit','reform','remedy','boycott']],
+ ['arrears',['Überfällige Kriegsanleihen','Overdue war debts'],['Der Rat braucht eine Zusage, wie ausstehende Forderungen abgewickelt werden.','The board needs a decision on how to handle overdue receivables.'],b=>bankingReceivables().interest>0,['strict','rescue','settle','boycott']],
+ ['run',['Andrang am Schalter','Run on the bank'],['Einleger ziehen Mittel ab. Der Handlungsspielraum schwindet.','Depositors are withdrawing funds. Room for action is shrinking.'],b=>b.pressure>=2,['remedy','strict','publish','delay']],
+ ['security',['Das Budget der Bankwache','Vault guard budget'],['Wachposten brauchen Ausrüstung. Einige Direktoren wollen Standorte schließen.','The guards need equipment. Some directors want to close sites.'],b=>b.security<20||b.stress>=12,['defense','repair','strict','delay']],
+ ['guarantee',['Bedingte Staatsgarantie','Conditional public guarantee'],['Eine Reservegarantie kann den Rat zu Zugeständnissen bewegen.','A reserve guarantee may win concessions from the council.'],b=>b.progress[bankingSide]>=12,['rescue','reform','rep','protect']],
+ ['mandate',['Neue Aufsichtsbefugnisse','New oversight powers'],['Der Rat sucht eine Ordnung für die Zeit nach der Krise.','The council is considering how to govern after the crisis.'],b=>!g.im.on&&(b.scipio||b.evidence>=48),['rep','scipio','nix','protect']],
+ ['opposition',['Widerstand der Direktoren','Directors’ resistance'],['Direktoren warnen vor einer politischen Vereinnahmung der Kasse.','Directors warn against political capture of the treasury.'],b=>b.legitimacy<48,['protect','reform','boycott','settle']],
+ ['mortgage',['Streit um hinterlegte Anlagen','Disputed collateral assets'],['Eigentümer fordern eine neue Bewertung von Vermögenssicherheiten.','Owners demand a new assessment of collateral assets.'],b=>bankingReceivables().principal>425,['audit','remedy','strict','delay']],
+ ['clones',['Versorgung der Klonarmee','Clone Army procurement'],['Der Senat will Kreditmittel künftig mit strengeren Nachweisen verknüpfen.','The Senate wants stronger evidence tied to future loan funding.'],b=>!g.im.on&&g.R.mil>55,['rep','reform','strict','protect']],
+ ['droids',['Droidenlieferungen auf Kredit','Droids supplied on credit'],['Separatistische Produzenten verlangen Zahlungssicherheit.','Separatist manufacturers demand secure payment terms.'],b=>!g.im.on&&bankingSide==='sep'&&g.S.dro>=55,['sep','rescue','settle','strict']],
+ ['fraud',['Die falsche Garantie','The forged guarantee'],['Eine hinterlegte Garantie trägt widersprüchliche Siegel.','A deposited guarantee bears conflicting seals.'],b=>b.evidence>=29&&b.trust<70,['audit','publish','seal','boycott']],
+ ['deficit',['Defizit der Zweigstellen','Branch deficit'],['Teure Zweigstellen belasten die Bilanz und erfordern einen Beschluss.','Expensive branches burden the balance sheet and require a decision.'],b=>b.last?.expense>b.last?.income+35,['strict','remedy','repair','delay']],
+ ['trade',['Die Händler und der Rat','Merchants and the council'],['Händler verlangen verlässliche Verfahren für die Finanzierung von Lieferungen.','Merchants want predictable procedures for financing shipments.'],b=>g.r>=10&&b.trust>=55,['standard','reform','nix','protect']],
+ ['inquiry',['Anhörung über den Bankenrat','Hearing on the Banking Council'],['Die Untersuchung trennt persönliche Vorwürfe von den tatsächlichen Verlusten.','The inquiry separates allegations against individuals from actual losses.'],b=>b.losses>0||b.evidence>=55,['publish','nix','rescue','audit']],
+ ['clovis-fate',['Clovis nach der Krise','Clovis after the crisis'],['Nachdem die Tresorsicherheit zusammengebrochen ist, fordert der Rat eine Entscheidung über Clovis.','With vault security in ruins, the council demands a decision on Clovis.'],b=>!g.im.on&&b.chair==='clovis'&&b.sites.scipio.integrity<45,['custody','settle','seal','publish']],
+ ['imperial',['Aufsicht nach der Reichsgründung','Oversight after the founding'],['Das Imperium muss die Verwaltung bestehender Forderungen ordnen.','The Empire must decide how existing receivables are administered.'],b=>g.im.on,['reform','strict','standard','settle']],
+ ['imperial-debt',['Alte Verbindlichkeiten','Inherited obligations'],['Offene Verträge aus dem Krieg belasten die neue Verwaltung.','Unsettled wartime contracts are burdening the new administration.'],b=>g.im.on&&bankingReceivables().total>0,['audit','settle','rescue','boycott']],
+ ['imperial-risk',['Imperiale Einlagensicherung','Imperial deposit protection'],['Die Finanzaufsicht prüft einen Vorschlag für die Stabilisierung der Einlagen.','Financial regulators are considering a plan to stabilize deposits.'],b=>g.im.on&&b.pressure>=2,['remedy','reform','strict','delay']],
+ ['imperial-governors',['Gouverneure und Finanzanlagen','Governors and financial assets'],['Die Sektorverwaltung verlangt Mitsprache bei der Sicherung der Anlagen.','Sector officials want a say in safeguarding the facilities.'],b=>g.im.on&&g.im.gv>=50,['defense','repair','reform','protect']],
+ ['imperial-autonomy',['Eigenständigkeit der Verwaltung','Administrative autonomy'],['Die Finanzverwaltung bittet um eine klare Grenze zwischen Reichskasse und Bankvermögen.','Administrators request clear boundaries between the imperial treasury and the bank’s assets.'],b=>g.im.on&&b.controller==='imp',['protect','standard','reform','settle']]
+];
+function bankingCase(f){
+ const b=bankingRead();
+ if(b.hearing){
+  const found=bankCases.find(row=>row[0]===b.hearing);
+  if(found&&found[3](b)&&!(f!=='sep'&&['dooku','droids'].includes(found[0])))return found;
+ }
+ if(g.r<b.caseDelay)return null;
+ return bankCases.find(([id,,,when])=>!b.seen[id]&&when(b)&&(!['dooku','droids'].includes(id)||f==='sep'));
+}
+function bankingCaseAnswer(f,id,index,dry=false,persist=true){
+ if(!fiscalActive().includes(f)||!Number.isInteger(index)||index<0||index>3||g.ov)return false;
+ const b=bankingRead(),row=bankingCase(f);
+ if(row?.[0]!==id)return false;
+ const key=row[4][index],entry=bankLevers[key],[label,effects,cost]=entry;
+ if(cost&&balance(f)<cost||key==='sep'&&f!=='sep'||effects.chair&&(g.im.on||b.people[effects.chair].status!=='active'))return false;
+ if(dry)return true;
+ const state=bankingState(),[pool,wallet]=pools()[f];
+ if(cost)postWalletEffect(pool,wallet,-cost,label);
+ for(const k of ['evidence','legitimacy','trust','stress'])if(effects[k])state[k]=C(state[k]+effects[k],0,100);
+ for(const k of ['rep','sep'])if(effects[k]&&!g.im.on)bankingShift(k,effects[k],'case');
+ if(effects.secret)bankingShift(f,effects.secret,'case-network',true);
+ if(effects.ver&&!g.im.on)ap('ver+'+effects.ver);
+ if(effects.detain)state.people[effects.detain].status='detained';
+ if(effects.chair)state.chair=effects.chair;
+ if(effects.deposit)state.cash+=cost;
+ if(effects.policy)state.policy=effects.policy;
+ if(effects.progress)state.progress[f]=C(state.progress[f]+effects.progress,0,100);
+ if(effects.scipio)state.scipio=C(state.scipio+effects.scipio,0,3);
+ const site=id==='muun'?'muunilinst':id==='ore'?'mygeeto':'scipio';
+ if(effects.guards)state.sites[site].guards=C(state.sites[site].guards+effects.guards,0,30);
+ if(effects.integrity){
+  state.sites[site].integrity=C(state.sites[site].integrity+effects.integrity,0,100);
+  if(state.sites[site].integrity>=35)state.sites[site].open=true;
+ }
+ bankingRemember(state.chair,label);
+ state.seen[id]=g.r;state.hearing=null;state.caseDelay=g.r+2;
+ if(id==='padme')changeCharacterLink('bank-clovis','padme',key==='publish'?3:-1);
+ if(id==='dooku')changeCharacterLink('bank-hill','dooku',key==='sep'?4:-1);
+ if(id==='bail')changeCharacterLink('bank-nix','bail',key==='rep'?3:1);
+ bankingRecord('case',...row[1],{side:f,caseId:id,answer:label,amount:cost,secret:key==='sep'||id==='droids'||id==='dooku'});
+ if(persist){statsSnapshot('action');auto()}return true;
+}
+
+const bankingBriefId='igbc-brief';
+EVM[bankingBriefId]={id:bankingBriefId,c:'Bankenclan',im:1};
+function bankingQueueBrief(){
+ const b=bankingRead();
+ if(g.r<4||g.r%5!==0)return false;
+ const side=activeFaction(),row=bankingCase(side);
+ if(!row)return false;
+ bankingState().brief={side,id:row[0],round:g.r};
+ return true;
+}
+function bankingActiveBrief(){
+ const brief=g.banking?.brief;
+ if(!brief||brief.round!==g.r||brief.side!==activeFaction())return null;
+ const row=bankingCase(brief.side);
+ return row?.[0]===brief.id?row:null;
+}
+function bankingBriefView(){
+ const row=bankingActiveBrief();
+ if(!row){nextEvent();return}
+ const f=g.banking.brief.side;
+ view('<section data-untranslated><p>'+tr(...bankingTitle)+'</p><h3>'+tr(...row[1])+'</h3><p>'+tr(...row[2])+'</p>'+
+ row[4].map((key,i)=>{
+  const [label,,cost]=bankLevers[key];
+  return '<button class="ch" onclick="bankingBriefAnswer('+i+')" '+(bankingCaseAnswer(f,row[0],i,true)?'':'disabled')+'>'+
+   'ABCD'[i]+' · '+tr(...label)+(cost?' · '+fiscalCredits(cost):'')+'</button>';
+ }).join('')+'</section>');
+}
+function bankingBriefAnswer(index){
+ const row=bankingActiveBrief();
+ if(g.q[g.qi]!==bankingBriefId||g.m!=='ev'||!row)return;
+ const side=g.banking.brief.side;
+ if(!bankingCaseAnswer(side,row[0],index,false,false))return;
+ delete g.banking.brief;
+ g.m='fx';g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+tr('Die Entscheidung wurde im Bankenprotokoll erfasst.','The decision is recorded in the Banking Clan log.')+
+  '</p><button class="ch" onclick="nx()">'+tr('Weiter','Continue')+'</button>';
+ statsSnapshot('action');auto();view(g.fx);
+}
+
+let bankingSide='rep';
+const bankingLabel=()=>g.im.on?tr('Finanzverwaltung','Financial Administration'):tr(...bankingTitle);
+function bankingBox(de,en,content){return '<details class="pan" open><summary>'+tr(de,en)+'</summary>'+content+'</details>'}
+function bankingValues(entries){
+ return '<dl class="fiscal-values">'+entries.map(([de,en,value])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+}
+function bankingInfluence(b,f){
+ if(g.im.on){
+  const archive=b.savedEra?'<p>'+tr('Historischer Einfluss am Ende der Klonkriege','Historical influence at the end of the Clone Wars')+' · '+b.savedEra.rep+' % / '+b.savedEra.sep+' %</p>':'';
+  return bankingValues([['Institutionelle Stabilität','Institutional stability',b.legitimacy],['Rückhalt der Führung','Leadership confidence',b.trust],['Imperiale Einflussnahme','Imperial leverage',bankingProgress('imp','economic').influence+' %']])+archive;
+ }
+ const source=[['rep','Republik','Republic'],['neutral','Eigenständigkeit','Independence'],['sep','Separatisten','Separatists']];
+ const change=(value,prior)=>value-prior;
+ const vals=[b.influence.rep,100-b.influence.rep-b.influence.sep,b.influence.sep];
+ const prior=[b.prior.rep,100-b.prior.rep-b.prior.sep,b.prior.sep];
+ const tooltips={
+  opening:['Ausgangslage','Opening balance'],relations:['Regierungsstabilität und Wirtschaftskraft','Government stability and economic strength'],
+  senate:['Genutzte Unterstützung des Senats','Senate backing used'],pressure:['Politischer Druck','Political pressure'],
+  talks:['Verhandlungen mit dem Bankenrat','Negotiations with the Banking Council'],case:['Entscheidung im Bankenrat','Decision in the Banking Council'],
+  credit:['Genehmigte Finanzierung','Approved financing']
+ };
+ return '<div class="bank-influence" aria-hidden="true">'+source.map(([id],i)=>'<span class="bank-'+id+'" style="flex:'+vals[i]+'"></span>').join('')+'</div>'+
+ '<div class="bank-tabs">'+source.map(([id,de,en],i)=>{
+  const desc=tooltips[b.reasons[id]]||['Gegenpol zum politischen Einfluss','Counterweight to political influence'];
+  return '<details><summary>'+tr(de,en)+' '+vals[i]+' %</summary><p>'+tr('Vorher','Previous')+' '+prior[i]+' % · '+tr('Änderung','Change')+' '+change(vals[i],prior[i])+
+   ' % · '+tr(...desc)+'</p></details>';
+ }).join('')+'</div><p>'+tr('Höherer offener Einfluss kann Kreditzinsen senken. Eigenständigkeit ist der verbleibende Anteil.','Greater public leverage can lower loan rates. Independence is the remaining share.')+'</p>'+
+ (f==='sep'?'<p>'+tr('Geheimer Einfluss von Darth Sidious','Darth Sidious’s covert leverage')+' <b>'+b.privateInfl+'/45</b></p>':'');
+}
+function bankingSiteMarkup(id,b,compact){
+ const data=bankingSites.find(row=>row[0]===id),site=b.sites[id],i=bankingSitesIndex.get(id);
+ const owner=Number.isInteger(i)?atlasOwnerLabel(atlasOwner(i)):'–';
+ const buttons=compact?'':'<button type="button" data-planet="'+id+'">'+tr('Auf Karte zeigen','Show on map')+'</button>'+
+  (b.controller===bankingSide?['rebuild','patrol'].map(action=>bankingButton(action,id)).join(''):'');
+ return '<article class="bank-site"><h4>'+guideEscape(data[1])+'</h4><p>'+tr(...data[2])+'</p>'+
+  bankingValues([['Planetare Zugehörigkeit','Planetary affiliation',guideEscape(localizeText(owner))],
+   ['Integrität der Bankanlage','Facility integrity',site.integrity+' %'],['Wachposten','Guards',site.guards],
+   ['Ertragspotenzial','Potential yield',fiscalCredits(Math.round(data[3]*site.integrity/100))],
+   ['Betrieb','Operations',site.open?tr('Offen','Open'):tr('Geschlossen','Closed')],
+   ['Verstärkung','Reinforcements',(b.deployments||[]).some(job=>job.site===id)?tr('Unterwegs','En route'):'–']])+buttons+'</article>';
+}
+function bankingMap(i){
+ const site=[...bankingSitesIndex].find(([,index])=>index===i);
+ if(!site)return '';
+ return '<div class="bank-map" data-untranslated>'+bankingSiteMarkup(site[0],bankingRead(),true)+
+  '<button type="button" onclick="tab=\'bank\';go()">'+bankingLabel()+'</button></div>';
+}
+function bankingButton(action,target=''){
+ const label=bankingActions[action],q=bankingActionQuote(bankingSide,action,target);
+ return '<button type="button" data-bank-action="'+action+'" data-target="'+target+'" '+(q?'':'disabled')+'>'+tr(...label)+'</button>';
+}
+function bankingGovernance(b,f){
+ const options=['audit','talks','leverage','stabilize',...(f==='rep'?['coalition']:f==='sep'?['covert']:[]),'scipio'];
+ const core='<div class="bank-tabs">'+options.map(a=>bankingButton(a)).join('')+'</div>';
+ if(b.controller!==f)return core;
+ return core+'<h4>'+tr('Genehmigungspflichtige Verwaltung','Administration requiring approval')+'</h4><div class="bank-tabs">'+
+  ['reserve','recruit','cautious','standard'].map(a=>bankingButton(a)).join('')+
+  fiscalActive().filter(s=>s!==f).map(s=>bankingButton('mandate',s)).join('')+'</div>';
+}
+function bankingDirectory(b){
+ return Object.entries(bankingLeaders).map(([id,[name,position,description]])=>{
+  const p=b.people[id],active=p.status==='active'&&!g.im.on,contact=active&&bankingContact('bank-'+id);
+  return '<article class="bank-site"><h4>'+name+(b.chair===id&&active?' · '+tr('Vorsitz','Chair'):'')+'</h4><p>'+tr(...position)+'</p><p>'+tr(...description)+'</p>'+
+   '<p>'+tr('Standort','Location')+' · '+(id==='hill'?'Muunilinst':id==='clovis'?'Scipio':'Coruscant')+' · '+
+   (active?tr('Aktiv','Active'):p.status==='detained'?tr('In Gewahrsam','In custody'):tr('Archiv','Archive'))+' · '+tr('Vertrauen','Trust')+' '+p.trust+'/100</p>'+
+   (contact?'<button data-brief="'+id+'">'+tr('Finanzbriefing öffnen','Open finance briefing')+'</button>':'')+
+   '<ul>'+p.notes.slice(0,5).map(n=>'<li>'+tr('Runde','Round')+' '+n.round+' · '+journalText(n.title)+'</li>').join('')+'</ul></article>';
+ }).join('');
+}
+function bankingTakeoverPanel(b,f){
+ const current=b.takeover&&b.takeover.f===f?'<p><b>'+tr('Prüfung läuft','Review in progress')+'</b> · '+
+  tr(...bankingRoutes[b.takeover.route])+' · '+tr('Entscheidung in Runde','Decision in round')+' '+b.takeover.due+'</p>':'';
+ return current+Object.entries(bankingRoutes).filter(([id])=>id!=='covert'||f==='sep').map(([route,label])=>{
+  const p=bankingProgress(f,route),q=bankingTakeoverQuote(f,route);
+  const conditions={
+   political:['42 Einfluss, 55 Rückhalt und 30 Beweispunkte','42 leverage, 55 backing and 30 evidence'],
+   economic:['55 Vertrauen, 24 Sanierungsfortschritt und 350 Bankliquidität','55 trust, 24 stabilization progress and 350 bank liquidity'],
+   covert:['15 geheimer Einfluss und 20 Beweispunkte','15 covert leverage and 20 evidence'],
+   security:['Aktive Aufsichtskrise, eigener planetarer Besitz und 15 Sicherheitskräfte','Active oversight crisis, own planetary control and 15 security forces']
+  };
+  return '<article class="bank-route"><h4>'+tr(...label)+'</h4><progress value="'+p.strength+'" max="100"></progress> '+p.strength+'/100<p>'+
+   tr(...conditions[route])+'</p><button type="button" data-bank-route="'+route+'" '+(q?'':'disabled')+'>'+tr('Antrag prüfen','Review application')+'</button></article>';
+ }).join('');
+}
+function bankingFinance(b,f){
+ const l=bankingReceivables(),rate=bankingRating(b,l.total);
+ const cashVisibility=b.controller===f||b.supervisor===f||b.trust>=55;
+ const money=n=>cashVisibility?fiscalCredits(n):tr('Nicht bestätigt','Unconfirmed');
+ return bankingValues([
+  ['Liquidität','Liquidity',money(b.cash)],['Rücklagen','Reserves',money(b.reserve)],['Forderungen','Receivables',money(l.total)],
+  ['Verbindlichkeiten','Liabilities',money(b.liabilities)],['Kreditwürdigkeit','Creditworthiness',rate+'/100'],
+  ['Krisenbelastung','Financial strain',b.pressure+'/18'],['Mobile Sicherheitskräfte','Mobile security',b.security],
+  ['Zuletzt vereinnahmte Betriebserträge','Last operating income',money(b.last?.income)],['Letzte Betriebsausgaben','Last operating costs',money(b.last?.expense)]
+ ]);
+}
+function bankingCreditPanel(b,f){
+ const m=fiscalModel(f),offer=bankingCreditTerms(f,0,m,.03),loans=bankingReceivables().contracts.filter(x=>x.f===f);
+ return '<p>'+factionText(f)+' · '+tr('Kreditspielraum beim Bankenclan','Borrowing headroom with the Banking Clan')+' '+fiscalCredits(offer?.bankLimit||0)+'</p>'+
+ '<div class="bank-tabs">'+['loan','bond','repay','extend','defer'].map(a=>'<button type="button" data-bank-credit="'+a+'">'+tr(...fiscalNames[a])+'</button>').join('')+'</div>'+
+ (loans.length?'<ul>'+loans.map(({d})=>fiscalLoanDetails(d,f)).join('')+'</ul>':'');
+}
+function bankingEventPanel(f){
+ const row=bankingCase(f);
+ if(!row)return '<p>'+tr('Derzeit liegt keine Entscheidung des Bankenrats vor.','The Banking Council has no pending decision.')+'</p>';
+ return '<h4>'+tr(...row[1])+'</h4><p>'+tr(...row[2])+'</p><div class="bank-tabs">'+row[4].map((key,i)=>{
+  const [label,,cost]=bankLevers[key];
+  return '<button type="button" data-bank-case="'+row[0]+'" data-choice="'+i+'" '+(bankingCaseAnswer(f,row[0],i,true)?'':'disabled')+'>'+
+   'ABCD'[i]+' · '+tr(...label)+(cost?' · '+fiscalCredits(cost):'')+'</button>';
+ }).join('')+'</div>';
+}
+function bankingDesk(){
+ const channels=fiscalActive();
+ if(!channels.includes(bankingSide))bankingSide=channels[0];
+ const f=bankingSide,b=bankingRead();
+ const html='<section class="bank-desk" data-untranslated><header><span class="bank-icon" aria-hidden="true">▥</span><h2>'+bankingLabel()+'</h2></header>'+
+ '<p>'+tr(...bankingStatuses[b.status])+(b.controller||b.supervisor?' · '+factionText(b.controller||b.supervisor):'')+'</p>'+
+ '<div class="bank-tabs">'+channels.map(side=>'<button type="button" data-bank-side="'+side+'" aria-pressed="'+(side===f)+'">'+
+  (side==='sep'?tr('Vertraulich · Separatisten','Classified · Separatists'):factionText(side))+'</button>').join('')+'</div>'+
+ bankingBox('Übersicht und Staatsfinanzen','Overview and finances',bankingFinance(b,f))+
+ bankingBox('Einfluss und Verhandlungen','Influence and negotiations',bankingInfluence(b,f)+bankingGovernance(b,f))+
+ bankingBox('Entscheidungen des Bankenrats','Banking Council decisions',bankingEventPanel(f))+
+ bankingBox('Kreditverträge','Loan contracts',bankingCreditPanel(b,f))+
+ bankingBox('Führung und Charaktere','Leadership and characters',bankingDirectory(b))+
+ bankingBox('Planeten und Sicherheit','Planets and security',bankingSites.map(([id])=>bankingSiteMarkup(id,b,false)).join(''))+
+ bankingBox('Aufsicht und Übernahme','Oversight and takeover',bankingTakeoverPanel(b,f))+
+ '<p><button type="button" data-bank-stat>'+tr('Finanzstatistik öffnen','Open financial statistics')+'</button> <button type="button" onclick="openHandbook(\'banking\')">'+
+ tr('Bankenclan im Handbuch','Banking Clan handbook')+'</button></p></section>';
+ Q2(html);
+ $('.bank-desk').addEventListener('click',bankingDeskClick);
+}
+function bankingDeskClick(event){
+ const target=event.target.closest('button');
+ if(!target||target.disabled)return;
+ const d=target.dataset,f=bankingSide;
+ if(d.bankSide){bankingSide=d.bankSide;bankingDesk();return}
+ if(d.planet){warOpenMap(bankingSitesIndex.get(d.planet));return}
+ if(d.bankCredit){fiscalDialog(f,d.bankCredit);return}
+ if(d.bankStat){const prefs=statPreferences();prefs.category='finance';prefs.search=tr('Bankenclan','Banking Clan');tab='stat';go();return}
+ if(d.brief){bankingStartBrief(d.brief);return}
+ if(d.bankAction){
+  const quote=bankingActionQuote(f,d.bankAction,d.target);
+  if(quote)bankingConfirm(tr(...bankingActions[d.bankAction]),quote.cost,null,()=>bankingAction(f,d.bankAction,d.target),f,quote.management);
+ }else if(d.bankRoute){
+  const quote=bankingTakeoverQuote(f,d.bankRoute);
+  if(quote)bankingConfirm(tr(...bankingRoutes[d.bankRoute]),quote.cost,quote.chance,()=>bankingTakeover(f,d.bankRoute),f);
+ }else if(d.bankCase){
+  const row=bankCases.find(r=>r[0]===d.bankCase),index=Number(d.choice);
+  const [label,,cost]=bankLevers[row[4][index]];
+  bankingConfirm(tr(...label),cost,null,()=>bankingCaseAnswer(f,d.bankCase,index),f,false,bankingChoiceImpact(bankLevers[row[4][index]][1],f));
+ }
+}
+function bankingChoiceImpact(e,f){
+ const metrics={evidence:['Beweise','Evidence'],trust:['Vertrauen','Trust'],stress:['Anspannung','Strain'],legitimacy:['Legitimität','Legitimacy'],
+  rep:['Öffentlicher Einfluss der Republik','Public Republic leverage'],sep:['Öffentlicher Einfluss der Separatisten','Public Separatist leverage'],
+  secret:['Verdeckter Einfluss','Covert leverage'],guards:['Wachposten','Guards'],integrity:['Integrität der Anlage','Facility integrity'],
+  progress:['Fortschritt im Verfahren','Application progress'],ver:['Verdacht','Suspicion']};
+ return Object.entries(metrics).filter(([id])=>e[id]&&(id!=='secret'||f==='sep')).map(([id,label])=>
+  tr(...label)+' '+new Intl.NumberFormat(gameLanguage,{signDisplay:'exceptZero'}).format(e[id])).join(' · ');
+}
+function bankingConfirm(title,cost,chance,confirm,f,bankAccount=false,impact=''){
+ if(timedGuideScreen())return;
+ const modal=makeGuideDialog(title,'bank-confirm');
+ if(!modal)return;
+ const el=modal.dialog;el.dataset.untranslated='';
+ el.innerHTML='<h3>'+guideEscape(title)+'</h3><p>'+(bankAccount?tr(...bankingTitle):factionText(f))+' · '+tr('Kosten','Cost')+' '+fiscalCredits(cost)+'</p>'+
+  (chance===null?'':'<p>'+tr('Geschätzte Chance','Estimated chance')+' '+chance+' % · '+tr('Entscheidung nach zwei Runden.','Decision after two rounds.')+'</p>')+
+  (impact?'<p>'+guideEscape(impact)+'</p>':'')+'<p role="status"></p><button data-yes class="ch">'+tr('Genehmigen','Approve')+'</button> <button data-no>'+tr('Abbrechen','Cancel')+'</button>';
+ el.querySelector('[data-no]').onclick=modal.close;
+ el.querySelector('[data-yes]').onclick=()=>{
+  if(confirm()){modal.close();bankingDesk();}
+  else el.querySelector('[role=status]').textContent=tr('Die Voraussetzungen haben sich geändert.','The requirements have changed.');
+ };
+ modal.open();
+}
+function bankingHandbook(reading){
+ reading.dataset.untranslated='';
+ reading.innerHTML='<h3>'+tr(...bankingTitle)+'</h3><p>'+
+  tr('Der Bankenclan führt eine eigene Kasse. Seine Kredite und die Schulden der Fraktionen bleiben auch nach einer Übernahme bestehen.',
+   'The Banking Clan keeps its own treasury. Its loans and each faction’s debts remain in force after a takeover.')+'</p><p>'+
+  tr('Untersuche Unregelmäßigkeiten, verhandle mit dem Rat oder stabilisiere seine Finanzen. Ein Übernahmeantrag braucht zusätzliche Voraussetzungen und kann scheitern.',
+   'Investigate irregularities, negotiate with the board or stabilize its finances. A takeover application has additional requirements and may fail.')+'</p><p>'+
+  tr('Der Korruptionsskandal, Rush Clovis und Scipio orientieren sich am Kanon. Die alternativen Übernahmewege und die Finanzanlagen auf Muunilinst und Mygeeto sind Spielmechaniken.',
+   'The corruption scandal, Rush Clovis and Scipio are inspired by canon. Alternate takeover routes and the facilities on Muunilinst and Mygeeto are gameplay mechanics.')+'</p>';
+}
+
+
+const bankingPlaces={hill:'Muunilinst',clovis:'Scipio',nix:'Coruscant'};
+function bankingCharacter(id,s=g){
+ const key=String(id).startsWith('bank-')?id.slice(5):'';
+ return Object.hasOwn(bankingLeaders,key)?{key,active:!!s&&!s.im.on&&bankingRead(s).people[key].status==='active'}:null;
+}
+function bankingRegisterCast(){
+ for(const [id,[name,position,description]] of Object.entries(bankingLeaders)){
+  const key='bank-'+id;
+  castNames.set(key,name);
+  holoCharacterLines[key]=description;
+  castProfiles[key]=['B','finance',...position,...description,'Finanzbriefing','Finance briefing','',''];
+ }
+ castLinks.push(['bank-hill','dooku',58,'professional'],['bank-clovis','padme',52,'personal'],['bank-nix','bail',48,'professional']);
+}
+function bankingWorldForCharacter(id){
+ const actor=bankingCharacter(id);
+ return actor?atlasSystemIds.get(atlasNameKey(bankingPlaces[actor.key])):undefined;
+}
+function bankingContact(id,f=bankingSide){
+ const roster=bankingCharacter(id),site=bankingWorldForCharacter(id),location=g.pn[site];
+ if(!roster?.active||!fiscalActive().includes(f)||f==='imp'||location?.b>0)return null;
+ const person=bankingRead().people[roster.key];
+ if(person.status!=='active')return null;
+ return {id,f,world:site,security:f==='sep',personal:f==='rep'&&site===holoSeat(),remote:true,connection:'ready'};
+}
+function bankingStartBrief(id){
+ const c=bankingContact('bank-'+id);
+ if(!c||timedGuideScreen())return;
+ const [name,,message]=bankingLeaders[id];
+ const modal=makeGuideDialog(name,'holo-dialog'+(c.personal?'':' holo-screen'));
+ if(!modal)return;
+ const e=holoLog(c,c.personal?'personal':'holo');
+ e.connection='ended';e.event='banking';
+ const mode=c.personal?tr('Persönliche Audienz','In-person audience'):c.security?tr('Verschlüsseltes Hologramm','Encrypted hologram'):tr('Hologrammgespräch','Hologram conversation');
+ modal.dialog.dataset.untranslated='';
+ modal.dialog.innerHTML='<header><div><h2>'+name+'</h2><p>'+mode+' · '+guideEscape(bankingPlaces[id])+'</p></div></header>'+
+  '<p>'+tr(...message)+'</p><p>'+tr('Vertrauen','Trust')+' '+bankingRead().people[id].trust+'/100</p><button>'+tr('Schließen','Close')+'</button>';
+ modal.dialog.querySelector('button').onclick=modal.close;
+ auto();modal.open();
+}
+
+initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
 </script></body></html>
