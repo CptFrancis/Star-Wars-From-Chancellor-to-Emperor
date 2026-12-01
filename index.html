@@ -5081,29 +5081,28 @@ function characterRoster(entries){
  const rows=new Map();
  for(const [id,source] of ids){
   const dossier=expansionPeople.get(source),profile=castProfiles[id];
-  const known=characterVisible(id),military=g.warfare?.people?.[id],archive=g.im.on?g.campaign.archive[id]:null;
+  const figure=g.im.on?g.im.c.figures[id]:null;
+  if(dossier?.historical||!characterVisible(id)||figure?.status==='Verstorben'||g.warfare?.people?.[id]?.status==='dead')continue;
+  const archive=g.im.on?g.campaign.archive[id]:null;
   const bank=bankingCharacter(id),delegateIndex=castSenate.get(id);
   const delegate=!g.im.on&&delegateIndex!==undefined?delegates[delegateIndex]:null;
-  const figure=g.im.on&&known?g.im.c.figures[id]:null;
-  const ratings=known&&expansionNew.has(id)?expansionRatings(id):null;
-  const status=archive?.[1]||(dossier?.historical?tr('Historische Referenz','Historical reference'):
-   military?.status==='dead'?tr('Verstorben oder zerstört','Deceased or destroyed'):
-   figure?.status||(known?tr('In dieser Epoche verfügbar','Available in this era'):tr('In dieser Epoche inaktiv','Inactive in this era')));
-  const name=known?characterTitle(id):id==='anakin'?characterName(id):dossier?.name||characterName(id);
+  const ratings=expansionNew.has(id)?expansionRatings(id):null;
+  const status=figure?.status||archive?.[1]||tr('In dieser Epoche verfügbar','Available in this era');
+  const name=characterTitle(id);
   const role=figure?.role||(profile?tr(...castDomains[profile[1]]):dossier?tr(...expansionGroups[dossier.group].slice(4,6)):'');
-  rows.set(id,{id,name,role,dossier,profile,known,archive,status,delegate,bank,
+  rows.set(id,{id,name,role,dossier,archive,status,delegate,bank,
    loyal:figure?.loyal??ratings?.loyalty,
    trust:figure?.trust??(bank?.active?bankingRead().people[bank.key].trust:ratings?.trust),
    influence:figure?.influence});
  }
  for(const entry of entries){
-  if(entry.id)rows.set(entry.id,{...rows.get(entry.id),...entry,id:entry.id,original:true});
+  if(rows.has(entry.id))rows.set(entry.id,{...rows.get(entry.id),...entry,original:true});
  }
  return [...rows.values()];
 }
 function characterRosterDetails(entry){
- const {id,role,known,delegate,bank,dossier}=entry;
- const world=delegate?.[1]||(bank?bankingPlaces[bank.key]:!known?dossier?.world:null);
+ const {id,role,delegate,bank}=entry;
+ const world=delegate?.[1]||(bank?bankingPlaces[bank.key]:null);
  const keys=['loyal','trust','influence'];
  const ratings=keys.filter(key=>Number.isFinite(entry[key]));
  const labels=ratings.map(key=>[key,tr(...charSortLabels[key])]);
@@ -5117,11 +5116,11 @@ function characterRosterDetails(entry){
   (bank?.active?'<button type="button" data-character-bank="'+id+'">'+tr('Finanzbriefing öffnen','Open financial briefing')+'</button>':'');
 }
 function characterRosterProfile(entry){
- const {id,name,known,profile,dossier,archive,status}=entry;
+ const {id,name,dossier,archive,status}=entry;
  if(dossier&&!archive)return expansionProfile(dossier,entry);
  return '<article class="pan"><h4>'+characterAvatar(characterName(id))+' '+guideEscape(name)+'</h4><p>'+guideEscape(status)+'</p>'+
   (archive?.[2]?'<p>'+guideEscape(archive[2])+'</p>':'')+characterRosterDetails(entry)+
-  (known?characterProfilePanel(id)+warProfile(id):profile?'<p>'+guideEscape(tr(profile[4],profile[5]))+'</p>':'')+'</article>';
+  characterProfilePanel(id)+warProfile(id)+'</article>';
 }
 function characterList(title,entries,render){
  const aliasesById=new Map();
