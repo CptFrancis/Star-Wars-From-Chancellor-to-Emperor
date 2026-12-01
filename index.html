@@ -686,6 +686,7 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(fiscalHearingDue('rep')&&!q.includes(EVM.deb))q.unshift(EVM.deb);
  if(fiscalHearingDue('sep'))q.push(EVM[fiscalSeparatistId]);
  if(hierarchyQueueBrief())q.push(EVM[hierarchyBriefId]);
+ const assigned=expansionBrief();if(assigned)q.push(assigned);
  if(bankingQueueBrief())q.push(EVM[bankingBriefId]);
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
@@ -766,8 +767,8 @@ function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
 function campaignNavigation(tabs){
  const count=holoCount();
- if(!tabs.some(([key])=>key==='bank'))tabs=[...tabs,['bank',''],['personnel','']];
- return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${key==='comms'||key==='aud'?`<span data-untranslated>${tr(...holoHeading)}${count?' ('+count+')':''}</span>`:key==='bank'?'<span data-untranslated>'+bankingLabel()+'</span>':key==='personnel'?'<span data-untranslated>'+tr(...hierarchyHeading)+'</span>':label}</button>`).join('')}</nav>
+ if(!tabs.some(([key])=>key==='bank'))tabs=[...tabs,['bank',''],['personnel',''],['units','']];
+ return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${key==='comms'||key==='aud'?`<span data-untranslated>${tr(...holoHeading)}${count?' ('+count+')':''}</span>`:key==='bank'?'<span data-untranslated>'+bankingLabel()+'</span>':key==='personnel'?'<span data-untranslated>'+tr(...hierarchyHeading)+'</span>':key==='units'?'<span data-untranslated>'+tr(...expansionTitle)+'</span>':label}</button>`).join('')}</nav>
  ${campaignToolBar()}`;
 }
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
@@ -775,7 +776,7 @@ function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperi
  upd();tabv()}
 function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
-function tabv(){if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
+function tabv(){if(tab==='units')return expansionDesk();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil')Q(warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
@@ -2701,6 +2702,7 @@ function imperialRound(){
  else if(available.length&&!queue.some(id=>id!=='caudience'))queue.push(available[0].id);
  if(!queue.length)queue.push(quietTurn.id);
  if(hierarchyQueueBrief())queue.push(hierarchyBriefId);
+ const assigned=expansionBrief();if(assigned)queue.push(assigned.id);
  if(bankingQueueBrief())queue.push(bankingBriefId);
  if(warQueueBrief())queue.push('warDispatch');
  g.q=queue;
@@ -2754,7 +2756,7 @@ function empirePick(i,e){
  if(!campaignCheck()){auto();campaignThrone();}
 }
 EVM.caudience={id:'caudience',im:1,special:true};
-const campaignPanels={personnel:hierarchyDesk,bank:bankingDesk,
+const campaignPanels={units:expansionDesk,personnel:hierarchyDesk,bank:bankingDesk,
  throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,fleet:imperialFleetPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
  rebels:rebelPanel,isb:()=>agencyPanel('isb'),intel:()=>agencyPanel('intel'),inq:()=>agencyPanel('inq'),vader:vaderPanel,sky:familyPanel,death:deathPanel,aud:audiencePanel,
  stat:statisticsPanel,goals:()=>Q2('<h3>Ziele der Kampagne</h3>'+goalList()+(g.campaign.legacyImperium?`<p>Der alte Spielstand weist keinen erfolgreichen Abschluss von Order 66 nach. Nötig sind Aufklärung 55, höchstens zwei Jedi-Netze und 450 Credits.</p><button onclick="legacyOrderResolution()">Verbliebene Klonkommandos einsetzen (${credit(450)})</button>`:'')),archive:archivePanel,
@@ -2830,6 +2832,7 @@ function readSaveText(text,limit=statSaveLimit){
   if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
  if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
+ if(!expansionValid(x))throw Error(tr('Ungültige Verbandsdaten','Invalid unit data'));
  if(!hierarchyValidSave(x))throw Error(tr('Ungültige Laufbahndaten','Invalid career data'));
  if(!bankingValidSave(x)||!fiscalRegionsValid(x)||!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
  if(!warValidSave(x))throw Error(tr('Ungültige militärische Spielstanddaten','Invalid military save data'));
@@ -3232,13 +3235,14 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  const modal=makeGuideDialog('Spielanleitung','handbook',false,onDismiss);
  if(!modal)return;
  const {dialog}=modal;
- let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications','finance','banking','hierarchy'].includes(id)?id:'intro',entry='',note=context;
+ let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications','finance','banking','hierarchy','units'].includes(id)?id:'intro',entry='',note=context;
  dialog.innerHTML=`<header class="guide-title"><span class="guide-holocron" aria-hidden="true">◇</span><h2>Spielanleitung</h2><button type="button" class="guide-close" aria-label="Spielanleitung schließen">Schließen</button></header>
  <div class="guide-filters"><label>Handbuch durchsuchen <input type="search" autocomplete="off" placeholder="z. B. Order 66"></label>
  <label>Spoiler <select><option value="safe">Spoilerfreie Anleitung</option><option value="full">Vollständige Anleitung</option></select></label></div>
  ${timedGuideScreen()?'<p class="guide-note guide-live">Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.</p>':''}
  <div class="guide-layout"><details class="guide-side" open><summary>Kapitel und Glossar</summary><nav aria-label="Kapitel der Spielanleitung">
  ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> ${title}</button>`).join('')}
+ <button type="button" data-untranslated data-guide-chapter="units">${tr(...expansionTitle)}</button>
  <button type="button" data-untranslated data-guide-chapter="hierarchy">${tr('Rangpyramiden','Rank pyramids')}</button>
  <button type="button" data-untranslated data-guide-chapter="banking">${tr(...bankingTitle)}</button>
  <button type="button" data-untranslated data-guide-chapter="finance">${tr(...fiscalHeading)}</button>
@@ -3260,6 +3264,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
   dialog.querySelectorAll('[data-guide-chapter]').forEach(button=>{
    if(button.dataset.guideChapter===selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
+  if(selected==='units'){expansionGuide(reading);return;}
   if(selected==='hierarchy'){hierarchyGuide(reading);return;}
   if(selected==='banking'){bankingHandbook(reading);return;}
   if(selected==='finance'){fiscalHandbook(reading);return;}
@@ -3728,7 +3733,7 @@ function registerAtlasPlanets(){
 const atlasCoreCount=PD.length;
 const atlasLocations=registerAtlasPlanets();
 const atlasSystemIds=new Map(PD.map(([name],i)=>[atlasNameKey(name),i]));
-const atlasAlphabetic=atlasLocations.map((_,i)=>i).sort((a,b)=>PD[a][0].localeCompare(PD[b][0],'de'));
+const atlasAlphabetic=atlasLocations.map((_,i)=>i).filter(expansionCampaignWorld).sort((a,b)=>PD[a][0].localeCompare(PD[b][0],'de'));
 function normalizeAtlasPlanets(x){
  if(!Array.isArray(x.pn))x.pn=[];
  for(let i=x.pn.length;i<PD.length;i++){
@@ -3816,6 +3821,7 @@ function atlasGraphic(){
  return `<svg id="atlas-chart" viewBox="0 0 ${atlasW} ${atlasH}" aria-label="Galaktische Sternenkarte" role="group">
  ${atlasUnderlay}<g class="atlas-routes">${atlasRouteMarkup}</g>${atlasRegionLabels}
  ${atlasLocations.map(({x,y,name,priority},i)=>{
+  if(!expansionCampaignWorld(i))return '';
   const owner=atlasOwner(i),selected=i===PS,spot=selected?5.5:priority?3.5:2.1,war=warMapStatus(i,active);
   return `<g class="atlas-world${selected?' atlas-selected':''}${priority?' atlas-major':''}${atlasLandmarkNames.has(name)?' atlas-landmark':''}" data-atlas-world="${i}" data-owner="${guideEscape(owner)}" aria-label="${guideEscape(name)}">
   <title>${guideEscape(name)} · ${guideEscape(atlasOwnerLabel(owner))}${war?' · '+war:''}</title>
@@ -3831,7 +3837,8 @@ function atlasSelectMarkup(systems=atlasAlphabetic){
 }
 function atlasMap(governors=false){
  const owners=(g.im.on?Object.keys(atlasColors).filter(o=>!['Republik','Separatisten','Neutral','Eigenständig'].includes(o)):atlasRepublicOwners);
- const population=atlasLocations.length;
+ const population=atlasAlphabetic.length;
+ if(!expansionCampaignWorld(PS))PS=atlasAlphabetic[0];
  if(!owners.includes(atlasUI.filter))atlasUI.filter='';
  const operations=!governors&&atlasUI.operations?atlasOwnOrders():null;
  const systems=operations?atlasAlphabetic.filter(i=>operations.has(i)&&(!atlasUI.filter||atlasOwner(i)===atlasUI.filter)):atlasAlphabetic;
@@ -3891,7 +3898,7 @@ function atlasImperialPanel(p,i){
  }).join('')}</div>`;
 }
 function atlasChoose(i,focus){
- if(!PD[i])return;
+ if(!expansionCampaignWorld(i))return;
  if(atlasUI.filter&&atlasUI.filter!==atlasOwner(i))atlasUI.filter='';
  atlasUI.focus=focus?i:-1;
  selectPlanet(i);
@@ -4265,7 +4272,7 @@ let preferredLanguage=settingsLanguage||(supportedLanguage(storedLanguage)?store
 let gameLanguage=preferredLanguage||'en';
 const displayLanguage=language=>{
  gameLanguage=language==='de'?'de':'en';
- document.documentElement.lang=gameLanguage;characterEventFields();
+ document.documentElement.lang=gameLanguage;characterEventFields();expansionLocalizeCards();
 };
 function saveLanguage(language){
  preferredLanguage=language;
@@ -5146,6 +5153,16 @@ function encyclopediaEntries(){
  add('Palpatine',tr('Oberster Kanzler','Supreme Chancellor'),'rep','rep','Naboo');
  add('Admiral Yularen',tr('Flottenoffizier','Fleet officer'),'rep','rep');
  for(const [id,[name,position,description]] of Object.entries(bankingLeaders))add(name,tr(...position),'rep','bank',bankingPlaces[id],tr(...description));
+ for(const p of expansionPeople.values()){
+  if(!p.historical&&(!expansionNew.has(p.id)||!g||!inG||!expansionMemberAvailable(p.id)))continue;
+  const phase=g&&inG&&g.im.on?'imp':'rep';
+  const faction=g&&inG?expansionSide(p.id):p.side;
+  const [,,,,de,en]=expansionGroups[p.group];
+  const label=p.historical?tr('Historische Referenz','Historical reference'):tr(de,en);
+  add(p.name,label,phase,{reb:'alliance',other:'neutral',rep:'rep',imp:'imp',sep:'sep',bank:'bank'}[faction]||'neutral',
+   p.historical?'':p.world,tr(p.de||de,p.en||en));
+  rows.get(p.name).expansion=p;
+ }
  return [...rows.values()];
 }
 const encyclopediaFactions={...factions,bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],jedi:['Jedi-Orden','Jedi Order'],alliance:['Rebellenallianz','Rebel Alliance'],neutral:['Unabhängig','Independent']};
@@ -5166,10 +5183,11 @@ function renderEncyclopedia(root){
   results.innerHTML=list.map(e=>{
    const roles=e.roles.filter(row=>(!faction.value||row.faction===faction.value)&&(!phase.value||row.phase===phase.value)&&(row.phase==='rep'||!safe||!e.phases.has('rep')));
    const roleText=roles.map(row=>`<li>${safeText(row.role)} · ${tr(...encyclopediaFactions[row.faction])} · ${row.phase==='rep'?tr('Kanzlerphase','Chancellor era'):tr('Imperiumsphase','Imperial era')}</li>`).join('');
-   const context=safe&&e.name==='Palpatine'?['Der Oberste Kanzler führt die Republik während der Klonkriege.','The Supreme Chancellor leads the Republic during the Clone Wars.']:profileContext[e.name];
+   const context=e.expansion?[e.expansion.de||expansionGroups[e.expansion.group][4],e.expansion.en||expansionGroups[e.expansion.group][5]]:safe&&e.name==='Palpatine'?['Der Oberste Kanzler führt die Republik während der Klonkriege.','The Supreme Chancellor leads the Republic during the Clone Wars.']:profileContext[e.name];
    return `<details class="pan"><summary>${safeText(e.name)}</summary><ul>${roleText}</ul>
     ${e.places.size?`<p>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
     ${context?`<p>${tr(...context)}</p>`:''}
+    ${e.expansion?'<p>'+expansionLoreLabel(e.expansion.lore)+'</p>':''}
     ${encyclopediaFacts(e.name)}${g&&inG?warProfile([...castNames].find(([,name])=>name===e.name)?.[0],true):''}${g&&inG?hierarchyCharacterPanel([...castNames].find(([,name])=>name===e.name)?.[0],false):''}
     ${e.name==='Thrawn'&&!safe?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. Sein Einstieg und spätere Beförderungen richten sich nach dem Stand dieser Kampagne.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. His starting grade and later promotions depend on the state of this campaign.')+'</p>':''}
     ${!safe&&characterAliases[e.name]?`<p>${tr('Namen und Titel','Names and titles')}: ${safeText(characterAliases[e.name])}</p>`:''}
@@ -5278,7 +5296,7 @@ pick=trackAction(pick,i=>{
  const actor=e.actor?g.im.c?.figures[e.actor]?.name:null;
  const display={title:hierarchyStoryText(title),summary:hierarchyStoryText(summary),answer:hierarchyStoryText(answerText),
   actor:e.actor&&castNames.has(e.actor)?characterTitle(e.actor):actor};
- const faction=g.im.on?'imp':/Separatist|Dooku|Grievous|Gunray/.test(e.c)||/^(doo|res|mils|dro)/.test(e.ch[i]?.e||'')?'sep':'rep';
+ const faction=e.expansionSubject?expansionSubjectFaction(e.expansionSubject):g.im.on?'imp':/Separatist|Dooku|Grievous|Gunray/.test(e.c)||/^(doo|res|mils|dro)/.test(e.ch[i]?.e||'')?'sep':'rep';
  return {title,summary,answer:answerText,actor,display,characterId:e.characterId,actors:peopleForText(title,summary,answer),faction,session:e.seconds?g.office:null,timedOut:timeout};
 });
 orderDecision=trackAction(orderDecision,(choice,step)=>{
@@ -7365,6 +7383,8 @@ function characterActive(id,save=g){return characterBaseActive(id,save)&&hierarc
 function characterBaseActive(id,save=g){
  if(!save)return false;
  if(id==='palpatine')return true;
+ if(expansionNew.has(id))return expansionMemberAvailable(id,save);
+ if(id==='rex'&&save.im.on)return save.warfare?.people?.rex?.status!=='dead';
  const banking=bankingCharacter(id,save);
  if(banking)return banking.active;
  if(save.im.on){
@@ -7381,6 +7401,7 @@ function characterVisible(id){
 }
 function characterPlayerAccess(id,includeOffDuty=false){
  if(!(includeOffDuty?characterBaseActive(id):characterActive(id))||id==='palpatine')return false;
+ if(expansionNew.has(id))return warSides().includes(expansionSide(id));
  if(g.im.on)return g.im.c.figures[id]?.faction==='Imperium';
  return castRepublic.has(id)||castSenate.has(id)||id==='yularen';
 }
@@ -7461,7 +7482,7 @@ function updateCastRound(notes){
  if(!g.characterSystem||g.r%3!==0||g.ov)return;
  castCareerReview(notes);castFactionReview(notes);
  const imperial=g.im.on;
- const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&!bankingCharacter(id)&&characterActive(id)&&g.r-(characterState(id)?.last??-99)>=8);
+ const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&!expansionNew.has(id)&&!bankingCharacter(id)&&characterActive(id)&&g.r-(characterState(id)?.last??-99)>=8);
  if(!eligible.length)return;
  const bias=profile=>({S:3,A:2,B:1,C:0,D:0})[profile[0]];
  const index=(row,id)=>row+(g.r*7+id.length*13+id.charCodeAt(0))%11;
@@ -8098,7 +8119,7 @@ const warSpecial={obi:{command:7,defense:10,diplomacy:7},dooku:{command:6,diplom
 const warDoctrine={rep:{defend:5,strategic:3},sep:{frontal:5,capture:2},imp:{blockade:6,overwhelming:4,unrest:3},reb:{surprise:6,recon:4,capture:3}};
 const warTerminal=new Set(['won','partial','lost','canceled','rejected']);
 const warAssistants=o=>[[o.support,o.role,o.supportFrom],[o.support2,o.role2,o.supportFrom2],[o.support3,o.role3,o.supportFrom3]].filter(([id])=>id);
-const warTeam=o=>[o.lead,...warAssistants(o).map(([id])=>id)].filter(Boolean);
+const warTeam=o=>[o.lead,...warAssistants(o).map(([id])=>id),...(Array.isArray(o.roster)?o.roster:[]),o.contract].filter(Boolean);
 const warLogistics=o=>warAssistants(o).some(([,role])=>role==='supply');
 const warActive=o=>!warTerminal.has(o.status)&&!['planned','pending'].includes(o.status);
 const warTaking=t=>t==='capture'||t==='retake';
@@ -8106,7 +8127,10 @@ const warText=(table,id)=>tr(...table[id].slice(0,2));
 const warFaction=f=>f==='reb'?tr('Rebellenallianz','Rebel Alliance'):factionText(f);
 const warSides=()=>g.im.on?['imp']:['rep','sep'];
 const warOwner=i=>g.im.on?({Imperium:'imp',Rebellenallianz:'reb',Widerstand:'reb'})[g.pn[i].imperial.control]||'other':['rep','sep','other','other','other'][g.pn[i].s]||'other';
-const warTitle=o=>[warTypes[o.type][0]+' · '+PD[o.world][0],warTypes[o.type][1]+' · '+PD[o.world][0]];
+const warTitle=o=>{
+ const unit=o.unit&&expansionTeams.get(o.unit);
+ return warTypes[o.type].slice(0,2).map((text,i)=>(unit?unit.name[i]+' · ':'')+text+' · '+PD[o.world][0]);
+};
 function warValidSave(save){
  const w=save.warfare;
  if(w==null)return true;
@@ -8122,7 +8146,9 @@ function warValidSave(save){
    !Object.hasOwn(warStatus,o.status)||!Array.isArray(o.messages)||!o.messages.every(m=>object(m)&&Array.isArray(m.text)&&m.text.length===2&&m.text.every(t=>typeof t==='string'))||
    !['fleet','ground','budget'].every(k=>counter(o[k]))||!counter(o.prep)||o.prep<1||o.prep>3||
    (o.result&&!Object.hasOwn(warResults,o.result))||o.after!=null&&!counter(o.after)||
-   warTeam(o).some(id=>!Object.hasOwn(castProfiles,id))||new Set(warTeam(o)).size!==warTeam(o).length||
+   (o.unit!==undefined&&(!expansionTeams.has(o.unit)||!Array.isArray(o.roster)||o.roster.length>16))||
+   (o.contract!==undefined&&(o.unit!==undefined||typeof o.contract!=='string'||!expansionPeople.has(o.contract)||o.type!=='covert'))||
+   (o.unit===undefined&&o.roster!==undefined)||warTeam(o).some(id=>!Object.hasOwn(castProfiles,id))||new Set(warTeam(o)).size!==warTeam(o).length||
    warAssistants(o).some(([,role])=>!Object.hasOwn(warRoles,role)))return false;
   ids.set(o.id,o);
   return !warActive(o)||['started','last','progress','counted','reserve','cost','lossFleet','lossGround','seed','duration','supply'].every(k=>counter(o[k]))&&
@@ -8130,8 +8156,10 @@ function warValidSave(save){
    (o.status!=='choice'||['terms','budget','officer','supply'].includes(o.decision));
  }))return false;
  if(w.operations.some(o=>o.after&&ids.get(o.after)?.faction!==o.faction))return false;
- const bound=new Set();
+ const bound=new Set(),units=new Set();
  for(const o of w.operations)if(warActive(o)){
+  if(o.unit&&units.has(o.unit))return false;
+  if(o.unit)units.add(o.unit);
   for(const id of warTeam(o)){if(bound.has(id))return false;bound.add(id);}
  }
  return w.recovery.every(r=>object(r)&&['rep','sep','imp','reb'].includes(r.faction)&&['fleet','ground','until'].every(k=>counter(r[k])))&&
@@ -8156,6 +8184,8 @@ function warRolesFor(id){
  return [...new Set([...(warDomains[castProfiles[id]?.[1]]||[]),...Object.keys(warSpecial[id]||{})])];
 }
 function warAllegiance(id){
+ if(expansionNew.has(id))return expansionSide(id);
+ if(id==='rex'&&g.im.on)return 'reb';
  if(bankingCharacter(id))return 'bank';
  if(g.im.on){
   const faction=g.im.c.figures[id]?.faction;
@@ -8273,7 +8303,7 @@ function warEstimate(o,actual=false){
  const attack=warTaking(type)||['fleet','base','blockade','unrest','covert','jedi','rescue'].includes(type);
  const factors={
   strength:Math.round((fleet+ground-100)*.125+o.fleet*.78+o.ground*.92+warFormationBonus(o,actual)),
-  command:Math.round(commander+C(assistance,-8,17)), defense:Math.round((attack?-defense*.83:defense*.13)-defenseSkill),
+  command:Math.round(commander+C(assistance,-8,17)+expansionTeamBonus(o)), defense:Math.round((attack?-defense*.83:defense*.13)-defenseSkill),
   planning:Math.round(plan[3]+rules[3]+(doctrine[type]||0)+(doctrine[o.plan]||0)+(o.prep-1)*3+intelMod+difficulty),
   situation:Math.round(deployment+(o.momentum??0))
  };
@@ -8311,11 +8341,13 @@ function warDependency(o,id,requireSuccess){
  return null;
 }
 function warValidate(o,{enemy=false,ignoring=0}={}){
- if(!o||!PD[o.world]||!Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
+ if(!o||!expansionCampaignWorld(o.world)||!Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
   !['fleet','ground','prep','budget'].every(k=>Number.isSafeInteger(o[k]))||o.prep<1||o.prep>3||o.fleet<0||o.ground<0||o.budget<0||
   !(enemy?g.im.on&&o.faction==='reb':warSides().includes(o.faction)&&!warBlocked()))return warReason('Befehl derzeit nicht verfügbar.','Order unavailable at this time.');
  const dependency=warDependency(o,ignoring,true);
  if(dependency)return dependency;
+ const rosterError=expansionRosterReason(o);
+ if(rosterError)return rosterError;
  const owner=warOwner(o.world),role=o.plan==='diplomacy'&&warTaking(o.type)?'diplomacy':warTypes[o.type][2];
  const own=['defend','aid','unrest','repair','council'].includes(o.type);
  if(o.type==='treaty'&&(owner===o.faction||owner==='other'||(warWorld(o.world)?.treaties?.[o.faction]??-1)>=g.r))
@@ -8390,13 +8422,16 @@ function warAuthorize(draft,id=0,enemy=false){
  if(draft.formation>=0&&warData().operations.some(o=>warActive(o)&&o.faction==='imp'&&o.formation===draft.formation))return null;
  const order={};
  for(const field of ['world','faction','type','lead','support','role','support2','role2','support3','role3','formation','plan','rules','prep','fleet','ground','priority','budget','after'])order[field]=draft[field];
+ if(draft.unit){order.unit=draft.unit;order.roster=draft.roster.slice();}
+ if(draft.contract)order.contract=draft.contract;
+ const contractCharge=draft.contract?expansionContractPrice(draft.contract):0;
  const o=row?Object.assign(row,order):warRecord(order,'approved');
  o.from=warOrigin(o.lead,o.faction);
  o.supportFrom=warOrigin(o.support,o.faction);o.supportFrom2=warOrigin(o.support2,o.faction);o.supportFrom3=warOrigin(o.support3,o.faction);
- Object.assign(o,{status:'approved',started:g.r,last:g.r,progress:0,cost:0,lossFleet:0,lossGround:0,
+ Object.assign(o,{status:'approved',started:g.r,last:g.r,progress:0,cost:contractCharge,lossFleet:0,lossGround:0,
   supply:C(100-Math.round(warRouteDistance(o)/32)+(warLogistics(o)?10:0),65,100),
   seed:(Math.random()*4294967296)>>>0,duration:warDuration(o),momentum:0,previousOwner:warOwner(o.world),
-  initial:warEstimate(o),initialFleet:o.fleet,initialGround:o.ground,reserve:o.budget,decision:'',counted:0});
+  initial:warEstimate(o),initialFleet:o.fleet,initialGround:o.ground,reserve:o.budget-contractCharge,decision:'',counted:0});
  warPay(o.faction,o.budget,warTitle(o),o.id);
  warLog(o,warReason('Auftrag erteilt. Budget und Streitkräfte sind gebunden.','Order issued. Budget and forces have been reserved.'));
  return o;
@@ -8502,11 +8537,12 @@ function warFinish(o,status,result,{era=false}={}){
    ['aid','trade','diplomacy','treaty','council'].includes(o.type)?'public':'command',o.lead===id?2:1,'operation-'+o.id);
   if(!era&&result==='disaster'&&warRandom(o)<.45){
    // Campaign figures retain their original death and conversion paths.
-   p.status=warRandom(o)<.23?'captured':warRandom(o)<.25?'missing':'injured';
+   const fatal=expansionNew.has(id)&&!expansionProtectedPeople.has(id)&&warRandom(o)<.14;
+   p.status=fatal?'dead':warRandom(o)<.23?'captured':warRandom(o)<.25?'missing':'injured';
    p.injuries=(p.injuries||0)+Number(p.status==='injured');p.captures=(p.captures||0)+Number(p.status==='captured');
    p.until=p.status==='injured'?g.r+5:p.status==='missing'?g.r+7:0;
-   warLog(o,[characterName(id)+' · '+({captured:'Gefangen',missing:'Vermisst',injured:'Verletzt'})[p.status],
-    characterName(id)+' · '+({captured:'Captured',missing:'Missing',injured:'Injured'})[p.status]],'critical');
+   warLog(o,[characterName(id)+' · '+({captured:'Gefangen',missing:'Vermisst',injured:'Verletzt',dead:'Verstorben oder zerstört'})[p.status],
+    characterName(id)+' · '+({captured:'Captured',missing:'Missing',injured:'Injured',dead:'Deceased or destroyed'})[p.status]],'critical');
   }
  }
  if(!era&&['won','lost','partial'].includes(status)&&o.faction==='imp'&&o.lead==='thrawn'&&o.formation>=0&&['fleet','base'].includes(o.type))
@@ -8523,7 +8559,7 @@ function warDecision(o,kind){
 function warAdvance(o){
  if(!warActive(o)||o.started>=g.r||o.last>=g.r)return;
  o.last=g.r;
- if(!['retreat','choice','pause'].includes(o.status)&&o.faction!=='reb'&&warTeam(o).some(id=>(!characterActive(id)||warAllegiance(id)!==o.faction))){
+ if(!['retreat','choice','pause'].includes(o.status)&&o.faction!=='reb'&&warTeam(o).some(id=>(!characterActive(id)||(id===o.contract?warAllegiance(id)!=='other':warAllegiance(id)!==o.faction)))){
   warDecision(o,'officer');return;
  }
  if(o.status==='choice'||o.status==='pause')return;
@@ -8667,6 +8703,7 @@ function warTransfer(){
 
 function warOrigin(id,faction){
  if(id&&warData().people[id])return warData().people[id].world;
+ if(expansionNew.has(id))return expansionWorld(id);
  const home=g.im.c?.figures[id]?.location||({dooku:'Geonosis',gunray:'Mustafar',grievous:'Utapau',rex:'Kamino'})[id];
  return (home&&atlasSystemIds.get(atlasNameKey(home)))??(faction==='sep'?4:0);
 }
@@ -9205,7 +9242,7 @@ function registerWarStatistics(){
  }
  for(const f of ['rep','sep','imp'])for(const [k,[de,en,unit]] of Object.entries(fields))
   statRegister(f+'.war.'+k,'military',f,de,en,unit||'count',()=>metric(f,k),0,'operation');
- for(const [id,name] of castNames)for(const f of ['rep','imp'])if(id!=='palpatine'){
+ for(const [id,name] of castNames)if(!expansionNew.has(id))for(const f of ['rep','imp'])if(id!=='palpatine'){
   const phaseId=f==='rep'?castRepublic.get(id)??id:id;
   for(const [key,de,en] of [['xp','Militärische Erfahrung','Military experience'],['rep','Militärische Reputation','Military reputation'],['honors','Auszeichnungen','Decorations'],['promotions','Beförderungen','Promotions'],['demotions','Degradierungen','Demotions'],['injuries','Verletzungen','Injuries'],['captures','Gefangennahmen','Captures']])
    statRegister(f+'.person.'+phaseId+'.war-'+key,'people',f,name+' · '+de,name+' · '+en,'count',
@@ -9400,6 +9437,7 @@ function holoLocation(id){
  const activeLegacy=holoLegacy(id);
  if(activeLegacy?.world!=null&&g.im.c.turn>=activeLegacy.due-1)return activeLegacy.world;
  if(p?.world!=null)return p.world;
+ if(expansionNew.has(id))return expansionWorld(id);
  if(!g.im.on)return warOrigin(id,warAllegiance(id));
  if(!f)return null;
  const where=atlasSystemIds.get(atlasNameKey(f.where||''));
@@ -9931,7 +9969,7 @@ function registerHoloStatistics(){
   ];
   for(const [key,de,en,match] of labels)statRegister(f+'.holo.'+key,'politics',f,de,en,'count',x=>read(x,match),0,'communication');
   for(const [id,name] of castNames){
-   if(id==='palpatine'||f==='sep'&&!['dooku','grievous','gunray'].includes(id)||f==='rep'&&['dooku','grievous','gunray'].includes(id)||f==='imp'&&!figureRoster.some(r=>r[0]===id))continue;
+   if(expansionNew.has(id)||id==='palpatine'||f==='sep'&&!['dooku','grievous','gunray'].includes(id)||f==='rep'&&['dooku','grievous','gunray'].includes(id)||f==='imp'&&!figureRoster.some(r=>r[0]===id))continue;
    const person=f==='imp'?id:castRepublic.get(id)??id;
    statRegister((f==='imp'?'imp':'rep')+'.person.'+person+'.communications','people',f,name+' · Kontakte',name+' · Contacts','count',
     x=>{const n=read(x,e=>e.characterId===id&&['holo','personal'].includes(e.kind));return n>0||x===g&&characterVisible(id)&&warAllegiance(id)===f?n:null;},0,'communication');
@@ -11670,6 +11708,7 @@ function bankingStartBrief(id){
 const hierarchyOrganizations={
  executive:['Staatsführung','Head of state'],senate:['Galaktischer Senat','Galactic Senate'],imperialAdmin:['Imperiale Verwaltung','Imperial administration'],
  republicArmy:['Republikanische Armee','Republic Army'],imperialArmy:['Imperiale Armee','Imperial Army'],
+ jediApprentices:['Jedi-Ausbildung','Jedi training'],
  jedi:['Jedi-Orden','Jedi Order'],clone:['Klonarmee','Clone Army'],republicFleet:['Republikanische Flotte','Republic Navy'],
  confederacy:['Separatistische Streitkräfte','Separatist military'],trade:['Handelsföderation','Trade Federation'],
  sith:['Sith-Orden','Sith Order'],bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],
@@ -11682,6 +11721,7 @@ const hierarchyRungs={
  executive:[['chancellor','Oberster Kanzler','Supreme Chancellor'],['emperor','Imperator','Emperor']],
  senate:[['delegate','Delegierte Person','Delegate'],['senator','Senatorischer Sitz','Senatorial seat'],['viceChancellor','Vizekanzler','Vice Chancellor']],
  imperialAdmin:[['administrator','Verwaltungsposten','Administrator'],['governor','Gouverneur','Governor'],['moff','Moff','Moff'],['grandMoff','Großmoff','Grand Moff'],['vizier','Großwesir','Grand Vizier']],
+ jediApprentices:[['padawan','Padawan','Padawan']],
  jedi:[['jediExile','Jedi im Exil','Jedi in exile'],['jediKnight','Jedi-Ritter','Jedi Knight'],['jediMaster','Jedi-Meister','Jedi Master'],['jediGrandmaster','Großmeister des Jedi-Ordens','Jedi Grand Master']],
  clone:[['cloneLieutenant','Leutnant','Lieutenant'],['cloneCaptain','Captain','Captain'],['cloneCommander','Commander','Commander']],
  republicArmy:[['repArmyOfficer','Offizier','Officer'],['repArmyGeneral','General','General']],
@@ -11708,8 +11748,9 @@ const hierarchyPermissions={
  imperialAdmin:{command:1,fleet:1,ground:1,strategy:0,intel:0,supply:0,diplomacy:0,occupation:1,government:1,defense:1},
  republicArmy:{command:1,ground:0,strategy:0,supply:0,occupation:1,defense:0},
  imperialArmy:{command:1,ground:0,strategy:0,supply:0,occupation:1,defense:0},
+ jediApprentices:{ground:0,intel:0,defense:0},
  jedi:{command:0,ground:0,strategy:0,intel:0,diplomacy:0,supply:0,defense:0},
- clone:{command:1,ground:0,strategy:0,supply:0,defense:0},
+ clone:{command:1,ground:0,strategy:0,intel:0,supply:0,defense:0},
  republicFleet:{command:0,fleet:0,strategy:0,intel:0,supply:0,defense:0},
  confederacy:{command:1,fleet:1,ground:0,strategy:0,intel:0,supply:0,occupation:1,defense:0},
  trade:{strategy:0,supply:0,diplomacy:0,occupation:0,government:0},
@@ -11821,12 +11862,15 @@ const hierarchyServiceLabels={
 const hierarchyDefault=id=>hierarchyPeople[id]||[castNames.get(id)||id,'civilian'];
 function hierarchyFaction(id,s=g){
  if(id==='palpatine')return s.im.on?'imp':'rep';
+ if(expansionNew.has(id))return expansionSide(id,s);
+ if(id==='rex'&&s.im.on)return 'reb';
  if(id.startsWith('bank-'))return 'bank';
  if(!s.im.on)return ['dooku','grievous','gunray'].includes(id)?'sep':'rep';
  const f=s.im.c?.figures?.[id]?.faction;
  return {Imperium:'imp',Allianz:'reb',Rebellenallianz:'reb',Jedi:'jedi',Unabhängig:'other'}[f]||'other';
 }
 function hierarchyEntry(id,s=g){
+ if(expansionNew.has(id))return expansionRankEntry(id,s);
  const [name,base,min,max,historical]=hierarchyDefault(id);
  let start=s?.im.on?hierarchyImperialStarts[id]||base:base;
  let [low,high]=hierarchyCareerBounds[id]?.[start]||[min||start,max||start];
@@ -12111,6 +12155,7 @@ function hierarchyReputation(id){
 function hierarchyPay(f){
  let amount=0;
  for(const id of castNames.keys()){
+  if(expansionNew.has(id)&&!g.rankSystem?.people[id]?.history.length&&!g.warfare?.people[id])continue;
   if(!characterBaseActive(id)||hierarchyFaction(id)!==f||id==='palpatine')continue;
   const row=hierarchyRecord(id),rank=hierarchyRanks.get(row.rank);
   if(row.service==='retired'){amount++;continue;}
@@ -12264,7 +12309,7 @@ function hierarchyValidSave(s){
   });
 }
 function hierarchyRegisterStatistics(){
- for(const id of castNames.keys())for(const f of ['rep','sep','imp','reb']){
+ for(const id of castNames.keys())if(!expansionNew.has(id))for(const f of ['rep','sep','imp','reb']){
   const name=hierarchyDefault(id)[0];
   statRegister(f+'.person.'+id+'.grade','people',f,name+' · Dienstgrad',name+' · Grade','index',s=>{
    const r=s.rankSystem?.people[id];return r?.faction===f?hierarchyRanks.get(r.rank)?.level:undefined;
@@ -12632,5 +12677,1218 @@ for(const [id,de,en,deText,enText,person,kind,office,xp,pressure,effectB,effectC
  hierarchyCases.push([id,[de,en],[deText,enText],select,kind,office,{xp,pressure,effectB,effectC}]);
 }
 
-initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
+// Dedicated campaign identities from the expansion brief.
+const expansionRoster=[
+ ["palpatine","Sheev Palpatine","politics","canon",false],
+ ["amedda","Mas Amedda","politics","canon",false],
+ ["padme","Padmé Amidala","politics","canon",false],
+ ["bail","Bail Organa","politics","canon",false],
+ ["mon","Mon Mothma","politics","canon",false],
+ ["chuchi","Riyo Chuchi","politics","canon",false],
+ ["orn","Orn Free Taa","politics","canon",false],
+ ["sly-moore","Sly Moore","politics","canon",false],
+ ["finis-valorum","Finis Valorum","politics","canon",false],
+ ["yularen","Wullf Yularen","politics","canon",false],
+ ["tarkin","Wilhuff Tarkin","politics","canon",false],
+ ["ask","Ask Aak","politics","canon",false],
+ ["giddean","Giddean Danu","politics","canon",false],
+ ["fang-zar","Fang Zar","politics","canon",false],
+ ["bana","Bana Breemu","politics","canon",false],
+ ["chi","Chi Eekway Papanoida","politics","canon",false],
+ ["terr","Terr Taneel","politics","canon",false],
+ ["farr","Onaconda Farr","politics","canon",false],
+ ["lott-dod","Lott Dod","politics","canon",false],
+ ["bail-antilles","Bail Antilles","politics","canon",false],
+ ["breha-organa","Breha Organa","politics","canon",false],
+ ["mina-bonteri","Mina Bonteri","politics","canon",false],
+ ["lux-bonteri","Lux Bonteri","politics","canon",false],
+ ["cham-syndulla","Cham Syndulla","politics","canon",false],
+ ["garm-bel-iblis","Garm Bel Iblis","politics","mixed",false],
+ ["satine-kryze","Satine Kryze","politics","canon",false],
+ ["halle-burtoni","Halle Burtoni","politics","canon",false],
+ ["yoda","Yoda","jedi","canon",false],
+ ["windu","Mace Windu","jedi","canon",false],
+ ["obi","Obi-Wan Kenobi","jedi","canon",false],
+ ["anakin","Anakin Skywalker","jedi","canon",false],
+ ["ahsoka-tano","Ahsoka Tano","jedi","canon",false],
+ ["plo-koon","Plo Koon","jedi","canon",false],
+ ["ki-adi-mundi","Ki-Adi-Mundi","jedi","canon",false],
+ ["kit-fisto","Kit Fisto","jedi","canon",false],
+ ["shaak-ti","Shaak Ti","jedi","canon",false],
+ ["aayla-secura","Aayla Secura","jedi","canon",false],
+ ["luminara-unduli","Luminara Unduli","jedi","canon",false],
+ ["barriss-offee","Barriss Offee","jedi","canon",false],
+ ["quinlan-vos","Quinlan Vos","jedi","canon",false],
+ ["depa-billaba","Depa Billaba","jedi","canon",false],
+ ["agen-kolar","Agen Kolar","jedi","canon",false],
+ ["saesee-tiin","Saesee Tiin","jedi","canon",false],
+ ["eeth-koth","Eeth Koth","jedi","canon",false],
+ ["coleman-trebor","Coleman Trebor","jedi","canon",false],
+ ["even-piell","Even Piell","jedi","canon",false],
+ ["adi-gallia","Adi Gallia","jedi","canon",false],
+ ["stass-allie","Stass Allie","jedi","canon",false],
+ ["jocasta-nu","Jocasta Nu","jedi","canon",false],
+ ["kelleran-beq","Kelleran Beq","jedi","canon",false],
+ ["cal-kestis","Cal Kestis","jedi","canon",false],
+ ["cere-junda","Cere Junda","jedi","canon",false],
+ ["taron-malicos","Taron Malicos","jedi","canon",false],
+ ["a-sharad-hett","A'Sharad Hett","jedi","legends",false],
+ ["bultar-swan","Bultar Swan","jedi","canon",false],
+ ["cin-drallig","Cin Drallig","jedi","canon",false],
+ ["sora-bulq","Sora Bulq","jedi","legends",false],
+ ["pong-krell","Pong Krell","jedi","canon",false],
+ ["tera-sinube","Tera Sinube","jedi","canon",false],
+ ["nahdar-vebb","Nahdar Vebb","jedi","canon",false],
+ ["eno-cordova","Eno Cordova","jedi","canon",false],
+ ["gungi","Gungi","jedi","canon",false],
+ ["petro","Petro","jedi","canon",false],
+ ["katooni","Katooni","jedi","canon",false],
+ ["zatt","Zatt","jedi","canon",false],
+ ["byph","Byph","jedi","canon",false],
+ ["ganodi","Ganodi","jedi","canon",false],
+ ["oppo-rancisis","Oppo Rancisis","jedi","canon",false],
+ ["coleman-kcaj","Coleman Kcaj","jedi","canon",false],
+ ["pablo-jill","Pablo-Jill","jedi","canon",false],
+ ["roron-corobb","Roron Corobb","jedi","canon",false],
+ ["foul-moudama","Foul Moudama","jedi","canon",false],
+ ["jaro-tapal","Jaro Tapal","jedi","canon",false],
+ ["kanan","Kanan Jarrus","jedi","canon",false],
+ ["ezra-bridger","Ezra Bridger","jedi","canon",false],
+ ["qui-gon-jinn","Qui-Gon Jinn","jedi","canon",true],
+ ["yaddle","Yaddle","jedi","canon",true],
+ ["rex","Rex","clone","canon",false],
+ ["cody","Cody","clone","canon",false],
+ ["wolffe","Wolffe","clone","canon",false],
+ ["gree","Gree","clone","canon",false],
+ ["bly","Bly","clone","canon",false],
+ ["fox","Fox","clone","canon",false],
+ ["bacara","Bacara","clone","canon",false],
+ ["neyo","Neyo","clone","canon",false],
+ ["appo","Appo","clone","canon",false],
+ ["thorn","Thorn","clone","canon",false],
+ ["doom","Doom","clone","canon",false],
+ ["keeli","Keeli","clone","canon",false],
+ ["howzer","Howzer","clone","canon",false],
+ ["mayday","Mayday","clone","canon",false],
+ ["gregor","Gregor","clone","canon",false],
+ ["colt","Colt","clone","canon",false],
+ ["blitz","Blitz","clone","canon",false],
+ ["havoc","Havoc","clone","canon",false],
+ ["trauma","Trauma","clone","canon",false],
+ ["ponds","Ponds","clone","canon",false],
+ ["stone","Stone","clone","canon",false],
+ ["fil","Fil","clone","canon",false],
+ ["monnk","Monnk","clone","canon",false],
+ ["lock","Lock","clone","canon",false],
+ ["fordo","Fordo","clone","legends",false],
+ ["keller","Keller","clone","legends",false],
+ ["deviss","Deviss","clone","legends",false],
+ ["vill","Vill","clone","canon",false],
+ ["bow","Bow","clone","canon",false],
+ ["vaughn","Vaughn","clone","canon",false],
+ ["wilco","Wilco","clone","canon",false],
+ ["fives","Fives","clone","canon",false],
+ ["echo","Echo","clone","canon",false],
+ ["jesse","Jesse","clone","canon",false],
+ ["kix","Kix","clone","canon",false],
+ ["hardcase","Hardcase","clone","canon",false],
+ ["tup","Tup","clone","canon",false],
+ ["dogma","Dogma","clone","canon",false],
+ ["waxer","Waxer","clone","canon",false],
+ ["boil","Boil","clone","canon",false],
+ ["99","99","clone","canon",false],
+ ["cut-lawquane","Cut Lawquane","clone","canon",false],
+ ["hevy","Hevy","clone","canon",false],
+ ["droidbait","Droidbait","clone","canon",false],
+ ["cutup","Cutup","clone","canon",false],
+ ["denal","Denal","clone","canon",false],
+ ["sinker","Sinker","clone","canon",false],
+ ["boost","Boost","clone","canon",false],
+ ["comet","Comet","clone","canon",false],
+ ["longshot","Longshot","clone","canon",false],
+ ["broadside","Broadside","clone","canon",false],
+ ["matchstick","Matchstick","clone","canon",false],
+ ["slip","Slip","clone","canon",false],
+ ["hunter","Hunter","clone","canon",false],
+ ["wrecker","Wrecker","clone","canon",false],
+ ["tech","Tech","clone","canon",false],
+ ["crosshair","Crosshair","clone","canon",false],
+ ["omega","Omega","clone","canon",false],
+ ["boss","Boss","clone","canon",false],
+ ["fixer","Fixer","clone","canon",false],
+ ["scorch","Scorch","clone","canon",false],
+ ["sev","Sev","clone","canon",false],
+ ["niner","Niner","clone","legends",false],
+ ["darman","Darman","clone","legends",false],
+ ["atin","Atin","clone","legends",false],
+ ["fi","Fi","clone","legends",false],
+ ["ordo","Ordo","clone","legends",false],
+ ["mereel","Mereel","clone","legends",false],
+ ["jaing","Jaing","clone","legends",false],
+ ["kom-rk","Kom'rk","clone","legends",false],
+ ["prudii","Prudii","clone","legends",false],
+ ["a-den","A'den","clone","legends",false],
+ ["dooku","Count Dooku","separatist","canon",false],
+ ["grievous","General Grievous","separatist","canon",false],
+ ["asajj-ventress","Asajj Ventress","separatist","canon",false],
+ ["gunray","Nute Gunray","separatist","canon",false],
+ ["rune-haako","Rune Haako","separatist","canon",false],
+ ["wat-tambor","Wat Tambor","separatist","canon",false],
+ ["poggle-der-geringere","Poggle der Geringere","separatist","canon",false],
+ ["shu-mai","Shu Mai","separatist","canon",false],
+ ["passel-argente","Passel Argente","separatist","canon",false],
+ ["admiral-trench","Admiral Trench","separatist","canon",false],
+ ["kalani","Kalani","separatist","canon",false],
+ ["riff-tamson","Riff Tamson","separatist","canon",false],
+ ["lok-durd","Lok Durd","separatist","canon",false],
+ ["mar-tuuk","Mar Tuuk","separatist","canon",false],
+ ["osi-sobeck","Osi Sobeck","separatist","canon",false],
+ ["r3-s6","R3-S6","separatist","canon",false],
+ ["whorm-loathsom","Whorm Loathsom","separatist","canon",false],
+ ["dua-ningo","Dua Ningo","separatist","legends",false],
+ ["general-kleeve","General Kleeve","separatist","canon",false],
+ ["kraken","Kraken","separatist","canon",false],
+ ["tikkes","Tikkes","separatist","canon",false],
+ ["sanjay-rash","Sanjay Rash","separatist","canon",false],
+ ["ev-a4-d","EV-A4-D","separatist","canon",false],
+ ["tf-1726","TF-1726","separatist","canon",false],
+ ["sun-fac","Sun Fac","separatist","canon",false],
+ ["karina-die-grosse","Karina die Große","separatist","canon",false],
+ ["gizor-dellso","Gizor Dellso","separatist","legends",false],
+ ["oom-9","OOM-9","separatist","canon",true],
+ ["maul","Maul","dark","canon",false],
+ ["savage-opress","Savage Opress","dark","canon",false],
+ ["mother-talzin","Mother Talzin","dark","canon",false],
+ ["baylan-skoll","Baylan Skoll","dark","canon",false],
+ ["darth-plagueis","Darth Plagueis","dark","canon",true],
+ ["bank-hill","San Hill","finance","canon",false],
+ ["bank-clovis","Rush Clovis","finance","canon",false],
+ ["bank-nix","Nix Card","finance","canon",false],
+ ["lama-su","Lama Su","science","canon",false],
+ ["nala-se","Nala Se","science","canon",false],
+ ["taun-we","Taun We","science","canon",false],
+ ["jango-fett","Jango Fett","science","canon",true],
+ ["boba-fett","Boba Fett","science","canon",false],
+ ["dr-royce-hemlock","Dr. Royce Hemlock","science","canon",false],
+ ["emerie-karr","Emerie Karr","science","canon",false],
+ ["pryce","Arihnda Pryce","administration","canon",false],
+ ["tiaan-jerjerrod","Tiaan Jerjerrod","administration","canon",false],
+ ["moff-mors","Moff Mors","administration","canon",false],
+ ["moff-gideon","Moff Gideon","administration","canon",false],
+ ["ars-dangor","Ars Dangor","administration","canon",false],
+ ["sate-pestage","Sate Pestage","administration","canon",false],
+ ["janus-greejatus","Janus Greejatus","administration","canon",false],
+ ["sim-aloo","Sim Aloo","administration","canon",false],
+ ["kren-blista-vanee","Kren Blista-Vanee","administration","canon",false],
+ ["gallius-rax","Gallius Rax","administration","canon",false],
+ ["krennic","Orson Krennic","administration","canon",false],
+ ["thrawn","Mitth'raw'nuruodo","fleet","canon",false],
+ ["piett","Firmus Piett","fleet","canon",false],
+ ["ozzel","Kendal Ozzel","fleet","canon",false],
+ ["motti","Conan Antonio Motti","fleet","canon",false],
+ ["garrick-versio","Garrick Versio","fleet","canon",false],
+ ["rae-sloane","Rae Sloane","fleet","canon",false],
+ ["gilad-pellaeon","Gilad Pellaeon","fleet","canon",false],
+ ["balanhai-savit","Balanhai Savit","fleet","canon",false],
+ ["rampart","Rampart","fleet","canon",false],
+ ["kassius-konstantine","Kassius Konstantine","fleet","canon",false],
+ ["brom-titus","Brom Titus","fleet","canon",false],
+ ["terrinald-screed","Terrinald Screed","fleet","canon",false],
+ ["admiral-sarn","Admiral Sarn","fleet","legends",false],
+ ["admiral-grant","Admiral Grant","fleet","legends",false],
+ ["demetrius-zaarin","Demetrius Zaarin","fleet","legends",false],
+ ["osvald-teshik","Osvald Teshik","fleet","legends",false],
+ ["nial-declann","Nial Declann","fleet","legends",false],
+ ["martio-batch","Martio Batch","fleet","legends",false],
+ ["josef-grunger","Josef Grunger","fleet","legends",false],
+ ["lorth-needa","Lorth Needa","fleet","canon",false],
+ ["captain-lennox","Captain Lennox","fleet","canon",false],
+ ["chiraneau","Chiraneau","fleet","canon",false],
+ ["admiral-gorin","Admiral Gorin","fleet","canon",false],
+ ["admiral-montferrat","Admiral Montferrat","fleet","canon",false],
+ ["captain-brunson","Captain Brunson","fleet","canon",false],
+ ["commander-igar","Commander Igar","fleet","canon",false],
+ ["maximilian-veers","Maximilian Veers","army","canon",false],
+ ["cassio-tagge","Cassio Tagge","army","canon",false],
+ ["hurst-romodi","Hurst Romodi","army","canon",false],
+ ["general-weiss","General Weiss","army","canon",false],
+ ["general-molock","General Molock","army","canon",false],
+ ["nahdonnis-praji","Nahdonnis Praji","army","canon",false],
+ ["colonel-starck","Colonel Starck","army","canon",false],
+ ["brendol-hux","Brendol Hux","army","canon",false],
+ ["sergeant-kreel","Sergeant Kreel","army","canon",false],
+ ["mic","Mic","army","canon",false],
+ ["shrap","Shrap","army","canon",false],
+ ["aero","Aero","army","canon",false],
+ ["cav","Cav","army","canon",false],
+ ["misty","Misty","army","canon",false],
+ ["zuke","Zuke","army","canon",false],
+ ["soontir-fel","Soontir Fel","pilot","legends",false],
+ ["maarek-stele","Maarek Stele","pilot","legends",false],
+ ["baron-valen-rudor","Baron Valen Rudor","pilot","canon",false],
+ ["vult-skerris","Vult Skerris","pilot","canon",false],
+ ["ciena-ree","Ciena Ree","pilot","canon",false],
+ ["kallus","Alexsandr Kallus","security","canon",false],
+ ["dedra-meero","Dedra Meero","security","canon",false],
+ ["lio-partagaz","Lio Partagaz","security","canon",false],
+ ["iden-versio","Iden Versio","security","canon",false],
+ ["del-meeko","Del Meeko","security","canon",false],
+ ["gideon-hask","Gideon Hask","security","canon",false],
+ ["seyn-marana","Seyn Marana","security","canon",false],
+ ["agent-tierny","Agent Tierny","security","canon",false],
+ ["syril-karn","Syril Karn","security","canon",false],
+ ["linus-mosk","Linus Mosk","security","canon",false],
+ ["mara-jade","Mara Jade","security","legends",false],
+ ["armand-isard","Armand Isard","security","legends",false],
+ ["ysanne-isard","Ysanne Isard","security","legends",false],
+ ["galen-erso","Galen Erso","research","canon",false],
+ ["lyra-erso","Lyra Erso","research","canon",false],
+ ["dr-cylo","Dr. Cylo","research","canon",false],
+ ["dr-pershing","Dr. Pershing","research","canon",true],
+ ["bevel-lemelisk","Bevel Lemelisk","research","legends",false],
+ ["qwi-xux","Qwi Xux","research","legends",false],
+ ["doctor-chelli-lona-aphra","Doctor Chelli Lona Aphra","research","canon",false],
+ ["dr-gorst","Dr. Gorst","research","canon",false],
+ ["dr-nuvo-vindi","Dr. Nuvo Vindi","research","canon",false],
+ ["dr-boll","Dr. Boll","research","canon",false],
+ ["grand","Großinquisitor","inquisitor","canon",false],
+ ["zweite-schwester","Zweite Schwester","inquisitor","canon",false],
+ ["reva","Dritte Schwester","inquisitor","canon",false],
+ ["vierte-schwester","Vierte Schwester","inquisitor","canon",false],
+ ["funfter-bruder","Fünfter Bruder","inquisitor","canon",false],
+ ["sechster-bruder","Sechster Bruder","inquisitor","canon",false],
+ ["siebte-schwester","Siebte Schwester","inquisitor","canon",false],
+ ["achter-bruder","Achter Bruder","inquisitor","canon",false],
+ ["neunte-schwester","Neunte Schwester","inquisitor","canon",false],
+ ["zehnter-bruder","Zehnter Bruder","inquisitor","canon",false],
+ ["elfter-bruder","Elfter Bruder","inquisitor","canon",false],
+ ["marrok","Marrok","inquisitor","canon",false],
+ ["tualon-yaluna","Tualon Yaluna","inquisitor","canon",false],
+ ["iskat-akaris","Iskat Akaris","inquisitor","canon",false],
+ ["leia","Leia Organa","alliance","canon",false],
+ ["ackbar","Gial Ackbar","alliance","canon",false],
+ ["dodonna","Jan Dodonna","alliance","canon",false],
+ ["carlist-rieekan","Carlist Rieekan","alliance","canon",false],
+ ["crix-madine","Crix Madine","alliance","canon",false],
+ ["hera-syndulla","Hera Syndulla","alliance","canon",false],
+ ["saw-gerrera","Saw Gerrera","alliance","canon",false],
+ ["admiral-raddus","Admiral Raddus","alliance","canon",false],
+ ["davits-draven","Davits Draven","alliance","canon",false],
+ ["antoc-merrick","Antoc Merrick","alliance","canon",false],
+ ["airen-cracken","Airen Cracken","alliance","canon",false],
+ ["bren-derlin","Bren Derlin","alliance","canon",false],
+ ["vanden-willard","Vanden Willard","alliance","canon",false],
+ ["horton-salm","Horton Salm","alliance","canon",false],
+ ["admiral-nantz","Admiral Nantz","alliance","canon",false],
+ ["hiram-drayson","Hiram Drayson","alliance","canon",false],
+ ["jun-sato","Jun Sato","alliance","canon",false],
+ ["commander-narra","Commander Narra","alliance","canon",false],
+ ["pitt-onoran","Pitt Onoran","alliance","canon",false],
+ ["general-lajaie","General Lajaie","alliance","canon",false],
+ ["luke","Luke Skywalker","rebelPilot","canon",false],
+ ["han","Han Solo","rebelPilot","canon",false],
+ ["chewie","Chewbacca","rebelPilot","canon",false],
+ ["lando","Lando Calrissian","rebelPilot","canon",false],
+ ["wedge-antilles","Wedge Antilles","rebelPilot","canon",false],
+ ["biggs-darklighter","Biggs Darklighter","rebelPilot","canon",false],
+ ["nien-nunb","Nien Nunb","rebelPilot","canon",false],
+ ["garven-dreis","Garven Dreis","rebelPilot","canon",false],
+ ["jon-dutch-vander","Jon „Dutch“ Vander","rebelPilot","canon",false],
+ ["jek-tono-porkins","Jek Tono Porkins","rebelPilot","canon",false],
+ ["wes-janson","Wes Janson","rebelPilot","canon",false],
+ ["derek-hobbie-klivian","Derek „Hobbie“ Klivian","rebelPilot","canon",false],
+ ["tycho-celchu","Tycho Celchu","rebelPilot","legends",false],
+ ["corran-horn","Corran Horn","rebelPilot","legends",false],
+ ["thane-kyrell","Thane Kyrell","rebelPilot","canon",false],
+ ["shara-bey","Shara Bey","rebelPilot","canon",false],
+ ["evaan-verlaine","Evaan Verlaine","rebelPilot","canon",false],
+ ["zev-senesca","Zev Senesca","rebelPilot","canon",false],
+ ["dak-ralter","Dak Ralter","rebelPilot","canon",false],
+ ["cassian-andor","Cassian Andor","rebelPilot","canon",false],
+ ["jyn-erso","Jyn Erso","rebelPilot","canon",false],
+ ["bodhi-rook","Bodhi Rook","rebelPilot","canon",false],
+ ["chirrut-imwe","Chirrut Îmwe","rebelPilot","canon",false],
+ ["baze-malbus","Baze Malbus","rebelPilot","canon",false],
+ ["sabine-wren","Sabine Wren","rebelPilot","canon",false],
+ ["garazeb-orrelios","Garazeb Orrelios","rebelPilot","canon",false],
+ ["luthen-rael","Luthen Rael","network","canon",false],
+ ["kleya-marki","Kleya Marki","network","canon",false],
+ ["vel-sartha","Vel Sartha","network","canon",false],
+ ["cinta-kaz","Cinta Kaz","network","canon",false],
+ ["bix-caleen","Bix Caleen","network","canon",false],
+ ["brasso","Brasso","network","canon",false],
+ ["kino-loy","Kino Loy","network","canon",false],
+ ["karis-nemik","Karis Nemik","network","canon",false],
+ ["arvel-skeen","Arvel Skeen","network","canon",false],
+ ["taramyn-barcona","Taramyn Barcona","network","canon",false],
+ ["enfys-nest","Enfys Nest","network","canon",false],
+ ["cad-bane","Cad Bane","hunter","canon",false],
+ ["bossk","Bossk","hunter","canon",false],
+ ["dengar","Dengar","hunter","canon",false],
+ ["ig-88","IG-88","hunter","canon",false],
+ ["4-lom","4-LOM","hunter","canon",false],
+ ["zuckuss","Zuckuss","hunter","canon",false],
+ ["aurra-sing","Aurra Sing","hunter","canon",false],
+ ["embo","Embo","hunter","canon",false],
+ ["sugi","Sugi","hunter","canon",false],
+ ["fennec-shand","Fennec Shand","hunter","canon",false],
+ ["rako-hardeen","Rako Hardeen","hunter","canon",false],
+ ["moralo-eval","Moralo Eval","hunter","canon",false],
+ ["latts-razzi","Latts Razzi","hunter","canon",false],
+ ["cato-parasitti","Cato Parasitti","hunter","canon",false],
+ ["seripas","Seripas","hunter","canon",false],
+ ["black-krrsantan","Black Krrsantan","hunter","canon",false],
+ ["zam-wesell","Zam Wesell","hunter","canon",true],
+ ["jabba-der-hutte","Jabba der Hutte","underworld","canon",false],
+ ["gardulla-die-huttin","Gardulla die Huttin","underworld","canon",false],
+ ["ziro-der-hutte","Ziro der Hutte","underworld","canon",false],
+ ["bib-fortuna","Bib Fortuna","underworld","canon",false],
+ ["hondo-ohnaka","Hondo Ohnaka","underworld","canon",false],
+ ["prince-xizor","Prince Xizor","underworld","legends",false],
+ ["dryden-vos","Dryden Vos","underworld","canon",false],
+ ["qi-ra","Qi'ra","underworld","canon",false],
+ ["lady-proxima","Lady Proxima","underworld","canon",false],
+ ["marg-krim","Marg Krim","underworld","canon",false],
+ ["fife","Fife","underworld","canon",false],
+ ["ziton-moj","Ziton Moj","underworld","canon",false],
+ ["almec","Almec","underworld","canon",false],
+ ["rafa-martez","Rafa Martez","underworld","canon",false],
+ ["trace-martez","Trace Martez","underworld","canon",false],
+ ["tobias-beckett","Tobias Beckett","underworld","canon",false],
+ ["val","Val","underworld","canon",false],
+ ["rio-durant","Rio Durant","underworld","canon",false],
+ ["bo-katan-kryze","Bo-Katan Kryze","mandalore","canon",false],
+ ["pre-vizsla","Pre Vizsla","mandalore","canon",false],
+ ["gar-saxon","Gar Saxon","mandalore","canon",false],
+ ["tiber-saxon","Tiber Saxon","mandalore","canon",false],
+ ["rook-kast","Rook Kast","mandalore","canon",false],
+ ["fenn-rau","Fenn Rau","mandalore","canon",false],
+ ["ursa-wren","Ursa Wren","mandalore","canon",false],
+ ["tristan-wren","Tristan Wren","mandalore","canon",false],
+ ["konig-katuunko","König Katuunko","civilian","canon",false],
+ ["owen-lars","Owen Lars","civilian","canon",false],
+ ["beru-lars","Beru Lars","civilian","canon",false],
+ ["watto","Watto","civilian","canon",false],
+ ["dexter-jettster","Dexter Jettster","civilian","canon",false],
+ ["cliegg-lars","Cliegg Lars","civilian","canon",true],
+ ["merrin","Merrin","civilian","canon",false],
+ ["greez-dritus","Greez Dritus","civilian","canon",false],
+ ["bendu","Bendu","civilian","canon",false],
+ ["grogu","Grogu","civilian","canon",false],
+ ["shmi-skywalker","Shmi Skywalker","civilian","canon",true],
+ ["r2-d2","R2-D2","droid","canon",false],
+ ["c-3po","C-3PO","droid","canon",false],
+ ["chopper","Chopper","droid","canon",false],
+ ["k-2so","K-2SO","droid","canon",false],
+ ["bd-1","BD-1","droid","canon",false],
+ ["ap-5","AP-5","droid","canon",false],
+ ["0-0-0","0-0-0","droid","canon",false],
+ ["bt-1","BT-1","droid","canon",false],
+ ["proxy","PROXY","droid","legends",false],
+ ["wac-47","WAC-47","droid","canon",false],
+ ["qt-kt","QT-KT","droid","canon",false],
+ ["u9-c4","U9-C4","droid","canon",false],
+ ["m5-bz","M5-BZ","droid","canon",false],
+ ["hk-47","HK-47","droid","canon",true],
+ ["meebur-gascon","Meebur Gascon","armyRepublic","canon",false],
+ ["alpha-17","Alpha-17","clone","legends",false],
+ ["boomer","Boomer","clone","canon",false]
+];
+
+
+const expansionGroups={
+ politics:['rep','politics','senator','Coruscant','Senat','Senate'],
+ jedi:['rep','force','jediKnight','Coruscant','Jedi-Orden','Jedi Order'],
+ clone:['rep','force','cloneLieutenant','Kamino','Klonarmee','Clone Army'],
+ separatist:['sep','fleet','cisOfficer','Geonosis','Konföderation','Confederacy'],
+ dark:['other','force','apprentice','Dathomir','Dunkle Machtnutzer','Dark side users'],
+ science:['other','finance','civilian','Kamino','Klonforschung','Cloning research'],
+ administration:['imp','civic','administrator','Coruscant','Imperiale Verwaltung','Imperial administration'],
+ fleet:['imp','fleet','impCommander','Coruscant','Imperiale Flotte','Imperial Navy'],
+ army:['imp','force','impArmyOfficer','Coruscant','Imperiale Armee','Imperial Army'],
+ armyRepublic:['rep','force','repArmyOfficer','Coruscant','Republikanische Armee','Republic Army'],
+ pilot:['imp','fleet','impLieutenant','Coruscant','Imperiale Jagdverbände','Imperial fighter units'],
+ security:['imp','intel','agent','Coruscant','Imperiale Sicherheitsdienste','Imperial security services'],
+ research:['imp','finance','researchLead','Coruscant','Forschung','Research'],
+ inquisitor:['imp','force','inquisitor','Nur','Inquisitorius','Inquisitorius'],
+ alliance:['reb','politics','organizer','Yavin','Rebellion','Rebellion'],
+ rebelPilot:['reb','fleet','rebelPilot','Yavin','Rebellenstreitkräfte','Rebel forces'],
+ network:['reb','intel','organizer','Ferrix','Verdeckter Widerstand','Covert resistance'],
+ hunter:['other','intel','civilian','Nar Shaddaa','Kopfgeldjäger','Bounty hunters'],
+ underworld:['other','finance','civilian','Nal Hutta','Unterwelt','Underworld'],
+ mandalore:['other','force','civilian','Mandalore','Mandalore','Mandalore'],
+ civilian:['other','civic','civilian','Coruscant','Zivile Akteure','Civilians'],
+ droid:['other','intel','civilian','Coruscant','Droiden','Droids'],
+ finance:['bank','finance','bankRepresentative','Scipio','Bankenrat','Banking Council']
+};
+const expansionSpecial={
+ 'ahsoka-tano':{side:'rep',later:'reb',start:2,world:'Coruscant',rank:'padawan',role:'force',source:'ahsoka-tano',de:'Anakins Padawan untersucht den Tempelanschlag und sucht später eine eigene Rolle im Widerstand.',en:'Anakin’s Padawan investigates the temple bombing and later seeks an independent role in the resistance.'},
+ 'cal-kestis':{side:'rep',later:'other',rank:'padawan',world:'Bracca',source:'cal-kestis',de:'Jaro Tapals ehemaliger Padawan sucht nach dem Umbruch Schutz und Verbündete.',en:'Jaro Tapal’s former Padawan seeks shelter and allies after the transition.'},
+ kanan:{side:'rep',later:'reb',rank:'padawan',world:'Lothal',source:'kanan-jarrus',de:'Caleb Dume überlebt Order 66 und arbeitet später unter dem Namen Kanan Jarrus.',en:'Caleb Dume survives Order 66 and later operates as Kanan Jarrus.'},
+ 'ezra-bridger':{side:'reb',start:12,rank:'rebelPilot',world:'Lothal',source:'ezra-bridger'},
+ 'cere-junda':{later:'other',world:'Jedha'},'eno-cordova':{later:'other',world:'Jedha'},'kelleran-beq':{later:'other'},
+ 'quinlan-vos':{later:'other'},'gungi':{rank:'padawan',later:'other',world:'Kashyyyk'},'barriss-offee':{rank:'padawan',later:'other'},
+ 'taron-malicos':{side:'rep',later:'other',world:'Dathomir'},'jaro-tapal':{end:2},'shaak-ti':{rank:'jediMaster',end:2,world:'Kamino'},
+ 'kit-fisto':{rank:'jediMaster',end:2},'agen-kolar':{rank:'jediMaster',end:2},'saesee-tiin':{rank:'jediMaster',end:2},
+ 'ki-adi-mundi':{rank:'jediMaster',end:2},'ayla-secura':{rank:'jediMaster',end:2},'aayla-secura':{rank:'jediMaster',end:2},
+ 'plo-koon':{rank:'jediMaster',end:2},'cin-drallig':{rank:'jediMaster',end:2},'stass-allie':{rank:'jediMaster',end:2},
+ 'coleman-trebor':{historical:true},'even-piell':{rank:'jediMaster',lastRound:8},'adi-gallia':{rank:'jediMaster',lastRound:13},
+ 'nahdar-vebb':{lastRound:5},'pong-krell':{rank:'jediMaster',lastRound:13},'tera-sinube':{rank:'jediMaster',end:2},
+ hunter:{start:10,later:'other',rank:'cloneCaptain',role:'force',source:'hunter',de:'Führt Kloneinheit 99 und liest Spuren im Gelände.',en:'Leads Clone Force 99 and reads tracks in the field.'},
+ wrecker:{start:10,later:'other',role:'force',source:'wrecker',de:'Spezialist für schwere Ausrüstung und Durchbrüche.',en:'Specializes in heavy equipment and breaching obstacles.'},
+ tech:{start:10,later:'other',role:'intel',source:'tech',de:'Analysiert Daten, repariert Systeme und plant technische Einsätze.',en:'Analyzes data, repairs systems and plans technical deployments.'},
+ crosshair:{start:10,role:'intel',later:'imp',source:'crosshair',de:'Präzisionsschütze, dessen Loyalität nach Order 66 zur Entscheidung steht.',en:'A marksman whose loyalty comes under scrutiny after Order 66.'},
+ echo:{role:'intel',later:'other',source:'echo',de:'Wechselt von Domino und der 501. zu Kloneinheit 99 und unterstützt technische Einsätze.',en:'Moves from Domino and the 501st to Clone Force 99 and supports technical operations.'},
+ omega:{side:'other',start:1,world:'Kamino',role:'civic',rank:'civilian',source:'omega',de:'Entwickelt sich auf Kamino und unterstützt Kloneinheit 99 in einer nicht befehligenden Rolle.',en:'Grows up on Kamino and supports Clone Force 99 in a non-command role.'},
+ boss:{rank:'cloneCaptain',role:'force',later:'imp'},fixer:{role:'intel',later:'imp'},scorch:{role:'force',later:'imp'},sev:{role:'intel',later:'imp'},appo:{rank:'cloneCommander',later:'imp'},
+ fives:{rank:'cloneCaptain',lastRound:17,role:'intel',source:'arc-trooper-fives',de:'Spürt Unstimmigkeiten in den Aufzeichnungen über die Inhibitorchips auf.',en:'Investigates discrepancies in the inhibitor chip records.'},
+ cody:{rank:'cloneCommander',later:'imp'},wolffe:{rank:'cloneCommander',later:'other'},gregor:{rank:'cloneCaptain',later:'other'},
+ keeli:{lastRound:4},ponds:{lastRound:8},thorn:{lastRound:17},colt:{lastRound:7},trauma:{lastRound:7},
+ hevy:{lastRound:4},droidbait:{lastRound:4},cutup:{lastRound:4},denal:{lastRound:6},hardcase:{lastRound:13},tup:{lastRound:17},
+ '99':{lastRound:7,role:'civic',rank:'civilian'},'cut-lawquane':{side:'other',role:'civic',rank:'civilian'},
+ 'sly-moore':{later:'imp',rank:'delegate'},'finis-valorum':{rank:'delegate'},'bail-antilles':{rank:'delegate'},
+ 'cham-syndulla':{side:'other',later:'reb',world:'Ryloth'},'mina-bonteri':{side:'sep',lastRound:10,rank:'delegate'},
+ 'lux-bonteri':{side:'other',later:'reb',rank:'delegate'},'garm-bel-iblis':{later:'reb'},
+ 'satine-kryze':{side:'other',rank:'civilian',lastRound:16,world:'Mandalore'},
+ 'bo-katan-kryze':{world:'Mandalore',source:'bo-katan-kryze'},'pre-vizsla':{lastRound:16,world:'Mandalore'},
+ 'savage-opress':{lastRound:16},'mother-talzin':{lastRound:17},'karina-die-grosse':{lastRound:6},
+ 'r3-s6':{lastRound:6,role:'intel'},'riff-tamson':{lastRound:12},'osi-sobeck':{lastRound:14},
+ 'lama-su':{world:'Kamino',rank:'civilian'},'nala-se':{world:'Kamino',later:'imp'},'taun-we':{world:'Kamino'},
+ 'boba-fett':{side:'other',start:9,role:'intel',rank:'civilian',source:'boba-fett'},
+ 'dr-royce-hemlock':{side:'imp',start:1,rank:'researchLead',role:'intel',world:'Wayland',source:'doctor-royce-hemlock'},
+ 'emerie-karr':{side:'imp',start:1,rank:'researchLead',role:'intel',world:'Wayland'},
+ 'moff-gideon':{historical:true},'baylan-skoll':{historical:true},'grogu':{historical:true},
+ 'dr-nuvo-vindi':{side:'sep',lastRound:6,world:'Naboo',rank:'cisOfficer'},'dr-boll':{side:'other',rank:'civilian'},
+ 'doctor-chelli-lona-aphra':{side:'other',start:20,rank:'civilian',role:'intel',source:'doctor-aphra'},
+ 'galen-erso':{start:1,source:'galen-erso',world:'Lah-mu'},'lyra-erso':{side:'other',start:1,role:'civic',rank:'civilian',world:'Lah-mu'},
+ 'luthen-rael':{start:9,world:'Coruscant',source:'luthen-rael'},
+ 'saw-gerrera':{side:'other',later:'reb',world:'Onderon',role:'force',source:'saw-gerrera'},
+ 'hera-syndulla':{start:10,world:'Lothal',role:'fleet',rank:'rebelCommander',source:'hera-syndulla'},
+ 'sabine-wren':{start:11,world:'Lothal',role:'intel'},'garazeb-orrelios':{start:11,world:'Lothal',role:'force'},
+ 'cassian-andor':{start:13,role:'intel',source:'cassian-andor'},'jyn-erso':{start:18,role:'intel',source:'jyn-erso'},
+ 'chirrut-imwe':{start:18,role:'force',world:'Jedha'},'baze-malbus':{start:18,role:'force',world:'Jedha'},
+ 'iden-versio':{start:20,source:'iden-versio'},'del-meeko':{start:20},'gideon-hask':{start:20},'seyn-marana':{start:20},
+ 'dedra-meero':{start:14,source:'dedra-meero'},'lio-partagaz':{start:14},'syril-karn':{start:14},'linus-mosk':{start:14},
+ 'gallius-rax':{start:18},'brendol-hux':{start:12},'ciena-ree':{start:17},'thane-kyrell':{start:18},
+ 'enfys-nest':{start:8},'dryden-vos':{start:8},'qi-ra':{start:8},'tobias-beckett':{start:8},val:{start:8},'rio-durant':{start:8},
+ 'fennec-shand':{start:1},'ig-88':{start:19},'4-lom':{start:19},zuckuss:{start:19},dengar:{start:17},
+ 'r2-d2':{side:'rep',later:'reb',world:'Coruscant'},'c-3po':{side:'rep',later:'reb',world:'Coruscant'},
+ chopper:{side:'reb',start:10,world:'Lothal'},'k-2so':{side:'reb',start:18,world:'Yavin'},
+ 'bd-1':{start:3,world:'Bracca'},'ap-5':{side:'reb',start:13},'0-0-0':{start:20},'bt-1':{start:20},
+ 'wac-47':{side:'rep'},'qt-kt':{side:'rep'},'u9-c4':{side:'rep'},'m5-bz':{side:'rep'}
+};
+// Sources describe the characters. Round and age gates below are campaign values.
+const expansionAliases={sidious:'palpatine',vader:'anakin',tyranus:'dooku','caleb-dume':'kanan','c1-10p':'chopper','triple-zero':'0-0-0','trilla-suduri':'zweite-schwester','reva-sevander':'reva','lyn-rakish':'vierte-schwester','bil-valen':'sechster-bruder','masana-tide':'neunte-schwester','prosset-dibs':'zehnter-bruder'};
+const expansionPartner={
+ 'ahsoka-tano':['anakin','rex','obi'],'cal-kestis':['jaro-tapal','cere-junda','bd-1'],kanan:['hera-syndulla','ezra-bridger'],
+ hunter:['wrecker','tech','crosshair','omega'],boss:['fixer','scorch','sev'],rex:['fives','echo','ahsoka-tano'],
+ 'bo-katan-kryze':['satine-kryze','pre-vizsla'],'luthen-rael':['kleya-marki','mon'],'galen-erso':['lyra-erso','krennic'],
+ 'dedra-meero':['lio-partagaz','syril-karn'],'dr-royce-hemlock':['emerie-karr','scorch'],'cassian-andor':['jyn-erso','k-2so'],
+ 'boba-fett':['jango-fett','fennec-shand'],'ciena-ree':['thane-kyrell'], 'iden-versio':['del-meeko','gideon-hask']
+};
+
+
+const expansionTeamRows=[
+ ['batch','Kloneinheit 99','Clone Force 99','team','rep','other','recon','hunter wrecker tech crosshair echo omega',10,1],
+ ['delta','Delta Squad','Delta Squad','team','rep','imp','covert','boss fixer scorch sev',4,0],
+ ['501','501. Legion','501st Legion','legion','rep','imp','capture','anakin rex appo echo fives jesse kix dogma tup',1,0],
+ ['omega','Omega Squad','Omega Squad','team','rep',null,'covert','niner darman atin fi',4,0,'legends'],
+ ['inferno','Inferno Squad','Inferno Squad','team','imp',null,'covert','iden-versio del-meeko gideon-hask seyn-marana',0,20],
+ ['ghost','Ghost-Crew / Spectres','Ghost Crew / Spectres','team','reb',null,'recon','hera-syndulla kanan ezra-bridger sabine-wren garazeb-orrelios chopper',0,11],
+ ['rogue-one','Rogue One','Rogue One','team','reb',null,'covert','jyn-erso cassian-andor k-2so bodhi-rook chirrut-imwe baze-malbus',0,18],
+ ['domino','Domino Squad','Domino Squad','team','rep',null,'defend','hevy echo fives cutup droidbait',1,0],
+ ['wolfpack','Wolfpack / 104. Bataillon','Wolfpack / 104th Battalion','battalion','rep',null,'defend','wolffe sinker boost comet plo-koon',1,0],
+ ['rancor','Rancor Battalion','Rancor Battalion','battalion','rep',null,'defend','colt blitz havoc',1,0],
+ ['gregor','Gregors Kommandoeinheit','Gregor’s commando unit','team','rep',null,'covert','gregor',5,0],
+ ['d-squad','D-Squad','D-Squad','team','rep',null,'recon','meebur-gascon r2-d2 wac-47 qt-kt u9-c4 m5-bz',8,0],
+ ['wren','Clan Wren','Clan Wren','network','other','other','defend','ursa-wren sabine-wren tristan-wren',1,12],
+ ['mantis','Mantis-Crew','Mantis Crew','team','other','other','recon','cal-kestis cere-junda greez-dritus merrin bd-1',0,3],
+ ['scar','SCAR Squadron','SCAR Squadron','team','imp',null,'covert','sergeant-kreel mic shrap aero cav misty zuke',0,17],
+ ['aldhani','Aldhani-Team','Aldhani team','team','reb',null,'covert','vel-sartha cinta-kaz karis-nemik arvel-skeen taramyn-barcona cassian-andor',0,14],
+ ['hand','Hand des Imperators','Emperor’s Hand','network','imp',null,'covert','mara-jade',0,16,'legends'],
+ ['black','Black Squadron','Black Squadron','air','imp',null,'fleet','vader',0,17],
+ ['alpha','Alpha-Class ARC Troopers','Alpha-Class ARC Troopers','team','rep',null,'recon','alpha-17',1,0],
+ ['null','Null-Class ARC Troopers','Null-Class ARC Troopers','team','rep',null,'recon','ordo mereel jaing kom-rk prudii a-den',1,0,'legends'],
+ ['muunilinst','Muunilinst 10','Muunilinst 10','team','rep',null,'covert','fordo',1,0,'legends'],
+ ['bravo','Bravo Squad','Bravo Squad','team','rep',null,'defend','scorch',0,0,'reference'],
+ ['special-forces','Imperiale Spezialkräfte','Imperial Special Forces','battalion','imp',null,'covert','iden-versio gideon-hask sergeant-kreel',0,17],
+ ['cloud','Cloud-Riders','Cloud-Riders','network','other','other','recon','enfys-nest',0,8],
+ ['phoenix-cell','Phoenix Cell','Phoenix Cell','network','reb',null,'covert','jun-sato hera-syndulla kanan',0,11],
+ ['fulcrum','Fulcrum-Netzwerk','Fulcrum network','network','reb',null,'recon','ahsoka-tano kallus',0,11],
+ ['bothan','Bothan-Spionagenetzwerk','Bothan spy network','network','reb',null,'recon','',0,19],
+ ['partisans','Partisanen','Partisans','network','reb',null,'covert','saw-gerrera',0,5],
+ ['212','212. Angriffsbataillon','212th Attack Battalion','battalion','rep',null,'capture','cody obi waxer boil',1,0],
+ ['327','327. Sternenkorps','327th Star Corps','battalion','rep',null,'capture','bly aayla-secura',1,0],
+ ['guard','Coruscant-Garde','Coruscant Guard','battalion','rep','imp','defend','fox thorn stone',1,0],
+ ['41','41. Elitekorps','41st Elite Corps','battalion','rep',null,'defend','gree luminara-unduli',1,0],
+ ['21','21. Nova-Korps / Galactic Marines','21st Nova Corps / Galactic Marines','battalion','rep',null,'capture','bacara ki-adi-mundi',1,0],
+ ['91','91. Aufklärungskorps','91st Reconnaissance Corps','battalion','rep',null,'recon','neyo stass-allie',1,0],
+ ['187','187. Legion','187th Legion','legion','rep',null,'defend','windu',1,0],
+ ['332','332. Kompanie','332nd Company','battalion','rep',null,'defend','ahsoka-tano rex vaughn',15,0],
+ ['13','13. Bataillon','13th Battalion','battalion','rep',null,'defend','jaro-tapal cal-kestis',1,0],
+ ['442','442. Belagerungsbataillon','442nd Siege Battalion','battalion','rep',null,'capture','',1,0],
+ ['fleet-security','5. Flottensicherheitsverband','5th Fleet Security','fleet','rep',null,'defend','',1,0],
+ ['arc','ARC-Trooper','ARC troopers','battalion','rep',null,'recon','fives echo fordo',1,0],
+ ['clone-commandos','Klonkommandos','Clone commandos','battalion','rep','imp','covert','boss scorch gregor hunter',1,0],
+ ['bx','BX-Kommandodroiden','BX commando droids','battalion','sep',null,'covert','',1,0],
+ ['magnaguard','IG-100 MagnaGuards','IG-100 MagnaGuards','battalion','sep',null,'defend','grievous',1,0],
+ ['super-tactical','Taktische Superdroiden','Super tactical droids','battalion','sep',null,'recon','kalani kraken',4,0],
+ ['droideka','Droidekas','Droidekas','battalion','sep',null,'defend','gunray',1,0],
+ ['geonosis-elite','Geonosianische Elitekrieger','Geonosian elite warriors','battalion','sep',null,'defend','poggle-der-geringere sun-fac',1,0],
+ ['cis-fleet','Separatistischer Flottenverband','Separatist fleet formation','fleet','sep',null,'blockade','admiral-trench mar-tuuk',1,0],
+ ['cis-special','Separatistische Spezialverbände','Separatist special formations','battalion','sep',null,'covert','grievous lok-durd',1,0],
+ ['death-squadron','Death Squadron','Death Squadron','fleet','imp',null,'fleet','vader ozzel piett',0,19],
+ ['royal-guard','Imperiale Königsgarde','Imperial Royal Guard','battalion','imp',null,'defend','',0,1],
+ ['death-troopers','Death Troopers','Death Troopers','battalion','imp',null,'covert','krennic',0,10],
+ ['purge','Purge Troopers','Purge Troopers','battalion','imp',null,'jedi','grand zweite-schwester',0,1],
+ ['shadow','Shadow Troopers','Shadow Troopers','battalion','imp',null,'covert','',0,8],
+ ['dark','Dark Troopers (Legends)','Dark troopers (Legends)','battalion','imp',null,'defend','',0,19,'legends'],
+ ['super-commandos','Imperial Super Commandos','Imperial Super Commandos','battalion','imp',null,'defend','gar-saxon tiber-saxon',0,12],
+ ['imperial-commandos','Imperial Commandos','Imperial Commandos','battalion','imp',null,'covert','scorch',0,1],
+ ['scout','Scout Troopers','Scout Troopers','battalion','imp',null,'recon','',0,4],
+ ['range','Range Troopers','Range Troopers','battalion','imp',null,'defend','',0,8],
+ ['shore','Shore Troopers','Shore Troopers','battalion','imp',null,'defend','',0,9],
+ ['jump','Imperial Jumptroopers','Imperial Jumptroopers','battalion','imp',null,'defend','',0,8],
+ ['nova','Nova Troopers','Nova Troopers','battalion','imp',null,'defend','',0,13,'legends'],
+ ['storm-commandos','Storm Commandos','Storm Commandos','battalion','imp',null,'covert','',0,15,'legends'],
+ ['181','181. imperiale Jagdgruppe','181st Imperial Fighter Group','air','imp',null,'fleet','soontir-fel',0,17,'legends'],
+ ['97','97. Sturmtruppenlegion','97th Stormtrooper Legion','legion','imp',null,'capture','',0,12],
+ ['rogue','Rogue Squadron','Rogue Squadron','air','reb',null,'fleet','luke wedge-antilles',0,20],
+ ['phoenix','Phoenix Squadron','Phoenix Squadron','air','reb',null,'defend','hera-syndulla jun-sato',0,11],
+ ['red','Red Squadron','Red Squadron','air','reb',null,'defend','garven-dreis biggs-darklighter wedge-antilles jek-tono-porkins luke',0,18],
+ ['gold','Gold Squadron','Gold Squadron','air','reb',null,'defend','jon-dutch-vander evaan-verlaine',0,18],
+ ['blue','Blue Squadron','Blue Squadron','air','reb',null,'defend','antoc-merrick',0,18],
+ ['green','Green Squadron','Green Squadron','air','reb',null,'defend','hera-syndulla',0,19],
+ ['wraith','Wraith Squadron','Wraith Squadron','air','reb',null,'defend','',0,0,'reference'],
+ ['pathfinders','Rebel Pathfinders','Rebel Pathfinders','battalion','reb',null,'recon','cassian-andor',0,18],
+ ['twilight','Twilight Company','Twilight Company','battalion','reb',null,'defend','',0,19]
+];
+const expansionOrgRows=[
+ ['death-watch','Death Watch','Death Watch','other','pre-vizsla bo-katan-kryze rook-kast','Mandalore',1,0],
+ ['shadow-collective','Shadow Collective','Shadow Collective','other','maul savage-opress pre-vizsla','Mandalore',12,0],
+ ['crimson-dawn','Crimson Dawn','Crimson Dawn','other','dryden-vos qi-ra maul','Savareen',0,8],
+ ['black-sun','Black Sun','Black Sun','other','ziton-moj fife prince-xizor','Mustafar',1,0],
+ ['pykes','Pyke-Syndikat','Pyke Syndicate','other','marg-krim','Oba Diah',1,0],
+ ['hutts','Huttenkartell','Hutt Cartel','other','jabba-der-hutte gardulla-die-huttin bib-fortuna','Nal Hutta',1,0],
+ ['nightsisters','Nachtschwestern','Nightsisters','other','mother-talzin merrin','Dathomir',1,0],
+ ['mandalorian-resistance','Mandalorianischer Widerstand','Mandalorian resistance','other','bo-katan-kryze fenn-rau ursa-wren sabine-wren','Mandalore',0,10],
+ ['free-ryloth','Free Ryloth Movement','Free Ryloth Movement','reb','cham-syndulla','Ryloth',0,2],
+ ['hidden-path','Hidden Path','Hidden Path','other','quinlan-vos kelleran-beq','Jabiim',0,7],
+ ['chiss','Chiss-Aszendenz','Chiss Ascendancy','other','thrawn','Csilla',1,0],
+ ['kamino','Kaminoanische Regierung','Kaminoan government','other','lama-su nala-se taun-we halle-burtoni','Kamino',1,0],
+ ['military-research','Imperiale Militärforschung','Imperial Department of Military Research','imp','krennic galen-erso','Scarif',0,1],
+ ['science-division','Advanced Science Division','Advanced Science Division','imp','dr-royce-hemlock emerie-karr','Wayland',0,1],
+ ['trade','Handelsföderation','Trade Federation','sep','gunray rune-haako lott-dod','Neimoidia',1,0],
+ ['techno','Techno-Union','Techno Union','sep','wat-tambor','Skako',1,0],
+ ['commerce','Handelsgilde','Commerce Guild','sep','shu-mai','Felucia',1,0],
+ ['corporate','Konzernallianz','Corporate Alliance','sep','passel-argente','Kooriva',1,0],
+ ['bank','Intergalaktischer Bankenclan','InterGalactic Banking Clan','other','bank-hill bank-clovis bank-nix','Scipio',1,0]
+];
+
+
+const expansionPeople=new Map(expansionRoster.map(([id,name,group,lore,historical])=>{
+ const [side,role,rank,world]=expansionGroups[group];
+ const install={id,name,group,lore,side,role,rank,world,historical,...expansionSpecial[id]};
+ return [id,install];
+}));
+const expansionTeams=new Map(expansionTeamRows.map(([id,de,en,type,early,late,mission,crew,round,age,lore='canon'])=>
+ [id,{id,name:[de,en],type,early,late,mission,crew:crew.split(' ').filter(Boolean),round,age,lore}]));
+const expansionNew=new Set();
+const expansionProtectedPeople=new Set(['ahsoka-tano','cal-kestis','hunter','wrecker','tech','crosshair','echo','omega','boss','fixer','scorch','sev']);
+const expansionDroidIds=new Set(['r2-d2','c-3po','chopper','k-2so','bd-1','ap-5','0-0-0','bt-1','proxy','wac-47','qt-kt','u9-c4','m5-bz','ig-88','4-lom','kalani','kraken','ev-a4-d','r3-s6']);
+function expansionRepairDroid(id){
+ const p=g.warfare?.people?.[id],side=expansionSide(id);
+ if(warBlocked()||p?.status!=='dead'||!expansionDroidIds.has(id)||!warSides().includes(side)||warFunds(side)<220)return false;
+ if(!warConfirm(tr('Rekonstruktion für 220 Credits genehmigen?','Authorize reconstruction for 220 credits?')))return false;
+ warPay(side,220,['Droidenrekonstruktion','Droid reconstruction']);
+ p.status='injured';p.until=g.r+3;
+ journalEntry('decisions',{title:['Droidenrekonstruktion','Droid reconstruction'],characterId:id,
+  actors:[expansionPersonName(id)],answer:['Instandsetzung genehmigt','Repairs authorized']},side);
+ statsSnapshot('action');auto();return true;
+}
+const expansionPeriod={imp:3,reb:3};
+const expansionPhase=s=>s.im.on?Math.floor((s.im.c?.turn||0)/3):s.r;
+function expansionCampaignWorld(index){
+ return Boolean(PD[index])&&!/^(Exegol|Starkiller(?:[- ](?:Basis|Base))?)$/iu.test(PD[index][0]);
+}
+function expansionSubjectFaction(subject){
+ const unit=expansionTeams.get(subject),org=expansionOrgRows.find(row=>'org.'+row[0]===subject);
+ const side=unit?expansionTeamSide(unit):org?org[3]:expansionNew.has(subject)?expansionSide(subject):hierarchyFaction(expansionOriginalId(subject));
+ return warSides().includes(side)?side:activeFaction();
+}
+const expansionOriginalId=(id,s=g)=>id==='anakin'&&s.im.on?'vader':id;
+const expansionState=(s=g)=>s.expansion??={version:1,teams:{},answers:{},affiliations:{},last:-1};
+function expansionSide(id,s=g){
+ const p=expansionPeople.get(id);
+ if(!p)return 'other';
+ return s.expansion?.affiliations[id]??(s.im.on?p.later||p.side:p.side);
+}
+function expansionEntryTime(p,imperial){
+ if(!imperial)return p.start??1;
+ if(p.imperialStart!==undefined)return p.imperialStart;
+ if(p.later&&p.side!==p.later)return 0;
+ return p.start??(p.side==='imp'?4:p.side==='reb'?p.group==='rebelPilot'?17:10:0);
+}
+function expansionAvailableAt(p,s){
+ if(p.historical||!s||s.ov)return false;
+ const side=expansionSide(p.id,s);
+ if(s.im.on){
+  if(p.end===2||p.lastRound||side==='rep'||side==='sep'||side==='bank')return false;
+  return expansionPhase(s)>=expansionEntryTime(p,true);
+ }
+ if(expansionPeriod[p.side]||side==='imp'||side==='reb'||p.end===2&&s.campaign.epoch>2)return false;
+ return s.r>=expansionEntryTime(p,false)&&s.r<=(p.lastRound??Infinity);
+}
+function expansionMemberAvailable(id,s=g){
+ const p=expansionPeople.get(id),actual=expansionOriginalId(id,s);
+ return expansionNew.has(id)?expansionAvailableAt(p,s)&&s.warfare?.people?.[id]?.status!=='dead':characterBaseActive(actual,s);
+}
+function expansionGrade(id,s){
+ const p=expansionPeople.get(id),side=expansionSide(id,s);
+ const entered=p.rank;
+ const branch=hierarchyRanks.get(entered);
+ if(side==='imp'&&branch.org==='clone')return entered;
+ if(side==='other'&&s.im.on&&['jedi','jediApprentices'].includes(branch.org))return 'jediExile';
+ if(side==='reb'&&s.im.on&&['jedi','jediApprentices'].includes(branch.org))return 'jediExile';
+ if(side==='reb'&&branch.org==='senate')return 'organizer';
+ return entered;
+}
+function expansionRankEntry(id,s){
+ const rank=expansionGrade(id,s),r=hierarchyRanks.get(rank),p=expansionPeople.get(id);
+ const ladder=hierarchyRungs[r.org];
+ const high=['civilian','inquisitor','jediExile','padawan'].includes(rank)?rank:ladder[Math.min(ladder.length-1,r.level+2)][0];
+ return {id,name:p.name,start:rank,low:rank,high,historical:rank,org:r.org,faction:expansionSide(id,s)};
+}
+function expansionWorld(id){
+ const p=expansionPeople.get(id);
+ return atlasSystemIds.get(atlasNameKey(p?.world||'Coruscant'))??holoSeat();
+}
+function expansionRegister(){
+ for(const [id,p] of expansionPeople){
+  if(castNames.has(id))continue;
+  const [,,,,de,en]=expansionGroups[p.group];
+  const active=!p.historical;
+  if(!active)continue;
+  expansionNew.add(id);castNames.set(id,p.name);
+  hierarchyPeople[id]=[p.name,p.rank];
+  castProfiles[id]=['D',p.role,de,en,p.de||de,p.en||en,'Lage besprechen','Discuss the situation','',''];
+  if(p.source)hierarchyLinks[id]=p.source;
+  holoCharacterLines[id]=[
+   'Hier spricht '+p.name+'. '+(p.de||'Ich melde mich wegen der Lage bei '+p.world+'.'),
+   'This is '+p.name+'. '+(p.en||'I am calling about the situation near '+p.world+'.')
+  ];
+ }
+ for(const [a,partners] of Object.entries(expansionPartner))for(const b of partners){
+  if(castNames.has(a)&&castNames.has(b)&&!castLinks.some(([x,y])=>x===a&&y===b||x===b&&y===a))
+   castLinks.push([a,b,54,'professional']);
+ }
+}
+function expansionValid(s){
+ const state=s.expansion;
+ if(state===undefined)return true;
+ const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ if(!object(state)||state.version!==1||!Number.isSafeInteger(state.last)||state.last>s.r||
+    !['teams','answers','affiliations'].every(key=>object(state[key]))||
+    (state.lastConsultation!==undefined&&(!Number.isSafeInteger(state.lastConsultation)||state.lastConsultation<1||state.lastConsultation>s.r)))return false;
+ if(!Object.entries(state.affiliations).every(([id,f])=>expansionNew.has(id)&&['rep','sep','imp','other','reb'].includes(f)))return false;
+ if(!Object.entries(state.answers).every(([id,answer])=>expansionCards.has(id)&&Number.isInteger(answer)&&answer>=0&&answer<=3))return false;
+ return Object.entries(state.teams).every(([id,x])=>expansionTeams.has(id)&&object(x)&&
+  (x.members===undefined||Array.isArray(x.members)&&x.members.length<=16&&new Set(x.members).size===x.members.length&&x.members.every(person=>castNames.has(person)))&&
+  (x.side===undefined||['rep','sep','imp','other','reb'].includes(x.side))&&
+  (x.closed===undefined||typeof x.closed==='boolean'));
+}
+function expansionTeamSide(t,s=g){
+ return s.expansion?.teams[t.id]?.side??(s.im.on?t.late||t.early:t.early);
+}
+function expansionTeamPresent(t,s=g){
+ if(t.lore==='reference'||s.expansion?.teams[t.id]?.closed)return false;
+ if(s.im.on)return (t.late||!['rep','sep'].includes(t.early))&&expansionPhase(s)>=t.age;
+ return t.round>0&&s.r>=t.round;
+}
+function expansionTeamPeople(t,s=g){
+ const configured=s.expansion?.teams[t.id]?.members||t.crew;
+ const ids=configured.filter(id=>expansionMemberAvailable(id,s)).map(id=>expansionOriginalId(id,s));
+ if(t.id==='batch'){
+  const st=s.expansion?.answers||{};
+  return ids.filter(id=>id==='echo'?s.im.on||s.r>=12:id==='omega'?s.im.on&&expansionPhase(s)>=1:id==='crosshair'?st['exp.batch-loyalty']!==1:true);
+ }
+ if(t.id==='501'&&s.im.on)return ids.filter(id=>!['rex','echo','fives'].includes(id));
+ return [...new Set(ids)];
+}
+function expansionTeamMissions(id,s=g){
+ return (s.warfare?.operations||[]).filter(o=>o.unit===id);
+}
+function expansionContractPrice(id){
+ const p=expansionPeople.get(id);
+ if(!p||!(p.group==='hunter'||id==='boba-fett'))return 0;
+ return 120+p.name.length*3+Math.max(0,g.warfare?.people?.[id]?.rep||0);
+}
+function expansionRosterReason(o){
+ if(o.contract){
+  const fee=expansionContractPrice(o.contract);
+  if(!fee||o.unit||o.type!=='covert'||!warSides().includes(o.faction)||expansionSide(o.contract)!=='other'||
+     !hierarchyDutyAvailable(o.contract)||o.budget<warPrice(o)+fee)
+   return ['Der Vertrag ist für diesen Einsatz nicht verfügbar.','This contract is unavailable for this deployment.'];
+ }
+ if(!o.unit)return o.roster?.length?['Ungültige Teamzuweisung.','Invalid unit assignment.']:null;
+ const t=expansionTeams.get(o.unit);
+ if(!t||!expansionTeamPresent(t)||expansionTeamSide(t)!==o.faction||!Array.isArray(o.roster)||o.roster.length>16||
+    ![t.mission,'defend','recon','covert'].includes(o.type))
+  return ['Der Verband ist für diesen Auftrag nicht verfügbar.','This unit is unavailable for this assignment.'];
+ if(expansionTeamMissions(t.id).some(warActive))return ['Der Verband ist bereits eingesetzt.','This unit is already deployed.'];
+ const members=expansionTeamPeople(t);
+ if(o.roster.some(id=>!members.includes(id)||warAllegiance(id)!==o.faction||!hierarchyDutyAvailable(id)))
+  return ['Ein Teammitglied ist nicht einsatzbereit.','A team member is unavailable.'];
+ if(t.type==='team'&&!o.roster.length&&!(o.lead&&members.includes(o.lead)))
+  return ['Das Team hat kein verfügbares Mitglied.','The team has no available members.'];
+ return null;
+}
+function expansionContractDraft(id,world,f){
+ const lead=warRoster(f,'intel')[0]||'';
+ const o=warDraft(world,f,'covert',lead);
+ o.contract=id;
+ o.budget+=expansionContractPrice(id);
+ return o;
+}
+function expansionDraft(id,world,type){
+ const t=expansionTeams.get(id),f=expansionTeamSide(t),members=expansionTeamPeople(t),role=warTypes[type][2];
+ const lead=members.find(person=>warAvailable(person,f,role))||warRoster(f,role)[0]||'';
+ const o=warDraft(world,f,type,lead);
+ o.unit=id;
+ o.roster=members.filter(person=>person!==lead&&warAllegiance(person)===f&&hierarchyDutyAvailable(person)).slice(0,12);
+ const costly=['capture','defend','fleet','blockade'].includes(type);
+ if(costly&&o.ground===0&&type!=='fleet')o.ground=4;
+ o.budget=warPrice(o);
+ return o;
+}
+function expansionAuthorize(id,world,type){
+ const t=expansionTeams.get(id);
+ if(!t||warBlocked()||!expansionCampaignWorld(world)||!warSides().includes(expansionTeamSide(t))||!Object.hasOwn(warTypes,type))return null;
+ const draft=expansionDraft(id,world,type),error=warValidate(draft);
+ if(error){warAlert(...error);return null;}
+ if(!warConfirm(tr(...t.name)+' · '+draft.budget+' '+tr('Credits ausgeben?','credits to authorize?')))return null;
+ const o=warAuthorize(draft);
+ if(o){
+  journalEntry('decisions',{title:t.name,operationId:'war.'+o.id,actors:warTeam(o).map(characterTitle),
+   summary:PD[world][0],answer:['Einsatz genehmigt','Deployment authorized']},o.faction);
+  statsSnapshot('action');auto();
+ }
+ return o;
+}
+function expansionReplace(id,person,remove){
+ const t=expansionTeams.get(id);
+ if(!t||warBlocked()||!expansionTeamPresent(t)||expansionTeamMissions(id).some(warActive))return false;
+ const side=expansionTeamSide(t),members=g.expansion?.teams[id]?.members||t.crew;
+ if(!warSides().includes(side)||!members.includes(remove)||members.includes(person)||
+    !warAvailable(person,side,warTypes[t.mission][2]))return false;
+ if(!warConfirm(tr('Personalwechsel bestätigen?','Confirm personnel change?')))return false;
+ const state=expansionState();
+ (state.teams[id]??={}).members=members.map(member=>member===remove?person:member);
+ journalEntry('decisions',{title:t.name,actors:[characterTitle(person)],answer:['Personalwechsel genehmigt','Personnel change authorized']},side);
+ auto();return true;
+}
+function expansionOperationalStats(id,s=g){
+ const rows=expansionTeamMissions(id,s),closed=rows.filter(o=>o.ended!=null),wins=closed.filter(o=>o.status==='won').length;
+ const active=rows.find(warActive),xp=Math.min(100,wins*6+(closed.length-wins)*2);
+ const cohesion=C(55+wins*4-(closed.length-wins)*3,0,100);
+ return {rows,closed,active,xp,cohesion,morale:C(cohesion+(active?.supply??80)-80,0,100),
+  losses:closed.reduce((n,o)=>n+o.lossFleet+o.lossGround,0),costs:closed.reduce((n,o)=>n+o.cost,0)};
+}
+function expansionTeamBonus(o){
+ if(!o.unit&&!o.contract)return 0;
+ const active=(o.roster||[]).filter(id=>characterActive(id));
+ const shared=active.reduce((total,id)=>total+Math.min(3,warSkill(id,warTypes[o.type][2],o.plan)*.17),0);
+ return Math.min(9,shared+(o.contract?3:0));
+}
+function expansionRegisterStats(){
+ for(const item of expansionTeams.values()){
+  if(item.lore==='reference'||item.early==='other'||item.early==='reb')continue;
+  for(const key of ['xp','losses','costs']){
+   const label={xp:['Einsatzerfahrung','Field experience'],losses:['Verluste','Losses'],costs:['Ausgaben','Spending']}[key];
+   statRegister('unit.'+item.id+'.'+key,'military',item.early,item.name[0]+' · '+label[0],item.name[1]+' · '+label[1],
+    key==='costs'?'credits':'count',s=>expansionTeamMissions(item.id,s).length?expansionOperationalStats(item.id,s)[key]:undefined,0,'unit');
+  }
+ }
+}
+
+
+const expansionStoryRows=[
+ ['ahsoka-intro','ahsoka-tano',0,2,'Anakins Padawan','Anakin’s Padawan','Ahsoka nimmt am Lagegespräch des Jedi-Generals teil. Rex bittet um klare Zuständigkeiten.','Ahsoka joins the Jedi General’s briefing. Rex asks for clear responsibilities.'],
+ ['ahsoka-temple','ahsoka-tano',0,12,'Der Anschlag auf den Jedi-Tempel','The Jedi Temple bombing','Der Jedi-Rat verlangt eine Untersuchung. Ahsoka bittet darum, die Belege selbst prüfen zu dürfen.','The Jedi Council calls for an inquiry. Ahsoka asks to examine the evidence herself.','ahsoka-intro'],
+ ['ahsoka-trial','ahsoka-tano',0,13,'Ahsokas Anklage','Ahsoka’s trial','Nach der Untersuchung muss der Orden über Ahsokas Zukunft entscheiden.','After the inquiry, the Order must decide Ahsoka’s future.','ahsoka-temple',
+  ['Ahsoka freisprechen und im Orden halten.','Acquit Ahsoka and retain her in the Order.','Ihren selbstbestimmten Austritt anerkennen.','Acknowledge her decision to leave.']],
+ ['ahsoka-martez','ahsoka-tano',0,14,'Die Martez-Schwestern','The Martez sisters','Rafa und Trace bieten Ahsoka Hilfe außerhalb der Jedi-Strukturen.','Rafa and Trace offer Ahsoka help outside the Jedi structure.','ahsoka-trial'],
+ ['ahsoka-mandalore','ahsoka-tano',0,16,'Ahsoka vor Mandalore','Ahsoka at Mandalore','Bo-Katan bittet um Unterstützung. Ahsoka und Rex legen getrennte Einschätzungen vor.','Bo-Katan asks for help. Ahsoka and Rex submit separate assessments.','ahsoka-martez'],
+ ['ahsoka-order','ahsoka-tano',1,0,'Ahsoka nach Order 66','Ahsoka after Order 66','Berichte über Ahsoka und einen entkommenen Klon widersprechen sich.','Reports about Ahsoka and an escaped clone conflict.',null,
+  ['Ihre Fluchtroute offen lassen.','Leave her escape route open.','Einen Vermittler mit Schutzangebot entsenden.','Send an intermediary with an offer of protection.']],
+ ['ahsoka-fulcrum','ahsoka-tano',1,10,'Fulcrums erster Bericht','Fulcrum’s first report','Das Fulcrum-Netzwerk sucht eine gesicherte Verbindung zu unabhängigen Zellen.','The Fulcrum network seeks a secure link to independent cells.','ahsoka-order'],
+ ['ahsoka-vader','ahsoka-tano',1,15,'Ahsoka und Vader','Ahsoka and Vader','Vader verlangt eine Erklärung für die Rolle seiner früheren Schülerin im Widerstand.','Vader demands an explanation for his former student’s role in the resistance.','ahsoka-fulcrum'],
+ ['batch-entry','batch',0,10,'Ein ungewöhnliches Klonkommando','An unusual clone unit','Hunter meldet Kloneinheit 99 zum Dienst. Wrecker und Tech schlagen getrennte Einsatzschwerpunkte vor.','Hunter reports Clone Force 99 for duty. Wrecker and Tech propose distinct specializations.'],
+ ['batch-echo','batch',0,12,'Echos Rückkehr','Echo’s return','Echo bietet nach seiner Rückkehr technische Unterstützung für Hunter an.','On his return, Echo offers Hunter technical support.','batch-entry'],
+ ['batch-order','batch',1,1,'Rückkehr nach Kamino','Return to Kamino','Das Kommando meldet widersprüchliche Erfahrungen mit Order 66. Hunter will zunächst wissen, was Kamino für die Klone vorsieht.','The unit reports conflicting experiences of Order 66. Hunter first wants to know what Kamino plans for the clones.'],
+ ['batch-loyalty','batch',1,1,'Crosshairs Loyalität','Crosshair’s loyalty','Crosshair möchte unter imperialem Kommando dienen. Hunter fordert eine Zusage für die gesamte Einheit.','Crosshair wants to serve under Imperial command. Hunter seeks guarantees for the entire unit.','batch-order',
+  ['Dem Team geschlossen einen imperialen Auftrag anbieten.','Offer the team a joint Imperial commission.','Crosshair separat übernehmen und Hunters Team ziehen lassen.','Take Crosshair into Imperial service and let Hunter’s team go.']],
+ ['batch-omega','batch',1,2,'Omegas Zukunft','Omega’s future','Omega bittet darum, zusammen mit Hunter über ihre Zukunft zu entscheiden.','Omega asks to decide her future together with Hunter.','batch-loyalty'],
+ ['batch-tantiss','batch',1,3,'Die Akten von Tantiss','The Tantiss files','Emerie Karr meldet widersprüchliche Aufzeichnungen aus Hemlocks Einrichtung.','Emerie Karr reports conflicting records from Hemlock’s facility.','batch-omega'],
+ ['delta-cw','delta',0,4,'Deltas Sonderauftrag','Delta’s special assignment','Boss und Fixer prüfen die Einsatzbereitschaft des Kommandos.','Boss and Fixer review the unit’s readiness.'],
+ ['delta-sev','delta',0,13,'Sevs Rückkehrsignal','Sev’s return signal','Sev meldet sich verspätet. Boss bittet um eine klare Lageentscheidung.','Sev checks in late. Boss asks for a decision.','delta-cw',
+  ['Rückkehrkorridor vorbereiten.','Prepare a return corridor.','Meldung zunächst als vermisst erfassen.','Record Sev as missing for now.']],
+ ['delta-order','delta',1,1,'Delta nach Order 66','Delta after Order 66','Boss fordert eine klare Zuständigkeit für den Verband im Imperium. Scorch wird für Forschungsdienst angefragt.','Boss asks for a clear chain of command in the Empire. The research division requests Scorch.'],
+ ['delta-vader','delta',1,2,'Ein Auftrag unter Darth Vader','An assignment under Darth Vader','Vader möchte Delta als eigenständiges Kommando einsetzen. Die 501. behält ihre eigene Befehlsstruktur.','Vader wants to deploy Delta as an independent unit. The 501st retains its own chain of command.','delta-order'],
+ ['501-rep','501',0,2,'Die 501. und der Jedi-General','The 501st and its Jedi General','Anakin und Rex prüfen die Zusammenarbeit zwischen Klontruppen und Jedi.','Anakin and Rex review coordination between clones and Jedi.'],
+ ['501-order','501',1,0,'Vaders Faust','Vader’s Fist','Die Kommandostruktur der 501. wird nach Order 66 neu bestimmt.','The 501st chain of command is reorganized after Order 66.'],
+ ['501-recruit','501',1,3,'Veteranen und neue Rekruten','Veterans and new recruits','Appo legt getrennte Berichte über Klonveteranen und neue Soldaten vor.','Appo files separate reports on clone veterans and new recruits.','501-order']
+];
+const expansionPersonArcs=[
+ ['cal-kestis',1,3,'Schutz nach Bracca','Shelter after Bracca','Die Mantis-Crew prüft, welche Verbündeten nach der Flucht erreichbar sind.','The Mantis crew checks which allies can be reached after the escape.'],
+ ['maul',0,12,'Der Preis eines Bündnisses','The price of an alliance','Das Shadow Collective verhandelt über seine Führung und den Zugang zu Mandalore.','The Shadow Collective negotiates its leadership and access to Mandalore.'],
+ ['bo-katan-kryze',0,15,'Mandalores Zukunft','Mandalore’s future','Bo-Katan verlangt Garantien für die Eigenständigkeit ihrer Verbündeten.','Bo-Katan demands guarantees for her allies’ independence.'],
+ ['rex',0,10,'Die Verantwortung des Captains','The captain’s responsibility','Rex bittet um eine Prüfung widersprüchlicher Einsatzbefehle der 501.','Rex requests a review of conflicting orders for the 501st.'],
+ ['rex',1,0,'Rex nach Order 66','Rex after Order 66','Rex sucht einen Weg, die unabhängig gebliebenen Klone zu schützen.','Rex seeks a way to protect the clones who retained their independence.'],
+ ['fives',0,14,'Fives’ Entdeckung','Fives’ discovery','Fives legt Hinweise auf Unstimmigkeiten in den Chip-Akten vor.','Fives presents evidence of discrepancies in the chip records.'],
+ ['dr-royce-hemlock',1,2,'Die Akte des Forschungsprogramms','The research program dossier','Hemlock verlangt Zugriff auf eine gesperrte Akte. Emerie Karr möchte die Aufsicht klären.','Hemlock asks to access a restricted file. Emerie Karr wants oversight clarified.'],
+ ['krennic',1,6,'Ein Streit um die Zuständigkeit','A dispute over authority','Krennic und Tarkin beanspruchen die Aufsicht über ein geheimes Gutachten.','Krennic and Tarkin both claim oversight of a classified assessment.'],
+ ['galen-erso',1,5,'Galens Gewissensfrage','Galen’s dilemma','Ein Prüfbericht stellt Galen vor die Frage, was er über die geplante Konstruktion preisgibt.','A review forces Galen to decide what to reveal about the proposed construction.'],
+ ['saw-gerrera',1,5,'Die Grenzen des Widerstands','The limits of resistance','Saw fordert einen eigenen Kurs für die Partisanen. Andere Zellen befürchten den Bruch.','Saw seeks an independent course for the Partisans. Other cells fear a split.'],
+ ['kallus',1,10,'Loyalitätszweifel bei Kallus','Doubts about Kallus','Eine unvollständige Akte über einen geheimen Kontakt wird der Führung vorgelegt.','An incomplete dossier on a covert contact reaches leadership.'],
+ ['iden-versio',1,20,'Das Dossier von Inferno Squad','The Inferno Squad dossier','Iden Versio verlangt klare Grenzen für den Einsatz ihres Teams.','Iden Versio requests clear limits for her team’s deployment.'],
+ ['mara-jade',1,16,'Der vertrauliche Auftrag','The confidential assignment','Eine verschlüsselte Nachricht stellt die Bindung der Agentin zur Führung auf die Probe.','An encrypted message tests the agent’s loyalty to leadership.'],
+ ['demetrius-zaarin',1,18,'Zaarins Einfluss','Zaarin’s influence','Mehrere Offiziere bitten um eine Prüfung von Zaarins unabhängigen Kontakten.','Several officers request a review of Zaarin’s independent contacts.'],
+ ['thrawn',1,11,'Das Muster im Lagebericht','The pattern in the report','Thrawn bittet darum, die Annahmen des Flottenstabs unabhängig zu prüfen.','Thrawn requests an independent review of the naval staff’s assumptions.'],
+ ['tarkin',1,7,'Tarkins Aufsicht','Tarkin’s oversight','Zwei Verwaltungsstellen stellen dieselbe Entscheidung in Rechnung. Tarkin verlangt eine Klärung.','Two administrative offices claim credit for the same decision. Tarkin demands clarity.'],
+ ['pong-krell',0,11,'Beschwerden des Klonstabs','Complaints from the clone staff','Klonoffiziere stellen Krells Vorgehen infrage und bitten um Überprüfung.','Clone officers question Krell’s conduct and request an inquiry.'],
+ ['barriss-offee',0,13,'Zweifel im Orden','Doubts within the Order','Barriss bittet um eine Stellungnahme zu den Verlusten und der Rolle des Jedi-Rats.','Barriss asks for a statement on the losses and the role of the Jedi Council.'],
+ ['zweite-schwester',1,3,'Trillas Akte','Trilla’s dossier','Der Inquisitorius prüft Trillas frühere Verbindungen und die Verlässlichkeit des Berichts.','The Inquisitorius reviews Trilla’s former contacts and the reliability of its report.'],
+ ['luthen-rael',1,11,'Ein geheimes Netzwerk','A covert network','Widersprüchliche Berichte verweisen auf eine verdeckte Verbindung zwischen mehreren Zellen.','Conflicting reports point to a clandestine link between several cells.'],
+ ['mon',1,12,'Eine gemeinsame Stimme','A common voice','Mehrere Zellen fordern von Mon Mothma eine gemeinsame öffentliche Haltung.','Several cells ask Mon Mothma for a common public position.'],
+ ['bail',0,10,'Bails Vermittlungsversuch','Bail’s attempt at mediation','Bail bittet darum, zivile Beobachter bei der Verhandlung zuzulassen.','Bail asks for civilian observers to attend negotiations.'],
+ ['dedra-meero',1,14,'Das Muster auf Ferrix','The pattern on Ferrix','Dedra Meero vermutet eine Verbindung zwischen getrennt erfassten Vorfällen.','Dedra Meero suspects a link between incidents filed separately.'],
+ ['doctor-chelli-lona-aphra',1,20,'Ein Fund mit zwei Auftraggebern','A find with two clients','Aphra legt ein Gutachten vor. Herkunft und Auftraggeber des Fundes bleiben umstritten.','Aphra submits an assessment. The origin of the object and the client remain disputed.'],
+ ['fennec-shand',1,3,'Ein konkurrierender Auftrag','A competing contract','Fennec Shand verlangt eine eindeutige Abgrenzung des vereinbarten Auftrags.','Fennec Shand requests clear limits to the agreed contract.'],
+ ['boba-fett',0,11,'Ein eigener Ruf','A reputation of his own','Boba will für einen Bericht selbst die Verantwortung übernehmen.','Boba wants to take responsibility for a report in his own name.'],
+ ['soontir-fel',1,18,'Die Bilanz eines Geschwaders','The record of a squadron','Fel legt einen Bericht über die Belastung seiner Piloten vor.','Fel reports on the strain placed on his pilots.'],
+ ['ciena-ree',1,18,'Zwei Wege im Offiziersdienst','Two paths in the officer corps','Ciena und Thane bewerten denselben Einsatzbericht unterschiedlich.','Ciena and Thane interpret the same deployment report differently.'],
+ ['enfys-nest',1,8,'Die Interessen der Cloud-Riders','The Cloud-Riders’ interests','Enfys Nest verlangt, zivile Hilfen vom Einfluss der Syndikate zu trennen.','Enfys Nest asks that civilian supplies be kept beyond the syndicates’ influence.'],
+ ['sate-pestage',1,9,'Ein fragiles Amt','A fragile office','Pestage verlangt Klarheit über konkurrierende Zuständigkeiten im Palast.','Pestage asks for clarity on overlapping responsibilities at the palace.']
+];
+const expansionCards=new Map();
+function expansionAddCard(key,subject,imperial,when,title,prompt,previous=null,labels=null){
+ const id='exp.'+key;
+ const card={id,subject,expansionSubject:subject,im:imperial?1:0,when,title,prompt,previous,labels,c:'Galaktisches Personal',t:title[0],x:prompt[0],
+  w:s=>expansionCardOpen(card,s),
+  ch:Array.from({length:4},(_,i)=>({t:'',e:'',h:()=>expansionResolve(card,i)}))};
+ expansionCards.set(id,card);EVM[id]=card;
+}
+function expansionBuildCards(){
+ for(const p of expansionPeople.values()){
+  if(p.historical)continue;
+  const [,,,,de,en]=expansionGroups[p.group];
+  for(const imperial of [false,true]){
+   const at=expansionEntryTime(p,imperial);
+   if(!imperial&&expansionPeriod[p.side]||imperial&&['rep','sep','bank'].includes(p.later||p.side)&&!['anakin','amedda','yularen','bail','mon','tarkin'].includes(p.id))continue;
+   const label=[p.name+' · '+de,p.name+' · '+en];
+   const prompt=[(p.de||p.name+' meldet seine Sicht auf die Lage bei '+p.world+'.')+' Die Führung prüft, ob dazu ein persönlicher Bericht angefordert wird.',
+    (p.en||p.name+' provides a perspective on the situation around '+p.world+'.')+' Leadership considers requesting a personal report.'];
+   expansionAddCard('person.'+p.id+(imperial?'.empire':''),p.id,imperial,at,label,prompt);
+  }
+ }
+ for(const t of expansionTeams.values()){
+  if(t.lore==='reference')continue;
+  if(t.round)for(let stage=0;stage<2;stage++)expansionTeamCard(t,false,stage);
+  if(t.late||['imp','reb','other'].includes(t.early))for(let stage=0;stage<2;stage++)expansionTeamCard(t,true,stage);
+ }
+ for(const row of expansionOrgRows){
+  const [key,de,en,side,,world,round,age]=row;
+  const add=imperial=>expansionAddCard('org.'+key+(imperial?'.empire':''),'org.'+key,imperial,imperial?age:round,[de+' · Verbindungen',en+' · contacts'],
+   ['Ein Bericht über '+de+' bei '+world+' liegt vor. Der Kontakt bittet um eine Stellungnahme.',
+    'A report concerns '+en+' near '+world+'. A contact requests a response.']);
+  if(round)add(false);
+  if(!['rep','sep'].includes(side))add(true);
+ }
+ for(const [key,subject,era,when,de,en,prompt,english,previous,labels] of expansionStoryRows)
+  expansionAddCard(key,subject,era,when,[de,en],[prompt,english],previous,labels);
+ for(const [subject,era,when,de,en,prompt,english] of expansionPersonArcs){
+  const key='arc.'+subject+(era?'.empire':'');
+  expansionAddCard(key,subject,era,when,[de,en],[prompt,english]);
+  expansionAddCard(key+'.review',subject,era,when+1,[de+' · Auswertung',en+' · review'],
+   ['Die Akte liegt nach der ersten Entscheidung erneut vor. '+prompt,'The dossier is back after the first decision. '+english],key);
+ }
+ expansionLocalizeCards();
+}
+function expansionTeamCard(t,imperial,stage){
+ const key='unit.'+t.id+(imperial?'.empire':'')+'.'+stage;
+ const title=stage===0?[t.name[0]+' · Einsatzbereitschaft',t.name[1]+' · readiness']:[t.name[0]+' · Einsatzbericht',t.name[1]+' · field report'];
+ const prompt=stage===0?['Der Stab prüft, welche Mitglieder für '+t.name[0]+' bereitstehen. Ein Auftrag braucht eine eigene Genehmigung.',
+  'Staff review which members are ready to serve with '+t.name[1]+'. Deployment requires separate authorisation.']:
+ ['Der Verband bittet nach der ersten Besprechung um eine gemeinsame Auswertung.','The unit requests a joint review after the initial briefing.'];
+ expansionAddCard(key,t.id,imperial,(imperial?t.age:t.round)+stage,title,prompt,stage?key.slice(0,-1)+'0':null);
+}
+function expansionLocalizeCards(){
+ for(const card of expansionCards.values()){
+  card.t=tr(...card.title);card.x=tr(...card.prompt);card.c=tr('Galaktisches Personal','Galactic personnel');
+  const choices=[['Bericht anfordern und die Lage prüfen.','Request a report and assess the situation.'],
+   ['Ein vertrauliches Gespräch vereinbaren.','Arrange a private discussion.'],
+   ['Informationen unabhängig gegenprüfen.','Cross-check the information independently.'],
+   ['Die Angelegenheit zurückstellen.','Set the matter aside.']];
+  if(card.labels){choices[0]=card.labels.slice(0,2);choices[1]=card.labels.slice(2,4);}
+  card.ch.forEach((choice,i)=>choice.t=tr(...choices[i]));
+ }
+}
+function expansionCardOpen(card,s=g){
+ if(!s||s.ov||Boolean(card.im)!==Boolean(s.im.on)||expansionPhase(s)<card.when||Object.hasOwn(s.expansion?.answers||{},card.id)||
+    card.previous&&!Object.hasOwn(s.expansion?.answers||{},'exp.'+card.previous))return false;
+ if(expansionTeams.has(card.subject))return expansionTeamPresent(expansionTeams.get(card.subject),s);
+ if(card.subject.startsWith('org.'))return true;
+ return expansionMemberAvailable(card.subject,s);
+}
+function expansionResolve(card,i){
+ if(!expansionCardOpen(card)||![0,1,2,3].includes(i))return false;
+ const st=expansionState();
+ st.answers[card.id]=i;
+ const team=expansionTeams.get(card.subject),id=expansionOriginalId(card.subject);
+ if(team){
+  const status=st.teams[team.id]??={};
+  if(i===0||i===2)status.reviewed=g.r;
+  if(card.id==='exp.batch-loyalty'&&i<2){
+   status.side=i===0?'imp':'other';
+   for(const person of ['hunter','tech','wrecker','echo'])st.affiliations[person]=status.side;
+   st.affiliations.crosshair='imp';
+  }
+  if(card.id==='exp.delta-sev'&&i===1){const person=warPerson('sev');person.status='missing';person.until=g.r+4;}
+ }else if(castNames.has(id)){
+  changeCharacter(id,{favor:[2,3,0,-1][i],expertise:[2,1,1,0][i],pressure:[-1,-2,0,1][i],note:card.title});
+  const partner=expansionPartner[card.subject]?.find(person=>characterActive(expansionOriginalId(person)));
+  if(i===2&&partner)changeCharacterLink(id,expansionOriginalId(partner),2);
+  if(card.id==='exp.ahsoka-trial'&&i<2)st.affiliations[card.subject]=i===0?'rep':'other';
+  if(card.id==='exp.ahsoka-order'&&i<2)st.affiliations[card.subject]=i===0?'reb':'other';
+ }
+ if(i===2&&(g.im.on||expansionSide(card.subject)==='sep'))(g.im.on?ce:ap)(g.im.on?'intel+1':'einf+1');
+ if(i===2&&!g.im.on&&expansionSide(card.subject)!=='sep')ap('inf+1');
+ return true;
+}
+function expansionBrief(){
+ if(g.r<4||g.r%7!==0||g.expansion?.last===g.r)return null;
+ const eligible=[...expansionCards.values()].filter(card=>expansionCardOpen(card));
+ const main=eligible.filter(card=>!/^exp\.(person|unit|org)\./.test(card.id));
+ const pick=main[0]||eligible[(g.r*3)%Math.max(1,eligible.length)];
+ if(!pick)return null;
+ expansionState().last=g.r;
+ return pick;
+}
+
+
+let expansionFilter={kind:'units',query:'',scope:'active',offset:0};
+const expansionTitle=['Verbände und Netzwerke','Units and networks'];
+const expansionPersonName=id=>expansionPeople.get(id)?.name||castNames.get(id)||id;
+const expansionLoreLabel=lore=>({canon:tr('Canon','Canon'),legends:'Legends',mixed:tr('Canon mit Legends-Ergänzungen','Canon with Legends material'),reference:tr('Historische Referenz','Historical reference')})[lore]||lore;
+const expansionTypeLabels={team:['Einsatzteam','Team'],legion:['Legion','Legion'],battalion:['Truppenverband','Ground formation'],fleet:['Flottenverband','Fleet formation'],air:['Jagdverband','Fighter formation'],network:['Netzwerk','Network']};
+function expansionProfile(p){
+ const id=expansionOriginalId(p.id),live=castNames.has(id)&&expansionMemberAvailable(p.id);
+ const [,,,,de,en]=expansionGroups[p.group];
+ const affiliations=[...expansionTeams.values()].filter(t=>t.crew.includes(p.id)&&expansionTeamPresent(t));
+ const bio=tr(p.de||de,p.en||en);
+ const hasContact=live&&characterPlayerAccess(id)&&holoContact(id).remote;
+ const person=g.warfare?.people?.[id],fields=characterState(id),figure=g.im.c?.figures[id];
+ const current=(g.warfare?.operations||[]).find(o=>warActive(o)&&warTeam(o).includes(id));
+ const repair=person?.status==='dead'&&expansionDroidIds.has(id)&&warSides().includes(expansionSide(id))&&!warBlocked();
+ const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
+ return '<article class="pan"><h4>'+guideEscape(live?characterTitle(id):p.name)+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
+  (p.historical?tr('Historische Referenz','Historical reference'):live?tr('Aktuell verfügbar','Currently available'):tr('Derzeit inaktiv','Currently inactive'))+'</p>'+
+ '<p>'+guideEscape(bio)+'</p>'+(live?'<p>'+hierarchySideLabel(hierarchyFaction(id))+' · '+guideEscape(p.world)+' · '+
+  tr('Erfahrung','Experience')+' '+hierarchyExperience(id)+' · '+tr('Vertrauen','Trust')+' '+(figure?.trust??C(50+(fields?.favor??0),0,100))+
+  ' · '+tr('Ruf','Reputation')+' '+(person?.rep??0)+'</p>':'')+
+ (current?'<p>'+tr('Aktueller Einsatz','Current deployment')+' · '+guideEscape(PD[current.world][0])+' · '+current.progress+' %</p>':'')+
+ (affiliations.length?'<p>'+affiliations.map(t=>guideEscape(tr(...t.name))).join(' · ')+'</p>':'')+
+ (p.source?'<p><a href="https://www.starwars.com/databank/'+p.source+'" target="_blank" rel="noopener noreferrer">'+tr('Offizielle Figurenbiografie','Official character biography')+'</a></p>':'')+
+ (live?hierarchyCharacterPanel(id):'')+
+ (hasContact?'<button type="button" data-exp-contact="'+id+'">'+tr('Kontakt öffnen','Open contact')+'</button>':'')+
+ (hire?'<button type="button" data-exp-contract="'+id+'">'+tr('Einsatzvertrag prüfen','Review mission contract')+'</button>':'')+
+ (repair?'<button type="button" data-exp-repair="'+id+'">'+tr('Rekonstruktion genehmigen','Authorize reconstruction')+'</button>':'')+
+ expansionStoryButton(p.id)+'</article>';
+}
+function expansionUnitCard(t){
+ const stats=expansionOperationalStats(t.id),side=expansionTeamSide(t),members=expansionTeamPeople(t);
+ const active=stats.active;
+ const assigned=g.expansion?.teams[t.id]?.members||t.crew;
+ const unavailable=assigned.some(id=>!members.includes(expansionOriginalId(id))||!hierarchyDutyAvailable(expansionOriginalId(id)));
+ const canOrder=warSides().includes(side)&&!active&&!warBlocked();
+ const commander=members.find(person=>characterActive(person));
+ return '<article class="pan"><h4>'+guideEscape(t.id==='501'&&g.im.on?tr('501. Legion · Vaders Faust','501st Legion · Vader’s Fist'):tr(...t.name))+'</h4><p>'+
+  tr(...expansionTypeLabels[t.type])+' · '+hierarchySideLabel(side)+' · '+expansionLoreLabel(t.lore)+'</p><p>'+
+  tr('Schwerpunkt','Specialization')+' · '+guideEscape(tr(...warTypes[t.mission].slice(0,2)))+'</p><p>'+
+  tr('Führung','Leadership')+' · '+(commander?guideEscape(characterTitle(commander)):'—')+' · '+
+  tr('Aufenthaltsort','Location')+' · '+(active?guideEscape(PD[active.world][0]):commander?guideEscape(PD[warOrigin(commander,side)]?.[0]||'—'):'—')+'</p>'+
+  '<p>'+tr('Moral','Morale')+' '+stats.morale+' · '+tr('Zusammenhalt','Cohesion')+' '+stats.cohesion+' · '+tr('Erfahrung','Experience')+' '+stats.xp+
+  ' · '+tr('Verluste','Losses')+' '+stats.losses+' · '+tr('Einsatzkosten','Deployment costs')+' '+fiscalCredits(stats.costs)+'</p>'+
+  '<details><summary>'+tr('Besetzung','Roster')+' ('+members.length+')</summary><ul>'+members.map(id=>'<li>'+guideEscape(characterTitle(id))+
+   ' · '+(hierarchyDutyAvailable(id)?tr('Verfügbar','Available'):tr('Gebunden oder nicht einsatzbereit','Assigned or unavailable'))+'</li>').join('')+'</ul></details>'+
+  (active?'<p>'+tr('Aktueller Einsatz','Current deployment')+' · '+guideEscape(PD[active.world][0])+' · '+active.progress+' %</p>':'')+
+  (stats.closed.length?'<details><summary>'+tr('Einsatzverlauf','Deployment history')+'</summary><ul>'+stats.closed.slice(-12).reverse().map(o=>
+   '<li>'+guideEscape(PD[o.world][0])+' · '+tr(...warStatus[o.status].slice(0,2))+' · '+fiscalCredits(o.cost)+'</li>').join('')+'</ul></details>':'')+
+  (canOrder?'<button type="button" data-exp-order="'+t.id+'">'+tr('Einsatz planen','Plan deployment')+'</button>'+
+   (unavailable?'<button type="button" data-exp-replace="'+t.id+'">'+tr('Ersatz zuweisen','Assign replacement')+'</button>':''):'')+expansionStoryButton(t.id)+'</article>';
+}
+function expansionOrganisation(row){
+ const [id,de,en,side,members,world,round,age]=row;
+ const cards=[...expansionCards.values()].filter(card=>card.subject==='org.'+id);
+ const count=cards.filter(card=>Object.hasOwn(g.expansion?.answers||{},card.id)).length;
+ const known=members.split(' ').filter(id=>expansionMemberAvailable(id)).map(expansionOriginalIdSafe);
+ return '<article class="pan"><h4>'+guideEscape(tr(de,en))+'</h4><p>'+guideEscape(world)+' · '+hierarchySideLabel(side)+'</p><p>'+
+  tr('Bekannte Personen','Known contacts')+' · '+known.map(id=>guideEscape(characterTitle(id))).join(', ')+'</p><p>'+
+  tr('Erfasste Berichte','Reports filed')+' '+count+'</p>'+expansionStoryButton('org.'+id)+'</article>';
+}
+const expansionOriginalIdSafe=id=>expansionOriginalId(id);
+function expansionDesk(){
+ const filter=expansionFilter;
+ Q2('<section data-untranslated class="expansion-desk"><h3>'+tr(...expansionTitle)+'</h3><div class="war-actions">'+
+  '<label>'+tr('Bereich','Section')+' <select data-ex-field="kind">'+[['units','Verbände','Units'],['people','Personen','People'],['org','Organisationen','Organizations']].map(([key,de,en])=>
+   '<option value="'+key+'" '+(filter.kind===key?'selected':'')+'>'+tr(de,en)+'</option>').join('')+'</select></label>'+
+  '<label>'+tr('Suche','Search')+' <input type="search" data-ex-field="query" value="'+guideEscape(filter.query)+'"></label>'+
+  '<label data-ex-scope>'+tr('Auswahl','Selection')+' <select data-ex-field="scope"><option value="active">'+tr('Aktuell','Current')+
+  '</option><option value="history">'+tr('Historische Referenzen','Historical references')+'</option></select></label></div>'+
+  '<div class="hierarchy-grid" data-ex-results></div><div class="war-actions" data-ex-pages></div></section>');
+ const root=$('.expansion-desk');
+ root.querySelector('[data-ex-field=scope]').value=filter.scope;
+ const draw=()=>{
+  root.querySelector('[data-ex-scope]').hidden=filter.kind!=='people';
+  const query=guideNormalize(filter.query),match=text=>guideNormalize(text).includes(query);
+  let rows=[];
+  if(filter.kind==='people')rows=[...expansionPeople.values()].filter(p=>match(p.name+' '+Object.keys(expansionAliases).filter(key=>expansionAliases[key]===p.id).join(' '))&&
+   (filter.scope==='history'?p.historical||g.warfare?.people?.[p.id]?.status==='dead':expansionMemberAvailable(p.id))).map(p=>()=>expansionProfile(p));
+  if(filter.kind==='units')rows=[...expansionTeams.values()].filter(t=>expansionTeamPresent(t)&&match(tr(...t.name))).map(t=>()=>expansionUnitCard(t));
+  if(filter.kind==='org')rows=expansionOrgRows.filter(row=>match(tr(row[1],row[2]))&&
+   (g.im.on?(!['sep','rep'].includes(row[3])&&expansionPhase(g)>=row[7]):row[6]&&g.r>=row[6])).map(row=>()=>expansionOrganisation(row));
+  const result=root.querySelector('[data-ex-results]');
+  result.innerHTML=rows.slice(filter.offset,filter.offset+26).map(render=>render()).join('')||'<p>'+tr('Keine passenden Einträge.','No matching entries.')+'</p>';
+  root.querySelector('[data-ex-pages]').innerHTML=rows.length>26?'<button type="button" data-ex-page="-26" '+(filter.offset===0?'disabled':'')+'>'+tr('Zurück','Previous')+'</button> '+
+   (filter.offset+1)+'–'+Math.min(filter.offset+26,rows.length)+' / '+rows.length+' <button type="button" data-ex-page="26" '+(filter.offset+26>=rows.length?'disabled':'')+'>'+tr('Weiter','Next')+'</button>':'';
+ };
+ root.addEventListener('input',event=>{
+  const field=event.target.dataset.exField;
+  if(!field)return;
+  filter[field]=event.target.value;filter.offset=0;draw();
+ });
+ root.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  if(button.dataset.exPage){filter.offset=Math.max(0,filter.offset+Number(button.dataset.exPage));draw();}
+  if(button.dataset.expOrder)expansionOrderDialog(button.dataset.expOrder);
+  if(button.dataset.expReplace)expansionReplaceDialog(button.dataset.expReplace);
+  if(button.dataset.expStory)expansionStoryDialog(button.dataset.expStory);
+  if(button.dataset.expRepair&&expansionRepairDroid(button.dataset.expRepair))draw();
+  if(button.dataset.expContract)expansionContractDialog(button.dataset.expContract);
+  if(button.dataset.expContact)holoOpen(button.dataset.expContact,'holo');
+ });
+ draw();
+}
+function expansionUnitOption(world){
+ return '<option value="'+world+'">'+guideEscape(PD[world][0])+'</option>';
+}
+function expansionOrderDialog(id){
+ const t=expansionTeams.get(id);
+ if(!t||warBlocked()||!expansionTeamPresent(t)||!warSides().includes(expansionTeamSide(t)))return;
+ const modal=makeGuideDialog(tr(...t.name),'war-dialog');
+ if(!modal)return;
+ const side=expansionTeamSide(t);
+ const types=[...new Set([t.mission,'defend','recon','covert'])].filter(type=>!(side!=='imp'&&['fleet','jedi'].includes(type)));
+ modal.dialog.dataset.untranslated='';
+ modal.dialog.innerHTML='<form class="war-form"><header><h2>'+guideEscape(tr(...t.name))+'</h2></header><label>'+
+  tr('Auftrag','Mission')+' <select name="type">'+types.map(id=>'<option value="'+id+'">'+guideEscape(tr(...warTypes[id].slice(0,2)))+'</option>').join('')+'</select></label>'+
+  '<label>'+tr('Zielplanet','Target world')+' <select name="world"></select></label><div data-ex-preview></div><p role="status"></p><footer>'+
+  '<button type="button" data-cancel>'+tr('Schließen','Close')+'</button><button type="submit">'+tr('Auftrag genehmigen','Authorize mission')+'</button></footer></form>';
+ const form=modal.dialog.querySelector('form'),fields=form.elements;
+ const draw=changeType=>{
+  const type=fields.type.value;
+  if(changeType){
+   const owns=type==='defend',worlds=atlasAlphabetic.filter(i=>type==='defend'||type==='capture'?(warOwner(i)===side)===owns:true);
+   fields.world.innerHTML=worlds.map(expansionUnitOption).join('');
+  }
+  const world=Number(fields.world.value);
+  const draft=expansionDraft(id,world,type);
+  const error=warValidate(draft);
+  form.querySelector('[role=status]').textContent=error?tr(...error):'';
+  form.querySelector('[type=submit]').disabled=Boolean(error);
+  form.querySelector('[data-ex-preview]').innerHTML=warInfo(draft)+'<p>'+warTeam(draft).map(id=>guideEscape(characterTitle(id))).join(' · ')+'</p>';
+ };
+ form.addEventListener('input',event=>draw(event.target===fields.type));
+ form.querySelector('[data-cancel]').onclick=modal.close;
+ form.onsubmit=event=>{event.preventDefault();if(expansionAuthorize(id,+fields.world.value,fields.type.value)){modal.close();tabv();}};
+ draw(true);modal.open();
+}
+function expansionReplaceDialog(id){
+ const t=expansionTeams.get(id);
+ if(!t||warBlocked())return;
+ const modal=makeGuideDialog(tr(...t.name),'war-dialog');
+ if(!modal)return;
+ modal.dialog.dataset.untranslated='';
+ const group=g.expansion?.teams[id]?.members||t.crew,side=expansionTeamSide(t);
+ const list=(name,ids)=>'<select name="'+name+'">'+ids.map(id=>'<option value="'+id+'">'+guideEscape(expansionPersonName(id))+'</option>').join('')+'</select>';
+ modal.dialog.innerHTML='<form class="war-form"><h3>'+tr('Ersatz zuweisen','Assign replacement')+'</h3>'+
+  '<label>'+tr('Bisheriges Mitglied','Current member')+list('remove',group)+'</label>'+
+  '<label>'+tr('Ersatz','Replacement')+list('person',warRoster(side,warTypes[t.mission][2]).filter(id=>!group.includes(id)))+'</label>'+
+  '<button type="button" data-cancel>'+tr('Schließen','Close')+'</button><button type="submit">'+tr('Wechsel genehmigen','Approve replacement')+'</button></form>';
+ const form=modal.dialog.querySelector('form');
+ form.querySelector('[data-cancel]').onclick=modal.close;
+ form.onsubmit=event=>{event.preventDefault();if(expansionReplace(id,form.elements.person.value,form.elements.remove.value)){modal.close();tabv();}};
+ modal.open();
+}
+function expansionStoryButton(subject){
+ if(warBlocked()||g.expansion?.lastConsultation===g.r)return '';
+ const card=[...expansionCards.values()].find(c=>c.subject===subject&&expansionCardOpen(c)&&!/^exp\.(person|unit)\./.test(c.id))||
+  [...expansionCards.values()].find(c=>c.subject===subject&&expansionCardOpen(c));
+ return card?'<button type="button" data-exp-story="'+card.id+'">'+tr('Bericht besprechen','Discuss report')+'</button>':'';
+}
+function expansionStoryDialog(id){
+ const card=expansionCards.get(id);
+ if(!card||warBlocked()||g.expansion?.lastConsultation===g.r||!expansionCardOpen(card))return;
+ const modal=makeGuideDialog(card.t,'guide-choice');
+ if(!modal)return;
+ const dialog=modal.dialog;
+ dialog.dataset.untranslated='';
+ dialog.innerHTML='<h3>'+guideEscape(card.t)+'</h3><p>'+guideEscape(card.x)+'</p>'+
+  card.ch.map((choice,i)=>'<button type="button" data-option="'+i+'">'+'ABCD'[i]+' · '+guideEscape(choice.t)+'</button>').join('')+
+  '<button type="button" data-cancel>'+tr('Schließen','Close')+'</button>';
+ dialog.querySelector('[data-cancel]').onclick=modal.close;
+ dialog.querySelectorAll('[data-option]').forEach(button=>button.onclick=()=>{
+  const i=+button.dataset.option;
+  if(g.expansion?.lastConsultation===g.r||!expansionResolve(card,i))return;
+  expansionState().lastConsultation=g.r;
+  journalEntry('decisions',{title:card.title,summary:card.prompt,answer:card.ch[i].t,characterId:expansionNew.has(card.subject)?card.subject:undefined},expansionSubjectFaction(card.subject));
+  statsSnapshot('action');auto();modal.close();tabv();
+ });
+ modal.open();
+}
+function expansionContractDialog(id){
+ if(warBlocked()||expansionSide(id)!=='other'||!expansionContractPrice(id)||!hierarchyDutyAvailable(id))return;
+ const modal=makeGuideDialog(expansionPersonName(id),'war-dialog');
+ if(!modal)return;
+ modal.dialog.dataset.untranslated='';
+ modal.dialog.innerHTML='<form class="war-form"><h3>'+guideEscape(expansionPersonName(id))+'</h3><p>'+
+  tr('Vertragsgebühr','Contract fee')+' '+fiscalCredits(expansionContractPrice(id))+'</p>'+
+  '<label>'+tr('Auftraggeber','Client')+' <select name="side">'+warSides().map(side=>'<option value="'+side+'">'+hierarchySideLabel(side)+'</option>').join('')+'</select></label>'+
+  '<label>'+tr('Zielplanet','Target world')+' <select name="world">'+atlasAlphabetic.map(expansionUnitOption).join('')+'</select></label>'+
+  '<p role="status"></p><button type="button" data-cancel>'+tr('Schließen','Close')+'</button><button type="submit">'+tr('Vertrag genehmigen','Authorize contract')+'</button></form>';
+ const form=modal.dialog.querySelector('form');
+ form.querySelector('[data-cancel]').onclick=modal.close;
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const o=expansionContractDraft(id,+form.elements.world.value,form.elements.side.value),error=warValidate(o);
+  if(error){form.querySelector('[role=status]').textContent=tr(...error);return;}
+  if(!warConfirm(tr('Vertrag und Einsatzbudget genehmigen?','Authorize the contract and operation budget?')+' '+o.budget))return;
+  if(warAuthorize(o)){statsSnapshot('action');auto();modal.close();tabv();}
+ };
+ modal.open();
+}
+function expansionGuide(root){
+ root.dataset.untranslated='';
+ root.innerHTML='<h3>'+tr(...expansionTitle)+'</h3><p>'+
+  tr('Öffne Verbände und Netzwerke neben der Personalverwaltung. Dort findest du aktive Figuren, Besetzungen, Organisationen und historische Referenzen.',
+   'Open Units and Networks next to Personnel Administration. It contains active characters, rosters, organizations and historical references.')+'</p><p>'+
+  tr('Die Einsatzplanung verwendet die vorhandenen Staatskassen und Streitkräfte. Aufträge beginnen erst nach deiner Bestätigung und laufen über reguläre Runden.',
+   'Deployment uses the existing treasuries and force pools. Missions begin only after approval and advance on regular turns.')+'</p><p>'+
+  tr('Ein Crewmitglied kann während eines Einsatzes keine weitere Mission übernehmen. Gefangene, verletzte und nicht verfügbare Personen werden bei der Planung berücksichtigt.',
+   'Crew members cannot serve on a second assignment while deployed. Planning checks captive, injured and unavailable personnel.')+'</p>';
+}
+
+initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";home();
 </script></body></html>
