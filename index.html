@@ -320,6 +320,13 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .stat-widget-handle {cursor:grab}
 .stat-widget-handle:active {cursor:grabbing}
 .stat-widget-content ul {padding-inline-start:1.35rem}
+.character-dynamic {margin:.55rem 0;padding:.5rem .65rem;border:1px solid #334053;border-radius:6px;background:#111827}
+.character-dynamic summary {color:#e2c48d;cursor:pointer}
+.character-dynamic h5 {margin:.6rem 0}
+.character-dynamic dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.3rem}
+.character-dynamic dd {margin:0;color:#e5c984;font-weight:bold}
+.character-network {display:block;width:min(100%,30rem);height:auto;color:#e7dfcd;font-size:12px}
+.character-network text {fill:currentColor}
 
 </style></head><body><div id="app"></div>
 <script>
@@ -538,6 +545,8 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  resolveOperations();
  const available=EV.filter(e=>!e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
  const q=[],priority=available.filter(e=>e.pr);
+ const initiative=nextCharacterEvent(false);
+ if(initiative)q.push(initiative);
  if(priority.length)q.push(priority[RI(priority.length)]);
  if(g.r%3===0){
   const story=available.filter(e=>!e.pr&&!q.some(event=>event.c===e.c));
@@ -599,7 +608,7 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,f
  const dooku=S.doo<35?['Dooku wird zunehmend eigenmächtig.']:[];
  let sn=d.sn;if(R.kas<0)sn-=2;if(R.vol<35)sn--;if(R.vol>65)sn++;if(g.fro>60)sn++;ap('sen'+sg(sn));
  if(R.jed<45)ap('ver+1');else if(R.jed>75&&g.ver>0)ap('ver-1');if(g.mis>10)ap('mis-1');
- const th0=thr();opp();mapr(border);chd(politics);characterTurn(politics);ivr(politics);if(thr()>=60&&th0<60)politics.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');
+ const th0=thr();opp();mapr(border);chd(politics);characterTurn(politics);updateCastRound(politics);ivr(politics);if(thr()>=60&&th0<60)politics.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');
  [...finance,...battle,...dooku,...border,...politics].forEach(note=>log(note));
  g.rep=roundReport('Lagebericht','Runde '+g.r,
   [['Frontlage',g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'],['Politische Bedrohung (Padmé &amp; Bail)',thr()+'/100']],
@@ -663,7 +672,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.operations=(x.operations||[]).filter(o=>AC[o.k]);
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
  if(x.im.on)restorePlanets(x);
- campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);return x}
+ campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);return x}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -1076,10 +1085,11 @@ const CD=[
 {n:'Mace Windu',p:'Mitglied des Jedi-Rates',col:'#6a3a8a',r:'Misstrauisch gegenüber dem Kanzler',z:'Die Wahrheit über Sidious finden.',m:{anakin:'Er verübelt dir, dass du Anakin umwirbst.'},v:g=>[g.cv.cw,g.cv.cw-g.o.ij/2,g.R.jed]},
 {n:'Obi-Wan Kenobi',p:'Jedi-Meister und General',col:'#8a6a3a',r:'Loyal zur Republik, aufmerksam',z:'Den Krieg beenden, die Republik bewahren.',m:{},v:g=>[g.cv.co,g.cv.co+5-g.ver/4,g.R.jed-10]},
 {n:'Anakin Skywalker',p:'Jedi-Ritter und General',col:'#3a5a8a',r:'Sieht in dir einen Mentor',z:'Anerkennung und Macht, Padmé schützen.',m:{anakin:'Er sucht deine Nähe.'},v:g=>[g.cv.ca,g.cv.ca+(g.f.anakin?10:0),40]}];
-XT.cha=()=>characterList('Charaktere',CD.map((person,index)=>{
+XT.cha=()=>{characterList('Charaktere',CD.map((person,index)=>{
  const [loyal,trust,influence]=person.v(g).map(v=>Math.round(C(v,0,100)));
  return {name:person.n,role:person.p,loyal,trust,influence,person,index};
-}),({person:c,index,loyal:l,trust:t,influence:i})=>{return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}</div>`});
+}),({person:c,index,loyal:l,trust:t,influence:i})=>{return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}${characterProfilePanel(castRepublicIds[index])}</div>`});
+renderSenateProfiles();};
 function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  u('cg',S.mils>55?1:-1);u('cn',S.res>800&&S.wirs>45?1:-1);u('cm',R.sen>55?1:-1);u('cc',R.vol>50?1:-1);u('cw',(R.jed>55?1:-1)-(g.ver>40?1:0));u('co',R.jed>55?1:-1);u('ca',(g.f.anakin?1:0)-(R.jed<40?1:0));
  [['cg','mils-6 fro-3','Grievous führt eigenmächtig einen Vernichtungsfeldzug.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
@@ -1761,7 +1771,7 @@ const throneScene=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" 
 const unitPlans=[
  ['storm','Sturmtruppen',170,4,3,8,1,0,0],['garrison','Imperiale Garnisonen',215,2,4,9,1,0,0],['tie','TIE-Jäger',240,3,5,7,1,1,0],['interceptor','TIE-Abfangjäger',330,2,7,9,2,2,1],['bomber','TIE-Bomber',370,2,8,10,2,2,1],['destroyer','Sternenzerstörer',700,1,12,24,2,2,3],['super','Supersternzerstörer',1450,1,24,48,3,4,5],['atat','AT-AT',390,2,9,13,2,1,2],['atst','AT-ST',250,3,6,10,1,1,1],['shipyard','Schiffswerften',620,1,10,17,2,0,0],['base','Militärbasen',350,1,8,10,1,0,0]
 ];
-const commandOfficers=[['tarkin','Großmoff Tarkin'],['thrawn','Großadmiral Thrawn'],['piett','Admiral Piett'],['ozzel','Admiral Ozzel'],['vader','Darth Vader']];
+const commandOfficers=[['tarkin','Großmoff Tarkin'],['thrawn','Thrawn'],['piett','Admiral Piett'],['ozzel','Admiral Ozzel'],['vader','Darth Vader']];
 const capitalIndexes=[0,1,4,5,6,9];
 const worldNames=['Imperium','Rebellenallianz','autonom','unabhängig','umkämpft','Huttenkartell'];
 const worldColors={'Imperium':'#d5898e','Rebellenallianz':'#e3a756','autonom':'#8491a7','unabhängig':'#68a89c','umkämpft':'#ac86ba'};
@@ -1920,7 +1930,7 @@ function assignFleet(i,formation){
 function fleetPower(formation){
  const c=g.im.c, officer=c.figures[c.flotillas[formation]];
  const assets=fleetUnits.reduce((s,k)=>s+Math.min(c.units[k],c.fleetLoadouts[formation]?.[k]||0)*unitPlans.find(d=>d[0]===k)[5],0);
- return Math.round(g.im.fl*.4+Math.min(46,assets/2.5)+(figureActive(officer)?officer.power/4:0));
+ return Math.round(g.im.fl*.4+Math.min(46,assets/2.5)+(figureActive(officer)?officer.power/4:0)+thrawnFleetModifier(formation));
 }
 const fleetUnits=['tie','interceptor','bomber','destroyer','super'];
 function reserveCount(key){
@@ -1944,14 +1954,14 @@ function imperialFleetPanel(){
  <ul>${fleetUnits.map((key,k)=>`<li>${unitPlans.find(plan=>plan[0]===key)[1]} · zugeteilt ${c.fleetLoadouts[i]?.[key]||0} · Reserve ${reserveCount(key)}
  <button aria-label="Einheit zuteilen" onclick="allocateFleet(${i},${k},1)" ${!reserveCount(key)?'disabled':''}>+</button>
  <button aria-label="Einheit in die Reserve versetzen" onclick="allocateFleet(${i},${k},-1)" ${!c.fleetLoadouts[i]?.[key]?'disabled':''}>−</button></li>`).join('')}</ul>
- <button onclick="fleetAction(${i},0)">Rebellenflotte angreifen (${credit(310)})</button> <button onclick="fleetAction(${i},1)">Stützpunkt angreifen (${credit(390)})</button> <button onclick="fleetAction(${i},2)">Blockade errichten (${credit(180)})</button>
+ <button onclick="fleetAction(${i},0)">Rebellenflotte angreifen (${credit(thrawnFleetCost(i,0))})</button> <button onclick="fleetAction(${i},1)">Stützpunkt angreifen (${credit(thrawnFleetCost(i,1))})</button> <button onclick="fleetAction(${i},2)">Blockade errichten (${credit(thrawnFleetCost(i,2))})</button>
  </div>`).join('')}`);
 }
 function fleetAction(division,action){
  if(!Number.isInteger(division)||division<0||division>2||![0,1,2].includes(action))return;
  const c=g.im.c,r=c.rebels,p=g.pn[PS],base=r.bases.find(b=>b.world===PS&&b.known);
  if(action===1&&!base){campaignNotice('In diesem System ist kein Stützpunkt identifiziert.');return;}
- if(c.used.fleet===g.r||g.im.fl<10||!spendEmpire([310,390,180][action]))return;
+ if(c.used.fleet===g.r||g.im.fl<10||!spendEmpire(thrawnFleetCost(division,action)))return;
  c.used.fleet=g.r;
  const offense=fleetPower(division)+c.intel*.22+g.im.ss*.07;
  const opposition=(action===0?r.fleet*.62:(base?.strength||12)*.7)+r.stealth*.22+p.imperial.uprising*.16;
@@ -1966,6 +1976,7 @@ function fleetAction(division,action){
   const group=c.fleetLoadouts[division];
   if(c.units.tie>0&&(reserveCount('tie')>0||group?.tie>0)){c.units.tie--;if(group?.tie>0)group.tie--;}
  }
+ thrawnFleetResult(division,win,action);
  const label=action===2?'Blockade errichtet':win?(action===0?'Rebellenflotte zurückgedrängt':'Stützpunkt ausgeschaltet'):'Imperiale Flotte erleidet Verluste';
  recordCampaign(PD[PS][0],label);MS=label;MT=tab;afterImperialChange();
 }
@@ -2079,7 +2090,7 @@ function sectorAction(i){
 const figureRoster=[
  ['vader','Darth Vader','Sith-Schüler und Vollstrecker','Imperium',0,'Kampfgruppe','Anerkennung, Macht und seine Familie',72],
  ['tarkin','Großmoff Tarkin','Gouverneur und Flottenkommandant','Imperium',0,'Coruscant','Abschreckung und Kontrolle',72],
- ['thrawn','Großadmiral Thrawn','Flottenstratege','Imperium',7,'Äußerer Rand','Die Schwachstellen der Allianz erkennen',74],
+ ['thrawn','Thrawn','Flottenstratege','Imperium',7,'Äußerer Rand','Die Schwachstellen der Allianz erkennen',74],
  ['piett','Admiral Piett','Flottenoffizier','Imperium',11,'Flottenkommando','Verluste begrenzen und die Flotte zusammenhalten',62],
  ['ozzel','Admiral Ozzel','Flottenoffizier','Imperium',8,'Kernwelten','Einen unabhängigen Oberbefehl erlangen',55],
  ['krennic','Direktor Orson Krennic','Leiter des Todesstern-Projekts','Imperium',0,'Werften','Das Großprojekt unter eigener Leitung abschließen',64],
@@ -2128,7 +2139,7 @@ function figureMemory(id,note){
 function activationTurn(L){
  const c=g.im.c,r=c.rebels,age=imperialAge(g);
  for(const [id,p] of Object.entries(c.figures)){
-  if(!alive(p)||age<p.since||!['Unbekannt','Noch nicht aktiv'].includes(p.status))continue;
+  if(id==='thrawn'||!alive(p)||age<p.since||!['Unbekannt','Noch nicht aktiv'].includes(p.status))continue;
   if(id==='luke'||id==='leia'){p.status='Untergetaucht';L.push(p.name+' wird erstmals in Berichten als erwachsene Person erwähnt.');}
   else{p.status=p.faction==='Imperium'?'Loyal':p.faction==='Jedi'?'Untergetaucht':'Aktiv';L.push(p.name+' tritt in der Kampagne in Erscheinung.');}
  }
@@ -2160,7 +2171,6 @@ function characterTurnImperial(L){
  }
  const actors=[
   ['tarkin',()=>c.fear<50,'fear+2 auth+2','Tarkin verschärft die Kontrollen.'],
-  ['thrawn',()=>c.rebels.fleet>=25,'intel+4 rf-2','Thrawn erkennt ein Muster in den Flottenbewegungen.'],
   ['kallus',()=>c.fear>=63,'officers-3 pub+4','Kallus meldet Übergriffe und verliert Vertrauen.'],
   ['pryce',()=>c.corruption>=35,'corrupt+2 raw+3','Pryce lenkt Rohstoffe in ihren Sektor um.'],
   ['mon',()=>c.rebels.organized&&!c.rebels.commandNeutral,'politics+3 pub+2','Mon Mothma gewinnt Zusagen neutraler Systeme.'],
@@ -2199,11 +2209,11 @@ function characterTurnImperial(L){
 }
 function characterCampaignPanel(){
  const f=g.im.c.figures,age=imperialAge(g);
- characterList('Figuren des Imperiums und seiner Gegner',Object.values(f).filter(p=>p.since<=age&&p.status!=='Verstorben'&&p.status!=='Unbekannt'),p=>
+ characterList('Figuren des Imperiums und seiner Gegner',Object.entries(f).filter(([id,p])=>characterVisible(id)&&p.status!=='Verstorben').map(([id,p])=>({...p,id,name:id==='thrawn'?characterTitle(id):p.name})),p=>
   `<article class="pan"><h4>${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
   <p>Ziel: ${p.goal}. Verhältnis zu Palpatine: ${p.trust>=65?'vertraut':p.trust>=35?'distanziert':'misstrauisch'}.</p>
   ${empireBar([['loyal','Loyalität'],['trust','Vertrauen'],['influence','Einfluss'],['power','Macht'],['threat','Bedrohung']],p)}
-  ${p.past.length?'<ul>'+p.past.slice(0,3).map(h=>`<li>${h.when} · ${h.note}</li>`).join('')+'</ul>':''}</article>`);
+  ${p.past.length?'<ul>'+p.past.slice(0,3).map(h=>`<li>${h.when} · ${h.note}</li>`).join('')+'</ul>':''}${characterProfilePanel(p.id)}</article>`);
 }
 function archivePanel(){
  Q2('<h3>Historisches Charakterarchiv</h3>'+Object.values(g.campaign.archive).map(([name,status,reason])=>`<p><strong>${name} · ${status}</strong><br>${reason}</p>`).join(''));
@@ -2446,6 +2456,7 @@ const hearings=[
 function hearingOptions(){
  const c=g.im.c,f=c.figures;
  return hearings.filter(([id,actor])=>{
+  if(actor==='thrawn')return characterActive('thrawn');
   if(id==='senate')return c.senate;
   if(id==='council')return !c.senate;
   if(id==='plot')return c.officers<58;
@@ -2502,6 +2513,7 @@ function audienceAnswer(i){
   else if(a.weighted&&i>=0)ce('st+2');
  }
  if(row[1]&&alive(c.figures[row[1]]))figureMemory(row[1],label);
+ if(row[1]==='thrawn')applyThrawnAudience(i,label);
  a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step+=a.step===0&&a.followUp===null?2:1;a.result=label;a.responseChanges=audienceMetricChanges(effectsBefore);a.stage='answer';
  const initial=hearingById(a.id);
  journalQuestion(a,initial[2],initial[3],row[1]?c.figures[row[1]]?.name:'',row[3],label,i<0,before);
@@ -2576,7 +2588,9 @@ function imperialRound(){
  const available=EV.filter(e=>e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
  const queue=[];
  if(c.turn>=c.dueAudience)queue.push('caudience');
- if(available.length&&c.turn%3===0){
+ const initiative=nextCharacterEvent(true);
+ if(initiative)queue.push(initiative.id);
+ if(!initiative&&available.length&&c.turn%3===0){
   const current=available.filter(e=>e.epoch===g.campaign.epoch);
   const story=current.length?current:available;
   queue.push(story[RI(story.length)].id);
@@ -2590,7 +2604,7 @@ function imperialRound(){
 }
 function imperialEnd(){
  const c=g.im.c,m=g.im,finance=[],resistance=[],people=[],alerts=[];
- economyTurn(finance);rebelTurn(resistance);characterTurnImperial(people);
+ economyTurn(finance);rebelTurn(resistance);characterTurnImperial(people);updateCastRound(people);
  if(c.fear>69){ap('pl-2');ce('pub+2');}
  if(c.rebels.infiltration>60)ce('officers-2 corrupt+1');
  if(c.jedi===0)ce('sith+1');
@@ -4112,7 +4126,7 @@ let preferredLanguage=settingsLanguage||(supportedLanguage(storedLanguage)?store
 let gameLanguage=preferredLanguage||'en';
 const displayLanguage=language=>{
  gameLanguage=language==='de'?'de':'en';
- document.documentElement.lang=gameLanguage;
+ document.documentElement.lang=gameLanguage;characterEventFields();
 };
 function saveLanguage(language){
  preferredLanguage=language;
@@ -4623,10 +4637,11 @@ function trackAction(fn,describe){
   const changes=journalDiff(stats),states=stateChanges(state),after=g.campaign.history.at(-1);
   if(context.postings.length||Object.keys(changes).length||states.length||n!==g.n||history!==g.h.at(-1)||past!==after||observed!==detail.observe?.()){
    const {session,timedOut,observe,...entry}=detail;
+   const characterReactions=castDecisionReaction(entry,changes);
    if(session){
     journalQuestion(session,entry.title,entry.summary,entry.actor,entry.summary,entry.answer,timedOut,stats,context.postings);
     finishJournalSession(session,entry.title,entry.summary,entry.answer,stats);
-   }else journalEntry('decisions',{...entry,actionId:context.id,states,postings:context.postings,answer:entry.answer||(past!==after?after?.choice:undefined),changes,round,era},faction);
+   }else journalEntry('decisions',{...entry,actionId:context.id,states,characterReactions,postings:context.postings,answer:entry.answer||(past!==after?after?.choice:undefined),changes,round,era},faction);
    if(!g.ov)statsSnapshot('action',context.id);
    else recordFinalStatistics();
    auto();
@@ -4669,7 +4684,8 @@ function journalBody(item,type){
  const description=`${item.stage?`<p><strong>${tr('Durchführung oder Nachwirkung','Resolution or follow-up')}</strong></p>`:''}${item.summary?`<p>${journalText(item.summary)}</p>`:''}${actors.length?`<p>${tr('Beteiligte Figuren','Participants')}: ${actors.map(journalText).join(', ')}</p>`:''}${item.answer?`<p>${tr('Antwort oder Ergebnis','Answer or outcome')}: ${journalText(item.answer)}</p>`:''}`;
  const questions=(Array.isArray(item.questions)?item.questions:[]).filter(Boolean).map(q=>`<li><small>${journalDate(q.time)}</small><p><strong>${safeText(q.speaker)}</strong> ${safeText(q.prompt)}</p><p>${q.timedOut?tr('Zeit abgelaufen','Time expired')+': ':''}${safeText(q.answer)}</p><ul>${journalChanges(q.changes)}${journalPostings(q.postings)}</ul></li>`).join('');
  const states=(Array.isArray(item.states)?item.states:[]).filter(Boolean).map(row=>`<li>${journalText(row.label)}: ${journalText(row.before)} → ${journalText(row.after)}</li>`).join('');
- return description+(questions?`<ol>${questions}</ol>`:'')+(item.result?`<p>${safeText(item.result)}</p>`:'')+`<ul>${journalChanges(item.changes)}${states}${journalPostings(item.postings)}</ul>`;
+ const reactions=Array.isArray(item.characterReactions)&&item.characterReactions.length?'<p>'+tr('Reaktionen','Reactions')+'</p><ul>'+item.characterReactions.map(row=>'<li>'+safeText(row.name)+' · '+journalText(row.note)+'</li>').join('')+'</ul>':'';
+ return description+reactions+(questions?`<ol>${questions}</ol>`:'')+(item.result?`<p>${safeText(item.result)}</p>`:'')+`<ul>${journalChanges(item.changes)}${states}${journalPostings(item.postings)}</ul>`;
 }
 function journalPostings(postings){
  return (Array.isArray(postings)?postings:[]).filter(p=>p&&Number.isFinite(p.delta)&&Number.isFinite(p.before)&&Number.isFinite(p.after)).map(p=>`<li>${factionText(p.faction)}: ${credit(p.before)} → ${credit(p.after)} (${credit(sg(p.delta))})</li>`).join('');
@@ -4781,7 +4797,7 @@ function walletForButton(button){
   const side=g.pn[PS].s,action=Number(call[3]);
   return (action===2||action===3&&side!==1||[0,4,5].includes(action)&&side===1)?'sep':'rep';
  }
- if(call.startsWith('investSeparatists('))return 'sep';
+ if(call.startsWith('investSeparatists(')||/^runCharacterPlan\('(dooku|gunray|grievous)'\)/u.test(call))return 'sep';
  return 'rep';
 }
 function paymentWallets(button){
@@ -4876,6 +4892,8 @@ function addSeparatistInvestments(){
 
 
 
+
+
 const characterAliases={
  'Count Dooku':'Darth Tyranus Graf Dooku','Anakin Skywalker':'Darth Vader','Darth Vader':'Anakin Skywalker',
  'Padmé Amidala':'Padme Padmé Naberrie Queen Amidala','Obi-Wan Kenobi':'Ben Kenobi',
@@ -4958,6 +4976,7 @@ const canonicalProfileName=name=>name==='Senatorin Chuchi'?'Riyo Chuchi':name;
 function encyclopediaEntries(){
  const rows=new Map();
  function add(name,role,phase,faction,place='',goal='',spoiler=false){
+  if(name==='Thrawn')name='Großadmiral Thrawn';
   name=canonicalProfileName(name);
   if(!rows.has(name))rows.set(name,{name,roles:[],factions:new Set(),phases:new Set(),places:new Set(),goals:new Set(),spoiler});
   const item=rows.get(name);
@@ -4995,6 +5014,7 @@ function renderEncyclopedia(root){
     ${e.places.size?`<p>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
     ${context?`<p>${tr(...context)}</p>`:''}
     ${encyclopediaFacts(e.name)}
+    ${e.name==='Großadmiral Thrawn'&&!safe?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. In der Kampagne entwickelt sich sein Rang vom Flottenoffizier über den Admiral bis zum Großadmiral.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. In the campaign, his rank can progress from fleet officer through admiral to grand admiral.')+'</p>':''}
     ${!safe&&characterAliases[e.name]?`<p>${tr('Namen und Titel','Names and titles')}: ${safeText(characterAliases[e.name])}</p>`:''}
     ${!safe&&profileSpoilers[e.name]?`<details><summary>${tr('Spätere Entwicklungen und mögliche Schicksale','Later developments and possible fates')}</summary><p>${tr(...profileSpoilers[e.name])}</p></details>`:''}
     ${!safe&&e.goals.size?`<details><summary>${tr('Ziele und Motivation','Goals and motivation')}</summary><ul>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
@@ -5077,6 +5097,7 @@ function encyclopediaFacts(name){
  <dt>${tr('Spielmechanische Bedeutung','Role in the game')}</dt><dd>${tr(approach,englishApproach)}</dd></dl></details>`;
 }
 
+
 const originalRenderTab=tabv;
 tabv=function(){
  const result=originalRenderTab();
@@ -5099,7 +5120,7 @@ pick=trackAction(pick,i=>{
  const title=PP(e.t),summary=PP(e.x);
  const actor=e.actor?g.im.c?.figures[e.actor]?.name:null;
  const faction=g.im.on?'imp':/Separatist|Dooku|Grievous|Gunray/.test(e.c)||/^(doo|res|mils|dro)/.test(e.ch[i]?.e||'')?'sep':'rep';
- return {title,summary,answer:PP(answer),actor,actors:peopleForText(title,summary,answer),faction,session:e.seconds?g.office:null,timedOut:timeout};
+ return {title,summary,answer:PP(answer),actor,characterId:e.characterId,actors:peopleForText(title,summary,answer),faction,session:e.seconds?g.office:null,timedOut:timeout};
 });
 orderDecision=trackAction(orderDecision,(choice,step)=>{
  const row=orderStages[step],answer=row?.[2][choice]?.[0];
@@ -5153,6 +5174,7 @@ audienceAnswer=function(index){
  return withJournalContext({title:hearingById(state.id)[2],id:state.journalId},()=>previousAudienceAnswer(index));
 };
 launchOrder=trackAction(launchOrder,()=>({title:'Order 66',answer:['Ausführung bewusst begonnen','Execution deliberately started'],observe:()=>Boolean(g.campaign.transition)}));
+
 
 
 function roundReport(title,context,status,budgets,news){
@@ -6786,7 +6808,7 @@ function statPersonView(definitions,category,range){
   const match=definition.id.match(/^(rep|imp)\.person\.([^.]+)\./u);
   if(!match){rest.push(definition);continue;}
   const id=match[1]+'.'+match[2];
-  const name=match[1]==='rep'?CD[Number(match[2])]?.n:g.im.c?.figures[match[2]]?.name;
+  const name=match[1]==='rep'?(CD[Number(match[2])]?.n||castNames.get(match[2])):g.im.c?.figures[match[2]]?.name;
   if(!name)continue;
   const entry=people.get(id)||{name,definitions:[]};
   entry.definitions.push(definition);people.set(id,entry);
@@ -6805,7 +6827,7 @@ function statPersonView(definitions,category,range){
     record?statFormat(record.mean,def.unit):'—',statDelta(def,points.at(-1)?.value,points.at(-2)?.value)];
   }));
  const events=g.journal.decisions.filter(row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
-  (row.actor===entry.name||row.actors?.includes(entry.name)||row.states?.some(state=>state.label===entry.name)));
+  (row.actor===entry.name||row.actors?.includes(entry.name)||row.states?.some(state=>state.label===entry.name)||row.characterReactions?.some(reaction=>reaction.name===entry.name)));
  return {definitions:defs,html:controls+records+'<h4>'+tr('Protokollierte Entwicklungen','Recorded developments')+'</h4>'+
   statTable([tr('Runde','Round'),tr('Ereignis','Event'),tr('Folgen','Effects')],events.slice(-40).reverse().map(row=>[row.round,journalText(row.title),journalText(row.answer)]))};
 }
@@ -6837,6 +6859,8 @@ function statTerritoryTable(range){
   statTable([tr('System','System'),tr('Kontrolle','Control'),tr('Strategischer Wert','Strategic value'),tr('Wirtschaft','Economy'),tr('Garnison','Garrison'),tr('Loyalität','Loyalty')],
    rows.slice(0,20).map(row=>[safeText(row.name),safeText(localizeText(atlasOwnerLabel(row.owner))),row.strategic+'/10',row.economic+'/10',statFormat(row.garrison,'count'),statFormat(row.loyalty,'index')]));
 }
+
+
 
 
 const statSaveLimit=64000000;
@@ -6888,5 +6912,650 @@ async function loadExtendedStatistics(key,pointer){
 }
 
 
-initializeLanguage();bindPowerInfo();statsInit();home();
+
+const thrawnEvents=[
+ ['arrival','intro','Ein Offizier aus dem Unbekannten','An officer from the Unknown','Thrawn legt einen Chiss-Navigationsbericht vor und bietet dem Imperium seine Dienste an.','Thrawn presents a Chiss navigation report and offers his service to the Empire.',[
+  ['Ihn als Flottenoffizier aufnehmen.','Commission him as a fleet officer.','officers+2','rank:1'],
+  ['Ihn der Flottenaufklärung zuweisen.','Assign him to fleet intelligence.','intel+3','rank:1'],
+  ['Ihn unter Ameddas Aufsicht erproben.','Let him serve on probation under Amedda.','auth+2','rank:1'],
+  ['Ihm eine befristete Beratungsstelle geben.','Offer him a temporary advisory post.','st+1','rank:1']]],
+ ['rank-admiral','admiral','Ein eigenes Kommando','A command of his own','Die ausgewerteten Einsätze qualifizieren Thrawn für ein Admiralspatent. Der Stab verlangt eine Entscheidung.','Thrawn’s service record qualifies him for an admiral’s commission. The staff requests a decision.',[
+  ['Das Admiralspatent unterzeichnen.','Sign the admiral’s commission.','officers+2','rank:2'],
+  ['Ihn zum Admiral für Flottenaufklärung ernennen.','Promote him to admiral in fleet intelligence.','intel+2','rank:2'],
+  ['Eine gemeinsame Empfehlung des Oberkommandos verlangen.','Request a joint recommendation from high command.','st+2',''],
+  ['Die Beförderung vorerst zurückstellen.','Defer the promotion for now.','auth+1','trust:-2']]],
+ ['rank-grand','grand','Ein weißer Rock im Oberkommando','A white uniform in high command','Thrawns Akte enthält bestätigte Einsätze. Das Oberkommando debattiert über den Rang eines Großadmirals.','Thrawn’s file contains confirmed operations. High command debates promotion to grand admiral.',[
+  ['Ihn zum Großadmiral ernennen.','Appoint him grand admiral.','officers+3','rank:3'],
+  ['Den Rang mit einem klar abgegrenzten Ressort übertragen.','Grant the rank with a clearly defined remit.','st+2','rank:3'],
+  ['Ihn als Admiral unter Tarkin weiterdienen lassen.','Keep him serving as an admiral under Tarkin.','auth+2','bond:tarkin:-4'],
+  ['Die Akte bis zum nächsten Einsatz offenhalten.','Keep the file open until the next deployment.','intel+2','']]],
+ ['pattern','fleet','Der leere Konvoi','The empty convoy','Mehrere nutzlose Transporter werden von der Allianz gleichermaßen geschützt. Thrawn vermutet, dass die Eskorte etwas vortäuscht.','The Alliance guards several seemingly worthless transports equally. Thrawn suspects misdirection.',[
+  ['Die Transponderdaten abgleichen.','Compare transponder records.','intel+4','rating:1'],
+  ['Den Konvoi unbehelligt lassen.','Let the convoy pass.','st+2',''],
+  ['Von Tarkin eine unabhängige Einschätzung einholen.','Ask Tarkin for a second opinion.','officers+1','bond:tarkin:3'],
+  ['Die Ressourcen für eigene Konvois reservieren.','Reserve resources for Imperial convoys.','raw+3','trust:-1']]],
+ ['mosaic','generic','Das Mosaik der Hafenhalle','The harbor mosaic','Ein evakuiertes Depot trägt ein kunstvolles Ortszeichen. Thrawn bittet darum, seine Bedeutung vor der Auswertung des Fundes zu klären.','An abandoned depot displays a local emblem. Thrawn asks to understand it before assessing the find.',[
+  ['Das örtliche Archiv konsultieren.','Consult the local archive.','intel+3','rating:1'],
+  ['Den Künstlern eine Kopie zurückgeben.','Return a copy to the artists.','pub-3',''],
+  ['Die Kennzeichen rein technisch katalogisieren.','Catalogue the markings as technical evidence.','isb+2',''],
+  ['Den Fund zugunsten anderer Ermittlungen zurückstellen.','Set the find aside in favor of other inquiries.','inq+1','trust:-1']]],
+ ['vader','vader','Zwei Befehlsstile','Two styles of command','Vader verlangt eine sofortige Entscheidung. Thrawn legt einen Bericht vor, der die Unsicherheit der verfügbaren Lagebilder betont.','Vader demands an immediate decision. Thrawn’s report highlights uncertainty in the available assessments.',[
+  ['Beide Kommandanten beraten lassen.','Have the two commanders confer.','officers+2','bond:vader:6'],
+  ['Vader die Priorität geben.','Give Vader priority.','va+3','bond:vader:-4'],
+  ['Thrawns Prüfung abwarten.','Wait for Thrawn’s review.','intel+3','trust:2'],
+  ['Die Befehlsbereiche voneinander trennen.','Separate their areas of command.','st+2','bond:vader:-2']]],
+ ['doctrine','tarkin','Abschreckung oder Präzision','Deterrence or precision','Tarkin wünscht eine öffentliche Machtdemonstration. Thrawn hält eine stille Sicherung der Route für ausreichend.','Tarkin wants a public show of force. Thrawn considers quietly securing the route sufficient.',[
+  ['Die stille Sicherung genehmigen.','Approve quiet protection.','fear-2 intel+3','bond:tarkin:-5'],
+  ['Tarkins Demonstration durchführen lassen.','Authorize Tarkin’s display.','fear+4 pub+2','trust:-3'],
+  ['Ein begrenztes gemeinsames Manöver anordnen.','Order a limited joint exercise.','ik-90 officers+3','bond:tarkin:6'],
+  ['Beide Entwürfe an Amedda weiterleiten.','Refer both proposals to Amedda.','auth+2','bond:amedda:3']]],
+ ['shipyard','budget','Die Rechnung der Werften','The shipyard bill','Die Werften rechnen Ersatzmaterial doppelt ab. Thrawn schlägt vor, Beschaffung und Bereitschaft gemeinsam zu prüfen.','The yards bill twice for replacement materials. Thrawn proposes auditing procurement and readiness together.',[
+  ['Die Beschaffung prüfen lassen.','Audit procurement.','corrupt-4','rating:1'],
+  ['Die Lieferung unter Aufsicht annehmen.','Accept delivery under supervision.','raw+4 ik-120',''],
+  ['Zahlungen bis zur Nachprüfung stoppen.','Suspend payment pending review.','st-2 corrupt-3',''],
+  ['Den Engpass an Amedda delegieren.','Delegate the shortage to Amedda.','auth+2','bond:amedda:3']]],
+ ['reserves','fleet','Reserve im Trockendock','Reserve in drydock','Ein Verband verlangt sofortige Verstärkung. Thrawn weist darauf hin, dass mehrere Schiffe erst nach einer Überholung zuverlässig einsatzbereit sind.','A formation requests immediate reinforcements. Thrawn points out that several ships need an overhaul first.',[
+  ['Die Überholung finanzieren.','Fund the overhaul.','ik-130 fl+3','rating:1'],
+  ['Eine kleinere Reserve sofort freigeben.','Release a smaller reserve now.','fl+1 officers+1',''],
+  ['Die lokalen Kommandanten koordinieren lassen.','Let the local commanders coordinate.','officers+3 st-1',''],
+  ['Alle Schiffe in der Werft behalten.','Keep all ships in the yard.','raw+2','trust:-1']]],
+ ['mothma','organized','Die Stimmen des Randes','Voices of the Rim','Mon Mothmas Botschaft gewinnt mehrere Randwelten. Thrawn erklärt, warum Versorgung allein ihren politischen Einfluss nicht aufwiegt.','Mon Mothma’s message reaches several Rim worlds. Thrawn explains why supplies alone cannot counter her political influence.',[
+  ['Zivile Beschwerden untersuchen lassen.','Investigate civilian grievances.','pub-4 st+2','bond:mon:3'],
+  ['Die Kommunikation öffentlich beantworten.','Answer the message publicly.','auth+2 politics-2',''],
+  ['Die lokalen Vermittler schützen.','Protect local mediators.','ik-85 pub-3',''],
+  ['Die Reaktion auf die Flotte beschränken.','Limit the response to the fleet.','fl+1 politics+3','trust:-2']]],
+ ['amedda','generic','Die Zuständigkeitsfrage','A question of jurisdiction','Amedda verlangt eine feste Berichtslinie für die Flotte. Thrawn möchte beweglich bleiben, ohne den Rat zu umgehen.','Amedda wants a formal reporting line for the fleet. Thrawn wants flexibility without bypassing the council.',[
+  ['Ein regelmäßiges Lagegespräch einführen.','Introduce a regular situation briefing.','st+2','bond:amedda:5'],
+  ['Amedda die alleinige Zuständigkeit übertragen.','Give Amedda sole authority.','auth+3','trust:-3'],
+  ['Thrawn einen klar begrenzten Spielraum gewähren.','Give Thrawn limited discretion.','intel+3','trust:2'],
+  ['Den bisherigen Ablauf beibehalten.','Keep the existing procedure.','officers-1','']]],
+ ['silent','fleet','Das verstummte Signal','The silent signal','Ein imperialer Außenposten meldet reguläre Daten, obwohl sein Personal nicht mehr antwortet. Thrawn hält das Signal allein für unzureichend.','An Imperial outpost sends routine data despite its personnel falling silent. Thrawn considers the signal insufficient evidence.',[
+  ['Einen zivilen Verbindungsbericht einholen.','Request a civilian liaison report.','intel+3 pub-1','rating:1'],
+  ['Das Personal zuerst evakuieren lassen.','Evacuate the personnel first.','ik-100 st+3',''],
+  ['Die Verbindung vorübergehend sperren.','Temporarily suspend the link.','infiltration-3 st-1',''],
+  ['Den Sektor selbst entscheiden lassen.','Let the sector decide.','gv+2','trust:-1']]],
+ ['chiss','generic','Eine Nachricht aus dem Unbekannten','A message from the Unknown','Ein Chiss-Kurier bittet um Gewissheit über die Sicherheit seiner Route. Thrawn beantragt eine begrenzte Ausnahme vom regulären Verkehr.','A Chiss courier requests assurances about the safety of his route. Thrawn asks for a limited exception to normal transit rules.',[
+  ['Einen überwachten Transit gestatten.','Allow supervised transit.','intel+2','trust:4'],
+  ['Die Anfrage offen im Rat behandeln.','Hear the request openly in council.','auth+2 st+1','bond:amedda:2'],
+  ['Das Gesuch ablehnen.','Decline the request.','officers+1','trust:-4'],
+  ['Nur eine zivile Kontaktstelle freigeben.','Authorize civilian liaison only.','pub-2','trust:1']]],
+ ['confidence','generic','Die Kritik im Stab','Criticism in the staff','Eine anonyme Beschwerde wirft Thrawn vor, Ergebnisse höher zu gewichten als Dienstalter. Die Akten zeigen unterschiedliche Auffassungen.','An anonymous complaint accuses Thrawn of valuing results over seniority. The files reveal genuine disagreements.',[
+  ['Eine unabhängige Anhörung ansetzen.','Schedule an independent hearing.','st+3','bond:amedda:2'],
+  ['Die Einsatzleistung zum Maßstab machen.','Judge by operational performance.','officers+2','trust:3'],
+  ['Den Dienstweg durchsetzen.','Enforce the chain of command.','auth+2','trust:-2'],
+  ['Thrawn den Bericht selbst beantworten lassen.','Let Thrawn answer the report.','intel+2','rating:1']]],
+ ['survey','fleet','Vermessung der Randroute','The Rim route survey','Eine auf alten Karten als unpassierbar markierte Route wurde von Händlern erneut vermessen. Thrawn will die Meldungen überprüfen lassen.','Traders have resurveyed a route marked impassable on old charts. Thrawn wants their findings checked.',[
+  ['Eine zivile Vermessung bezahlen.','Fund a civilian survey.','ik-100 intel+4','rating:1'],
+  ['Die Routendaten öffentlich abgleichen.','Review the route data openly.','pub-3',''],
+  ['Die alten Karten beibehalten.','Keep the old charts.','st+2',''],
+  ['Den Handelsrat um eine Gegenprüfung bitten.','Ask the trade council to verify the findings.','iw+2','trust:1']]],
+ ['academy','generic','Eine andere Prüfungsaufgabe','A different examination','Bei einer Flottenübung schneiden auswendig gelernte Verfahren gut ab, obwohl die Lageberichte fehlerhaft sind. Thrawn hält die Prüfung für zu eng.','A fleet exercise rewards memorized procedures despite flawed situation reports. Thrawn thinks the test is too narrow.',[
+  ['Die Übung um unklare Meldungen erweitern.','Add ambiguous reports to the exercise.','ik-90 officers+4','rating:1'],
+  ['Offiziere nach Abteilungen austauschen.','Rotate officers across departments.','officers+2 st-1',''],
+  ['Die bisherigen Anforderungen beibehalten.','Keep the existing requirements.','auth+1','trust:-1'],
+  ['Ein gemeinsames Gutachten mit Vader anfordern.','Request a joint assessment with Vader.','intel+1','bond:vader:3']]],
+ ['delegates','organized','Abgesandte aus Alderaan','Envoys from Alderaan','Die politischen Kontakte Alderaans werden mit einem Versorgungsstreit in Verbindung gebracht. Thrawn warnt vor pauschalen Schlüssen.','Alderaan’s political contacts are linked to a supply dispute. Thrawn warns against sweeping conclusions.',[
+  ['Alderaans Vertreter anhören.','Hear Alderaan’s representatives.','pub-3','bond:bail:5'],
+  ['Versorgung und Politik getrennt auswerten.','Assess supply and politics separately.','intel+3','rating:1'],
+  ['Die Akte im Rat offenlegen.','Disclose the file to the council.','auth+2 politics+1','bond:bail:-3'],
+  ['Amedda die Schlichtung übertragen.','Let Amedda mediate.','st+2','bond:amedda:3']]],
+ ['readiness','fleet','Was die Bereitschaftszahl verschweigt','What the readiness figure omits','Die Flottenliste meldet volle Bereitschaft. Thrawn unterscheidet zwischen registrierten Schiffen und Mannschaften, die tatsächlich verfügbar sind.','The fleet list reports full readiness. Thrawn distinguishes registered ships from crews actually available.',[
+  ['Die Meldungen der Mannschaften prüfen.','Review the crew reports.','officers+2 intel+2','rating:1'],
+  ['Ersatzpersonal vorziehen.','Bring in replacement personnel.','ik-125 fl+2',''],
+  ['Die Werften getrennt bilanzieren.','Account for the shipyards separately.','corrupt-3',''],
+  ['Die alte Kennzahl weiterverwenden.','Keep using the old figure.','st+1','trust:-2']]],
+ ['ledger','budget','Ersatzteile unter Verschluss','Spare parts under lock','Ein Gouverneur hält Teile zurück, bis sein eigener Verband beliefert wird. Thrawn legt einen Vorschlag für eine gemeinsame Reserve vor.','A governor holds spare parts until his own formation is supplied. Thrawn proposes a shared reserve.',[
+  ['Eine gemeinsame Reserve einrichten.','Create a shared reserve.','raw+4 gv-2','rating:1'],
+  ['Den Gouverneur am Rat beteiligen.','Include the governor in the council.','gv+3',''],
+  ['Die Buchungen im nächsten Bericht prüfen.','Audit the entries in the next report.','corrupt-3',''],
+  ['Das Material ohne Verhandlung umverteilen.','Reassign the materials without negotiation.','raw+5 st-2','trust:-1']]],
+ ['aftershock','fleet','Nach dem verlorenen Einsatz','After the failed deployment','Die Offiziere streiten darüber, ob eine Niederlage auf widersprüchliche Befehle oder falsche Annahmen im Lagebericht zurückging.','Officers dispute whether a defeat followed from conflicting orders or faulty assumptions in the briefing.',[
+  ['Eine Nachbesprechung ohne Schuldzuweisung ansetzen.','Hold a no-blame review.','officers+3','rating:1'],
+  ['Die Entscheidungswege öffentlich prüfen.','Review the chain of decisions publicly.','corrupt-3 auth-1',''],
+  ['Einen neuen Stabschef einsetzen.','Appoint a new chief of staff.','st+2 officers-2',''],
+  ['Die Akte schließen.','Close the file.','auth+1','trust:-3']]],
+ ['works','generic','Die Werkstatt von Lothal','The Lothal workshop','Ein Bericht unterschätzt, wie gut sich örtliche Werkstätten an neue Anforderungen anpassen. Thrawn empfiehlt, die Annahmen über den Sektor zu überarbeiten.','A report underestimates how well local workshops adapt to new demands. Thrawn recommends revising the sector assessment.',[
+  ['Die Werkstätten freiwillig befragen.','Interview the workshops on a voluntary basis.','intel+2 pub-2','rating:1'],
+  ['Ersatzaufträge lokal vergeben.','Place replacement orders locally.','ik-120 iw+3',''],
+  ['Die Meldung beim Gouverneur lassen.','Leave the report with the governor.','gv+2',''],
+  ['Die bisherige Schätzung beibehalten.','Retain the previous estimate.','st+1','trust:-2']]],
+ ['signal-trust','vader','Ein Bericht ohne Zeugen','A report without witnesses','Vader berichtet von einem außergewöhnlichen Vorfall. Thrawn kann die Schlussfolgerungen mit den vorhandenen Daten weder bestätigen noch widerlegen.','Vader reports an extraordinary incident. Thrawn can neither confirm nor refute his conclusions with the available data.',[
+  ['Beide Berichte mit klaren Vorbehalten festhalten.','File both reports with clear caveats.','intel+2','bond:vader:4'],
+  ['Vaders Urteil den Vorrang geben.','Give Vader’s judgment precedence.','vt+3','trust:-2'],
+  ['Thrawn eine zweite Prüfung erlauben.','Allow Thrawn a second review.','isb+2','trust:2'],
+  ['Die Akten getrennt halten.','Keep separate records.','st+2','']]],
+ ['leia','leia','Ein Angebot der Diplomatin','The diplomat’s offer','Leia bietet einen Austausch ziviler Gefangener an. Thrawn warnt davor, ihre politische Reichweite aus der Verhandlung herauszulesen.','Leia proposes an exchange of civilian prisoners. Thrawn warns against inferring her wider political reach from the negotiation.',[
+  ['Den humanitären Austausch annehmen.','Accept the humanitarian exchange.','pub-4','bond:leia:4'],
+  ['Neutrale Vermittler einschalten.','Bring in neutral mediators.','st+3',''],
+  ['Das Angebot vor dem Rat prüfen.','Review the offer before the council.','auth+2',''],
+  ['Die Verhandlungen einstellen.','End the negotiations.','politics+2','trust:-1']]],
+ ['luke','luke','Ein Faktor ohne Modell','A factor without a model','Zwei Berichte über Luke widersprechen einander. Thrawn räumt ein, dass Strategiemodelle die Macht nicht zuverlässig einschätzen können.','Two accounts of Luke conflict. Thrawn acknowledges that strategic models cannot reliably assess the Force.',[
+  ['Thrawns Unsicherheit ausdrücklich festhalten.','Record Thrawn’s uncertainty explicitly.','intel+2','rating:1'],
+  ['Vader um eine ergänzende Einschätzung bitten.','Ask Vader for a complementary assessment.','vt+2','bond:vader:4'],
+  ['Den Bericht ohne neue Maßnahmen archivieren.','File the report without new measures.','st+2',''],
+  ['Die Angelegenheit an den Inquisitorius geben.','Refer the case to the Inquisitorius.','inq+3 pub+1','bond:luke:-3']]],
+ ['victory','fleet','Nach der erfolgreichen Rückkehr','After the fleet’s successful return','Ein erfolgreicher Verband verlangt eine Auszeichnung. Thrawn schlägt vor, auch die Arbeit des Versorgungsteams sichtbar zu machen.','A successful formation requests commendations. Thrawn proposes recognizing the support crews as well.',[
+  ['Beide Teams gemeinsam auszeichnen.','Commend both teams jointly.','officers+3','rating:1'],
+  ['Nur die Kommandanten auszeichnen.','Commend only the commanders.','auth+2','trust:-1'],
+  ['Den Erfolg in die Ausbildung übernehmen.','Use the success as a training case.','intel+3',''],
+  ['Lieber planmäßige Erholungszeit gewähren.','Grant scheduled recovery time instead.','st+2','trust:2']]],
+ ['unknown-orders','generic','Befehle aus zwei Ämtern','Orders from two offices','Zwei Behörden beanspruchen dieselbe Flotte für andere Aufgaben. Thrawn lehnt eigenmächtige Doppelbuchungen ab.','Two offices claim the same fleet for different duties. Thrawn opposes informal double booking.',[
+  ['Amedda einen gemeinsamen Plan erstellen lassen.','Ask Amedda to prepare a shared schedule.','st+3','bond:amedda:4'],
+  ['Die laufende Flottenplanung priorisieren.','Prioritize the existing fleet schedule.','officers+2','trust:1'],
+  ['Die Entscheidung den lokalen Stellen überlassen.','Leave the decision to local authorities.','gv+3',''],
+  ['Beide Anträge vorerst zurückweisen.','Reject both requests for now.','auth+2 st-1','']]],
+ ['port','organized','Die neutrale Anlegestelle','The neutral berth','Ein neutraler Hafen bietet Kontrollen an, wenn seine eigenen Verträge respektiert werden. Thrawn hält den Zugang für strategisch wertvoll.','A neutral port offers inspections if its own contracts are respected. Thrawn considers access strategically valuable.',[
+  ['Die begrenzte Vereinbarung akzeptieren.','Accept the limited agreement.','ik-90 intel+4','rating:1'],
+  ['Vorrang für zivile Versorgung festschreiben.','Guarantee priority for civilian supplies.','pub-4',''],
+  ['An den bestehenden Kontrollen festhalten.','Retain the current inspections.','auth+2',''],
+  ['Tarkin um eine zweite Bewertung bitten.','Ask Tarkin for another assessment.','officers+1','bond:tarkin:3']]],
+ ['false-map','generic','Die Karte mit der falschen Grenze','The map with the false border','Drei Flottenkarten verwenden verschiedene Sektorgrenzen. Thrawn vermutet eine Verwaltungsserie mit veralteten Daten.','Three fleet charts use different sector boundaries. Thrawn suspects an outdated administrative series.',[
+  ['Einheitliche Karten verteilen.','Distribute standardized charts.','ik-90 intel+3','rating:1'],
+  ['Die Sektoren Gegenprüfungen einreichen lassen.','Ask sectors to submit independent checks.','gv+2 st+1',''],
+  ['Eine Fassung vorläufig als verbindlich erklären.','Declare one edition provisionally binding.','auth+2',''],
+  ['Die älteren Karten archivieren und abwarten.','Archive the older charts and wait.','raw+1','trust:-1']]],
+ ['handover','generic','Die Übergabe des Kommandos','The handover of command','Ein ausscheidender Kommandant hinterlässt unvollständige Einsatzakten. Thrawn beantragt eine geordnete Übergabe mit beiden Mannschaften.','A departing commander leaves incomplete service records. Thrawn asks for a formal handover involving both crews.',[
+  ['Zeit und Personal für die Übergabe gewähren.','Set aside time and personnel for the handover.','ik-80 officers+3','rating:1'],
+  ['Nur die vorhandenen Akten übernehmen.','Transfer only the existing records.','st+1',''],
+  ['Den Kommandanten vorläufig im Amt lassen.','Keep the commander in post temporarily.','officers+1 gv-1',''],
+  ['Die Lücken durch Befragungen schließen.','Fill the gaps through interviews.','intel+3','']]],
+ ['plan','organized','Ein Plan für die nächste Epoche','A plan for the next era','Thrawn legt dem Rat drei mögliche Entwicklungen der Allianz vor und bittet um eine klare Priorität für den nächsten Haushalt.','Thrawn outlines three possible developments for the Alliance and requests a clear priority for the next budget.',[
+  ['Aufklärung und regelmäßige Überprüfung priorisieren.','Prioritize intelligence and regular review.','ik-125 intel+4','rating:1'],
+  ['Die Versorgung der Kernsysteme absichern.','Secure supplies for the core systems.','st+3 iw+1',''],
+  ['Verhandlungen in den Randwelten stärken.','Strengthen negotiations in the Rim worlds.','pub-4 politics-1',''],
+  ['Den Haushalt ohne neue Prioritäten fortführen.','Continue the budget without new priorities.','auth+1','trust:-2']]]
+];
+
+
+
+const castRepublicIds=['dooku','grievous','gunray','padme','bail','amedda','chuchi','windu','obi','anakin','yoda','rex'];
+const castSenateIds=['padme','bail','mon','chuchi','amedda','orn','ask','farr','bana','chi','giddean','terr'];
+// Tier, jurisdiction, approach, current concern, briefing, and the existing statistic the briefing can affect.
+const castProfiles={
+ palpatine:['S','politics','Geduldig und kontrollierend','Patient and controlling','Seine öffentliche Rolle und verdeckten Vorhaben verfolgen unterschiedliche Ziele.','His public role and covert ambitions serve different goals.'],
+ dooku:['S','politics','Distanziert und standesbewusst','Detached and aristocratic','Er erwartet eine eigenständige Rolle und prüft, wer von einem Abkommen profitiert.','He expects an independent role and examines who benefits from any settlement.','Führungsrat der Allianz','Alliance leadership council','fue+2'],
+ grievous:['A','fleet','Ungeduldig und offensiv','Impatient and offensive-minded','Er will selbst über den Einsatz der Droidenverbände entscheiden.','He wants discretion over the deployment of the droid formations.','Droidenverbände koordinieren','Coordinate droid formations','mils+2'],
+ gunray:['A','finance','Vorsichtig und gewinnorientiert','Cautious and profit-driven','Er verlangt verlässliche Verträge, bevor er seine Konzerne Risiken aussetzt.','He demands dependable contracts before risking his companies.','Lieferverträge prüfen','Review supply contracts','wirs+2'],
+ padme:['S','civic','Prinzipientreu und ausgleichend','Principled and conciliatory','Sie verteidigt zivile Aufsicht und nimmt humanitäre Berichte ernst.','She defends civilian oversight and takes humanitarian reports seriously.','Zivile Anhörung','Civilian hearing','vol+2'],
+ bail:['A','civic','Diskret und bündnisorientiert','Discreet and coalition-minded','Er arbeitet lieber mit glaubwürdigen Verbündeten als mit öffentlichen Drohungen.','He prefers credible allies to public threats.','Delegationen konsultieren','Consult delegations','sen+2'],
+ amedda:['A','politics','Formal und machtbewusst','Formal and politically astute','Er achtet auf den Dienstweg und die Stellung des Regierungsrats.','He defends protocol and the standing of the governing council.','Verfahren abstimmen','Coordinate procedure','inf+2','auth+2'],
+ chuchi:['B','civic','Vermittelnd und hartnäckig','Diplomatic and persistent','Sie verlangt Entlastung für Mitgliedssysteme, die die Kriegskosten tragen.','She wants relief for member systems carrying the cost of the war.','Hilfen koordinieren','Coordinate relief','vol+2'],
+ windu:['A','intel','Streng und skeptisch','Strict and skeptical','Er verlangt überprüfbare Belege für Entscheidungen der Regierung.','He demands verifiable evidence for government decisions.','Dem Jedi-Rat Bericht erstatten','Brief the Jedi Council','jed+2'],
+ obi:['A','civic','Besonnen und pflichtbewusst','Measured and dutiful','Er sucht belastbare Kompromisse und schützt seine Verbündeten.','He seeks workable compromises and protects his allies.','Krisen vermitteln','Mediate crises','jed+2'],
+ anakin:['S','fleet','Impulsiv und beschützend','Impulsive and protective','Er hält Loyalität zu Menschen für wichtiger als das Verfahren eines Rates.','He values loyalty to people over the procedures of a council.','Klonkommandanten briefen','Brief clone commanders','klo+2'],
+ rex:['B','fleet','Kameradschaftlich und gewissenhaft','Comradely and conscientious','Er achtet auf Schutz und Eigenverantwortung seiner Klone.','He cares about the safety and judgment of his clones.','Garnisonen koordinieren','Coordinate garrisons','mil+2'],
+ yularen:['B','intel','Pflichtbewusst und methodisch','Dutiful and methodical','Er prüft Meldungen der Flotte, bevor er sie politisch bewertet.','He verifies fleet reports before drawing political conclusions.','Flottenakten abgleichen','Check fleet records','mil+1'],
+ mon:['A','civic','Zivil orientiert und beharrlich','Civic-minded and steadfast','Sie möchte eine glaubwürdige zivile Alternative zu Notstandsrecht und Militärherrschaft.','She wants a credible civilian alternative to emergency rule and military government.','Zivile Kontrolle besprechen','Discuss civilian oversight','sen+2'],
+ orn:['C','finance','Pragmatisch und handelsorientiert','Pragmatic and trade-minded','Für ihn zählen verlässliche Handelswege nach Ryloth.','Reliable trade routes to Ryloth are his first concern.','Handelsrouten koordinieren','Coordinate trade routes','wir+1'],
+ ask:['C','fleet','Direkt und sicherheitsorientiert','Direct and security-minded','Er fordert Verteidigungsgarantien für Malastare.','He asks for defense guarantees for Malastare.','Verteidigung anhören','Hear defense concerns','mil+1'],
+ farr:['C','civic','Ausgleichend und fürsorglich','Conciliatory and protective','Er versucht, Lieferungen an vernachlässigte Randwelten zu sichern.','He seeks reliable deliveries to neglected Rim worlds.','Zivile Versorgung prüfen','Review civilian supplies','vol+1'],
+ bana:['C','finance','Rechnerisch und unabhängig','Numerate and independent','Sie achtet auf zivile Haushalte und nachvollziehbare Kriegsausgaben.','She defends civilian budgets and accountable war spending.','Haushaltsprüfung begleiten','Support a budget review','wir+1'],
+ chi:['C','finance','Geduldig und vertragsorientiert','Patient and contract-minded','Sie will Zollabkommen verlässlich aushandeln.','She wants customs agreements that all parties can rely on.','Zollgespräche führen','Hold customs talks','wir+1'],
+ giddean:['C','fleet','Sachlich und industrieorientiert','Practical and industry-minded','Er will die Werften von Kuat vor politischen Schwankungen schützen.','He wants Kuat’s shipyards protected from political upheaval.','Werften im Rat vertreten','Represent the shipyards','mil+1'],
+ terr:['C','civic','Friedensorientiert und skeptisch','Peace-minded and skeptical','Sie will die Handlungsfreiheit lokaler Regierungen bewahren.','She wants to preserve local governments’ autonomy.','Regionale Vermittlung anbieten','Offer regional mediation','vol+1'],
+ vader:['S','force','Furchteinflößend und innerlich zerrissen','Intimidating and conflicted','Anerkennung und familiäre Bindung ziehen ihn in unterschiedliche Richtungen.','Recognition and family loyalties pull him in different directions.'],
+ tarkin:['A','fleet','Diszipliniert und auf Abschreckung bedacht','Disciplined and committed to deterrence','Er misst Autorität an sichtbaren, durchsetzbaren Befehlen.','He measures authority by visible, enforceable commands.','Garnisonseinsatz beraten','Advise on garrison duty','mil+2','officers+2'],
+ thrawn:['A','fleet','Analytisch, geduldig und eigenständig','Analytical, patient and independent','Ihm sind fundierte Lagebilder, einsatzbereite Schiffe und die Interessen der Chiss wichtig.','He values verified intelligence, operational ships and the interests of the Chiss.'],
+ piett:['B','fleet','Methodisch und verantwortungsvoll','Methodical and responsible','Ihm sind kohärente Befehle und die Sicherheit seiner Mannschaften wichtig.','He values coherent orders and crew safety.','Stäbe koordinieren','Coordinate fleet staff','','officers+2'],
+ ozzel:['B','fleet','Ungeduldig und auf Rang bedacht','Impatient and rank-conscious','Er fordert Bewegungsspielraum für sein eigenes Kommando.','He seeks discretion for his own command.','Bereitschaft melden','Report readiness','','fl+1 officers+1'],
+ krennic:['A','finance','Ehrgeizig und auf Anerkennung bedacht','Ambitious and recognition-seeking','Er verteidigt den Auftrag und die Zuständigkeit seines Projekts.','He defends the project and his authority over it.','Projektbestand prüfen','Review project stock','','raw+3'],
+ grand:['A','force','Systematisch und unerbittlich','Systematic and relentless','Er sucht Belege, die tatsächlich zu überlebenden Jedi führen.','He seeks evidence that leads to surviving Jedi.','Archiv des Inquisitorius prüfen','Review Inquisitorius records','','inq+2'],
+ reva:['B','force','Ehrgeizig und nachtragend','Ambitious and resentful','Sie will Zugang zu Informationen, die ihr das Oberkommando vorenthält.','She seeks access to information withheld by high command.','Widersprüche in Akten prüfen','Check conflicting files','','inq+1 intel+1'],
+ kallus:['B','intel','Pflichtbewusst und zunehmend nachdenklich','Dutiful and increasingly reflective','Sein Urteil hängt davon ab, wie die Regierung mit zivilen Verlusten umgeht.','His judgment depends on how the government handles civilian losses.','Sektorberichte prüfen','Review sector reports','','intel+2'],
+ pryce:['B','finance','Ehrgeizig und auf ihren Sektor fokussiert','Ambitious and sector-minded','Sie will Lieferungen für ihren Sektor sichern, auch wenn andere warten müssen.','She wants supplies for her sector even if others must wait.','Sektorlieferungen koordinieren','Coordinate sector supplies','','raw+2 gv+1'],
+ motti:['B','fleet','Selbstsicher und skeptisch gegenüber den Sith','Confident and skeptical of the Sith','Er vertraut materiellen Kapazitäten und unabhängigem Flottenkommando.','He trusts material capacity and independent fleet command.','Flottenbedarf prüfen','Review fleet needs','','fl+1 raw+1'],
+ leia:['S','civic','Entschlossen und diplomatisch','Determined and diplomatic','Sie hält Bündnisse zusammen und fordert Rechenschaft für ziviles Leid.','She holds alliances together and demands accountability for civilian suffering.'],
+ luke:['S','force','Mitfühlend und eigensinnig','Compassionate and independent','Er setzt Hoffnung und seine Bindung zu Menschen über bloßen Gehorsam.','He values hope and personal loyalties over obedience.'],
+ han:['B','finance','Unabhängig und schnell im Urteil','Independent and quick to judge','Er schützt seine Freiheit und hält Zusagen gegenüber vertrauten Verbündeten ein.','He protects his freedom and honors promises to trusted allies.'],
+ chewie:['B','civic','Loyal und beschützend','Loyal and protective','Seine Heimat und unmittelbaren Weggefährten bestimmen seine Prioritäten.','His home and closest companions determine his priorities.'],
+ lando:['B','finance','Gewandt und kompromissbereit','Resourceful and willing to compromise','Er versucht, Handel und Eigenständigkeit zugleich zu sichern.','He tries to preserve both trade and independence.'],
+ ackbar:['A','fleet','Vorsichtig und koordinierend','Cautious and coordination-minded','Er nimmt Warnsignale ernst und schont die verfügbaren Schiffe.','He takes warning signs seriously and conserves available ships.'],
+ dodonna:['B','fleet','Planerisch und nüchtern','Methodical and sober-minded','Er sucht realistische Verteidigungspläne für knappe Ressourcen.','He seeks realistic defensive plans for scarce resources.'],
+ yoda:['A','force','Geduldig und auf Ausgleich bedacht','Patient and attentive to balance','Er will Wissen bewahren, ohne seine Schüler zur Überheblichkeit zu verleiten.','He seeks to preserve knowledge without encouraging arrogance in his students.'],
+ jedi:['C','force','Vorsichtig und unabhängig','Cautious and independent','Die überlebenden Gruppen versuchen, sich zu schützen und Wissen zu erhalten.','The surviving groups seek safety and preserve their knowledge.']
+};
+const castDomains={politics:['Politik und Verwaltung','Politics and administration'],civic:['Diplomatie und zivile Interessen','Diplomacy and civilian interests'],fleet:['Militär und Koordination','Military and coordination'],finance:['Wirtschaft und Logistik','Economy and logistics'],intel:['Aufklärung und Analyse','Intelligence and analysis'],force:['Macht und Ordensfragen','The Force and order affairs']};
+const castLinks=[
+ ['padme','bail',73,'alliance'],['padme','mon',60,'alliance'],['padme','anakin',63,'personal'],['bail','mon',64,'alliance'],
+ ['amedda','chuchi',39,'rivalry'],['amedda','bail',31,'rivalry'],['chuchi','farr',53,'alliance'],['orn','chi',50,'professional'],
+ ['ask','giddean',49,'professional'],['bana','terr',53,'alliance'],['dooku','grievous',51,'professional'],['dooku','gunray',36,'professional'],
+ ['grievous','gunray',31,'rivalry'],['anakin','obi',69,'mentor'],['anakin','rex',68,'professional'],['windu','obi',64,'professional'],
+ ['windu','anakin',33,'rivalry'],['tarkin','yularen',45,'professional'],['obi','yoda',69,'mentor'],['obi','luke',58,'mentor'],
+ ['thrawn','tarkin',34,'rivalry'],['thrawn','vader',45,'professional'],['thrawn','amedda',50,'professional'],
+ ['thrawn','mon',19,'opposition'],['thrawn','bail',26,'opposition'],['thrawn','leia',21,'opposition'],['thrawn','luke',17,'opposition'],
+ ['thrawn','piett',54,'professional'],['thrawn','palpatine',55,'professional'],['tarkin','krennic',28,'rivalry'],
+ ['vader','tarkin',49,'professional'],['vader','grand',50,'professional'],['reva','grand',26,'rivalry'],['vader','piett',51,'professional'],
+ ['vader','ozzel',32,'rivalry'],['vader','luke',42,'personal'],['vader','leia',42,'personal'],['leia','luke',53,'personal'],
+ ['mon','ackbar',59,'alliance'],['ackbar','dodonna',65,'professional'],['bail','leia',72,'personal'],
+ ['han','chewie',83,'personal'],['han','lando',46,'professional'],['han','leia',55,'personal'],['yoda','luke',60,'mentor']
+];
+
+
+
+
+const castNames=new Map();
+const castRepublic=new Map();
+const castSenate=new Map();
+const linkKey=(a,b)=>[a,b].sort().join('.');
+function initCharacterState(save){
+ if(save.characterSystem?.version===1&&save.characterSystem.people&&save.characterSystem.links&&save.characterSystem.thrawn)return save.characterSystem;
+ const old=save.im?.c?.figures?.thrawn;
+ const introduced=Boolean(old&&!['Noch nicht aktiv','Unbekannt'].includes(old.status)&&old.since<=imperialAge(save));
+ if(introduced)old.name='Thrawn';
+ return save.characterSystem={version:1,people:{},links:{},turn:-1,thrawn:{rank:introduced?1:0,experience:0,merits:0,planUntil:-1,used:-1}};
+}
+function characterState(id,create=false){
+ const people=g.characterSystem?.people;
+ if(!people||!Object.hasOwn(castProfiles,id))return null;
+ if(!Object.hasOwn(people,id)&&create)people[id]={favor:0,expertise:0,pressure:0,actions:0,last:-99,notes:[]};
+ return Object.hasOwn(people,id)?people[id]:null;
+}
+function characterActive(id,save=g){
+ if(!save)return false;
+ if(id==='palpatine')return true;
+ if(save.im.on){
+  const figure=save.im.c?.figures[id];
+  if(!figure||figure.since>imperialAge(save)||!figureActive(figure))return false;
+  return id!=='thrawn'||Boolean(save.characterSystem?.thrawn.rank);
+ }
+ return castRepublic.has(id)||castSenate.has(id)||id==='yularen';
+}
+function characterVisible(id){
+ const p=g?.im.c?.figures[id];
+ if(characterActive(id))return true;
+ return Boolean(g?.im.on&&p&&p.since<=imperialAge(g)&&!['Unbekannt','Noch nicht aktiv'].includes(p.status));
+}
+function characterPlayerAccess(id){
+ if(!characterActive(id)||id==='palpatine')return false;
+ if(g.im.on)return g.im.c.figures[id]?.faction==='Imperium';
+ return castRepublic.has(id)||castSenate.has(id)||id==='yularen';
+}
+function characterName(id){
+ return id==='thrawn'?'Thrawn':castNames.get(id)||id;
+}
+function characterRank(){
+ const rank=g?.characterSystem?.thrawn?.rank||0;
+ return rank===3?tr('Großadmiral','Grand Admiral'):rank===2?tr('Admiral','Admiral'):tr('Flottenoffizier','Fleet officer');
+}
+function characterTitle(id){
+ return id==='thrawn'?characterRank()+' Thrawn':characterName(id);
+}
+function getCharacterLink(a,b){
+ if(!characterVisible(a)||!characterVisible(b))return null;
+ const link=castLinks.find(([x,y])=>x===a&&y===b||x===b&&y===a);
+ if(!link)return null;
+ return {value:g.characterSystem.links[linkKey(a,b)]??link[2],type:link[3]};
+}
+function changeCharacterLink(a,b,amount){
+ const link=getCharacterLink(a,b);
+ if(!link||!characterActive(a)||!characterActive(b))return;
+ g.characterSystem.links[linkKey(a,b)]=C(link.value+amount,0,100);
+}
+function changeCharacter(id,{favor=0,expertise=0,pressure=0,action=false,note=null}={}){
+ const row=characterState(id,true);
+ if(!row)return;
+ row.favor=C(row.favor+favor,-30,30);row.expertise=C(row.expertise+expertise,0,100);row.pressure=C(row.pressure+pressure,0,100);
+ if(action){row.actions++;row.last=g.r;}
+ if(note&&(!row.notes.length||String(row.notes[0].note)!==String(note)||row.notes[0].round!==g.r)){
+  row.notes.unshift({round:g.r,note});
+  row.notes.length=Math.min(14,row.notes.length);
+ }
+}
+function characterActionCost(id){return id==='thrawn'?95:70;}
+function canCharacterPlan(id){
+ const profile=castProfiles[id];
+ if(!characterPlayerAccess(id)||!profile||g.ov||g.sitting||g.office||g.campaign.transition||g.im.c?.audience||g.characterSystem.turn===g.r)return false;
+ const effect=g.im.on?profile[9]:profile[8],treasury=id==='dooku'||id==='gunray'||id==='grievous'?'sep':activeFaction();
+ return Boolean(effect&&balance(treasury)>=characterActionCost(id)&&(characterState(id)?.favor??0)>-16);
+}
+function runCharacterPlan(id){
+ if(!canCharacterPlan(id))return;
+ const profile=castProfiles[id],treasury=['dooku','gunray','grievous'].includes(id)?'sep':activeFaction();
+ const actionTitle=[profile[6],profile[7]];
+ journalStage(actionTitle,()=>{
+  const [pool,key]=pools()[treasury];postWalletEffect(pool,key,-characterActionCost(id),actionTitle);
+  g.characterSystem.turn=g.r;
+  const effect=g.im.on?profile[9]:profile[8],trained=(characterState(id)?.expertise||0)>=15;
+  (g.im.on?ce:ap)(trained?effect.replace(/\+(\d+)/u,(_,value)=>'+'+(Number(value)+1)):effect);
+  changeCharacter(id,{favor:2,expertise:2,pressure:-2,action:true,note:actionTitle});
+ },()=>({actors:[characterName(id)],characterId:id}),treasury);
+ auto();tabv();
+}
+function castDecisionReaction(detail,changes){
+ if(!g.characterSystem||g.ov)return;
+ const people=peopleForText(detail.title,detail.summary,detail.answer,...(detail.actors||[]));
+ const names=new Set(people);
+ const signals=g.im.on?{fleet:(changes.fl||0)+(changes.ss||0),intel:changes.intel||0,civic:(changes.pl||0)-(changes.rb||0),politics:(changes.authority||0)+(changes.st||0),finance:(changes.iw||0)+(changes.raw||0),force:-(changes.rb||0)}:
+  {fleet:(changes.mil||0)+(changes.mils||0),intel:-(changes.ij||0)-(changes.inv||0),civic:(changes.vol||0)-(changes.th||0),politics:changes.inf||0,finance:(changes.wir||0)+(changes.wirs||0),force:(changes.jed||0)-(changes.ver||0)};
+ const matches=[...castNames].filter(([id,name])=>characterActive(id)&&id!=='palpatine'&&(names.has(name)||names.has(characterTitle(id))));
+ const reactions=[];
+ const selected=matches.length?matches.slice(0,3):[...castNames].filter(([id])=>id!=='palpatine'&&characterActive(id)&&Math.abs(signals[castProfiles[id]?.[1]]||0)>=4).slice(0,2);
+ for(const [id] of selected){
+  const signal=signals[castProfiles[id]?.[1]]||0;
+  if(!signal)continue;
+  const note=signal>0?['Die Entscheidung unterstützt ein aktuelles Anliegen.','The decision supports a current priority.']:['Die Entscheidung steht einem aktuellen Anliegen entgegen.','The decision works against a current priority.'];
+  const sign=Math.sign(signal);
+  changeCharacter(id,{favor:sign,pressure:-sign*2,note});
+  reactions.push({name:characterName(id),note});
+  const figure=g.im.c?.figures[id];
+  if(g.im.on&&figure?.faction==='Imperium'&&!['vader','luke','leia'].includes(id)){
+   figure.trust=C(figure.trust+sign,0,100);
+   if(Math.abs(signal)>=6)figure.loyal=C(figure.loyal+sign,0,100);
+  }
+ }
+ if(!detail.characterId&&selected.length>1&&Math.sign(signals[castProfiles[selected[0][0]][1]]||0)===Math.sign(signals[castProfiles[selected[1][0]][1]]||0))changeCharacterLink(selected[0][0],selected[1][0],1);
+ return reactions;
+}
+function updateCastRound(notes){
+ if(!g.characterSystem||g.r%3!==0||g.ov)return;
+ const imperial=g.im.on;
+ const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&characterActive(id)&&g.r-(characterState(id)?.last??-99)>=8);
+ if(!eligible.length)return;
+ const bias=profile=>({S:3,A:2,B:1,C:0,D:0})[profile[0]];
+ const index=(row,id)=>row+(g.r*7+id.length*13+id.charCodeAt(0))%11;
+ const ranked=eligible.map(id=>[id,index(bias(castProfiles[id])*2+(characterState(id)?.pressure||0)*.15,id)]).sort((a,b)=>b[1]-a[1]);
+ const id=ranked[0][0],profile=castProfiles[id],opposed=imperial?g.im.c.figures[id]?.faction!=='Imperium':['padme','bail','mon'].includes(id)&&thr()>35;
+ const domain=profile[1],rebelEffect={politics:'politics+1',civic:'pub+1',fleet:'rf+1',finance:'supply+1',intel:'infiltration+1',force:'intel-1'};
+ const effects=opposed?(imperial?g.im.c.figures[id]?.faction==='Unabhängig'?'':rebelEffect[domain]:'al+1'):(imperial?profile[9]:profile[8]);
+ const note=[characterName(id)+' meldet eine eigene Initiative. '+profile[4],characterName(id)+' reports an initiative of their own. '+profile[5]];
+ journalStage(note,()=>{
+  if(effects)(imperial?ce:ap)(effects);
+  changeCharacter(id,{pressure:-4,expertise:2,action:true,note});
+  const link=castLinks.find(([a,b])=>(a===id&&characterActive(b))||(b===id&&characterActive(a)));
+  if(link)changeCharacterLink(link[0],link[1],link[3]==='rivalry'?-1:1);
+ },()=>({characterId:id,actors:[characterName(id)],characterKind:'initiative'}),imperial?'imp':['dooku','grievous','gunray'].includes(id)?'sep':'rep');
+ notes.push(localizeText(tr(...note)));
+}
+
+
+
+
+
+
+
+const thrawnCardIds=new Map();
+const castCardIds=new Map();
+const thrawnDeckId=id=>'character.thrawn.'+id;
+const thrawnState=()=>g.characterSystem.thrawn;
+function thrawnGate(requirement,save=g){
+ if(!save.im.on||!save.im.c||!save.characterSystem)return false;
+ const c=save.im.c,p=c.figures.thrawn,s=save.characterSystem.thrawn,age=imperialAge(save);
+ if(requirement==='intro')return age>=p.since&&!s.rank&&p.status==='Noch nicht aktiv';
+ if(!characterActive('thrawn',save))return false;
+ if(requirement==='admiral')return s.rank===1&&age>=9&&s.merits>=2;
+ if(requirement==='grand')return s.rank===2&&age>=12&&s.merits>=5&&p.trust>=55;
+ if(requirement==='organized')return c.rebels.organized;
+ if(requirement==='fleet')return c.rebels.fleet>=12||Object.values(c.flotillas).includes('thrawn');
+ if(requirement==='budget')return save.im.ik<1300||c.corruption>=22;
+ if(['vader','tarkin','leia','luke'].includes(requirement))return characterActive(requirement,save);
+ return true;
+}
+function applyThrawnOutcome(id,choice){
+ const state=thrawnState(),p=g.im.c.figures.thrawn;
+ const [effect,target,amount]=choice[3].split(':');
+ if(effect==='rank'){
+  state.rank=Number(target);p.status='Loyal';
+  p.name='Thrawn';
+  p.trust=C(p.trust+3,0,100);
+ }else if(effect==='rating'){state.merits+=Number(target);state.experience+=3;}
+ else if(effect==='trust'){p.trust=C(p.trust+Number(target),0,100);p.loyal=C(p.loyal+Math.sign(Number(target)),0,100);}
+ else if(effect==='bond')changeCharacterLink('thrawn',target,Number(amount));
+ if(id.startsWith('rank-')&&!choice[3].startsWith('rank:'))state.lastReview=g.r;
+ g.u[thrawnDeckId(id)]=g.r;
+ changeCharacter('thrawn',{favor:effect==='trust'?Math.sign(Number(target)):0,expertise:effect==='rating'?3:1,action:true,note:[choice[0],choice[1]]});
+}
+function useThrawnAbility(kind){
+ if(!characterPlayerAccess('thrawn')||g.ov||g.sitting||g.office||g.campaign.transition||g.im.c.audience)return;
+ const s=thrawnState(),p=g.im.c.figures.thrawn;
+ const options={
+  intelligence:[95,['Feindanalyse','Enemy analysis'],'intel+4 infiltration-1'],
+  culture:[80,['Kulturelle Analyse','Cultural analysis'],'intel+2 pub-2'],
+  staff:[110,['Flottenplan abstimmen','Coordinate fleet plan'],'officers+2']
+ };
+ if(!Object.hasOwn(options,kind)||s.used===g.r||p.loyal<40)return;
+ const [cost,title,effect]=options[kind];
+ if(g.im.ik<cost)return;
+ journalStage(title,()=>{
+  spendEmpire(cost);ce(effect);s.used=g.r;s.merits++;s.experience+=2;
+  if(kind==='staff')s.planUntil=g.r+1;
+  p.trust=C(p.trust+1,0,100);
+  changeCharacter('thrawn',{expertise:2,action:true,note:title});
+ },()=>({actors:['Thrawn'],characterId:'thrawn',characterKind:'ability'}),'imp');
+ auto();tabv();
+}
+function thrawnFleetModifier(formation){
+ const c=g.im.c,p=c?.figures.thrawn,s=g.characterSystem?.thrawn;
+ if(c?.flotillas[formation]!=='thrawn'||!characterPlayerAccess('thrawn')||p.loyal<45)return 0;
+ const prediction=c.rebels.stealth>=70&&c.intel<45?0:Math.min(5,Math.floor(c.intel/16));
+ return prediction+(s.planUntil>=g.r?4:0);
+}
+function thrawnFleetCost(formation,action){
+ const amount=[310,390,180][action],s=g.characterSystem?.thrawn,p=g.im.c?.figures.thrawn;
+ if(!p||g.im.c.flotillas[formation]!=='thrawn'||!characterPlayerAccess('thrawn')||p.loyal<50||!s)return amount;
+ const reduction=s.rank>=3?.10:s.rank>=2?.06:0;
+ return Math.ceil(amount*(1-reduction));
+}
+function thrawnFleetResult(formation,success,action){
+ if(action===2||g.im.c.flotillas[formation]!=='thrawn'||!characterActive('thrawn'))return;
+ const s=thrawnState(),p=g.im.c.figures.thrawn;
+ s.experience+=success?3:1;
+ if(success)s.merits++;
+ p.trust=C(p.trust+(success?2:-2),0,100);
+ changeCharacter('thrawn',{expertise:success?3:1,pressure:success?-3:3,action:true,note:success?['Flotteneinsatz erfolgreich.','Fleet operation successful.']:['Flotteneinsatz ohne Erfolg.','Fleet operation unsuccessful.']});
+}
+function characterEventFields(){
+ const de=gameLanguage==='de';
+ updateThrawnHearings();
+ for(const [id,event] of thrawnCardIds){
+  const [, ,deTitle,enTitle,deText,enText,choices]=thrawnEvents.find(row=>row[0]===id);
+  event.t=de?deTitle:enTitle;event.x=de?deText:enText;event.c=de?'Thrawns Karriere':'Thrawn’s career';
+  choices.forEach((choice,i)=>event.ch[i].t=choice[de?0:1]);
+ }
+ for(const event of castCardIds.values()){
+  const id=event.characterId,profile=castProfiles[id],name=characterName(id),concern=de?profile[4]:profile[5];
+  const relevant=event.im?figureRoster.find(row=>row[0]===id)?.[6]:'';
+  event.t=name+' · '+tr('Ein Anliegen','A matter of concern');
+  event.x=concern+(relevant?' '+tr('Ziel in dieser Epoche','Objective in this era')+': '+localizeText(relevant)+'.':'');
+  event.c=tr('Charakterinitiative','Character initiative');
+  const choices=[
+   tr('Das Anliegen unterstützen.','Support the proposal.'),
+   tr('Eine Prüfung durch den Stab anordnen.','Have the staff review it.'),
+   tr('Eine andere zuständige Person um Vermittlung bitten.','Ask another official to mediate.'),
+   tr('Die Entscheidung vertagen.','Defer the decision.')
+  ];
+  choices.forEach((text,i)=>event.ch[i].t=text);
+ }
+}
+function nextCharacterEvent(imperial){
+ if(imperial){
+  for(const [id,gate] of [['arrival','intro'],['rank-admiral','admiral'],['rank-grand','grand']]){
+   const card=thrawnCardIds.get(id);
+   if(thrawnGate(gate)&&(!Object.hasOwn(g.u,card.id)||id!=='arrival'&&g.r-(thrawnState().lastReview??-99)>=8))return card;
+  }
+  if(g.im.c.turn%3===0){
+   const pool=thrawnEvents.filter(([id,gate])=>!['intro','admiral','grand'].includes(gate)&&!Object.hasOwn(g.u,thrawnDeckId(id))&&thrawnGate(gate));
+   if(pool.length)return thrawnCardIds.get(pool[(g.r*7)%pool.length][0]);
+  }
+ }
+ if(g.r<4||g.r%4!==0)return null;
+ const eligible=[...castCardIds.values()].filter(event=>Boolean(event.im)===imperial&&characterActive(event.characterId)&&!Object.hasOwn(g.u,event.id));
+ if(!eligible.length)return null;
+ return eligible[(g.r*5)%eligible.length];
+}
+function registerDynamicCast(){
+ castNames.set('palpatine','Palpatine');
+ for(const [i,person] of CD.entries()){
+  const id=castRepublicIds[i];
+  if(id){castNames.set(id,person.n);castRepublic.set(id,i);}
+ }
+ for(const [i,delegate] of delegates.entries()){
+  const id=castSenateIds[i];
+  if(id){if(!castNames.has(id))castNames.set(id,delegate[0]);castSenate.set(id,i);}
+ }
+ for(const [id,name] of figureRoster)if(!castNames.has(id))castNames.set(id,id==='thrawn'?'Thrawn':name);
+ castNames.set('yularen','Admiral Yularen');
+ for(const [id,gate,deTitle,enTitle,deText,,choices] of thrawnEvents){
+  const card={id:thrawnDeckId(id),im:1,actor:'thrawn',characterId:'thrawn',t:deTitle,x:deText,c:'Thrawns Karriere',w:save=>thrawnGate(gate,save),
+   ch:choices.map(choice=>({t:choice[0],e:choice[2],h:()=>applyThrawnOutcome(id,choice)}))};
+  EVM[card.id]=card;thrawnCardIds.set(id,card);
+ }
+ for(const [id,name] of castNames){
+  if(id==='palpatine'||id==='thrawn'||!Object.hasOwn(castProfiles,id))continue;
+  const profile=castProfiles[id],phases=[];
+  if(castRepublic.has(id)||castSenate.has(id)||id==='yularen')phases.push(false);
+  if(figureRoster.some(row=>row[0]===id))phases.push(true);
+  for(const imperial of phases){
+   const effects=imperial?[profile[9]||'st+1','intel+1','officers+1','']:[profile[8]||'vol+1','inf+1','sen+1',''];
+   const eventId='character.'+(imperial?'imperial.':'')+id;
+   const event={id:eventId,characterId:id,im:imperial?1:0,c:'Charakterinitiative',t:name,x:profile[4],actor:imperial?id:null,w:save=>characterActive(id,save),
+    ch:effects.map((e,i)=>({t:'',e,h:()=>{
+     g.u[eventId]=g.r;
+     changeCharacter(id,{favor:[3,1,1,-2][i],expertise:i===0?2:1,pressure:[-3,-1,-1,3][i],action:true});
+     const tie=castLinks.find(([a,b])=>a===id&&characterActive(b)||b===id&&characterActive(a));
+     if(i===2&&tie)changeCharacterLink(tie[0],tie[1],3);
+    }}))};
+   EVM[eventId]=event;castCardIds.set(eventId,event);
+  }
+ }
+ characterEventFields();
+}
+
+
+
+
+
+
+const castLinkLabels={alliance:['Bündnis','Alliance'],professional:['Zusammenarbeit','Cooperation'],personal:['Persönliche Bindung','Personal bond'],mentor:['Mentorat','Mentorship'],rivalry:['Rivalität','Rivalry'],opposition:['Gegnerschaft','Opposition']};
+function characterLinks(id){
+ return castLinks.flatMap(([a,b])=>{
+  const other=a===id?b:b===id?a:null;
+  if(!other)return [];
+  const link=getCharacterLink(id,other);
+  return link?[{other,...link}]:[];
+ }).sort((a,b)=>a.other.localeCompare(b.other));
+}
+function characterRelationshipNetwork(id){
+ const links=characterLinks(id);
+ if(!links.length)return '<p>'+tr('Keine bekannten Beziehungen in dieser Phase.','No known relationships in this phase.')+'</p>';
+ const width=400,height=Math.max(155,links.length*34+35),middle=height/2;
+ const paths=links.map(({value},i)=>'<path d="M92 '+middle+' Q135 '+middle+' 165 '+(25+i*34)+' H193" stroke="'+(value>=60?'#7da88d':value<35?'#c8807b':'#8c8a83')+'" fill="none"/>').join('');
+ const names=links.map(({other,value,type},i)=>'<text x="202" y="'+(29+i*34)+'"><title>'+safeText(tr(...castLinkLabels[type])+': '+value+'/100')+'</title>'+
+  safeText(characterName(other))+' · '+value+'</text>').join('');
+ const graphic='<svg class="character-network" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+tr('Beziehungsnetzwerk','Relationship network')+'">'+
+  paths+'<circle cx="92" cy="'+middle+'" r="7" fill="#c6a363"/><text x="10" y="'+(middle+25)+'">'+safeText(characterName(id))+'</text>'+names+'</svg>';
+ const list=links.map(({other,value,type})=>'<li><strong>'+safeText(characterName(other))+'</strong> · '+tr(...castLinkLabels[type])+' · '+value+'/100</li>').join('');
+ return graphic+'<ul>'+list+'</ul>';
+}
+function thrawnProfileActions(){
+ const p=g.im.c.figures.thrawn,s=thrawnState();
+ const advice=g.im.c.intel<40?
+  tr('Die Aufklärung ist lückenhaft. Thrawn empfiehlt, die Lageberichte vor einer Flottenentscheidung zu prüfen.','Intelligence is incomplete. Thrawn recommends checking the situation reports before committing the fleet.'):
+  g.im.ik<650?tr('Die Kasse ist knapp. Thrawn empfiehlt, die vorhandenen Verbände zu erhalten und teure Einsätze zu verschieben.','The treasury is low. Thrawn recommends preserving existing formations and deferring costly operations.'):
+  g.im.c.rebels.stealth>=70?tr('Der Gegner handelt schwer vorhersehbar. Thrawn rät zu begrenzten Aufträgen und einer Reserve.','The opponent operates unpredictably. Thrawn advises limited assignments and keeping a reserve.'):
+  tr('Die Lageberichte erlauben eine abgestimmte Flottenplanung. Thrawn empfiehlt eine koordinierte Vorbereitung.','The situation reports support coordinated fleet planning. Thrawn recommends preparing a joint plan.');
+ const actions=[['intelligence',95,tr('Feindanalyse','Enemy analysis')],['culture',80,tr('Kulturelle Analyse','Cultural analysis')],['staff',110,tr('Flottenplan abstimmen','Coordinate fleet plan')]];
+ const buttons=actions.map(([key,cost,label])=>'<button type="button" onclick="useThrawnAbility(\''+key+'\')" '+(g.ov||s.used===g.r||g.im.ik<cost||p.loyal<40?'disabled':'')+'>'+label+' · '+credit(cost)+'</button>').join('');
+ return '<h5>'+tr('Strategische Empfehlung','Strategic recommendation')+'</h5><p>'+advice+'</p><p>'+tr('Lageanalyse verbessert sein Kommando. Mit höherem Rang und ausreichender Loyalität sinken die Einsatzkosten.','Intelligence improves his command. With a higher rank and sufficient loyalty, deployment costs fall.')+
+  '</p><p>'+tr('Bestätigte Leistungen','Confirmed merits')+' '+s.merits+' · '+tr('Einsatzerfahrung','Service experience')+' '+s.experience+'</p><div>'+buttons+'</div>';
+}
+function characterProfilePanel(id){
+ const profile=castProfiles[id];
+ if(!profile||!characterVisible(id))return '';
+ const row=characterState(id),repIndex=castRepublic.get(id);
+ const phase=g.im.on,ability=phase?profile[9]:profile[8];
+ const owned=characterPlayerAccess(id),hasStats=phase&&g.im.c.figures[id]||repIndex!==undefined||castSenate.has(id)||id==='yularen';
+ const role=tr(...castDomains[profile[1]]);
+ const notes=(row?.notes||[]).slice(0,6).map(record=>'<li>'+tr('Runde','Round')+' '+record.round+' · '+journalText(record.note)+'</li>').join('');
+ const history=notes?'<ol>'+notes+'</ol>':'<p>'+tr('Noch keine Einträge im neuen Charaktergedächtnis.','No entries in the new character history yet.')+'</p>';
+ const metricLabel=tr('Charakterverlauf öffnen','Open character history');
+ const historyButton=hasStats?'<button type="button" onclick="openCharacterStatistics(\''+id+'\')">'+metricLabel+'</button>':'';
+ let actions='';
+ if(id==='thrawn'&&owned)actions=thrawnProfileActions();
+ else if(ability&&owned){
+  const title=tr(profile[6],profile[7]);
+  actions='<p>'+tr('Pro Runde kann eine allgemeine Beratung beauftragt werden. Erfahrung verbessert spätere Beratungen.','One general consultation can be commissioned per round. Experience improves later consultations.')+'</p>'+
+   '<button type="button" onclick="runCharacterPlan(\''+id+'\')" '+(!canCharacterPlan(id)?'disabled':'')+'>'+title+' · '+credit(characterActionCost(id))+'</button>';
+ }
+ return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
+  '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
+  '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
+  actions+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
+}
+function openCharacterStatistics(id){
+ const view=statPreferences();
+ view.category='people';view.person=(g.im.on?'imp.'+id:'rep.'+(castRepublic.get(id)??id));view.search='';view.page=0;
+ if(g.im.on&&['luke','leia','vader'].includes(id))view.category='sky';
+ if(view.faction!=='all')view.faction='all';
+ view.epoch=0;tab='stat';go();
+}
+function renderSenateProfiles(){
+ const root=$('#mn');
+ if(!root)return;
+ const extra=[...castSenate].filter(([id])=>!castRepublic.has(id));
+ if(!extra.length)return;
+ root.insertAdjacentHTML('beforeend','<section class="pan"><h4>'+tr('Delegierte im Charakterregister','Delegates in the character register')+'</h4>'+
+  extra.map(([id])=>'<article><h5>'+safeText(characterName(id))+'</h5>'+characterProfilePanel(id)+'</article>').join('')+'</section>');
+}
+
+
+
+
+const secondaryThrawnHearings=[
+ ['thrawn.archive',['Thrawn und die Kulturarchive','Thrawn and the cultural archives'],
+  ['Thrawn möchte einen historischen Fund zuerst von den lokalen Archivaren einordnen lassen.','Thrawn wants local archivists to assess a historical find first.'],
+  [[['Eine unabhängige Prüfung zulassen.','Allow an independent review.'],'intel+3'],[['Dem ISB den Vorrang geben.','Give the ISB precedence.'],'isb+2'],
+   [['Öffentliche Leihgaben ermöglichen.','Allow a public loan of the material.'],'pub-3'],[['Das Gutachten vertagen.','Defer the review.'],'st+1']]],
+ ['thrawn.council',['Thrawns Bericht im Führungsrat','Thrawn’s report to the ruling council'],
+  ['Nach mehreren widersprüchlichen Meldungen bittet Thrawn um eine klare Zuständigkeit für den nächsten Flottenbericht.','After several contradictory reports, Thrawn asks for clear responsibility for the next fleet briefing.'],
+  [[['Ein gemeinsames Lagebild anordnen.','Order a joint assessment.'],'officers+3'],[['Thrawn einen begrenzten Auftrag geben.','Give Thrawn a limited assignment.'],'intel+3'],
+   [['Amedda mit der Koordination beauftragen.','Ask Amedda to coordinate.'],'auth+2'],[['Die bestehende Zuständigkeit beibehalten.','Retain the existing remit.'],'st+1']]]
+];
+function updateThrawnHearings(){
+ for(const [id,title,prompt,answers] of secondaryThrawnHearings){
+  const row=[id,'thrawn',tr(...title),tr(...prompt),answers.flatMap(([label,effect])=>[tr(...label),effect])];
+  const index=hearings.findIndex(item=>item[0]===id);
+  if(index<0)hearings.push(row);else hearings[index]=row;
+ }
+}
+function applyThrawnAudience(answer,label){
+ if(!characterActive('thrawn'))return;
+ const s=thrawnState(),p=g.im.c.figures.thrawn;
+ if(answer===0||answer===1){s.merits++;s.experience+=2;}
+ p.trust=C(p.trust+(answer<0?-2:answer<=1?2:0),0,100);
+ changeCharacter('thrawn',{pressure:answer<0?3:-1,expertise:answer>=0?1:0,note:label});
+}
+function registerCharacterStatistics(){
+ for(const [id,name] of castNames){
+  if(id==='palpatine')continue;
+  const phases=[];
+  if(castRepublic.has(id)||castSenate.has(id)||id==='yularen')phases.push('rep');
+  if(figureRoster.some(row=>row[0]===id))phases.push('imp');
+  for(const phase of phases){
+   const repIndex=castRepublic.get(id);
+   const personId=phase==='rep'?(repIndex??id):id;
+   const category=phase==='imp'&&['vader','luke','leia'].includes(id)?'sky':'people';
+   for(const [key,de,en,unit,trend] of [['favor','Zusammenarbeit','Cooperation','count',1],['expertise','Erfahrung','Experience','index',1],
+    ['pressure','Anspannung','Pressure','index',-1],['actions','Eigeninitiative und Beratungen','Initiatives and consultations','count',0]]){
+    statRegister(phase+'.person.'+personId+'.cast-'+key,category,phase,name+' · '+de,name+' · '+en,unit,
+     ()=>characterVisible(id)?characterState(id)?.[key]??0:null,trend,'character');
+   }
+  }
+ }
+ for(const [key,de,en] of [['rank','Dienstgradstufe','Rank tier'],['merits','Bestätigte Leistungen','Confirmed merits'],['experience','Flottenerfahrung','Fleet experience']]){
+  statRegister('imp.person.thrawn.'+key,'people','imp','Thrawn · '+de,'Thrawn · '+en,'count',
+   ()=>characterVisible('thrawn')?thrawnState()[key]:null,0,'character');
+ }
+ for(const [a,b] of castLinks){
+  for(const phase of ['rep','imp']){
+   const category=phase==='imp'&&[a,b].some(id=>['luke','leia','vader'].includes(id))?'sky':'people';
+   const label=characterName(a)+' ↔ '+characterName(b);
+   statRegister(phase+'.cast.link.'+linkKey(a,b),category,phase,label,label,'index',()=>getCharacterLink(a,b)?.value,0,'character');
+  }
+ }
+}
+
+
+
+initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();home();
 </script></body></html>
