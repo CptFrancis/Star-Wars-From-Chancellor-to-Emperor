@@ -560,7 +560,7 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(g.r>=g.nd&&briefingCards[0].filter(card=>!Object.hasOwn(g.u,card.id)).length>=q.length+4)q.unshift(EVM.deb);
  if(!q.length)q.push(available[0]||quietTurn);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
-function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];seeBriefing(e);
+function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${PP(e.t)}</h2><p>${e.narrative?e.narrative.map(localizeText).join(' '):PP(e.x)}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(c.t)}</button>`).join(''))}
 function pick(i){
  if(g.m!=='ev')return;
@@ -2123,7 +2123,7 @@ function createFigures(x,flags){
  for(const id of ['luke','leia'])Object.assign(f[id],{status:'Unbekannt',discovery:0,conversion:0,trust:10,light:82,dark:7,loyal:6,bond:42,relations:{vader:25,[id==='luke'?'leia':'luke']:30},exposure:0});
  return f;
 }
-function figureActive(f){return alive(f)&&!['Noch nicht aktiv','Unbekannt','Gefangen','Vermisst'].includes(f.status);}
+function figureActive(f){return alive(f)&&!['Noch nicht aktiv','Unbekannt','Gefangen','Vermisst','Zurückgetreten'].includes(f.status);}
 function archiveFigure(id,status,reason){
  const f=g.im.c.figures[id];
  if(!alive(f))return;
@@ -2630,7 +2630,7 @@ function campaignThrone(){
 function empireEventShow(e){
  if(e.special){openAudience(true);return;}
  if(e.w&&!e.w(g)){nextEvent();return;}
- seeBriefing(e);
+ prepareCastAgenda(e);seeBriefing(e);
  if(!g.pl)g.pl=PL[RI(PL.length)];
  const reports=g.nt.map(note=>`<p class="cat">${note}</p>`).join('');
  $('#ev').innerHTML=`${g.qi===0?reports:''}<div class="cat">${e.c}</div><h3>${PP(e.t)}</h3><p>${PP(e.x)}</p>
@@ -4220,6 +4220,7 @@ englishGameText.push(
  ['Die Separatisten drängen vor','The Separatists are advancing'],
  ['Die Front ist ausgeglichen','Neither side has the advantage at the front']
 );
+englishGameText.push(['Zurückgetreten','Resigned']);
 const localizeText=(()=>{
  const exact=new Map(),templates=new Map();
  const marker='⟦~⟧',escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -7184,7 +7185,9 @@ function getCharacterLink(a,b){
  if(!characterVisible(a)||!characterVisible(b))return null;
  const link=castLinks.find(([x,y])=>x===a&&y===b||x===b&&y===a);
  if(!link)return null;
- return {value:g.characterSystem.links[linkKey(a,b)]??link[2],type:link[3]};
+ const value=g.characterSystem.links[linkKey(a,b)]??link[2];
+ const type=link[3]==='personal'||link[3]==='mentor'?link[3]:value>=70?'alliance':value<=24&&link[3]!=='opposition'?'rivalry':link[3]==='alliance'&&value<42?'professional':link[3];
+ return {value,type};
 }
 function changeCharacterLink(a,b,amount){
  const link=getCharacterLink(a,b);
@@ -7215,7 +7218,7 @@ function runCharacterPlan(id){
  journalStage(actionTitle,()=>{
   const [pool,key]=pools()[treasury];postWalletEffect(pool,key,-characterActionCost(id),actionTitle);
   g.characterSystem.turn=g.r;
-  const effect=g.im.on?profile[9]:profile[8],trained=(characterState(id)?.expertise||0)>=15;
+  const effect=g.im.on?profile[9]:profile[8],trained=(characterState(id)?.expertise||0)>=15||castCareerStage(id)>=2;
   (g.im.on?ce:ap)(trained?effect.replace(/\+(\d+)/u,(_,value)=>'+'+(Number(value)+1)):effect);
   changeCharacter(id,{favor:2,expertise:2,pressure:-2,action:true,note:actionTitle});
  },()=>({actors:[characterName(id)],characterId:id}),treasury);
@@ -7248,6 +7251,7 @@ function castDecisionReaction(detail,changes){
 }
 function updateCastRound(notes){
  if(!g.characterSystem||g.r%3!==0||g.ov)return;
+ castCareerReview(notes);castFactionReview(notes);
  const imperial=g.im.on;
  const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&characterActive(id)&&g.r-(characterState(id)?.last??-99)>=8);
  if(!eligible.length)return;
@@ -7266,6 +7270,8 @@ function updateCastRound(notes){
  },()=>({characterId:id,actors:[characterName(id)],characterKind:'initiative'}),imperial?'imp':['dooku','grievous','gunray'].includes(id)?'sep':'rep');
  notes.push(localizeText(tr(...note)));
 }
+
+
 
 
 
@@ -7352,6 +7358,7 @@ function characterEventFields(){
   choices.forEach((choice,i)=>event.ch[i].t=choice[de?0:1]);
  }
  for(const event of castCardIds.values()){
+  if(event.textFor){const fields=event.textFor(gameLanguage);event.t=fields.title;event.x=fields.text;event.c=tr('Charakterinitiative','Character initiative');event.ch.forEach((choice,i)=>choice.t=fields.answers[i]);continue;}
   const id=event.characterId,profile=castProfiles[id],name=characterName(id),concern=de?profile[4]:profile[5];
   const relevant=event.im?figureRoster.find(row=>row[0]===id)?.[6]:'';
   event.t=name+' · '+tr('Ein Anliegen','A matter of concern');
@@ -7380,7 +7387,12 @@ function nextCharacterEvent(imperial){
  if(g.r<4||g.r%4!==0)return null;
  const eligible=[...castCardIds.values()].filter(event=>Boolean(event.im)===imperial&&characterActive(event.characterId)&&!Object.hasOwn(g.u,event.id));
  if(!eligible.length)return null;
- return eligible[(g.r*5)%eligible.length];
+ const seen=new Map();
+ for(const row of castCardIds.values())if(Object.hasOwn(g.u,row.id))seen.set(row.characterId,(seen.get(row.characterId)||0)+1);
+ const scores=eligible.map(event=>[(seen.get(event.characterId)||0)/(castScenarioLimits[castProfiles[event.characterId][0]]||1),event]);
+ const minimum=Math.min(...scores.map(([score])=>score));
+ const candidates=scores.filter(([score])=>score===minimum).map(([,event])=>event);
+ return candidates[(g.r*5)%candidates.length];
 }
 function registerDynamicCast(){
  castNames.set('palpatine','Palpatine');
@@ -7417,8 +7429,9 @@ function registerDynamicCast(){
    EVM[eventId]=event;castCardIds.set(eventId,event);
   }
  }
- characterEventFields();
+ registerCastAgendas();characterEventFields();
 }
+
 
 
 
@@ -7479,7 +7492,7 @@ function characterProfilePanel(id){
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
   '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
   '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
-  actions+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  actions+castCareerPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
@@ -7497,6 +7510,7 @@ function renderSenateProfiles(){
  root.insertAdjacentHTML('beforeend','<section class="pan"><h4>'+tr('Delegierte im Charakterregister','Delegates in the character register')+'</h4>'+
   extra.map(([id])=>'<article><h5>'+safeText(characterName(id))+'</h5>'+characterProfilePanel(id)+'</article>').join('')+'</section>');
 }
+
 
 
 
@@ -7536,9 +7550,9 @@ function registerCharacterStatistics(){
    const personId=phase==='rep'?(repIndex??id):id;
    const category=phase==='imp'&&['vader','luke','leia'].includes(id)?'sky':'people';
    for(const [key,de,en,unit,trend] of [['favor','Zusammenarbeit','Cooperation','count',1],['expertise','Erfahrung','Experience','index',1],
-    ['pressure','Anspannung','Pressure','index',-1],['actions','Eigeninitiative und Beratungen','Initiatives and consultations','count',0]]){
+    ['pressure','Anspannung','Pressure','index',-1],['actions','Eigeninitiative und Beratungen','Initiatives and consultations','count',0],['career','Mandatsstufe','Mandate tier','count',0]]){
     statRegister(phase+'.person.'+personId+'.cast-'+key,category,phase,name+' · '+de,name+' · '+en,unit,
-     ()=>characterVisible(id)?characterState(id)?.[key]??0:null,trend,'character');
+     ()=>characterVisible(id)?key==='career'?castCareerStage(id,phase==='imp'):characterState(id)?.[key]??0:null,trend,'character');
    }
   }
  }
@@ -7555,6 +7569,269 @@ function registerCharacterStatistics(){
  }
 }
 
+
+
+
+
+const castScenarioLimits={S:30,A:20,B:12,C:6,D:3};
+// Each agenda has a conflict, four distinct responses and a traceable impact on the existing campaign.
+const castAgendas=[
+ ['budget',['Der Zusatzetat','The supplemental budget'],['Ein befristeter Etat ermöglicht sofortige Hilfe. Die Verwaltung warnt vor dauerhaften Folgekosten.','A temporary budget would provide immediate relief. The administration warns that it could create permanent costs.'],
+ [['Mittel nur für den Engpass freigeben.','Release funds for the bottleneck only.','invest'],['Eine bestehende Zuteilung umschichten.','Reallocate an existing appropriation.','transfer'],['Eine öffentliche Haushaltsprüfung verlangen.','Require a public budget review.','audit'],['Die Zusatzmittel verweigern.','Refuse the additional funding.','wait']]],
+ ['evidence',['Zwei widersprüchliche Akten','Two conflicting files'],['Zwei Abteilungen nennen unterschiedliche Ursachen für dasselbe Problem. Eine Entscheidung auf Basis einer einzelnen Akte wäre verfrüht.','Two departments name different causes for the same problem. Deciding on the basis of either file alone would be premature.'],
+ [['Unabhängige Belege erheben lassen.','Gather independent evidence.','audit'],['Beide Verfasser persönlich anhören.','Hear both authors in person.','mediate'],['Den älteren Bericht als vorläufige Grundlage nehmen.','Use the earlier report provisionally.','order'],['Die Akte bis zu neuen Belegen ruhen lassen.','Set the file aside pending new evidence.','wait']]],
+ ['mandate',['Ein begrenztes Mandat','A limited mandate'],['Die zuständige Stelle bittet um Handlungsspielraum. Ihre Konkurrenten schließen sich dem Antrag nur bei einer klaren Befristung an.','The responsible office requests discretion. Its rivals will support the proposal only with a clear expiration date.'],
+ [['Ein befristetes Mandat erteilen.','Grant a temporary mandate.','trust'],['Die Zuständigkeit auf zwei Stellen verteilen.','Share responsibility between two offices.','mediate'],['Alle Entscheidungen dem zentralen Rat vorbehalten.','Reserve decisions for the central council.','order'],['Zunächst einen Tätigkeitsbericht verlangen.','Request an activity report first.','audit']]],
+ ['aid',['Die Lieferliste','The delivery manifest'],['Lokale Vertreter melden einen Mangel an zivilen Gütern. Im veröffentlichten Verzeichnis stehen dieselben Lieferungen als angekommen.','Local representatives report shortages of civilian supplies. Public records show the same shipments as delivered.'],
+ [['Die Empfangsbestätigungen vor Ort prüfen.','Verify the receipts on site.','audit'],['Ersatzlieferungen finanzieren.','Fund replacement deliveries.','invest'],['Verteilung und Transport getrennt überwachen.','Oversee distribution and transport separately.','mediate'],['Nur bestätigte Engpässe behandeln.','Address only confirmed shortages.','wait']]],
+ ['dissent',['Die abweichende Stimme','The dissenting voice'],['Ein Mitglied des Stabs hat eine kritische Minderheitsmeinung eingereicht. Andere verlangen, den Bericht aus dem Protokoll zu entfernen.','A staff member has filed a dissenting opinion. Others want it removed from the record.'],
+ [['Die Minderheitsmeinung veröffentlichen.','Publish the dissenting opinion.','open'],['Beide Seiten in einer Anhörung zusammenbringen.','Bring both sides together for a hearing.','mediate'],['Den Bericht nur im Führungskreis zirkulieren lassen.','Circulate the report among senior officials only.','order'],['Die Meldung kommentarlos archivieren.','File the report without comment.','wait']]],
+ ['delegation',['Die abgewiesene Delegation','The turned-away delegation'],['Eine kleine Delegation kam ohne vollständige Akkreditierung an. Sie behauptet, die Verzögerung habe politische Ursachen.','A small delegation arrived without full accreditation and claims that the delay is political.'],
+ [['Eine vorläufige Anhörung zulassen.','Allow a preliminary hearing.','trust'],['Die fehlenden Unterlagen gemeinsam nachreichen lassen.','Help the delegation submit the missing papers.','mediate'],['Das laufende Verfahren strikt durchsetzen.','Enforce the existing procedure.','order'],['Die Gründe für die Zurückweisung offenlegen.','Publish the grounds for refusal.','open']]],
+ ['assistance',['Hilfe mit Auflagen','Aid with conditions'],['Ein Geldgeber bietet Ressourcen an, verlangt dafür aber Mitsprache bei ihrer späteren Verwendung.','A sponsor offers resources in return for a say over how they are eventually used.'],
+ [['Die Auflagen auf einen einzelnen Einsatz begrenzen.','Limit the conditions to a single assignment.','trust'],['Auf eigene Kosten auf den Geldgeber verzichten.','Fund the project without the sponsor.','invest'],['Ein zweites Angebot einholen.','Seek a competing offer.','audit'],['Das Angebot vollständig ablehnen.','Decline the offer outright.','wait']]],
+ ['rota',['Die überlastete Schicht','The overworked shift'],['Ein Standort erfüllt seine Vorgaben nur mit Doppelschichten. Die gute Monatsstatistik verschweigt die Ausfälle der Belegschaft.','A site meets its targets only through double shifts. The monthly figures hide staff absences.'],
+ [['Erholungszeit und Ersatzpersonal finanzieren.','Fund rest time and relief personnel.','invest'],['Die Vorgaben vorübergehend senken.','Temporarily lower the targets.','relief'],['Mit den Schichtleitungen einen Wechselplan aushandeln.','Negotiate a rotation with shift leads.','mediate'],['Die bisherigen Ziele verbindlich lassen.','Keep the current targets binding.','order']]],
+ ['transfer',['Die blockierte Übergabe','The blocked handover'],['Ein Nachfolger hat Akten, aber keine Ansprechpartner. Der bisherige Stab will keine Verantwortung für offene Fälle übernehmen.','A successor has the records but no contacts. The outgoing staff declines responsibility for unresolved cases.'],
+ [['Eine gemeinsame Übergabefrist setzen.','Set a joint handover deadline.','mediate'],['Den Nachfolger selbst entscheiden lassen.','Let the successor make the decisions.','trust'],['Die offenen Vorgänge einzeln überprüfen.','Audit each open case.','audit'],['Die alten Zuständigkeiten vorläufig verlängern.','Temporarily extend the old assignments.','order']]],
+ ['route',['Die geschlossene Route','The closed route'],['Eine unvorhergesehene Sperre verzögert wichtige Lieferungen. Eine Umleitung kostet Geld, lässt sich aber sofort einsetzen.','An unexpected closure delays important deliveries. An alternative route costs money but can be used immediately.'],
+ [['Die Umleitung finanzieren.','Fund the alternative route.','invest'],['Verfügbare Vorräte neu verteilen.','Redistribute available stock.','transfer'],['Mit den lokalen Stellen ein Zeitfenster aushandeln.','Negotiate a time window with local authorities.','mediate'],['Auf die Wiedereröffnung warten.','Wait for the route to reopen.','wait']]],
+ ['witness',['Die Aussage ohne Namen','The unnamed testimony'],['Eine Quelle legt überprüfbare Unterlagen vor, fürchtet jedoch persönliche Folgen, wenn sie im Bericht genannt wird.','A source provides verifiable records but fears personal consequences if named in the report.'],
+ [['Die Quelle schützen und Sachangaben prüfen.','Protect the source and verify the facts.','audit'],['Nur anonymisierte Ergebnisse veröffentlichen.','Publish only anonymized findings.','open'],['Die Anhörung ohne Zusage an den Rat geben.','Refer the hearing to the council without assurances.','order'],['Nur bereits bestätigte Teile verwenden.','Use only the portions already confirmed.','wait']]],
+ ['strike',['Der Arbeitskonflikt','The labor dispute'],['Verhandlungen über Arbeitsbedingungen sind gescheitert. Eine Dienststelle bittet um Rückendeckung, während die Belegschaft eine Vermittlung verlangt.','Labor talks have broken down. An office asks for backing while workers demand mediation.'],
+ [['Eine unabhängige Vermittlung einsetzen.','Appoint an independent mediator.','mediate'],['Sofort eine begrenzte Entlastung anbieten.','Offer immediate, limited relief.','relief'],['Die Leitung an ihre Zusagen binden.','Hold management to its commitments.','order'],['Den Stillstand zunächst in Kauf nehmen.','Accept the stoppage for now.','wait']]],
+ ['credit',['Die Frage der Anerkennung','The credit dispute'],['Zwei Teams beanspruchen denselben Erfolg. Beide Berichte lassen die Arbeit der anderen Seite aus.','Two teams claim the same success. Each report omits the other team’s work.'],
+ [['Beide Beiträge dokumentieren und auszeichnen.','Record and recognize both contributions.','open'],['Die Anerkennung an überprüfbare Ergebnisse binden.','Link recognition to verifiable results.','audit'],['Der zuständigen Leitung die Auszeichnung überlassen.','Let the responsible lead award recognition.','trust'],['Auf eine Auszeichnung verzichten.','Decline to give an award.','wait']]],
+ ['contract',['Die Klausel im Vertrag','The contract clause'],['Ein Vertrag enthält eine Nebenabrede, die lokale Vertreter nicht kannten. Ein Rückzug wäre teuer und eine Annahme politisch riskant.','A contract contains a side agreement unknown to local representatives. Withdrawal would be costly, while acceptance carries political risk.'],
+ [['Die problematische Klausel neu verhandeln.','Renegotiate the disputed clause.','mediate'],['Die Zusatzkosten für einen Rückzug tragen.','Cover the cost of withdrawing.','invest'],['Die Nebenabrede öffentlich machen.','Disclose the side agreement.','open'],['Den Vertrag unter Aufsicht fortführen.','Continue the contract under supervision.','order']]],
+ ['rival',['Zwei konkurrierende Entwürfe','Two rival proposals'],['Zwei Personen schlagen unvereinbare Lösungen vor. Beide verlangen eine Entscheidung, bevor sie Personal für die Umsetzung freigeben.','Two officials offer incompatible proposals and demand a decision before releasing staff.'],
+ [['Eine gemeinsame Arbeitsfassung verlangen.','Require a joint working draft.','mediate'],['Dem vorliegenden Entwurf Rückendeckung geben.','Back the proposal on the table.','trust'],['Beide Lösungen im kleinen Rahmen prüfen.','Test both proposals on a small scale.','invest'],['Die Entscheidung aus dem Ressort herausziehen.','Move the decision outside the department.','order']]],
+ ['accountability',['Die ungeklärte Verantwortung','Unclear accountability'],['Ein Fehler ist aufgefallen, doch mehrere Dienststellen verweisen aufeinander. Die Beteiligten fürchten eine vorschnelle Schuldzuweisung.','A mistake has surfaced, but offices are passing responsibility around. Those involved fear premature blame.'],
+ [['Den Ablauf ohne Vorverurteilung untersuchen.','Review the sequence without prejudgment.','audit'],['Die Verantwortung klar einem Amt übertragen.','Assign responsibility clearly to one office.','order'],['Den Schaden öffentlich eingestehen.','Acknowledge the harm publicly.','open'],['Zuerst den betrieblichen Engpass beheben.','Fix the operational bottleneck first.','relief']]],
+ ['cadets',['Eine Frage der Ausbildung','A matter of training'],['Eine Prüfung belohnt Routine, obwohl die letzten Einsätze von unklaren Anforderungen geprägt waren. Der Stab streitet über neue Maßstäbe.','An examination rewards routine even though recent assignments were ambiguous. The staff disputes the criteria.'],
+ [['Eine Übung mit widersprüchlichen Meldungen bezahlen.','Fund an exercise with conflicting reports.','invest'],['Die jüngsten Erfahrungen in die Prüfung übernehmen.','Incorporate recent experience into the test.','audit'],['Die zuständige Person einen neuen Entwurf schreiben lassen.','Ask the responsible official to draft a revision.','trust'],['Die bestehenden Regeln vorerst behalten.','Keep the existing rules for now.','wait']]],
+ ['neighbors',['Das Angebot der Nachbarn','The neighbors’ offer'],['Ein Nachbarsektor bietet Unterstützung an, bittet aber um eine Zusage, seine eigenständigen Verfahren zu respektieren.','A neighboring sector offers support in return for respect for its independent procedures.'],
+ [['Eine begrenzte Vereinbarung aushandeln.','Negotiate a limited arrangement.','mediate'],['Die Hilfe an gemeinsame Standards knüpfen.','Make aid conditional on shared standards.','order'],['Den Entwurf den örtlichen Vertretern zeigen.','Share the draft with local representatives.','open'],['Die vorhandenen Mittel intern verteilen.','Reallocate existing resources internally.','transfer']]],
+ ['storage',['Die Zahlen im Lager','The warehouse figures'],['Ein Lager meldet mehr Bestand, als anhand der Ausgangslisten möglich erscheint. Die Leitung hält die Differenz für einen Buchungsfehler.','A warehouse reports more stock than dispatch records seem to allow. Management says it is an accounting error.'],
+ [['Eine unangekündigte Bestandsprüfung vornehmen.','Conduct an unscheduled stock audit.','audit'],['Die fraglichen Mengen als Reserve behandeln.','Treat the disputed stock as a reserve.','transfer'],['Die örtliche Leitung selbst Korrekturen vorlegen lassen.','Let local management submit corrections.','trust'],['Den nächsten Abrechnungszyklus abwarten.','Wait for the next accounting cycle.','wait']]],
+ ['meeting',['Der Platz am Tisch','A seat at the table'],['Eine Gruppe mit wenig politischem Gewicht verlangt Beteiligung. Die bisherigen Mitglieder fürchten einen Verlust ihres Einflusses.','A group with little political weight demands representation. Existing members fear losing influence.'],
+ [['Ein Anhörungsrecht ohne Stimmrecht gewähren.','Grant a hearing without a vote.','open'],['Einen gemeinsamen Vorschlag ausarbeiten lassen.','Ask both sides to prepare a common proposal.','mediate'],['Die geltenden Zuständigkeiten bestätigen.','Confirm the existing allocation of authority.','order'],['Die Zuständigkeitsfrage zurückstellen.','Defer the jurisdiction question.','wait']]],
+ ['forecast',['Die unsichere Prognose','The uncertain forecast'],['Neue Meldungen stellen eine populäre Prognose infrage. Die Daten sind belastbar genug für Vorsicht, aber nicht für einen endgültigen Kurswechsel.','New reports call a popular forecast into question. The evidence supports caution but not a definitive reversal.'],
+ [['Die Prognose mit Vorbehalten veröffentlichen.','Publish the forecast with caveats.','open'],['Eine unabhängige Neuberechnung anordnen.','Order an independent reassessment.','audit'],['Eine begrenzte Reserve anlegen.','Set aside a limited reserve.','invest'],['Die Entscheidung vom nächsten Bericht abhängig machen.','Make the decision contingent on the next report.','wait']]],
+ ['quorum',['Die fehlende Mehrheit','The missing majority'],['Für einen vorbereiteten Beschluss fehlen plötzlich Stimmen. Die Unterzeichner nennen unterschiedliche Gründe für ihren Rückzug.','A prepared motion suddenly lacks votes. The signatories give different reasons for withdrawing.'],
+ [['Eine neue gemeinsame Fassung verhandeln.','Negotiate a new common draft.','mediate'],['An der Vorlage festhalten und offen abstimmen.','Keep the motion and hold an open vote.','open'],['Einen kleineren Teil vorziehen.','Bring forward a narrower provision.','relief'],['Die unklare Abstimmung vertagen.','Defer the uncertain vote.','wait']]],
+ ['disclosure',['Die verspätete Mitteilung','The late disclosure'],['Eine wichtige Entscheidung wurde erst nach Ablauf der Einspruchsfrist bekannt. Die Verwaltung nennt ein technisches Versehen.','A significant decision became public only after the appeal deadline. The administration calls it a technical mistake.'],
+ [['Die Einspruchsfrist neu eröffnen.','Reopen the appeal period.','open'],['Den Veröffentlichungsablauf prüfen lassen.','Review the publication procedure.','audit'],['Die betroffenen Stellen direkt entschädigen.','Compensate the affected parties directly.','invest'],['Die Entscheidung formell bestätigen.','Formally confirm the decision.','order']]],
+ ['signal',['Die nicht bestätigte Meldung','The unconfirmed report'],['Eine Meldung mit großer Tragweite stammt aus nur einer Quelle. Der Stab möchte sie trotzdem in den Lagebericht übernehmen.','A consequential report comes from only one source. The staff still wants it in the briefing.'],
+ [['Die Meldung eindeutig als unbestätigt markieren.','Clearly mark the report as unconfirmed.','open'],['Eine unabhängige zweite Quelle suchen.','Seek an independent second source.','audit'],['Nur reversible Maßnahmen freigeben.','Authorize reversible measures only.','trust'],['Die Meldung aus dem Bericht nehmen.','Remove the report from the briefing.','wait']]],
+ ['compromise',['Der Preis des Kompromisses','The cost of compromise'],['Zwei Gruppen sind zu einem Einlenken bereit, wenn Verträge und Fristen für beide Seiten gelten. Ein Vorschlag lässt die schwächere Seite außen vor.','Two groups will compromise if contracts and deadlines apply equally. One proposal excludes the weaker side.'],
+ [['Eine verbindliche Frist für beide Seiten vereinbaren.','Agree on a binding deadline for both sides.','mediate'],['Öffentliche Rechenschaft für beide Seiten verlangen.','Require public accountability from both sides.','open'],['Eine befristete Ausgleichszahlung anbieten.','Offer limited financial compensation.','invest'],['Die Vereinbarung ohne neue Zugeständnisse weiterverfolgen.','Pursue the deal without new concessions.','order']]],
+ ['shortage',['Die knappe Reserve','The scarce reserve'],['Zwei Stellen benötigen dieselbe Reserve, aber nur eine kann vollständig versorgt werden. Die Unterlagen erklären nicht, welche Folgen die andere Seite tragen müsste.','Two offices need the same reserve, but only one can be fully supplied. The paperwork omits the consequences for the other.'],
+ [['Die Folgen getrennt bewerten lassen.','Have the consequences assessed separately.','audit'],['Die vorhandenen Bestände nach Dringlichkeit teilen.','Divide existing stock by urgency.','transfer'],['Vorübergehend Ersatz beschaffen.','Procure temporary replacements.','invest'],['Die Verteilung bis zu klaren Zusagen verschieben.','Delay allocation until there are clear commitments.','wait']]],
+ ['pressure',['Die vertrauliche Warnung','The confidential warning'],['Ein langjähriger Ansprechpartner warnt vor zunehmenden Spannungen. Er bittet um ein Gespräch, bevor die Sache im Rat verhandelt wird.','A longstanding contact warns of growing tension and requests a meeting before the matter reaches the council.'],
+ [['Ein vertrauliches Gespräch unter vier Augen führen.','Hold a private one-on-one meeting.','trust'],['Die betroffenen Parteien gemeinsam einladen.','Invite the affected parties together.','mediate'],['Die Warnung nur mit überprüfbaren Fakten weitergeben.','Pass on the warning only with verifiable facts.','audit'],['Die Angelegenheit dem Rat überlassen.','Leave the matter to the council.','order']]],
+ ['public',['Der öffentliche Zwischenbericht','The public interim report'],['Eine Zwischenbilanz wird angefordert, bevor die Untersuchung abgeschlossen ist. Mehrere Beteiligte wollen nur ihre eigenen Ergebnisse veröffentlichen.','An interim report is requested before an inquiry is complete. Several participants want to publish only their own findings.'],
+ [['Gemeinsame Ergebnisse und offene Punkte veröffentlichen.','Publish common findings and open questions.','open'],['Vor der Veröffentlichung eine gemeinsame Prüfung verlangen.','Require a joint review before publication.','audit'],['Nur bestätigte Entlastungsmaßnahmen ankündigen.','Announce only confirmed relief measures.','relief'],['Auf einen vorläufigen Bericht verzichten.','Decline to issue an interim report.','wait']]],
+ ['return',['Die Rückkehr einer Fachkraft','The specialist’s return'],['Eine erfahrene Fachkraft möchte zurückkehren, bittet aber um eine andere Zuständigkeit als zuvor. Die Gründe sind für den Stab nachvollziehbar.','An experienced specialist wants to return under a different assignment. The staff understands the reasons.'],
+ [['Eine klar begrenzte neue Aufgabe anbieten.','Offer a clearly limited new assignment.','trust'],['Rückkehr und Übergabe gemeinsam vereinbaren.','Negotiate the return and handover together.','mediate'],['Die Position offen neu ausschreiben.','Reopen the role to applications.','open'],['An der bisherigen Aufgabenverteilung festhalten.','Keep the previous assignments.','order']]],
+ ['precedent',['Ein Präzedenzfall','A precedent'],['Eine örtliche Ausnahme hat funktioniert. Mehrere andere Stellen verlangen dieselbe Freiheit, obwohl ihre Lage unterschiedlich ist.','A local exception worked. Several other offices demand the same discretion despite differing circumstances.'],
+ [['Die Ausnahme nur mit überprüfbaren Kriterien ausweiten.','Extend the exception only with verifiable criteria.','audit'],['Die lokalen Stellen befristet entscheiden lassen.','Let local offices decide for a limited time.','trust'],['Eine einheitliche Regel nach Konsultation vorbereiten.','Prepare a common rule after consultation.','mediate'],['Ausnahmen im bisherigen Umfang belassen.','Retain the current scope of exceptions.','wait']]]
+];
+const castAgendaPolicies={
+ invest:['kas-85','ik-85'],
+ audit:['inf+1','intel+2'],
+ transfer:['vol+1','raw+2'],
+ open:['vol+2','pub-2'],
+ mediate:['sen+1','officers+1'],
+ relief:['vol+1','st+1'],
+ order:['inf+2','auth+2'],
+ trust:['sen+1','gv+1'],
+ wait:['','']
+};
+const castPolicyDomains={
+ politics:{audit:['inf+1 sen+1','corrupt-2 auth+1'],trust:['inf+2','auth+2']},
+ civic:{open:['vol+3','pub-3'],mediate:['vol+1 sen+1','pub-2 st+1']},
+ fleet:{transfer:['mil+1 vol-1','fl+1 raw-1'],relief:['klo+1 vol+1','officers+2']},
+ finance:{transfer:['wir+2','raw+3'],audit:['wir+1 inf+1','corrupt-3']},
+ intel:{audit:['ij-1 inv-1','intel+3'],trust:['inf+1 ver-1','intel+2']},
+ force:{audit:['jed+2','inq+2 intel+1'],relief:['jed+1 vol+1','st+1 inq+1']}
+};
+function castAgendaEffect(id,imperial,policy){
+ if(policy==='invest'){
+  const group=['dooku','grievous','gunray'].includes(id)&&!imperial;
+  const cost=group?'res-85':castAgendaPolicies.invest[Number(imperial)];
+  return cost+' '+(castProfiles[id][imperial?9:8]||(imperial?'st+2':group?'fue+2':'vol+2'));
+ }
+ return (castPolicyDomains[castProfiles[id][1]]?.[policy]||castAgendaPolicies[policy])[Number(imperial)];
+}
+function castAgendaResponse(id,policy){
+ const response={invest:[3,3,-4],audit:[1,2,-1],transfer:[1,1,1],open:[0,1,-1],mediate:[2,1,-3],
+  relief:[2,0,-3],order:[-1,1,2],trust:[3,1,-1],wait:[-2,0,3]}[policy];
+ changeCharacter(id,{favor:response[0],expertise:response[1],pressure:response[2],action:true});
+ if(policy==='mediate'||policy==='order'){
+  const tie=castLinks.find(([a,b])=>a===id&&characterActive(b)||b===id&&characterActive(a));
+  if(tie)changeCharacterLink(tie[0],tie[1],policy==='mediate'?3:-2);
+ }
+}
+function makeCastAgenda(id,name,imperial,agenda){
+ const [key,title,description,answers]=agenda;
+ const eventId='character.agenda.'+(imperial?'imp.':'rep.')+id+'.'+key;
+ const profile=castProfiles[id],phase=Number(imperial);
+ const row={id:eventId,actor:imperial&&id!=='palpatine'?id:null,characterId:id,im:phase,c:'Charakterinitiative',
+  w:save=>characterActive(id,save),agenda,
+  ch:answers.map(answer=>({t:answer[0],e:castAgendaEffect(id,imperial,answer[2]),h:()=>{
+   g.u[eventId]=g.r;castAgendaResponse(id,answer[2]);
+   changeCharacter(id,{note:[title[0]+' · '+answer[0],title[1]+' · '+answer[1]]});
+  }}))};
+ row.textFor=language=>{
+  const en=language!=='de',index=Number(en),subject=name+' · '+title[index];
+  return {title:subject,text:description[index]+' '+profile[en?5:4],answers:answers.map(answer=>answer[index])};
+ };
+ return row;
+}
+function prepareCastAgenda(event){
+ if(!event.textFor)return;
+ const fields=event.textFor(gameLanguage),id=event.characterId,domain=castProfiles[id][1];
+ const data=g.im.on?{politics:['Autorität','Authority',g.im.c.authority],civic:['Öffentliche Loyalität','Public loyalty',g.im.pl],
+  fleet:['Flottenstärke','Fleet strength',g.im.fl],finance:['Rohstoffe','Raw materials',g.im.c.raw],
+  intel:['Aufklärung','Intelligence',g.im.c.intel],force:['Jedi-Netze','Jedi networks',g.im.c.jedi]}:
+  {politics:['Einfluss','Influence',g.R.inf],civic:['Rückhalt','Public support',g.R.vol],
+   fleet:['Militärstärke','Military strength',['dooku','grievous','gunray'].includes(id)?g.S.mils:g.R.mil],
+   finance:['Wirtschaftsstärke','Economic strength',id==='gunray'?g.S.wirs:g.R.wir],
+   intel:['Verdacht der Jedi','Jedi suspicion',g.ver],force:['Vertrauen der Jedi','Jedi trust',g.R.jed]};
+ const row=data[domain];
+ event.x=fields.text+' '+tr('Aktueller Lagewert','Current situation')+' · '+tr(row[0],row[1])+': '+row[2]+'.';
+}
+function registerCastAgendas(){
+ for(const [id,name] of castNames){
+  if(id==='thrawn')continue;
+  const prefix=castProfiles[id]?.[0];
+  const count=castScenarioLimits[prefix]||0;
+  const phases=[];
+  if(id==='palpatine'||castRepublic.has(id)||castSenate.has(id)||id==='yularen')phases.push(false);
+  if(id==='palpatine'||figureRoster.some(row=>row[0]===id))phases.push(true);
+  if(!phases.length||!count)continue;
+  const previous=[...castCardIds.values()].filter(row=>row.characterId===id).length;
+  const offset=[...id].reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%castAgendas.length;
+  for(let i=0;i<count-previous;i++){
+   const agenda=castAgendas[(offset+i)%castAgendas.length],phase=phases[i%phases.length];
+   const event=makeCastAgenda(id,name,phase,agenda);
+   castCardIds.set(event.id,event);EVM[event.id]=event;
+  }
+ }
+}
+
+
+
+
+const castCareerLadders={
+ fleet:[['Regulärer Dienst','Regular duty'],['Stabsauftrag','Staff assignment'],['Verbandsleitung','Formation command'],['Oberkommando-Mandat','High-command portfolio']],
+ force:[['Regulärer Dienst','Regular duty'],['Fachauftrag','Specialist assignment'],['Leitung einer Arbeitsgruppe','Working-group lead'],['Leitung des Sonderstabs','Special staff lead']],
+ politics:[['Reguläres Mandat','Regular mandate'],['Beratungsauftrag','Advisory assignment'],['Ausschussleitung','Committee leadership'],['Regierungsmandat','Government portfolio']],
+ civic:[['Reguläres Mandat','Regular mandate'],['Vermittlungsauftrag','Mediation assignment'],['Delegationsleitung','Delegation lead'],['Sektorübergreifendes Mandat','Cross-sector portfolio']],
+ finance:[['Reguläres Mandat','Regular mandate'],['Fachauftrag','Specialist assignment'],['Programmleitung','Program lead'],['Ressortmandat','Departmental portfolio']],
+ intel:[['Regulärer Dienst','Regular duty'],['Analyseauftrag','Analysis assignment'],['Leitung der Auswertung','Assessment lead'],['Koordinierungsmandat','Coordination portfolio']]
+};
+const castCareerMessage=(step,automatic)=> step>0?['Mit einem weitergehenden Mandat betraut.','Entrusted with a broader mandate.']:
+ automatic?['Das Mandat wurde nach anhaltenden Spannungen eingeschränkt.','The mandate was restricted after sustained tensions.']:
+ ['Das Mandat wurde auf Weisung eingeschränkt.','The mandate was restricted by instruction.'];
+function castCareerStage(id,imperial=Boolean(g.im.on)){
+ if(id==='thrawn')return g.characterSystem?.thrawn?.rank||0;
+ return characterState(id)?.['career'+Number(imperial)]||0;
+}
+function castMandateLabel(id,stage=castCareerStage(id)){
+ const profile=castProfiles[id];
+ return profile?tr(...castCareerLadders[profile[1]][C(stage,0,3)]):'';
+}
+function castCareerEligible(id){
+ if(!Object.hasOwn(castProfiles,id)||['palpatine','thrawn'].includes(id)||!characterPlayerAccess(id))return false;
+ const profile=castProfiles[id];
+ if(g.im.on)return !['vader','luke','leia'].includes(id)&&Boolean(profile[9]);
+ return !['padme','bail','mon','windu','obi','yoda'].includes(id)&&Boolean(profile[8]);
+}
+function castCareerAvailable(id,step){
+ if(!castCareerEligible(id)||g.ov||g.m==='ev'&&g.office||g.sitting||g.campaign.transition||g.im.c?.audience)return false;
+ const row=characterState(id),stage=castCareerStage(id),last=row?.careerChanged??-99;
+ if(g.r-last<3||g.characterSystem.careerTurn===g.r)return false;
+ if(step===-1)return stage>0;
+ if(step!==1||stage>=3||g.r<4||(row?.expertise??0)<(stage+1)*6||(row?.favor??0)<stage*2)return false;
+ if(g.im.on){
+  const figure=g.im.c.figures[id];
+  if(figure.loyal<45+stage*5||figure.trust<38+stage*5)return false;
+ }
+ const current=[...castNames.keys()].filter(other=>castCareerEligible(other)&&castCareerStage(other)>=stage+1).length;
+ return current<[8,4,2][stage];
+}
+function changeCastCareer(id,step,automatic=false){
+ const row=characterState(id,true),phase=Number(Boolean(g.im.on)),before=castCareerStage(id);
+ const after=C(before+step,0,3);
+ if(before===after)return false;
+ const title=step>0?[characterName(id)+' · Beförderung',characterName(id)+' · promotion']:
+  [characterName(id)+' · Mandat eingeschränkt',characterName(id)+' · mandate restricted'];
+ const note=castCareerMessage(step,automatic);
+ journalStage(title,()=>{
+  row['career'+phase]=after;row.careerChanged=g.r;g.characterSystem.careerTurn=g.r;
+  changeCharacter(id,{favor:step>0?2:-2,pressure:step>0?-2:3,note});
+  const figure=g.im.c?.figures[id];
+  if(g.im.on&&figure){
+   figure.trust=C(figure.trust+step,0,100);
+   figure.influence=C(figure.influence+step*2,0,100);
+  }
+  const link=castLinks.find(([a,b,,type])=>type==='rivalry'&&(a===id&&characterActive(b)||b===id&&characterActive(a)));
+  if(link)changeCharacterLink(link[0],link[1],step>0?-2:1);
+ },()=>({characterId:id,characterKind:step>0?'promotion':'demotion',actors:[characterName(id)],answer:note}),activeFaction());
+ return true;
+}
+function setCastCareer(id,step){
+ if(!castCareerAvailable(id,step))return;
+ if(changeCastCareer(id,step)){auto();tabv();}
+}
+function castCareerReview(notes){
+ if(g.r%6!==0||g.characterSystem.careerTurn===g.r)return;
+ const eligible=[...castNames.keys()].filter(id=>castCareerEligible(id)&&castCareerStage(id)>0);
+ const id=eligible.find(candidate=>{
+  const row=characterState(candidate),figure=g.im.c?.figures[candidate];
+  return (row?.pressure??0)>=28&&(row?.favor??0)<=-8&&(g.r-(row?.careerChanged??0)>=6)&&(!g.im.on||figure?.trust<48);
+ });
+ if(id&&changeCastCareer(id,-1,true))notes.push(characterName(id)+' · '+tr(...castCareerMessage(-1,true)));
+}
+function castCareerPanel(id){
+ if(!castCareerEligible(id))return '';
+ const stage=castCareerStage(id);
+ return '<h5>'+tr('Laufbahn und Mandat','Career and mandate')+'</h5><p>'+castMandateLabel(id,stage)+'</p>'+
+ '<p>'+tr('Erfahrung, Zusammenarbeit und freie Stellen ermöglichen mehr Verantwortung. Im Imperium zählen außerdem Loyalität und Vertrauen.','Experience, cooperation and available posts can unlock greater responsibility. In the Empire, loyalty and trust also matter.')+'</p>'+
+ '<button type="button" onclick="setCastCareer(\''+id+'\',1)" '+(!castCareerAvailable(id,1)?'disabled':'')+'>'+tr('Befördern','Promote')+'</button> '+
+ '<button type="button" onclick="setCastCareer(\''+id+'\',-1)" '+(!castCareerAvailable(id,-1)?'disabled':'')+'>'+tr('Mandat einschränken','Restrict mandate')+'</button>';
+}
+
+
+
+function castFactionReview(notes){
+ if(!g.im.on||g.r%9!==0||g.characterSystem.factionTurn===g.r)return;
+ const c=g.im.c,figures=c.figures;
+ const candidates=[
+  ['ozzel',()=>c.officers<45&&figures.ozzel.loyal<32&&figures.ozzel.trust<35,'neutral',
+   ['Ozzel legt nach dem Konflikt um sein Kommando seine Aufgaben nieder.','Ozzel resigns after the dispute over his command.']],
+  ['lando',()=>c.rebels.organized&&c.rebels.public>=60&&getCharacterLink('lando','han')?.value>=57,'alliance',
+   ['Lando schließt sich nach Verhandlungen mit seinen Verbündeten der Allianz an.','Lando joins the Alliance after talks with his allies.']]
+ ];
+ for(const [id,trigger,target,title] of candidates){
+  if(!characterActive(id)||!trigger())continue;
+  const figure=figures[id],row=characterState(id),isResignation=target==='neutral';
+  if(isResignation&&(figure.faction!=='Imperium'||(row?.pressure??0)<22||(row?.favor??0)>-10))continue;
+  if(!isResignation&&figure.faction!=='Unabhängig')continue;
+  journalStage(title,()=>{
+   figure.faction=isResignation?'Unabhängig':'Allianz';
+   if(isResignation){
+    figure.status='Zurückgetreten';
+    for(const [key,commander] of Object.entries(c.flotillas))if(commander===id)delete c.flotillas[key];
+   }
+   g.characterSystem.factionTurn=g.r;
+   changeCharacter(id,{favor:isResignation?-3:1,pressure:-3,action:true,note:title});
+  },()=>({characterId:id,characterKind:'faction',actors:[characterName(id)],answer:title}),'imp');
+  notes.push(tr(...title));return;
+ }
+}
 
 
 initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();home();
