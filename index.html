@@ -251,6 +251,18 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .round-report-alerts h4 {color:#ffd091}
 .round-report-quiet {margin:0}
 #atlas-chart,#atlas-chart * {-webkit-user-select:none;user-select:none}
+.answer-outcome {margin:.3rem 0 .75rem}
+.answer-outcome h3 {margin-top:0}
+.answer-outcome-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.5rem;margin:.75rem 0}
+.answer-outcome-group {border:1px solid #334053;border-top:2px solid #8a795c;border-radius:6px;min-width:0;background:#111827;padding:.55rem .65rem}
+.answer-outcome-up {border-top-color:#6fa889}
+.answer-outcome-dn {border-top-color:#c87979}
+.answer-outcome-group h4 {margin:0 0 .35rem;font-size:.96em;color:#e3cda4}
+.answer-outcome-group ul {list-style:none;padding:0;margin:0}
+.answer-outcome-group li {display:flex;justify-content:space-between;align-items:baseline;gap:.2rem .65rem;flex-wrap:wrap;padding:.24rem 0}
+.answer-outcome-group li+li {border-top:1px solid #273143}
+.answer-outcome-group li strong {font-variant-numeric:tabular-nums}
+.answer-outcome-empty {color:#bfb5a0}
 
 </style></head><body><div id="app"></div>
 <script>
@@ -503,7 +515,7 @@ function pick(i){
  if(c.z=='imp')return chancellorCoup();if(c.z){g.ov=c.z;return over()}
  g.m='fx';g.fx=`<h3>Folgen</h3>${t}${dif(s0)}<button class="ch" onclick="nx()">Weiter</button>`;
  auto();
- if(e.seconds)go();else view(g.fx);
+ if(e.seconds)go();else view(answerOutcomeView(g.fx));
 }
 function nx(){if(g.m==='fx')nextEvent();}
 function nextEvent(){
@@ -559,7 +571,7 @@ function campaignNavigation(tabs){
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
  A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div><div id="power-balance"></div>${campaignProgress()}${campaignNavigation(TB)}<div id="mn"></div>`;
  upd();tabv()}
-function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&creditReport(g.fx))||VH||(roundReportView(g.rep)+NB)}
+function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
 function tabv(){if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
@@ -818,11 +830,11 @@ function deb(){
  }
  const q=senateQuestion(s.question);
  if(s.stage==='answer'){
-  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${creditReport(s.result)}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
+  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${answerOutcomeView(s.result,{answer:true})}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
   return;
  }
  if(s.stage==='vote'){
-  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Abstimmung')+chamber('')+`<div class="pan">${creditReport(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
+  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Abstimmung')+chamber('')+`<div class="pan">${answerOutcomeView(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
   return;
  }
  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${q.a[index][0]}</button>`).join('')}</div>`;
@@ -2402,7 +2414,7 @@ function renderAudience(){
  document.body.classList.add('imperial');
  const title=row[2],opening=campaignToolBar()+campaignProgress()+`<section class="pan"><h2>${title}</h2>${a.stage==='intro'?throneScene:''}`;
  if(a.stage==='intro'){A.innerHTML=opening+`<p>${row[3]}</p><button class="ch" onclick="startAudienceQuestion()">Audienz beginnen</button></section>`;return;}
- if(a.stage==='answer'){A.innerHTML=opening+`<p>${a.result}</p><button class="ch" onclick="${a.step<2?'startAudienceQuestion()':'closeAudience()'}">Weiter</button></section>`;return;}
+ if(a.stage==='answer'){A.innerHTML=opening+`${audienceOutcome(a)}<button class="ch" onclick="${a.step<2?'startAudienceQuestion()':'closeAudience()'}">Weiter</button></section>`;return;}
  const followUp=a.followUp?row[3]:a.weighted?'Die Runde bleibt skeptisch und bittet um eine verbindliche Entscheidung.':'Die Runde fragt, welche Konsequenz aus der ersten Antwort folgt.';
  A.innerHTML=opening+`<p>${a.step===0?row[3]:followUp}</p>${countdownMarkup(questionTime())}
  ${a.order.map(i=>`<button class="ch" onclick="audienceAnswer(${i})">${row[4][i*2]}</button>`).join('')}</section>`;
@@ -2423,7 +2435,7 @@ function audienceAnswer(i){
  if(Date.now()>=a.deadline)i=-1;
  clearInterval(debateTimer);
  const row=hearingById(a.step===1?(a.followUp||a.id):a.id);
- const before=ledgerStats();
+ const before=ledgerStats(),effectsBefore=audienceMetricSnapshot();
  const label=i<0?'Die Frist verstreicht. Der Rat deutet dein Schweigen als Schwäche.':row[4][i*2];
  ce(i<0?row[0]==='vader'?'va-6 vt-5':'auth-4 officers-3':row[4][i*2+1]);
  if(a.step===1){
@@ -2431,7 +2443,7 @@ function audienceAnswer(i){
   else if(a.weighted&&i>=0)ce('st+2');
  }
  if(row[1]&&alive(c.figures[row[1]]))figureMemory(row[1],label);
- a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step+=a.step===0&&a.followUp===null?2:1;a.result=label;a.stage='answer';
+ a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step+=a.step===0&&a.followUp===null?2:1;a.result=label;a.responseChanges=audienceMetricChanges(effectsBefore);a.stage='answer';
  const initial=hearingById(a.id);
  journalQuestion(a,initial[2],initial[3],row[1]?c.figures[row[1]]?.name:'',row[3],label,i<0,before);
 
@@ -2540,7 +2552,7 @@ function campaignThrone(){
  $('#mn').innerHTML=`<div class="grid campaign-grid"><section class="pan"><h3>Imperium</h3><p>Staatskasse <strong>${credit(m.ik)}</strong> · Rohstoffe ${c.raw}</p>${empireBar([['iw','Wirtschaftskraft'],['fl','Flotte'],['ss','Militärische Kontrolle'],['st','Stabilität']],m)}</section>
  <div><div class="pan" style="padding:0">${throneScene}</div><div id="ev" class="pan"></div></div>
  <section class="pan"><h3>Bedrohungen</h3>${empireBar([['rb','Rebellenbedrohung'],['pl','Öffentliche Loyalität']],m)}<p>Jedi-Netze: ${c.jedi} · Vader: ${c.figures.vader.status}</p></section></div>`;
- if(g.m==='ev')show();else $('#ev').innerHTML=g.m==='fx'?creditReport(g.fx):roundReportView(g.rep)+NB;
+ if(g.m==='ev')show();else $('#ev').innerHTML=g.m==='fx'?answerOutcomeView(g.fx):roundReportView(g.rep)+NB;
 }
 function empireEventShow(e){
  if(e.special){openAudience(true);return;}
@@ -2555,11 +2567,12 @@ function empirePick(i,e){
  if(e.w&&!e.w(g)){nextEvent();return;}
  const ch=e.ch[i];
  if(!ch)return;
+ const before=ledgerStats();
  ce(ch.e);if(ch.h)ch.h();
  if(ch.d)g.p.push({t:g.r+ch.d[0],e:ch.d[1],l:ch.d[2],campaign:true,actionId:journalContext?.id,title:PP(e.t),actors:peopleForText(e.t,e.x,ch.t)});
  if(e.actor)figureMemory(e.actor,ch.t);
  recordCampaign(e.t,ch.t);g.m='fx';
- g.fx=`<h3>Folgen</h3><p>${ch.result||'Die Entscheidung ist in den Lage- und Strategieberichten berücksichtigt.'}</p><button class="ch" onclick="nx()">Weiter</button>`;
+ g.fx=`<h3>Folgen</h3><p>${ch.result||'Die Entscheidung ist in den Lage- und Strategieberichten berücksichtigt.'}</p><ul>${journalChanges(journalDiff(before))}</ul><button class="ch" onclick="nx()">Weiter</button>`;
  if(!campaignCheck()){auto();campaignThrone();}
 }
 EVM.caudience={id:'caudience',im:1,special:true};
@@ -5295,6 +5308,76 @@ function bindPowerInfo(){
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&powerInfo.card)closePowerInfo();});
  window.addEventListener('resize',positionPowerInfo);
  window.addEventListener('scroll',positionPowerInfo,{passive:true});
+}
+
+function answerOutcomeView(markup,{answer=false}={}){
+ const template=document.createElement('template');
+ template.innerHTML=creditReport(markup);
+ const content=template.content;
+ const list=Array.from(content.children).find(node=>node.tagName==='UL');
+ if(!answer&&!list)return template.innerHTML;
+ if(list){
+  const groups=[
+   {tone:'up',label:tr('Vorteile','Benefits'),rows:[]},
+   {tone:'dn',label:tr('Nachteile','Drawbacks'),rows:[]},
+   {tone:'',label:tr('Weitere Änderungen','Other changes'),rows:[]}
+  ];
+  for(const item of list.children){
+   const text=item.textContent,separator=text.indexOf(': ');
+   const tone=item.classList.contains('up')?'up':item.classList.contains('dn')?'dn':'';
+   const row=separator<0?`<li>${safeText(text)}</li>`:
+    `<li><span>${safeText(text.slice(0,separator))}</span><strong class="${tone}">${safeText(text.slice(separator+2))}</strong></li>`;
+   groups.find(group=>group.tone===tone).rows.push(row);
+  }
+  const sections=groups.filter(group=>group.rows.length).map(group=>`
+   <section class="answer-outcome-group ${group.tone?'answer-outcome-'+group.tone:''}">
+    <h4>${group.label}</h4><ul>${group.rows.join('')}</ul>
+   </section>`).join('');
+  list.insertAdjacentHTML('beforebegin',sections?`<div class="answer-outcome-grid">${sections}</div>`:
+   `<p class="answer-outcome-empty">${tr('Keine Änderungen an den angezeigten Werten.','No changes to the displayed values.')}</p>`);
+  list.remove();
+ }
+ return `<div class="answer-outcome">${answer?`<h3>${tr('Folgen der Antwort','Effects of the answer')}</h3>`:''}${template.innerHTML}</div>`;
+}
+
+const audienceMetrics={
+ fear:['Angst der Bevölkerung','Public fear',0],corrupt:['Korruption','Corruption',-1],sith:['Sith-Herrschaft','Sith rule',1],
+ isb:['Imperiales Sicherheitsbüro','Imperial Security Bureau',1],inq:['Inquisitorius','Inquisitorius',1],jedi:['Jedi-Netze','Jedi networks',-1],
+ forces:['Rebellenallianz · Streitkräfte','Rebel Alliance · Armed forces',-1],rf:['Rebellenallianz · Flotte','Rebel Alliance · Fleet',-1],
+ members:['Rebellenallianz · Mitglieder','Rebel Alliance · Members',-1],funds:['Rebellenallianz · Finanzierungsindex','Rebel Alliance · Funding index',-1],
+ supply:['Rebellenallianz · Versorgung','Rebel Alliance · Supplies',-1],politics:['Rebellenallianz · Politische Unterstützung','Rebel Alliance · Political support',-1],
+ pub:['Rebellenallianz · Öffentlicher Rückhalt','Rebel Alliance · Public support',-1],morale:['Rebellenallianz · Moral','Rebel Alliance · Morale',-1],
+ stealth:['Rebellenallianz · Geheimhaltung','Rebel Alliance · Secrecy',-1],command:['Rebellenallianz · Führung','Rebel Alliance · Leadership',-1],
+ infiltration:['Infiltration durch Rebellen','Rebel infiltration',-1],
+ va:['Vader · Loyalität','Vader · Loyalty',1],vt:['Vader · Vertrauen','Vader · Trust',1],vd:['Vader · Dunkle Bindung','Vader · Dark side bond',1],
+ vf:['Vader · Angst','Vader · Fear',0],vh:['Vader · Hass','Vader · Hatred',0],vb:['Vader · Familienbindung','Vader · Family bond',0],
+ vp:['Vader · Macht','Vader · Power',0],ve:['Vader · Ehrgeiz','Vader · Ambition',0],
+ ll:['Luke · Helle Bindung','Luke · Light side bond',-1],ldk:['Luke · Dunkle Bindung','Luke · Dark side bond',1],
+ lt:['Luke · Vertrauen','Luke · Trust',1],lp:['Luke · Macht','Luke · Power',0],
+ lel:['Leia · Helle Bindung','Leia · Light side bond',-1],led:['Leia · Dunkle Bindung','Leia · Dark side bond',1],
+ let:['Leia · Vertrauen','Leia · Trust',1],lep:['Leia · Macht','Leia · Power',0]
+};
+function audienceMetricSnapshot(){
+ const c=g.im.c;
+ return Object.fromEntries(Object.keys(audienceMetrics).map(key=>{
+  const [figure,stat]=figureStats[key]||[];
+  return [key,figure?c.figures[figure]?.[stat]:empireStats[key]?c[empireStats[key]]:c.rebels[rebelStats[key]]];
+ }));
+}
+function audienceMetricChanges(before){
+ return Object.fromEntries(Object.entries(audienceMetricSnapshot()).filter(([key,value])=>
+  Number.isFinite(value)&&Number.isFinite(before[key])&&value!==before[key]).map(([key,value])=>[key,value-before[key]]));
+}
+function audienceOutcome(audience){
+ const session=g.journal.sessions.find(entry=>entry.id===audience.journalId);
+ const changes=session?.questions?.at(-1)?.changes;
+ const extras=Object.entries(audience.responseChanges||{}).filter(([key,delta])=>Object.hasOwn(audienceMetrics,key)&&Number.isFinite(delta)&&delta!==0).map(([key,delta])=>{
+  const [de,en,direction]=audienceMetrics[key],impact=delta*direction;
+  return `<li class="${impact>0?'up':impact<0?'dn':''}">${tr(de,en)}: ${sg(delta)}</li>`;
+ }).join('');
+ const metrics=changes||extras?`<ul>${journalChanges(changes)}${extras}</ul>`:'';
+ const narrative=audience.previous===-1?`<p class="dn">${safeText(audience.result)}</p>`:`<p>${safeText(audience.result)}</p>`;
+ return answerOutcomeView(narrative+metrics,{answer:true});
 }
 
 initializeLanguage();bindPowerInfo();home();
