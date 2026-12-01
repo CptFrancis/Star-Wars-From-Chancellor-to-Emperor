@@ -390,7 +390,7 @@ const LB=Object.fromEntries([...RS.map(([k,n])=>[k,'Republik · '+n]),...SS.map(
 const DF=[{n:'Leicht',m:.7,dk:0,sn:0,ec:.7},{n:'Normal',m:1,dk:-1,sn:-1,ec:1},{n:'Schwer',m:1.35,dk:-2,sn:-2,ec:1.4}];
 const PL=['Geonosis','Kamino','Ryloth','Christophsis','Umbara','Felucia','Kashyyyk','Mon Calamari','Saleucami','Mygeeto'];
 const BN=['niedrig','mittel','hoch'],BM=[.6,1,1.4];
-const TB=[['lage','Lage'],['wirt','Wirtschaft'],['mil','Militär'],['bez','Beziehungen'],['log','Protokoll'],['stat','Statistik']];
+const TB=[['lage','Lage'],['wirt','Wirtschaft'],['mil','Militär'],['bez','Beziehungen'],['comms','Kommunikation'],['log','Protokoll'],['stat','Statistik']];
 const NB='<button class="ch" onclick="round()">Nächste Runde</button>';
 const EN={abs:['Abgesetzt','Der Senat entzieht Kanzler Palpatine das Vertrauen. Sidious bleibt unentdeckt – doch sein Spiel ist vorbei.'],dok:['Verrat im Schatten','Dooku sieht in Sidious nur noch ein Hindernis. Der Meister fällt durch die Hand seines Schülers.'],jed:['Entlarvt','Die Jedi stellen Palpatine als Darth Sidious. Der Kanzlerthron fällt, die Maske ist gefallen.'],rep:['Die Republik siegt','Die Separatisten sind geschlagen. Mit ihnen endet deine Doppelstrategie – der Krieg, dein Werkzeug, ist vorbei.'],sep:['Die Separatisten siegen','Die Republik zerbricht, doch Dooku und die Konzerne triumphieren. Du hast die Kontrolle über den Krieg verloren.'],kri:['Doppelte Krise','Beide Machtblöcke versinken in Chaos und Schulden. Es gibt nichts mehr zu beherrschen.'],eco:['Wirtschaftlicher Kollaps','Eine Seite bricht wirtschaftlich zusammen, das Gleichgewicht des Krieges zerbricht und mit ihm dein Plan.'],imp:['Der Imperator','Das Galaktische Imperium wird ausgerufen. Beide Seiten gehorchen einem Herrn. Die Galaxis gehört dir.']};
 
@@ -683,7 +683,8 @@ function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
  if(cs)cs.innerHTML=bars([['ver','Verdacht der Jedi']],g,'#c33')+bars([['th','Politische Bedrohung – Padmé &amp; Bail']],{th:thr()},'#c33')+`<div class="st"><span>Frontlage</span><b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b></div><div class="bar"><i style="width:${g.fro}%;background:linear-gradient(90deg,#e0883a,#4a86d8)"></i></div>`;
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2))}
 function campaignNavigation(tabs){
- return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${label}</button>`).join('')}</nav>
+ const count=holoCount();
+ return `<nav class="nav" aria-label="Spielbereiche">${tabs.map(([key,label])=>`<button class="${tab===key?'on':''}" data-guide-tab="${key}"${tab===key?' aria-current="page"':''} onclick="tab='${key}';go()">${key==='comms'||key==='aud'?`<span data-untranslated>${tr(...holoHeading)}${count?' ('+count+')':''}</span>`:label}</button>`).join('')}</nav>
  ${campaignToolBar()}`;
 }
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
@@ -1675,7 +1676,7 @@ function launchOrder(){
 function orderPanel(){
  const state=g.campaign.transition;
  const [title,message,choices]=orderStages[state.step];
- A.innerHTML=campaignToolBar()+campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong></div><section class="pan">${SC}<h3>${title}</h3><p>${message}</p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
+ A.innerHTML=campaignToolBar()+campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong></div><nav class="nav" aria-label="Spielbereiche"><button type="button" onclick="holoMain()" data-untranslated>${tr(...holoHeading)}${holoCount()?' ('+holoCount()+')':''}</button></nav><section class="pan">${SC}<h3>${title}</h3><p>${message}</p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
 }
 function orderDecision(choice,step){
  const t=g.campaign.transition;
@@ -1743,7 +1744,7 @@ function campaignEnding(){
 }
 
 const imperialTabs=[
- ['throne','Imperiale Hauptübersicht'],['gov','Imperiale Regierung'],['economy','Wirtschaft'],['army','Militär'],['fleet','Imperiale Flotte'],['map','Galaktische Karte'],['governors','Gouverneure'],['people','Charaktere'],['rebels','Rebellenallianz'],['isb','ISB'],['intel','Imperialer Geheimdienst'],['inq','Inquisitorius'],['vader','Darth Vader'],['sky','Skywalker-Familie'],['death','Todesstern'],['aud','Audienzen'],['goals','Kampagnenziele'],['archive','Historisches Archiv'],['log','Protokoll'],['stat','Statistik']
+ ['throne','Imperiale Hauptübersicht'],['gov','Imperiale Regierung'],['economy','Wirtschaft'],['army','Militär'],['fleet','Imperiale Flotte'],['map','Galaktische Karte'],['governors','Gouverneure'],['people','Charaktere'],['rebels','Rebellenallianz'],['isb','ISB'],['intel','Imperialer Geheimdienst'],['inq','Inquisitorius'],['vader','Darth Vader'],['sky','Skywalker-Familie'],['death','Todesstern'],['aud','Kommunikation'],['goals','Kampagnenziele'],['archive','Historisches Archiv'],['log','Protokoll'],['stat','Statistik']
 ];
 const deathStarViewport=Array.from({length:10},(_,i)=>
  `<path d="M383 22v31m0 63v15" transform="rotate(${i*36} 383 130)" stroke="#485568" stroke-width="7"/>`
@@ -4558,7 +4559,7 @@ function startEmpireTest(){
 function campaignToolBar(){
  return `<nav class="campaign-tools" aria-label="Spielverwaltung"><span class="campaign-tools-label">Spielverwaltung</span>${g.testMode?`<span class="test-status">${tr('Testmodus','Test mode')}</span>`:''}<div class="campaign-tools-actions">
  <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button>
- <button onclick="holoMain()" data-untranslated ${holoTimed()?'disabled':''}>${tr(...holoHeading)}${holoCount()?' ( '+holoCount()+' )':''}</button><button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
+ <button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
  <button onclick="home()">Menü</button></div></nav>`;
 }
 function currentDeleteButton(){
@@ -9634,7 +9635,7 @@ function holoMain(){
   modal.dialog.querySelector('button').onclick=modal.close;
   modal.open();holoPanel('',modal.dialog.querySelector('[data-directory]'));return;
  }
- tab=g.im.on?'aud':'comms';tabv();
+ tab=g.im.on?'aud':'comms';go();
 }
 function holoContactMarkup(c){
  const can=!holoTimed(),id=c.id;
