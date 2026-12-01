@@ -5209,7 +5209,7 @@ function characterList(title,entries,render){
  $('#character-results').onclick=event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  expansionProfileAction(button,redraw);
+  expansionProfileAction(button);
  };
  redraw();
 }
@@ -9265,6 +9265,13 @@ function warProfile(id,handbook=false){
    (!hierarchyPlan(id,step===0?'decorate':step===1?'promote':'demote')?' disabled':'')+'>'+warL(de,en)+'</button>').join('')+'</div>')+'</details>';
 }
 
+function warDroidReconstruction(faction){
+ const ids=[...expansionDroidIds].filter(id=>g.warfare?.people?.[id]?.status==='dead'&&expansionSide(id)===faction);
+ if(!ids.length)return '';
+ return '<h4>'+warL('Droidenrekonstruktion','Droid reconstruction')+'</h4><div class="war-actions">'+
+  ids.map(id=>'<button type="button" onclick="if(expansionRepairDroid(\''+id+'\'))tabv()" '+
+   (warBlocked()||warFunds(faction)<220?'disabled':'')+'>'+guideEscape(characterName(id))+' · '+credit(220)+'</button>').join('')+'</div>';
+}
 function warDesk(){
  const f=warSides().includes(warSide)?warSide:warSides()[0];warSide=f;
  const data=warData(),cap=warCapacity(f);
@@ -9292,7 +9299,7 @@ function warDesk(){
  }
  if(warView==='forces')section='<div class="war-metrics">'+[[cap.total,'Gesamt','Total'],[cap.free,'Verfügbar','Available'],[cap.bound,'Gebunden','Committed'],[cap.rest,'Erholung','Recovering'],[cap.damaged,'Beschädigt','Damaged']].map(
   ([set,de,en])=>'<span>'+warL(de,en)+' <b>'+set.join(' / ')+'</b></span>').join('')+'</div><p>'+warL('Flottenstärke / Bodentruppen','Fleet strength / ground forces')+'</p>'+
-  [...castNames.keys()].filter(id=>characterActive(id)&&warAllegiance(id)===f&&id!=='palpatine').map(id=>'<article class="war-card"><h4>'+warOfficer(id)+'</h4>'+warProfile(id)+'</article>').join('');
+  warDroidReconstruction(f)+[...castNames.keys()].filter(id=>characterActive(id)&&warAllegiance(id)===f&&id!=='palpatine').map(id=>'<article class="war-card"><h4>'+warOfficer(id)+'</h4>'+warProfile(id)+'</article>').join('');
  const title=f==='rep'?warL('Republikanisches Oberkommando','Republic High Command'):f==='sep'?warL('Separatistisches Oberkommando','Separatist High Command'):warL('Imperiales Oberkommando','Imperial High Command');
  return '<section class="war-desk" data-untranslated><h3>'+title+'</h3>'+fiscalMilitary(f,rows)+
   (f==='sep'?'<p>'+warL('Geheimer Befehlskanal von Darth Sidious','Darth Sidious’s classified command channel')+'</p>':'')+
@@ -14230,43 +14237,36 @@ function expansionProgramDialog(id){
 }
 
 
-let expansionFilter={kind:'units',query:'',scope:'active',offset:0};
+const expansionFilter={kind:'units',query:'',offset:0};
 const expansionTitle=['Verbände und Netzwerke','Units and networks'];
 const expansionPersonName=id=>expansionPeople.get(id)?.name||castNames.get(id)||id;
 const expansionLoreLabel=lore=>({canon:tr('Canon','Canon'),legends:'Legends',mixed:tr('Canon mit Legends-Ergänzungen','Canon with Legends material'),reference:tr('Historische Referenz','Historical reference')})[lore]||lore;
 const expansionTypeLabels={team:['Einsatzteam','Team'],legion:['Legion','Legion'],battalion:['Truppenverband','Ground formation'],fleet:['Flottenverband','Fleet formation'],air:['Jagdverband','Fighter formation'],network:['Netzwerk','Network']};
-function expansionProfile(p, rosterEntry=null){
+function expansionProfile(p, rosterEntry){
  const id=expansionOriginalId(p.id),live=castNames.has(id)&&expansionMemberAvailable(p.id);
  const [,,,,de,en]=expansionGroups[p.group];
  const affiliations=[...expansionTeams.values()].filter(t=>t.crew.includes(p.id)&&expansionTeamPresent(t));
  const bio=tr(p.de||de,p.en||en);
- const hasContact=!rosterEntry&&live&&characterPlayerAccess(id)&&holoContact(id).remote;
- const person=g.warfare?.people?.[id],rating=expansionRatings(id),style=expansionPersonality.get(p.id);
+ const person=g.warfare?.people?.[id],style=expansionPersonality.get(p.id);
  const transfer=live&&expansionTransferOptions(id).length>0;
  const details=style&&live?'<details><summary>'+tr('Persönlichkeit und Einsatzprofil','Personality and mission profile')+'</summary><p>'+
   tr('Spielwerte','Gameplay attributes')+' · '+tr(...style.disposition)+' · '+tr('Einsatztalent','Mission aptitude')+' '+style.specialty+'/8</p><p>'+
   tr('Stärke','Strength')+' · '+tr(...style.focus.slice(0,2))+'<br>'+tr('Schwäche','Weakness')+' · '+tr(...style.focus.slice(2,4))+
   '<br>'+tr('Persönliches Ziel','Personal goal')+' · '+tr(...style.focus.slice(4,6))+'</p></details>':'';
  const current=live?(g.warfare?.operations||[]).find(o=>warActive(o)&&warTeam(o).includes(id)):null;
- const repair=person?.status==='dead'&&expansionDroidIds.has(id)&&warSides().includes(expansionSide(id))&&!warBlocked();
  const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
- return '<article class="pan"><h4>'+(rosterEntry?characterAvatar(p.name)+' ':'')+guideEscape(rosterEntry?.name||(live?characterTitle(id):p.name))+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
-  (rosterEntry?characterStatusLabel(rosterEntry.rosterStatus):
-   p.historical?tr('Historische Referenz','Historical reference'):person?.status==='captured'?tr('Gefangen','In custody'):
-   person?.status==='dead'?tr('Verstorben oder zerstört','Deceased or destroyed'):
-   live?tr('Aktuell verfügbar','Currently available'):tr('Derzeit inaktiv','Currently inactive'))+'</p>'+
- '<p>'+guideEscape(bio)+'</p>'+(rosterEntry?characterRosterDetails(rosterEntry):'')+(live?'<p>'+hierarchySideLabel(hierarchyFaction(id))+' · '+guideEscape(p.world)+' · '+
-  tr('Erfahrung','Experience')+' '+hierarchyExperience(id)+(rosterEntry?'':' · '+tr('Vertrauen','Trust')+' '+rating.trust+' · '+tr('Loyalität','Loyalty')+' '+rating.loyalty)+
+ return '<article class="pan"><h4>'+characterAvatar(p.name)+' '+guideEscape(rosterEntry.name)+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
+  characterStatusLabel(rosterEntry.rosterStatus)+'</p><p>'+guideEscape(bio)+'</p>'+characterRosterDetails(rosterEntry)+
+ (live?'<p>'+hierarchySideLabel(hierarchyFaction(id))+' · '+guideEscape(p.world)+' · '+
+  tr('Erfahrung','Experience')+' '+hierarchyExperience(id)+
   ' · '+tr('Ruf','Reputation')+' '+(person?.rep??0)+'</p>':'')+
  (current?'<p>'+tr('Aktueller Einsatz','Current deployment')+' · '+guideEscape(PD[current.world][0])+' · '+current.progress+' %</p>':'')+
  (affiliations.length?'<p>'+affiliations.map(t=>guideEscape(tr(...t.name))).join(' · ')+'</p>':'')+
  (p.source?'<p><a href="https://www.starwars.com/databank/'+p.source+'" target="_blank" rel="noopener noreferrer">'+tr('Offizielle Figurenbiografie','Official character biography')+'</a></p>':'')+
- details+(live?(rosterEntry?characterProfilePanel(id)+warProfile(id):hierarchyCharacterPanel(id)):'')+
+ details+(live?characterProfilePanel(id)+warProfile(id):'')+
  (transfer?'<button type="button" data-exp-transfer="'+id+'">'+tr('Fraktionswechsel prüfen','Review transfer')+'</button>':'')+
- (hasContact?'<button type="button" data-exp-contact="'+id+'">'+tr('Kontakt öffnen','Open contact')+'</button>':'')+
  (hire?'<button type="button" data-exp-contract="'+id+'">'+tr('Einsatzvertrag prüfen','Review mission contract')+'</button>':'')+
- (repair?'<button type="button" data-exp-repair="'+id+'">'+tr('Rekonstruktion genehmigen','Authorize reconstruction')+'</button>':'')+
- (!rosterEntry?expansionStoryButton(p.id):'')+'</article>';
+ '</article>';
 }
 function expansionUnitCard(t){
  const stats=expansionOperationalStats(t.id),side=expansionTeamSide(t),members=expansionTeamPeople(t);
@@ -14310,22 +14310,16 @@ const expansionOriginalIdSafe=id=>expansionOriginalId(id);
 function expansionDesk(){
  const filter=expansionFilter;
  Q2('<section data-untranslated class="expansion-desk"><h3>'+tr(...expansionTitle)+'</h3><div class="war-actions">'+
-  '<label>'+tr('Bereich','Section')+' <select data-ex-field="kind">'+[['units','Verbände','Units'],['people','Personen','People'],['org','Organisationen','Organizations']].map(([key,de,en])=>
+  '<label>'+tr('Bereich','Section')+' <select data-ex-field="kind">'+[['units','Verbände','Units'],['org','Organisationen','Organizations']].map(([key,de,en])=>
    '<option value="'+key+'" '+(filter.kind===key?'selected':'')+'>'+tr(de,en)+'</option>').join('')+'</select></label>'+
-  '<label>'+tr('Suche','Search')+' <input type="search" data-ex-field="query" value="'+guideEscape(filter.query)+'"></label>'+
-  '<label data-ex-scope>'+tr('Auswahl','Selection')+' <select data-ex-field="scope"><option value="active">'+tr('Aktuell','Current')+
-  '</option><option value="history">'+tr('Historische Referenzen','Historical references')+'</option></select></label></div>'+
+  '<label>'+tr('Suche','Search')+' <input type="search" data-ex-field="query" value="'+guideEscape(filter.query)+'"></label></div>'+
   '<div class="hierarchy-grid" data-ex-results></div><div class="war-actions" data-ex-pages></div></section>');
  const root=$('.expansion-desk');
- root.querySelector('[data-ex-field=scope]').value=filter.scope;
  const draw=()=>{
-  root.querySelector('[data-ex-scope]').hidden=filter.kind!=='people';
   const query=guideNormalize(filter.query),match=text=>guideNormalize(text).includes(query);
-  let rows=[];
-  if(filter.kind==='people')rows=[...expansionPeople.values()].filter(p=>match(p.name+' '+Object.keys(expansionAliases).filter(key=>expansionAliases[key]===p.id).join(' '))&&
-   (filter.scope==='history'?p.historical||g.warfare?.people?.[p.id]?.status==='dead':expansionMemberAvailable(p.id))).map(p=>()=>expansionProfile(p));
-  if(filter.kind==='units')rows=[...expansionTeams.values()].filter(t=>expansionTeamPresent(t)&&match(tr(...t.name))).map(t=>()=>expansionUnitCard(t));
-  if(filter.kind==='org')rows=expansionOrgRows.filter(row=>match(tr(row[1],row[2]))&&
+  const rows=filter.kind==='units'
+   ?[...expansionTeams.values()].filter(t=>expansionTeamPresent(t)&&match(tr(...t.name))).map(t=>()=>expansionUnitCard(t))
+   :expansionOrgRows.filter(row=>match(tr(row[1],row[2]))&&
    expansionOrganisationPresent(row)).map(row=>()=>expansionOrganisation(row));
   const result=root.querySelector('[data-ex-results]');
   result.innerHTML=rows.slice(filter.offset,filter.offset+26).map(render=>render()).join('')||'<p>'+tr('Keine passenden Einträge.','No matching entries.')+'</p>';
@@ -14344,17 +14338,15 @@ function expansionDesk(){
   if(button.dataset.expOrder)expansionOrderDialog(button.dataset.expOrder);
   if(button.dataset.expReplace)expansionReplaceDialog(button.dataset.expReplace);
   if(button.dataset.expProgram)expansionProgramDialog(button.dataset.expProgram);
-  expansionProfileAction(button,draw);
+  expansionProfileAction(button);
  });
  draw();
 }
-function expansionProfileAction(button,redraw){
- const {expStory,expTransfer,expRepair,expContract,expContact}=button.dataset;
+function expansionProfileAction(button){
+ const {expStory,expTransfer,expContract}=button.dataset;
  if(expStory)expansionStoryDialog(expStory);
  if(expTransfer)expansionTransferDialog(expTransfer);
- if(expRepair&&expansionRepairDroid(expRepair))redraw();
  if(expContract)expansionContractDialog(expContract);
- if(expContact)holoOpen(expContact,'holo');
 }
 function expansionUnitOption(world){
  return '<option value="'+world+'">'+guideEscape(PD[world][0])+'</option>';
