@@ -158,6 +158,12 @@ button:disabled{opacity:.55;cursor:default}
 #atlas-chart:active{cursor:grabbing}
 .atlas-world{cursor:pointer}
 .atlas-world.atlas-muted{opacity:.13;pointer-events:none}
+.atlas-world.atlas-hidden{display:none}
+.atlas-operations-toggle{display:flex;align-items:center;gap:.45rem;min-height:2.5rem}
+.atlas-operation-results{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.5rem}
+.atlas-operation-results button{text-align:left;margin:0;padding:.6rem;min-height:44px}
+.atlas-operation-results strong,.atlas-operation-results small{display:block}
+.atlas-operation-results small{margin-top:.22rem}
 .atlas-system-label,.atlas-region-label{paint-order:stroke;stroke:#0a1223;stroke-linejoin:round;pointer-events:none}
 .atlas-system-label{display:none;fill:#edf3ff;font-size:10px;stroke-width:2.4}
 .atlas-selected .atlas-system-label,.atlas-landmark .atlas-system-label,.atlas-zoom-medium .atlas-major .atlas-system-label,.atlas-zoom-close .atlas-system-label{display:inline}
@@ -3556,7 +3562,7 @@ const atlasCatalog=buildAtlas();
 const atlasRepublicOwners=['Republik','Separatisten','Neutral','Huttenkartell','Eigenständig'];
 const atlasColors={Republik:'#70cafa',Separatisten:'#ff9869',Neutral:'#b7bdd3',Huttenkartell:'#eb79b4',Eigenständig:'#78e0b2',Imperium:'#f4cb75',Rebellenallianz:'#ff8183',umkämpft:'#cd9cf5',autonom:'#a7bacd',unabhängig:'#78e0b2'};
 const atlasImperialNames={autonom:'Autonom',unabhängig:'Eigenständig',umkämpft:'Umkämpft'};
-const atlasUI={x:0,y:0,zoom:1,filter:'',query:'',routes:true,focus:-1};
+const atlasUI={x:0,y:0,zoom:1,filter:'',query:'',routes:true,focus:-1,operations:false};
 const atlasW=980,atlasH=990;
 const atlasPoint=entry=>[(entry.x-800)*.49+20,(entry.y-710)*.425+17];
 const atlasGridStepX=116.5*.49,atlasGridStepY=116.5*.425;
@@ -3679,19 +3685,24 @@ function atlasGraphic(){
   <text x="${x+7}" y="${y-6}" class="atlas-system-label">${guideEscape(name)}</text></g>`;
  }).join('')}</svg>`;
 }
-function atlasSelectMarkup(){
- return `<label class="atlas-field">System <select aria-label="System auswählen" onchange="atlasChoose(+this.value,true)">${atlasAlphabetic.map(i=>`<option value="${i}" ${i===PS?'selected':''}>${guideEscape(PD[i][0])}</option>`).join('')}</select></label>`;
+function atlasSelectMarkup(systems=atlasAlphabetic){
+ return `<label class="atlas-field">System <select aria-label="System auswählen" onchange="atlasChoose(+this.value,true)">${systems.map(i=>`<option value="${i}" ${i===PS?'selected':''}>${guideEscape(PD[i][0])}</option>`).join('')}</select></label>`;
 }
 function atlasMap(governors=false){
  const owners=(g.im.on?Object.keys(atlasColors).filter(o=>!['Republik','Separatisten','Neutral','Eigenständig'].includes(o)):atlasRepublicOwners);
- const population=atlasLocations.length,owner=atlasOwner(PS);
+ const population=atlasLocations.length;
  if(!owners.includes(atlasUI.filter))atlasUI.filter='';
+ const operations=!governors&&atlasUI.operations?atlasOwnOrders():null;
+ const systems=operations?atlasAlphabetic.filter(i=>operations.has(i)&&(!atlasUI.filter||atlasOwner(i)===atlasUI.filter)):atlasAlphabetic;
+ if(operations&&systems.length&&!systems.includes(PS))PS=systems[0];
+ const owner=atlasOwner(PS);
  Q2(`<div class="atlas">
  <div class="atlas-heading"><h3>${governors?'Sektoren und Gouverneure':'Galaktischer Atlas'}</h3><span>${population} Systeme und Orte</span></div>
- <div class="atlas-tools">${atlasSelectMarkup()}
+ <div class="atlas-tools">${systems.length?atlasSelectMarkup(systems):''}
  <label class="atlas-field">System suchen <input id="atlas-search" type="search" autocomplete="off" placeholder="z. B. Mandalore" value="${guideEscape(atlasUI.query)}"></label>
  ${governors?'':`<label class="atlas-field">Fraktion <select id="atlas-filter"><option value="">Alle anzeigen</option>${owners.map(f=>`<option value="${f}" ${atlasUI.filter===f?'selected':''}>${atlasOwnerLabel(f)}</option>`).join('')}</select></label>
- <div class="atlas-commands" aria-label="Kartensteuerung"><button data-atlas-zoom="-1" aria-label="Verkleinern">−</button><button data-atlas-zoom="1" aria-label="Vergrößern">+</button><button id="atlas-reset">Übersicht</button><button id="atlas-center">System zentrieren</button></div>`}
+ <label class="atlas-operations-toggle" data-untranslated><input id="atlas-operations" type="checkbox" ${atlasUI.operations?'checked':''}> ${tr('Nur laufende eigene Einsätze','Only show my active operations')}</label>
+ <div class="atlas-commands" aria-label="Kartensteuerung"><button data-atlas-zoom="-1" aria-label="Verkleinern">−</button><button data-atlas-zoom="1" aria-label="Vergrößern">+</button><button id="atlas-reset">Übersicht</button><button id="atlas-center" ${systems.length?'':'disabled'}>System zentrieren</button></div>`}
  </div><div id="atlas-results" aria-live="polite"></div>
  <div class="atlas-layout${governors?' atlas-without-map':''}">
  ${governors?'':`<div class="atlas-map-panel">
@@ -3701,9 +3712,9 @@ function atlasMap(governors=false){
  <span>Ziehen zum Verschieben · Mausrad oder + / − zum Zoomen</span></div>
  <div class="atlas-route-list">${atlasRoutes.map(([name,color])=>`<span><i style="--faction:${color}"></i>${name}</span>`).join('')}</div>
  </div>`}
- ${atlasSystemPanel(PS,owner)}
+ ${systems.length?atlasSystemPanel(PS,owner):''}
  </div></div>`);
- bindAtlas();
+ bindAtlas(operations);
 }
 function atlasSystemPanel(i,owner){
  const d=PD[i],p=g.pn[i],where=atlasLocations[i],marked=p.b?'Blockade':'Handelsweg offen';
@@ -3764,13 +3775,18 @@ function atlasZoom(level,fx=.5,fy=.5){
  atlasUI.x+=atlasW*(1/old-1/next)*fx;atlasUI.y+=atlasH*(1/old-1/next)*fy;
  atlasUI.zoom=next;atlasSetView();
 }
-function atlasFilter(){
+function atlasFilter(operations){
  const svg=$('#atlas-chart');
  if(!svg)return;
- svg.querySelectorAll('.atlas-world').forEach(node=>{node.classList.toggle('atlas-muted',Boolean(atlasUI.filter)&&atlasUI.filter!==node.dataset.owner);});
+ svg.querySelectorAll('.atlas-world').forEach(node=>{
+  const factionMatch=!atlasUI.filter||atlasUI.filter===node.dataset.owner;
+  node.classList.toggle('atlas-muted',!factionMatch);
+  node.classList.toggle('atlas-hidden',Boolean(operations&&(!factionMatch||!operations.has(+node.dataset.atlasWorld))));
+ });
  svg.querySelector('.atlas-routes').style.display=atlasUI.routes?'':'none';
 }
-function atlasSearch(search){
+function atlasSearch(search,operations){
+ if(operations){atlasOperationResults(search,operations);return;}
  const results=$('#atlas-results'),query=atlasNameKey(search);
  if(!results)return;
  if(!query){results.replaceChildren();return;}
@@ -3778,21 +3794,27 @@ function atlasSearch(search){
  matches.sort((a,b)=>Number(atlasNameKey(PD[b][0]).startsWith(query))-Number(atlasNameKey(PD[a][0]).startsWith(query)));
  results.innerHTML=matches.length?`<span>${matches.length} Treffer${matches.length>8?' · erste 8':''}</span>${matches.slice(0,8).map(i=>`<button data-atlas-result="${i}">${guideEscape(PD[i][0])}</button>`).join('')}`:'<span>Kein System gefunden.</span>';
 }
-function bindAtlas(){
+function bindAtlas(operations){
+ const redraw=selector=>{tabv();$(selector)?.focus({preventScroll:true});};
  const svg=$('#atlas-chart'),search=$('#atlas-search'),results=$('#atlas-results');
  if(!search)return;
  results.onclick=e=>{const button=e.target.closest('[data-atlas-result]');if(button)atlasChoose(+button.dataset.atlasResult,true);};
- search.oninput=()=>{atlasUI.query=search.value;atlasSearch(search.value);};
+ search.oninput=()=>{atlasUI.query=search.value;atlasSearch(search.value,operations);};
  search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click();}};
- atlasSearch(search.value);
+ atlasSearch(search.value,operations);
  if(!svg)return;
  if(atlasUI.focus>=0){atlasFocus(atlasUI.focus);atlasUI.focus=-1;}else atlasSetView();
- $('#atlas-filter').onchange=e=>{atlasUI.filter=e.target.value;atlasFilter();atlasSearch(search.value);};
+ $('#atlas-filter').onchange=e=>{
+  atlasUI.filter=e.target.value;
+  if(operations){redraw('#atlas-filter');return;}
+  atlasFilter(operations);atlasSearch(search.value,operations);
+ };
+ $('#atlas-operations').onchange=e=>{atlasUI.operations=e.target.checked;redraw('#atlas-operations');};
  $('#atlas-reset').onclick=()=>{atlasUI.x=atlasUI.y=0;atlasUI.zoom=1;atlasSetView();};
  $('#atlas-center').onclick=()=>atlasFocus(PS);
- $('#atlas-routes-toggle').onchange=e=>{atlasUI.routes=e.target.checked;atlasFilter();};
+ $('#atlas-routes-toggle').onchange=e=>{atlasUI.routes=e.target.checked;atlasFilter(operations);};
  document.querySelectorAll('[data-atlas-zoom]').forEach(button=>{button.onclick=()=>atlasZoom(+button.dataset.atlasZoom);});
- atlasFilter();
+ atlasFilter(operations);
  svg.addEventListener('wheel',e=>{
   if(e.deltaY===0)return;
   e.preventDefault();
@@ -8732,6 +8754,26 @@ function warThreat(i,faction){
  const risk=C(Math.round(42+(w?.unrest??p.imperial?.uprising??12)*.5+(100-(w?.stability??65))*.26-defense*.52+PD[i][4]*1.3+(incoming?35:0)),0,100);
  return {risk,incoming,defense};
 }
+function atlasOwnOrders(){
+ const sides=warSides(),worlds=new Map();
+ for(const [world,orders] of warMapIndex()){
+  const own=orders.filter(order=>sides.includes(order.faction));
+  if(own.length)worlds.set(world,own);
+ }
+ return worlds;
+}
+function warMapOrderLabel(o){
+ return [warText(warTypes,o.type),warFaction(o.faction),warText(warStatus,o.status),o.progress+' %'].map(guideEscape).join(' · ');
+}
+function atlasOperationResults(search,operations){
+ const results=$('#atlas-results'),query=atlasNameKey(search);
+ if(!results)return;
+ const systems=atlasAlphabetic.filter(i=>operations.has(i)&&(!atlasUI.filter||atlasOwner(i)===atlasUI.filter)&&atlasNameKey(PD[i][0]).includes(query));
+ results.innerHTML='<div data-untranslated class="atlas-operation-results">'+(systems.length?systems.map(i=>
+  '<button type="button" data-atlas-result="'+i+'"'+(i===PS?' aria-current="true"':'')+'><strong>'+warName(i)+'</strong>'+
+  operations.get(i).map(o=>'<small>'+warMapOrderLabel(o)+'</small>').join('')+'</button>').join(''):
+  '<p>'+warL('Keine eigenen laufenden Einsätze für diese Auswahl.','No active operations of yours match these filters.')+'</p>')+'</div>';
+}
 function warWorldActions(i){
  const current=warSides(),target=warOwner(i), w=warWorld(i);
  const active=warData().operations.filter(o=>o.world===i&&warActive(o));
@@ -8746,11 +8788,11 @@ function warWorldActions(i){
  }).join('');
  const local=current.includes(target)&&w?'<p>'+warL('Loyalität / Stabilität / Infrastruktur / Aufstandsrisiko','Loyalty / stability / infrastructure / unrest')+' · '+w.loyalty+' / '+w.stability+' / '+w.infrastructure+' / '+w.unrest+' · '+warL('Politischer Rückhalt','Political support')+' '+(w.political??55)+' %</p>':'';
  return '<section class="war-atlas" data-untranslated><h4>'+warL('Militärische Befehle','Military orders')+'</h4><p>'+guideEscape(tr(...warStrategic(i).slice(0,2)))+'</p>'+local+factionTools+
-  active.map(o=>'<p><button type="button" onclick="warOpenDesk(\''+(o.faction==='reb'?'imp':o.faction)+'\')">'+guideEscape(warText(warStatus,o.status))+' · '+o.progress+' %</button></p>').join('')+'</section>';
+  active.map(o=>'<p><button type="button" onclick="warOpenDesk(\''+(o.faction==='reb'?'imp':o.faction)+'\')">'+warMapOrderLabel(o)+'</button></p>').join('')+'</section>';
 }
 function warMapStatus(i,active){
  const rows=active.get(i)||[];
- if(rows.length)return rows.map(o=>guideEscape(warText(warStatus,o.status))+' '+o.progress+' %'+(o.lead&&o.faction!=='reb'?' · '+warOfficer(o.lead):'')).join(' / ');
+ if(rows.length)return rows.map(o=>warMapOrderLabel(o)+(o.lead&&o.faction!=='reb'?' · '+warOfficer(o.lead):'')).join(' / ');
  return warWorld(i)?.contested>=g.r?warL('Umkämpft','Contested'):'';
 }
 function warAdministration(i,f){
