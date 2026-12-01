@@ -5310,7 +5310,7 @@ function renderEncyclopedia(root){
     ${e.places.size?`<p>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
     ${context?`<p>${tr(...context)}</p>`:''}
     ${e.expansion?'<p>'+expansionLoreLabel(e.expansion.lore)+'</p>':''}
-    ${encyclopediaFacts(e.name)}${g&&inG?warProfile([...castNames].find(([,name])=>name===e.name)?.[0],true):''}${g&&inG?hierarchyCharacterPanel([...castNames].find(([,name])=>name===e.name)?.[0],false):''}
+    ${encyclopediaFacts(e.name)}${g&&inG?warProfile([...castNames].find(([,name])=>name===e.name)?.[0],true):''}${g&&inG?hierarchyCharacterPanel([...castNames].find(([,name])=>name===e.name)?.[0],{withActions:false}):''}
     ${e.name==='Thrawn'&&!safe?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. Sein Einstieg und spätere Beförderungen richten sich nach dem Stand dieser Kampagne.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. His starting grade and later promotions depend on the state of this campaign.')+'</p>':''}
     ${!safe&&characterAliases[e.name]?`<p>${tr('Namen und Titel','Names and titles')}: ${safeText(characterAliases[e.name])}</p>`:''}
     ${!safe&&profileSpoilers[e.name]?`<details><summary>${tr('Spätere Entwicklungen und mögliche Schicksale','Later developments and possible fates')}</summary><p>${tr(...profileSpoilers[e.name])}</p></details>`:''}
@@ -7844,7 +7844,7 @@ function characterProfilePanel(id){
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
   '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
   '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
-  fiscalCharacterAdvice(id)+castCareerPanel(id)+hierarchyCharacterPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  fiscalCharacterAdvice(id)+castCareerPanel(id)+hierarchyCharacterPanel(id,{withSources:false})+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
@@ -12490,7 +12490,7 @@ function hierarchyTextStatus(id){
  return tr(...hierarchyServiceLabels[hierarchyRecord(id).service]);
 }
 function hierarchyVisible(id){return id==='palpatine'||characterVisible(id)||g.im.on&&g.campaign.archive[id]||Boolean(g.rankSystem?.people[id]);}
-function hierarchyRankDetails(id,includeHistorical=true){
+function hierarchyRankDetails(id,{includeHistorical,withSources}){
  const r=hierarchyRecord(id),e=hierarchyEntry(id);
  const info=[
   ['Organisation','Organization',tr(...hierarchyOrganizations[r.org])],['Ausgangsrang','Starting grade',hierarchyLabel(r.start)],
@@ -12510,7 +12510,7 @@ function hierarchyRankDetails(id,includeHistorical=true){
   ['Erfahrung','Experience',hierarchyExperience(id)],['Verdienste','Merit',hierarchyMerit(id)],
   ['Auszeichnungen','Decorations',g.warfare?.people[id]?.honors||0]
  ];
- const source=hierarchySource(id);
+ const source=withSources?hierarchySource(id):'';
  const link=source?' · <a href="'+source+'" target="_blank" rel="noopener">'+tr('Offizieller Databank-Eintrag','Official Databank entry')+'</a>':'';
  const history=r.history.slice().reverse().map(item=>'<li>'+tr('Runde','Round')+' '+item.round+' · '+tr(...(hierarchyActionNames[item.kind]||hierarchyActionNames.transfer))+
   ' · '+hierarchyLabel(item.before)+' → '+hierarchyLabel(item.after)+(item.office?' · '+hierarchyOfficeLabel(item.office):'')+'</li>').join('');
@@ -12546,7 +12546,7 @@ function hierarchyRecommendation(id){
   '<p>'+tr('Gebühr','Fee')+' '+fiscalCredits(90)+' · '+tr('Zulage pro Runde','Allowance per round')+' '+fiscalCredits(allowance)+'</p>'+
   '<p>'+ (missing.length?missing.join(' · '):tr('Voraussetzungen erfüllt. Eine Genehmigung ist erforderlich.','Requirements met. Approval is required.'))+'</p></details>';
 }
-function hierarchyCharacterPanel(id,withActions=true){
+function hierarchyCharacterPanel(id,{withActions=true,withSources=true}={}){
  if(!id||!hierarchyVisible(id))return '';
  const row=hierarchyRecord(id);
  const choices=[['promote'],['exceptional'],['demote'],['decorate'],['suspended'],['retired'],['dismissed'],['active'],['relieve']];
@@ -12558,7 +12558,7 @@ function hierarchyCharacterPanel(id,withActions=true){
   return '<button type="button" '+(['promote','exceptional'].includes(kind)?'title="'+guideEscape(hierarchyPromotionPreview(id,kind,q).replace(/<[^>]*>/g,' '))+'" ':'')+'onclick="hierarchyConfirm(\''+id+'\',\''+kind+'\',\''+(office||'')+'\')">'+label+'</button>';
  }).join(' ');
  return '<details class="hierarchy-profile" data-untranslated><summary>'+tr('Dienstgrad und Laufbahn','Grade and career')+' · '+hierarchyLabel(row.rank)+'</summary>'+
-  hierarchyRankDetails(id,withActions||handbookMode!=='safe')+(withActions?hierarchyRecommendation(id):'')+(actions?'<div class="war-actions">'+actions+'</div>':'')+'</details>';
+  hierarchyRankDetails(id,{includeHistorical:withActions||handbookMode!=='safe',withSources})+(withActions?hierarchyRecommendation(id):'')+(actions?'<div class="war-actions">'+actions+'</div>':'')+'</details>';
 }
 function hierarchyPromotionPreview(id,kind,q){
  const target=hierarchyRanks.get(q.target),current=hierarchyRank(id),reward=hierarchyReward(id,kind,q.target);
@@ -14262,7 +14262,6 @@ function expansionProfile(p, rosterEntry){
   ' · '+tr('Ruf','Reputation')+' '+(person?.rep??0)+'</p>':'')+
  (current?'<p>'+tr('Aktueller Einsatz','Current deployment')+' · '+guideEscape(PD[current.world][0])+' · '+current.progress+' %</p>':'')+
  (affiliations.length?'<p>'+affiliations.map(t=>guideEscape(tr(...t.name))).join(' · ')+'</p>':'')+
- (p.source?'<p><a href="https://www.starwars.com/databank/'+p.source+'" target="_blank" rel="noopener noreferrer">'+tr('Offizielle Figurenbiografie','Official character biography')+'</a></p>':'')+
  details+(live?characterProfilePanel(id)+warProfile(id):'')+
  (transfer?'<button type="button" data-exp-transfer="'+id+'">'+tr('Fraktionswechsel prüfen','Review transfer')+'</button>':'')+
  (hire?'<button type="button" data-exp-contract="'+id+'">'+tr('Einsatzvertrag prüfen','Review mission contract')+'</button>':'')+
