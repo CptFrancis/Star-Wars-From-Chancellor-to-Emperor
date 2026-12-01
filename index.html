@@ -665,7 +665,7 @@ function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k
 function neu(withTutorial=false){clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  hierarchyRound();warRound(g.nt);holoRound();
- g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=x.l||'Alte Entscheidungen holen dich ein.';journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
+ g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=hierarchyStoryText(x.l||'Alte Entscheidungen holen dich ein.');journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  const available=EV.filter(e=>!e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
  const q=[],priority=available.filter(e=>e.pr);
@@ -690,7 +690,7 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
 function show(){if(g.ov)return over();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
- view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${hierarchyStoryText(PP(e.t))}</h2><p>${e.narrative?e.narrative.map(part=>hierarchyStoryText(part)).join(' '):hierarchyStoryText(PP(e.x))}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(c.t)}</button>`).join(''))}
+ view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${hierarchyStoryText(PP(e.t))}</h2><p>${e.narrative?e.narrative.map(part=>hierarchyStoryText(part)).join(' '):hierarchyStoryText(PP(e.x))}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${hierarchyStoryText(PP(c.t))}</button>`).join(''))}
 function pick(i){
  if(g.m!=='ev')return;
  const e=ev(g.q[g.qi]);
@@ -704,10 +704,11 @@ function pick(i){
  const c=i===-1&&e.seconds?{t:'Keine Antwort vor Ablauf der Frist',e:'sen-5 inv+5 cr+4 al+3'}:e.ch[i];
  if(!c)return;
  clearInterval(debateTimer);g.office=null;
+ const storyTitle=hierarchyStoryText(PP(e.t)),storyAnswer=hierarchyStoryText(PP(c.t));
  const s0=snap();let fx=c.e,t='';
  if(c.p!=null&&Math.random()>c.p){fx=c.f;t='<p class="dn">Dein Plan scheitert – die Lage verschärft sich.</p>'}else if(c.k)g.f[c.k]=1;
  ap(fx);if(c.h&&!t)c.h();if(c.d&&!t)g.p.push({t:g.r+c.d[0],e:c.d[1],l:c.d[2],actionId:journalContext?.id,faction:journalContext?.faction,title:PP(e.t),actors:peopleForText(e.t,e.x,c.t)});
- g.h.push({r:g.r,e:PP(e.t),c:PP(c.t)});if(g.h.length>100)g.h.shift();g.n++;log(PP(e.t)+' → '+PP(c.t));rememberEvent(e.id,PP(e.t)+' · '+PP(c.t));
+ g.h.push({r:g.r,e:storyTitle,c:storyAnswer});if(g.h.length>100)g.h.shift();g.n++;log(storyTitle+' → '+storyAnswer);rememberEvent(e.id,storyTitle+' · '+storyAnswer);
  if(c.z=='imp')return chancellorCoup();if(c.z){g.ov=c.z;return over()}
  g.m='fx';g.fx=`<h3>Folgen</h3>${t}${dif(s0)}<button class="ch" onclick="nx()">Weiter</button>`;
  auto();
@@ -721,7 +722,7 @@ function nextEvent(){
 }
 function office(e){
  if(!g.office||g.office.id!==e.id){g.office={id:e.id,startedAt:Date.now(),deadline:Date.now()+e.seconds*1000};g.u[e.id]=g.r;auto();}
- A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><span>Runde ${g.r}</span></div><div class="pan">${SC}<h2>${e.t}</h2><p>${e.x}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${c.t}</button>`).join('')}</div>`;
+ A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><span>Runde ${g.r}</span></div><div class="pan">${SC}<h2>${hierarchyStoryText(e.t)}</h2><p>${hierarchyStoryText(e.x)}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${hierarchyStoryText(c.t)}</button>`).join('')}</div>`;
  runCountdown(g.office.deadline,e.seconds,()=>pick(-1));
 }
 function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[];
@@ -1038,7 +1039,7 @@ function deb(){
   A.innerHTML=campaignToolBar()+campaignProgress()+heading('Abstimmung')+chamber('')+`<div class="pan">${answerOutcomeView(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
   return;
  }
- A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${q.w}</div><p>„${q.t}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${q.a[index][0]}</button>`).join('')}</div>`;
+ A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${hierarchyStoryText(q.w)}</div><p>„${hierarchyStoryText(q.t)}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})">${'ABCD'[i]}) ${hierarchyStoryText(q.a[index][0])}</button>`).join('')}</div>`;
  runCountdown(s.deadline,questionTime(),()=>dans(-1));
 }
 function countdownMarkup(seconds){
@@ -1093,16 +1094,16 @@ function dans(i){
   ap((TO[q.w]||'sen-4 inf-3 vol-2')+crisisPenalty);
   s.hard=true;s.tone++;
   s.result='<p class="dn">Die Zeit ist abgelaufen. Dein Schweigen kostet dich Rückhalt.</p>';
-  log('Senat: '+q.w+' – keine Antwort');
+  log('Senat: '+hierarchyStoryText(q.w)+' – keine Antwort');
  }else{
   s.answered=(s.answered||0)+1;
   const [answer,effect,style]=q.a[s.order[i]];
   const fiscalResult=s.question===fiscalSenateId?fiscalHearingApply('rep',s.order[i]):'';
   ap(effect);s.hard=style==='h';s.tone+=s.hard?1:-1;
-  s.result=`<p><i>Du antwortest: „${answer}“</i></p>${fiscalResult?'<p>'+fiscalResult+'</p>':''}`;
-  log('Senat: '+q.w+' – '+answer);
+  s.result=`<p><i>Du antwortest: „${hierarchyStoryText(answer)}“</i></p>${fiscalResult?'<p>'+fiscalResult+'</p>':''}`;
+  log('Senat: '+hierarchyStoryText(q.w)+' – '+hierarchyStoryText(answer));
  }
- journalQuestion(s,sessionTypes[s.type][0],sessionTypes[s.type][3],q.w,q.t,i<0?'Keine Antwort vor Ablauf der Frist':q.a[s.order[i]][0],i<0,before);
+ journalQuestion(s,sessionTypes[s.type][0],sessionTypes[s.type][3],hierarchyStoryText(q.w),hierarchyStoryText(q.t),i<0?'Keine Antwort vor Ablauf der Frist':hierarchyStoryText(q.a[s.order[i]][0]),i<0,before);
  s.step++;s.result+=dif(before);
  if(chkEnd())return;
  auto();deb();
@@ -2564,7 +2565,7 @@ function openAudience(queued=false){
  else rememberHearing(id);
  const followUp=chooseHearing([...g.q,id]);
  c.audience={id,followUp,queued,step:0,stage:'intro',answers:[],weighted:false,admitted:true,opening:ledgerStats()};
- const row=hearingById(id);journalSession(c.audience,row[2],row[3]);
+ const row=hearingById(id);journalSession(c.audience,hierarchyStoryText(row[2]),hierarchyStoryText(row[3]));
  if(row[1]&&holoContact(row[1]).personal){const entry=holoLog(holoContact(row[1]),'personal');entry.connection='ended';c.audience.commsId=entry.communicationId;}
  auto();renderAudience();
 }
@@ -2576,7 +2577,7 @@ function renderAudience(){
  if(a.stage==='answer'){A.innerHTML=opening+`${audienceOutcome(a)}<button class="ch" onclick="${a.step<2?'startAudienceQuestion()':'closeAudience()'}">Weiter</button></section>`;return;}
  const followUp=a.followUp?row[3]:a.weighted?'Die Runde bleibt skeptisch und bittet um eine verbindliche Entscheidung.':'Die Runde fragt, welche Konsequenz aus der ersten Antwort folgt.';
  A.innerHTML=opening+`<p>${hierarchyStoryText(a.step===0?row[3]:followUp)}</p>${countdownMarkup(questionTime())}
- ${a.order.map(i=>`<button class="ch" onclick="audienceAnswer(${i})">${row[4][i*2]}</button>`).join('')}</section>`;
+ ${a.order.map(i=>`<button class="ch" onclick="audienceAnswer(${i})">${hierarchyStoryText(row[4][i*2])}</button>`).join('')}</section>`;
  runCountdown(a.deadline,questionTime(),()=>audienceAnswer(-1));
 }
 function startAudienceQuestion(){
@@ -2589,7 +2590,7 @@ function startAudienceQuestion(){
   return;
  }
  const entry=holoEntry(a.commsId),question=hearingById(id);
- if(entry&&question)holoRegisterChoices(entry,'question-'+a.step,[0,1,2,3].map(i=>[i,question[4][i*2]]));
+ if(entry&&question)holoRegisterChoices(entry,'question-'+a.step,[0,1,2,3].map(i=>[i,hierarchyStoryText(question[4][i*2])]));
  if(a.step===1&&a.followUp)rememberHearing(a.followUp);
  a.stage='question';a.startedAt=Date.now();a.deadline=a.startedAt+questionTime()*1000;
  a.order=a.step===0?[0,1,2,3]:[2,0,3,1].filter(i=>i!==a.previous);
@@ -2603,7 +2604,7 @@ function audienceAnswer(i){
  clearInterval(debateTimer);
  const row=hearingById(a.step===1?(a.followUp||a.id):a.id);
  const before=ledgerStats(),effectsBefore=audienceMetricSnapshot();
- const label=i<0?'Die Frist verstreicht. Der Rat deutet dein Schweigen als Schwäche.':row[4][i*2];
+ const label=i<0?'Die Frist verstreicht. Der Rat deutet dein Schweigen als Schwäche.':hierarchyStoryText(row[4][i*2]);
  ce(i<0?row[0]==='vader'?'va-6 vt-5':'auth-4 officers-3':row[4][i*2+1]);
  const fiscalResult=row[0]===fiscalHearingId&&i>=0?fiscalHearingApply('imp',i):'';
  if(a.step===1){
@@ -2616,10 +2617,10 @@ function audienceAnswer(i){
  const initial=hearingById(a.id);
  const channel=holoEntry(a.commsId);
  if(channel){channel.communicationActions.push({time:Date.now(),round:g.r,label,command:'answer'});channel.answer=label;}
- journalQuestion(a,initial[2],initial[3],row[1]?c.figures[row[1]]?.name:'',row[3],label,i<0,before);
+ journalQuestion(a,hierarchyStoryText(initial[2]),hierarchyStoryText(initial[3]),row[1]?characterTitle(row[1]):'',hierarchyStoryText(row[3]),label,i<0,before);
 
  if(a.step===2)finishJournalSession(a,initial[2],initial[3],label,a.opening||before);
- recordCampaign(row[2],label);
+ recordCampaign(hierarchyStoryText(row[2]),label);
  if(campaignCheck())return;auto();renderAudience();
 }
 function closeAudience(){
@@ -2680,8 +2681,8 @@ function imperialRound(){
   journalStage(job.title||job.l||'Nachwirkung',()=>{
    if(job.campaign||/^(?:fl|pl|gv|st|rb|iw|pk|ss|ik)[+-]/.test(job.e))ce(job.e);
    else{ce('intel+2');if(/(?:oi|inv|ver)[+]/.test(job.e))ce('infiltration+3');}
-  },()=>({answer:job.l,actors:job.actors}),'imp',job.actionId);
-  if(job.l)g.nt.push(job.l);
+  },()=>({answer:hierarchyStoryText(job.l),actors:job.actors}),'imp',job.actionId);
+  if(job.l)g.nt.push(hierarchyStoryText(job.l));
   return false;
  });
  updateEpoch();
@@ -2737,18 +2738,19 @@ function empireEventShow(e){
  if(!g.pl)g.pl=PL[RI(PL.length)];
  const reports=g.nt.map(note=>`<p class="cat">${note}</p>`).join('');
  $('#ev').innerHTML=`${g.qi===0?reports:''}<div class="cat">${e.c}</div><h3>${hierarchyStoryText(PP(e.t))}</h3><p>${hierarchyStoryText(PP(e.x))}</p>
- ${e.ch.map((choice,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${PP(choice.t)}</button>`).join('')}`;
+ ${e.ch.map((choice,i)=>`<button class="ch" onclick="pick(${i})">${'ABCD'[i]}) ${hierarchyStoryText(PP(choice.t))}</button>`).join('')}`;
 }
 function empirePick(i,e){
  if(e.w&&!e.w(g)){nextEvent();return;}
  const ch=e.ch[i];
  if(!ch)return;
  const before=ledgerStats();
+ const storyTitle=hierarchyStoryText(PP(e.t)),storyAnswer=hierarchyStoryText(PP(ch.t)),storyResult=hierarchyStoryText(ch.result);
  ce(ch.e);if(ch.h)ch.h();
  if(ch.d)g.p.push({t:g.r+ch.d[0],e:ch.d[1],l:ch.d[2],campaign:true,actionId:journalContext?.id,title:PP(e.t),actors:peopleForText(e.t,e.x,ch.t)});
- if(e.actor)figureMemory(e.actor,ch.t);
- recordCampaign(hierarchyStoryText(e.t,false),hierarchyStoryText(ch.t,false));g.m='fx';
- g.fx=`<h3>Folgen</h3><p>${ch.result||'Die Entscheidung ist in den Lage- und Strategieberichten berücksichtigt.'}</p><ul>${journalChanges(journalDiff(before))}</ul><button class="ch" onclick="nx()">Weiter</button>`;
+ if(e.actor)figureMemory(e.actor,storyAnswer);
+ recordCampaign(storyTitle,storyAnswer);g.m='fx';
+ g.fx=`<h3>Folgen</h3><p>${storyResult||'Die Entscheidung ist in den Lage- und Strategieberichten berücksichtigt.'}</p><ul>${journalChanges(journalDiff(before))}</ul><button class="ch" onclick="nx()">Weiter</button>`;
  if(!campaignCheck()){auto();campaignThrone();}
 }
 EVM.caudience={id:'caudience',im:1,special:true};
@@ -4786,8 +4788,9 @@ function trackAction(fn,describe){
   if(g!==previous)return result;
   const changes=journalDiff(stats),states=stateChanges(state),after=g.campaign.history.at(-1);
   if(context.postings.length||Object.keys(changes).length||states.length||n!==g.n||history!==g.h.at(-1)||past!==after||observed!==detail.observe?.()){
-   const {session,timedOut,observe,...entry}=detail;
-   const characterReactions=castDecisionReaction(entry,changes);
+   const {session,timedOut,observe,display,...captured}=detail;
+   const characterReactions=castDecisionReaction(captured,changes);
+   const entry={...captured,...display};
    if(session){
     journalQuestion(session,entry.title,entry.summary,entry.actor,entry.summary,entry.answer,timedOut,stats,context.postings);
     finishJournalSession(session,entry.title,entry.summary,entry.answer,stats);
@@ -5271,10 +5274,12 @@ pick=trackAction(pick,i=>{
  const timeout=e.seconds&&(i<0||g.office?.deadline<=Date.now());
  const answer=timeout?'Keine Antwort vor Ablauf der Frist':e.ch[i]?.t;
  if(!answer)return null;
- const title=PP(e.t),summary=PP(e.x);
+ const title=PP(e.t),summary=PP(e.x),answerText=PP(answer);
  const actor=e.actor?g.im.c?.figures[e.actor]?.name:null;
+ const display={title:hierarchyStoryText(title),summary:hierarchyStoryText(summary),answer:hierarchyStoryText(answerText),
+  actor:e.actor&&castNames.has(e.actor)?characterTitle(e.actor):actor};
  const faction=g.im.on?'imp':/Separatist|Dooku|Grievous|Gunray/.test(e.c)||/^(doo|res|mils|dro)/.test(e.ch[i]?.e||'')?'sep':'rep';
- return {title,summary,answer:PP(answer),actor,characterId:e.characterId,actors:peopleForText(title,summary,answer),faction,session:e.seconds?g.office:null,timedOut:timeout};
+ return {title,summary,answer:answerText,actor,display,characterId:e.characterId,actors:peopleForText(title,summary,answer),faction,session:e.seconds?g.office:null,timedOut:timeout};
 });
 orderDecision=trackAction(orderDecision,(choice,step)=>{
  const row=orderStages[step],answer=row?.[2][choice]?.[0];
@@ -11786,15 +11791,17 @@ const hierarchyVerifiedCareers=new Set(['amedda','yularen','obi','anakin','rex',
 const hierarchyStoryTitles={
  tarkin:/\b(?:Großmoff|Grand Moff|Moff|Gouverneur|Governor) (?:Wilhuff )?Tarkin\b/gu,
  thrawn:/\b(?:Großadmiral|Grand Admiral|Admiral|Commander) (?:Mitth[’']raw[’']nuruodo|Thrawn)\b/gu,
- piett:/\b(?:Admiral|Captain|Kapitän|Commander) (?:Firmus )?Piett\b/gu,
- ozzel:/\bAdmiral (?:Kendal )?Ozzel\b/gu,
- motti:/\bAdmiral Motti\b/gu,
+ piett:/\b(?:Großadmiral|Grand Admiral|Admiral|Captain|Kapitän|Commander) (?:Firmus )?Piett\b/gu,
+ ozzel:/\b(?:Großadmiral|Grand Admiral|Admiral|Captain|Kapitän) (?:Kendal )?Ozzel\b/gu,
+ motti:/\b(?:Großadmiral|Grand Admiral|Admiral|Captain|Kapitän) (?:Conan Antonio )?Motti\b/gu,
  pryce:/\b(?:Governor|Gouverneurin) (?:Arihnda )?Pryce\b/gu,
  krennic:/\b(?:Director|Direktor) (?:Orson )?Krennic\b/gu,
- kallus:/\bAgent (?:Alexsandr )?Kallus\b/gu,
- yularen:/\b(?:Colonel|Oberst|Admiral) (?:Wullf )?Yularen\b/gu,
- ackbar:/\bAdmiral Ackbar\b/gu,
- dodonna:/\bGeneral (?:Jan )?Dodonna\b/gu
+ kallus:/\b(?:ISB-Agent|ISB Agent|Agent) (?:Alexsandr )?Kallus\b/gu,
+ yularen:/\b(?:ISB-Oberst|ISB Colonel|Colonel|Oberst|Admiral|Captain|Kapitän) (?:Wullf )?Yularen\b/gu,
+ rex:/\b(?:(?:Klon-|Clone )?(?:Captain|Kapitän|Commander|Lieutenant)|Leutnant) Rex\b/gu,
+ grievous:/\b(?:General|Offizier|Officer) Grievous\b/gu,
+ ackbar:/\b(?:Admiral|Commander) Ackbar\b/gu,
+ dodonna:/\b(?:General|Offizier|Officer) (?:Jan )?Dodonna\b/gu
 };
 const hierarchyTitled=new Set(['tarkin','thrawn','piett','ozzel','motti','rex','yularen','ackbar','dodonna','grievous','krennic','kallus','pryce']);
 const hierarchyOffices={
