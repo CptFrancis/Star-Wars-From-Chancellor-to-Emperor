@@ -357,6 +357,27 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .war-dialog [data-error]{color:#ffaaa3}
 @media(max-width:600px){.war-card button,.war-desk button,.war-atlas button,.war-dialog button{min-height:44px}.war-threat progress{display:none}.war-threat td,.war-threat th{padding:.18rem}}
 
+
+.holo-center,.holo-contact{border-top:1px solid #405d75;margin-top:.85rem;padding-top:.7rem}
+.holo-center button[aria-pressed=true]{border-color:#9cdaff;color:#d9f4ff}
+.holo-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.5rem}
+.holo-directory .war-card{margin:.25rem 0}
+.holo-dialog{width:min(720px,calc(100% - 1rem));max-height:91dvh;overflow:auto;text-align:left}
+.holo-dialog header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.holo-dialog h2{margin:.25rem 0 .6rem}
+.holo-dialog button{min-height:44px}
+.holo-screen{border-color:#5489b4;background:#101b2c;color:#e3f2ff}
+.holo-call-mode{font-size:.87rem;color:#9cceed}
+.holo-signal{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1rem;padding:.75rem;border:1px solid #5b86a8;background:#182f4a;color:#dff5ff}
+.holo-signal>span{display:grid;place-items:center;min-height:3.75rem;min-width:3.75rem;border:1px solid #70afd1;color:#b9e8ff;font-size:1.55rem;font-weight:bold}
+.holo-signal p{margin:.35rem 0}
+.holo-screen .holo-effect::after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#a8d7f01c 0 1px,transparent 1px 5px);animation:holo-scan 9s linear infinite}
+.holo-speech{font-style:italic}
+.holo-motion{display:flex;gap:.45rem;align-items:center;margin-top:.8rem}
+@keyframes holo-scan{to{background-position:0 40px}}
+@media(prefers-reduced-motion:reduce){.holo-screen .holo-effect::after{animation:none;opacity:.35}}
+@media(max-width:500px){.holo-actions button{width:100%;text-align:left}.holo-signal{gap:.65rem}}
+
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -570,7 +591,7 @@ const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
 function neu(withTutorial=false){clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:1500,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:1500,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
- warRound(g.nt);
+ warRound(g.nt);holoRound();
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=x.l||'Alte Entscheidungen holen dich ein.';journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  const available=EV.filter(e=>!e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
@@ -703,7 +724,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.operations=(x.operations||[]).filter(o=>AC[o.k]);
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
  if(x.im.on)restorePlanets(x);
- campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);return x}
+ campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);return x}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -1041,7 +1062,7 @@ function dend(){
 Object.assign(LB,{ij:'Ermittlung der Jedi',cg:'Grievous · Loyalität',cn:'Gunray · Loyalität',cm:'Amedda · Loyalität',cc:'Chuchi · Loyalität',cw:'Windu · Loyalität',co:'Kenobi · Loyalität',ca:'Skywalker · Loyalität',ik:'Imperium · Kasse',fl:'Imperium · Flotte',ss:'Imperium · Sturmtruppen',pl:'Imperium · Planetenloyalität',gv:'Imperium · Gouverneure',st:'Imperium · Stabilität',rb:'Imperium · Rebellion',iw:'Imperium · Wirtschaft',pk:'Imperium · Politische Kontrolle'});
 Object.assign(EN,{irb:['Die Rebellion siegt','Der Widerstand stürzt das Imperium. Deine Herrschaft endet im Feuer der Aufstände.'],ieco:['Imperialer Staatsbankrott','Die Kassen sind leer, die Flotte unbezahlt. Das Imperium zerfällt.'],ifl:['Die Flotte ist vernichtet','Ohne Flotte verliert das Imperium die Kontrolle über die Systeme.'],ist:['Palast-Revolte','Gouverneure und Admirale stürzen den Imperator in einem internen Machtkampf.'],iwin:['Tausend Jahre Imperium','Rebellion und Chaos sind niedergehalten. Dein Imperium besteht – und mit ihm dein Schatten über der Galaxis.']});
 TB[0][1]='Hauptübersicht';TB.splice(5,0,['sen','Senat'],['cha','Charaktere'],['map','Galaktische Karte'],['ops','Geheimoperationen'],['ivs','Ermittlungen'],['o66','Klonarmee / Order 66']);
-const XT={},SCOL=['#4a86d8','#e0883a','#8892a6'],SN=['Republik','Separatisten','neutral'],EVI=['Palpatine und die Separatisten','Sidious’ geheime Identität','Manipulation des Krieges','Verdächtige Entscheidungen','Geheime Operationen','Verbindungen zu Dooku','Auffälligkeiten bei der Klonarmee'];
+const XT={comms:()=>holoPanel()},SCOL=['#4a86d8','#e0883a','#8892a6'],SN=['Republik','Separatisten','neutral'],EVI=['Palpatine und die Separatisten','Sidious’ geheime Identität','Manipulation des Krieges','Verdächtige Entscheidungen','Geheime Operationen','Verbindungen zu Dooku','Auffälligkeiten bei der Klonarmee'];
 let PS=0,MS='',MT='',MC='';
 const Q2=h=>{$('#mn').innerHTML='<div class="pan">'+(MS&&MT==tab?`<div class="pan"><p class="${MC}">${MS}</p></div>`:'')+h+'</div>'};
 /* Planeten: Name, Beschreibung, Seite (0 Republik, 1 Separatisten, 2 neutral), Wirtschaft, Strategie, Truppen, x, y */
@@ -1138,7 +1159,7 @@ const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.
 function o6x(){launchOrder();}
 function legacyFoundEmpire(o){warTransfer();const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+(g.testMode?S.res:0)),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
  g.h.push({r:g.r,e:'Machtübernahme',c:'Order 66 · '+g.campaign.order});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
- imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
+ imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);holoRevalidate();statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
 XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Es beginnt nach der von dir ausgelösten Order 66. Unter „Klonarmee / Order 66“ stehen alle Voraussetzungen. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
  Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${credit(m.ik)}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${credit(m.i1)}, Ausgaben ${credit(m.i2)}</p><button onclick="tab='map';go()">Imperiale Planeten verwalten</button>${acl('im')}${g.m=='rep'?NB:''}`)};
 function iEnd(){imperialEnd();}
@@ -2327,9 +2348,9 @@ function missionRisk(row){
 }
 function assignMission(i){
  const c=g.im.c,row=missions[i];
- if(!row||c.used['mission'+row[0]]===g.r||c.missions.length>=7||c.missions.some(m=>m.i===i)||row[8]&&!row[8]()||!spendEmpire(row[2]))return;
+ if(!row||i===13&&(warBusy('vader')||g.warfare?.people?.vader?.until>g.r||g.warfare?.people?.vader?.status)||c.used['mission'+row[0]]===g.r||c.missions.length>=7||c.missions.some(m=>m.i===i)||row[8]&&!row[8]()||!spendEmpire(row[2]))return;
  c.used['mission'+row[0]]=g.r;
- c.missions.push({i,due:c.turn+row[3],chance:missionChance(row),risk:missionRisk(row),actionId:journalContext?.id});
+ c.missions.push({i,due:c.turn+row[3],chance:missionChance(row),risk:missionRisk(row),actionId:journalContext?.id,...(i===13?{world:g.pn[PS]&&PS!==holoSeat()?PS:undefined}:{})});
  recordCampaign('Geheime Mission',row[1]+' beauftragt');afterImperialChange();
 }
 function missionsTurn(L){
@@ -2337,6 +2358,7 @@ function missionsTurn(L){
  c.missions=c.missions.filter(job=>{
   if(job.due>c.turn)return true;
   const row=missions[job.i];
+  if(job.i===13&&characterPlayerAccess('vader'))holoReturn('vader',job.world??holoLocation('vader'));
   if(row[8]&&!row[8]()){const answer=row[1]+': Auftrag gegenstandslos.';L.push(answer);journalEntry('decisions',{title:row[1],answer,stage:true,outcome:'cancelled',operationId:'imperial.'+job.i,actionId:job.actionId},'imp');return false;}
   const win=RI(100)<job.chance,exposed=RI(100)<job.risk;
   const note=row[1]+': '+(win?'Erfolg':'Fehlschlag')+(exposed?' · bekannt geworden':'');
@@ -2431,6 +2453,7 @@ const hearings=[
 function hearingOptions(){
  const c=g.im.c,f=c.figures;
  return hearings.filter(([id,actor])=>{
+  if(actor&&!holoAudienceChoiceAllowed(id))return false;
   if(actor==='thrawn')return characterActive('thrawn');
   if(id==='senate')return c.senate;
   if(id==='council')return !c.senate;
@@ -2443,6 +2466,7 @@ function hearingOptions(){
  });
 }
 function openAudience(queued=false){
+ if(!g.im.on||g.sitting||g.office)return;
  const c=g.im.c;
  if(c.audience){renderAudience();return;}
  if(c.turn<c.dueAudience&&!queued)return;
@@ -2450,8 +2474,9 @@ function openAudience(queued=false){
  if(!id){c.dueAudience=c.turn+4+RI(3);if(queued)nextEvent();else{auto();go();}return;}
  rememberHearing(id);
  const followUp=chooseHearing([...g.q,id]);
- c.audience={id,followUp,queued,step:0,stage:'intro',answers:[],weighted:false,opening:ledgerStats()};
+ c.audience={id,followUp,queued,step:0,stage:'intro',answers:[],weighted:false,admitted:true,opening:ledgerStats()};
  const row=hearingById(id);journalSession(c.audience,row[2],row[3]);
+ if(row[1]&&holoContact(row[1]).personal){const entry=holoLog(holoContact(row[1]),'personal');entry.connection='ended';c.audience.commsId=entry.communicationId;}
  auto();renderAudience();
 }
 function renderAudience(){
@@ -2468,6 +2493,12 @@ function renderAudience(){
 function startAudienceQuestion(){
  const a=g.im.c.audience;
  if(!a||!['intro','answer'].includes(a.stage)||a.step>=2)return;
+ const id=a.step===1?(a.followUp||a.id):a.id;
+ if(a.admitted&&!holoAudienceChoiceAllowed(id)){
+  const c=g.im.c;c.audience=null;c.dueAudience=c.turn+4;
+  if(a.queued)nextEvent();else{auto();go();}
+  return;
+ }
  if(a.step===1&&a.followUp)rememberHearing(a.followUp);
  a.stage='question';a.startedAt=Date.now();a.deadline=a.startedAt+questionTime()*1000;
  a.order=a.step===0?[0,1,2,3]:[2,0,3,1].filter(i=>i!==a.previous);
@@ -2491,6 +2522,8 @@ function audienceAnswer(i){
  if(row[1]==='thrawn')applyThrawnAudience(i,label);
  a.answers.push(label);a.weighted=i===1||i<0;a.previous=i;a.step+=a.step===0&&a.followUp===null?2:1;a.result=label;a.responseChanges=audienceMetricChanges(effectsBefore);a.stage='answer';
  const initial=hearingById(a.id);
+ const channel=holoEntry(a.commsId);
+ if(channel){channel.communicationActions.push({time:Date.now(),round:g.r,label,command:'answer'});channel.answer=label;}
  journalQuestion(a,initial[2],initial[3],row[1]?c.figures[row[1]]?.name:'',row[3],label,i<0,before);
 
  if(a.step===2)finishJournalSession(a,initial[2],initial[3],label,a.opening||before);
@@ -2506,7 +2539,7 @@ function closeAudience(){
 }
 function audiencePanel(){
  const c=g.im.c;
- Q2(`<h3>Audienzen</h3><p>${c.senate?'Der Imperiale Senat, interne Audienzen und der Führungsrat beraten über die Regierung.':'Der Führungsrat und persönliche Audienzen haben den Senat abgelöst.'}</p>
+ holoPanel(`<h3>Audienzen</h3><p>${c.senate?'Der Imperiale Senat, interne Audienzen und der Führungsrat beraten über die Regierung.':'Der Führungsrat und persönliche Audienzen haben den Senat abgelöst.'}</p>
  <p>Nächste Sitzung in ${Math.max(0,c.dueAudience-c.turn)} Runden.</p><button onclick="openAudience()" ${c.turn<c.dueAudience?'disabled':''}>Audienz einberufen</button>`);
 }
 function updateEpoch(){
@@ -2548,7 +2581,7 @@ function campaignCheck(atRound=false,L=[]){
 function imperialRound(){
  const c=g.im.c;
  rememberPowerShare();g.r++;c.turn++;g.m='ev';g.qi=0;g.nt=[];g.fx='';VH='';g.pl='';tab='throne';
- productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);warRound(g.nt);
+ productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);warRound(g.nt);holoRound();
  if(g.operations.length)resolveOperations();
  g.p=g.p.filter(job=>{
   if(job.t>g.r)return true;
@@ -2700,6 +2733,7 @@ function readSaveText(text,limit=statSaveLimit){
     !x.pn?.every(p=>p.imperial&&worldNames.includes(p.imperial.control)))throw Error('Unvollständiges Imperium');
   if(c.audience&&(!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
+ if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
  if(!warValidSave(x))throw Error(tr('Ungültige militärische Spielstanddaten','Invalid military save data'));
  if(x.campaign?.transition&&!orderStages[x.campaign.transition.step])throw Error('Ungültige Order 66');
  const trustedMarkup=new Set(['rep','fx','result']);
@@ -3100,13 +3134,14 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  const modal=makeGuideDialog('Spielanleitung','handbook',false,onDismiss);
  if(!modal)return;
  const {dialog}=modal;
- let selected=guideChapterIndex.has(id)||['glossary','characters','military-command'].includes(id)?id:'intro',entry='',note=context;
+ let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications'].includes(id)?id:'intro',entry='',note=context;
  dialog.innerHTML=`<header class="guide-title"><span class="guide-holocron" aria-hidden="true">◇</span><h2>Spielanleitung</h2><button type="button" class="guide-close" aria-label="Spielanleitung schließen">Schließen</button></header>
  <div class="guide-filters"><label>Handbuch durchsuchen <input type="search" autocomplete="off" placeholder="z. B. Order 66"></label>
  <label>Spoiler <select><option value="safe">Spoilerfreie Anleitung</option><option value="full">Vollständige Anleitung</option></select></label></div>
  ${timedGuideScreen()?'<p class="guide-note guide-live">Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.</p>':''}
  <div class="guide-layout"><details class="guide-side" open><summary>Kapitel und Glossar</summary><nav aria-label="Kapitel der Spielanleitung">
  ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> ${title}</button>`).join('')}
+ <button type="button" data-untranslated data-guide-chapter="communications">${tr('Kommunikation','Communications')}</button>
  <button type="button" data-guide-chapter="military-command" data-untranslated>${tr('Militärisches Oberkommando','Military High Command')}</button>
  <button type="button" data-guide-chapter="glossary">Glossar</button>
  <button type="button" data-guide-chapter="characters">${tr('Charakterlexikon','Character Encyclopedia')}</button></nav></details>
@@ -3124,6 +3159,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
   dialog.querySelectorAll('[data-guide-chapter]').forEach(button=>{
    if(button.dataset.guideChapter===selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
+  if(selected==='communications'){holoHandbook(reading);return;}
   if(selected==='military-command'){warHandbook(reading);return;}
   if(selected==='characters'){renderEncyclopedia(reading);return;}
   const glossaryOnly=selected==='glossary',query=search.value.trim();
@@ -4414,6 +4450,7 @@ function dismissManagement(node){
  node?.remove();
 }
 function renderSettings(markup){
+ markup+='<label class="holo-motion" data-untranslated><input type="checkbox" onchange="holoSetMotion(!this.checked)" '+(!holoVisual?'checked':'')+'> '+holoSafe('Hologrammeffekte reduzieren','Reduce hologram effects')+'</label>';
  if(!inG){A.innerHTML=markup;return;}
  const dialog=managementDialog('campaign-settings','Einstellungen');
  if(!dialog)return;
@@ -4519,7 +4556,7 @@ function startEmpireTest(){
 function campaignToolBar(){
  return `<nav class="campaign-tools" aria-label="Spielverwaltung"><span class="campaign-tools-label">Spielverwaltung</span>${g.testMode?`<span class="test-status">${tr('Testmodus','Test mode')}</span>`:''}<div class="campaign-tools-actions">
  <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button>
- <button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
+ <button onclick="holoMain()" data-untranslated ${holoTimed()?'disabled':''}>${tr(...holoHeading)}${holoCount()?' ( '+holoCount()+' )':''}</button><button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
  <button onclick="home()">Menü</button></div></nav>`;
 }
 function currentDeleteButton(){
@@ -4660,7 +4697,7 @@ const journalUI={type:'decisions',filters:{decisions:'all',sessions:'all',credit
 const journalNames={
  decisions:['Entscheidungen','Decisions'],
  sessions:{republic:['Senatssitzungen','Senate sessions'],imperial:['Imperiale Audienzen','Imperial audiences']},
- credits:['Credit-Ausgaben','Credit spending']
+ credits:['Credit-Ausgaben','Credit spending'],communications:['Kommunikation','Communications']
 };
 function journalLabel(type,imperial=g.im.on){
  const labels=journalNames[type];
@@ -4701,13 +4738,15 @@ function journalPanel(){
  const options=g.im.on?['all','imp','rep','sep']:['all','rep','sep'];
  const filter=options.includes(filters[type])?filters[type]:'all';
  const old=type==='decisions'?(g.journal.legacy||[]).map(row=>({round:row.r,title:row.title,answer:row.answer})):[]; 
- const entries=[...old,...g.journal[type]].filter(item=>filter==='all'||item.faction===filter);
+ const source=type==='communications'?holoJournalItems(g.journal.decisions.filter(item=>item.communicationId)):g.journal[type];
+ const entries=[...old,...source].filter(item=>filter==='all'||item.faction===filter);
  const creditStats=type==='credits'?`<p>${tr('Gesamtausgaben','Total spending')}: ${credit(entries.reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))} · ${tr('Buchungen','Transactions')}: ${entries.length}</p><p>${options.filter(id=>id!=='all'&&(filter==='all'||id===filter)).map(id=>factionText(id)+': '+credit(entries.filter(e=>e.faction===id).reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))).join(' · ')}</p>`:'';
  Q2(`<h3>Ereignisprotokoll</h3><div class="nav">${Object.keys(journalNames).map(id=>`<button class="${type===id?'on':''}" onclick="setJournalView('${id}')">${journalLabel(id)}</button>`).join('')}</div>
- <label>${tr('Fraktion','Faction')} <select id="journal-filter">${options.map(id=>`<option value="${id}" ${id===filter?'selected':''}>${id==='all'?tr('Alle Fraktionen','All factions'):factionText(id)+(g.im.on&&id!=='imp'?tr(' – Archiv',' – Archive'):'')}</option>`).join('')}</select></label>${creditStats}
- ${entries.length?entries.slice(-limit).reverse().map(e=>`<details class="pan"><summary>${journalText(e.title)}</summary>${journalMeta(e,type)}${journalBody(e,type)}</details>`).join(''):`<p>${tr('Keine Einträge vorhanden.','No entries yet.')}</p>`}
+ <label>${tr('Fraktion','Faction')} <select id="journal-filter">${options.map(id=>`<option value="${id}" ${id===filter?'selected':''}>${id==='all'?tr('Alle Fraktionen','All factions'):factionText(id)+(g.im.on&&id!=='imp'?tr(' – Archiv',' – Archive'):'')}</option>`).join('')}</select></label>${creditStats}${type==='communications'?holoJournalFilters():''}
+ ${entries.length?entries.slice(-limit).reverse().map(e=>`<details class="pan"><summary>${journalText(e.title)}</summary>${journalMeta(e,type)}${e.communicationId?holoJournalDetail(e):''}${journalBody(e,type)}</details>`).join(''):`<p>${tr('Keine Einträge vorhanden.','No entries yet.')}</p>`}
  ${entries.length>limit?`<button onclick="journalUI.limit+=50;journalPanel()">${tr('Ältere Einträge anzeigen','Show older entries')}</button>`:''}
  ${type==='decisions'&&filter==='all'&&Array.isArray(g.journal.legacyNotes)&&g.journal.legacyNotes.length?`<details class="pan"><summary>${tr('Altes Ereignisprotokoll','Legacy event log')}</summary><p>${tr('Uhrzeit und Fraktion wurden für diese Einträge nicht erfasst.','Time and faction were not recorded for these entries.')}</p>${g.journal.legacyNotes.slice().reverse().map(note=>'<p>'+safeText(note)+'</p>').join('')}</details>`:''}`);
+ if(type==='communications')holoBindJournal();
  $('#journal-filter').onchange=e=>{filters[type]=e.target.value;journalUI.limit=50;journalPanel();};
 }
 function setJournalView(type){journalUI.type=type;journalUI.limit=50;journalPanel();}
@@ -7498,7 +7537,7 @@ function characterProfilePanel(id){
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
   '<p><strong>'+tr(profile[2],profile[3])+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(profile[4],profile[5])+'</p>'+
   '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
-  actions+castCareerPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
+  holoProfile(id)+actions+castCareerPanel(id)+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
@@ -7962,7 +8001,7 @@ function warAllegiance(id){
 }
 function warBusy(id){
  const w=warData();
- return w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
+ return Boolean(holoLegacy(id))||w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
 }
 function warAvailable(id,faction,role){
  const p=warData().people[id];
@@ -8285,6 +8324,7 @@ function warFinish(o,status,result,{era=false}={}){
   if(!era&&status!=='canceled')p.world=o.counted>o.prep+1?o.world:p.world;
   if(!era&&status==='canceled'&&o.counted>o.prep+1)p.destination=warAssistants(o).find(([member])=>member===id)?.[2]??o.from;
   const reputation=p.rep,experience=p.xp;
+  if(o.recallWho===id)p.destination=holoSeat(),p.returnToSeat=true;
   p.until=g.r+2;p.rep=C(p.rep+(success?4:status==='lost'?-4:0),-40,60);
   const xp=era||status==='canceled'?0:success?4:2;
   p.xp=C(p.xp+xp,0,70);o.personnel.push({id,xp:p.xp-experience,rep:p.rep-reputation});changeCharacter(id,{expertise:xp,favor:success?2:status==='lost'?-2:0,pressure:status==='lost'?6:0});
@@ -8526,13 +8566,13 @@ function warInfo(o){
   '<details><summary>'+warL('Einflussfaktoren','Contributing factors')+'</summary><ul>'+Object.entries(e.factors).map(([k,v])=>'<li>'+guideEscape(tr(...factors[k]))+' '+(v>0?'+':'')+v+'</li>').join('')+'</ul>'+
   '<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p></details>';
 }
-function warPlanner(world,faction,type,planId=0,formation=-1,practice=false){
+function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,preferred='',onAuthorized){ 
  if(warBlocked()||!PD[world]||!warSides().includes(faction)||!Object.hasOwn(warTypes,type))return;
  const training=practice?currentTutorial():null;
  if(practice&&(training?.state.status!=='active'||!training.steps[training.state.step].warPractice))return;
  const existing=planId&&warData().operations.find(o=>o.id===planId&&o.faction===faction&&['planned','pending'].includes(o.status));
  if(planId&&!existing)return;
- const d=existing||warDraft(world,faction,type,formation>=0?g.im.c.flotillas[formation]||'':'',{formation});
+ const d=existing||warDraft(world,faction,type,formation>=0?g.im.c.flotillas[formation]||'':preferred,{formation});
  const role=warTypes[type][2],cap=warCapacity(faction).free;
  const prerequisites=warData().operations.filter(o=>o.faction===faction&&o.id!==planId&&(o.status==='won'||!warTerminal.has(o.status)));
  const plans=warOptions(warPlans).filter(([id])=>id!=='diplomacy'||['capture','retake','diplomacy','aid'].includes(type));
@@ -8620,7 +8660,9 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false){
    if(warValidate(get())||currentTutorial()?.state!==training.state)return;
    training.state.warPractice=true;auto();ui.close();refreshGuideTutorial();return;
   }
-  if(warConfirm()&&warAuthorize(get(),planId)){auto();ui.close();tabv();}
+  if(!warConfirm())return;
+  const operation=warAuthorize(get(),planId);
+  if(operation){onAuthorized?.(operation);auto();ui.close();tabv();}
  };
  modal.open();
 }
@@ -9033,5 +9075,545 @@ EVM.warDispatch={
  }
 };
 
-initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();registerWarStatistics();home();
+
+/* Communication reads deployment, travel and character state from the campaign. */
+const holoLabels={
+ local:['Vor Ort','On site'],away:['Auf einem anderen Planeten','On another planet'],travel:['Auf Hinreise','Travelling'],returning:['Auf Rückreise','Returning'],
+ mission:['Im Einsatz','On assignment'],battle:['In einer Schlacht','In battle'],secret:['Auf Geheimmission','On a covert mission'],gov:['In der Sektorverwaltung','Governing a sector'],
+ rest:['In Erholung','Recovering'],injured:['Verletzt','Injured'],captured:['Gefangen','Captured'],missing:['Vermisst','Missing'],
+ dead:['Verstorben','Deceased'],future:['In dieser Epoche nicht verfügbar','Unavailable in this era'],denied:['Kein berechtigter Kanal','No authorized channel'],
+ blocked:['Kanal blockiert','Channel blocked'],weak:['Schwaches Signal','Weak signal'],interference:['Signalstörung','Interference'],ready:['Signal stabil','Signal stable'],
+ ended:['Beendet','Ended'],interrupted:['Verbindung unterbrochen','Connection interrupted'],expired:['Anfrage abgelaufen','Request expired'],
+ pending:['Eingegangen','Incoming'],deferred:['Zurückgestellt','Deferred'],declined:['Abgelehnt','Declined'],accepted:['Angenommen','Accepted'],
+ political:['Politisch','Political'],military:['Militärisch','Military'],diplomatic:['Diplomatisch','Diplomatic'],economic:['Wirtschaftlich','Economic'],
+ intelligence:['Geheimdienst','Intelligence'],info:['Information','Information'],urgent:['Dringend','Urgent'],critical:['Notfall','Emergency'],
+ holo:['Hologramm','Hologram'],personal:['Persönliche Audienz','In-person audience'],incoming:['Eingehend','Incoming'],outgoing:['Ausgehend','Outgoing']
+};
+const holoText=key=>tr(...holoLabels[key]);
+const holoHeading=['Kommunikation','Communications'];
+const holoChannels={
+ rep:['Kanal des Obersten Kanzlers','Supreme Chancellor’s channel'],
+ sep:['Verschlüsselter Kanal von Darth Sidious','Darth Sidious’s encrypted channel'],
+ imp:['Kanal des Imperators','Emperor’s channel']
+};
+function holoValidSave(x){
+ const state=x.comms;
+ if(state==null)return true;
+ if(state.version!==1||!Number.isSafeInteger(state.next)||state.next<1||!Number.isSafeInteger(state.last)||state.last>x.r||
+  !Number.isSafeInteger(state.active)||state.active<0||state.active>=state.next||!Array.isArray(state.calls)||state.calls.length>100)return false;
+ const ids=new Set();
+ return state.calls.every(c=>{
+  if(!c||!Number.isSafeInteger(c.id)||c.id<1||c.id>=state.next||ids.has(c.id)||!Object.hasOwn(castProfiles,c.who)||!Object.hasOwn(holoChannels,c.faction)||
+   !Number.isSafeInteger(c.round)||!Number.isSafeInteger(c.until)||c.until<c.round||!Number.isSafeInteger(c.operation)||c.operation<0||
+   !['pending','deferred','accepted','declined','expired'].includes(c.status)||!['critical','urgent','info'].includes(c.urgency))return false;
+  ids.add(c.id);return true;
+ });
+}
+function migrateHolo(x){
+ if(x.comms?.version!==1||!Array.isArray(x.comms.calls))x.comms={version:1,next:1,last:-1,calls:[],active:0};
+ return x.comms;
+}
+const holoState=()=>g.comms||migrateHolo(g);
+const holoSeat=()=>atlasSystemIds.get(atlasNameKey('Coruscant'))??0;
+const holoTimed=()=>Boolean(g.sitting||g.office||g.im.c?.audience||document.querySelector('.handbook[open]'));
+const holoLegacy=id=>id==='vader'?g.im.c?.missions.find(m=>m.i===13):null;
+function holoLocation(id){
+ const p=g.warfare?.people?.[id],f=g.im.c?.figures[id];
+ const activeLegacy=holoLegacy(id);
+ if(activeLegacy?.world!=null&&g.im.c.turn>=activeLegacy.due-1)return activeLegacy.world;
+ if(p?.world!=null)return p.world;
+ if(!g.im.on)return warOrigin(id,warAllegiance(id));
+ if(!f)return null;
+ const where=atlasSystemIds.get(atlasNameKey(f.where||''));
+ return where??({vader:holoSeat(),krennic:atlasSystemIds.get(atlasNameKey('Scarif')),grand:atlasSystemIds.get(atlasNameKey('Nur')),pryce:atlasSystemIds.get(atlasNameKey('Lothal'))})[id]??null;
+}
+function holoContact(id){
+ const f=warAllegiance(id),p=g.warfare?.people?.[id],figure=g.im.c?.figures[id];
+ const operation=g.warfare?.operations.find(o=>warActive(o)&&warTeam(o).includes(id));
+ const legacy=holoLegacy(id),job=Object.entries(g.warfare?.worlds||{}).find(([,w])=>w.governor===id);
+ const world=holoLocation(id),rank=p?.rank??0;
+ let reason='local',security=f==='sep'||['grand','reva','kallus','vader'].includes(id)||['covert','jedi','recon','rescue'].includes(operation?.type)||Boolean(legacy);
+ const identity=characterVisible(id)&&id!=='palpatine';
+ if(!identity)reason='future';
+ else if(figure?.status==='Verstorben'||p?.status==='dead')reason='dead';
+ else if(figure?.status==='Gefangen'||p?.status==='captured')reason='captured';
+ else if(figure?.status==='Vermisst'||p?.status==='missing')reason='missing';
+ else if(!characterPlayerAccess(id)||!warSides().includes(f))reason='denied';
+ else if(p?.status==='injured')reason='injured';
+ else if(operation?.status==='retreat'||p?.returnToSeat&&p.until>g.r)reason='returning';
+ else if(['approved','prep','travel'].includes(operation?.status)||job&&p?.destination!=null&&p.until>g.r)reason='travel';
+ else if(['orbit','ground'].includes(operation?.status))reason='battle';
+ else if(security&&(operation||legacy))reason='secret';
+ else if(operation)reason='mission';
+ else if(job)reason='gov';
+ else if(p?.until>g.r)reason='rest';
+ else if(world!==holoSeat()||f==='sep')reason='away';
+ const denied=['future','dead','captured','missing','denied'].includes(reason);
+ const target=operation?.world??legacy?.world??(job?+job[0]:world);
+ const local=world==null?null:g.pn[world],support=local?.imperial?.uprising??g.warfare?.worlds?.[world]?.unrest??0;
+ const signal=denied?0:C(100-Math.round(warBetween(holoSeat(),world)/35)-(local?.b?29:0)-
+  (support>=65?17:0)-(reason==='battle'?39:0)-(reason==='secret'?30:0)-(reason==='travel'||reason==='returning'?22:0)-
+  (reason==='injured'?40:0)-(g.im.on&&g.im.c.rebels.infiltration>=70?14:0),0,100);
+ const connection=signal<20?'blocked':signal<45?'interference':signal<68?'weak':'ready';
+ const left=operation?.status==='retreat'?Math.max(0,operation.returnAt-g.r):operation?Math.max(1,operation.duration-operation.counted):
+  legacy?Math.max(0,legacy.due-g.im.c.turn):p?.until>g.r?p.until-g.r:null;
+ return {id,f,figure,world,rank,reason,connection,signal,operation,legacy,job,target,left,security,visible:identity,
+  personal:reason==='local',remote:!denied&&signal>=20,commands:!denied&&signal>=45};
+}
+function holoAudienceAllowed(row){
+ if(!row?.[1])return true;
+ const [event,id]=row;
+ const contact=holoContact(id);
+ // Existing prisoner confrontations are scripted interrogations, not voluntary audience appointments.
+ return contact.personal||['luke','leia','rebel'].includes(event)&&contact.reason==='captured';
+}
+function holoAudienceChoiceAllowed(id){return holoAudienceAllowed(hearingById(id));}
+function holoReturn(id,world){
+ const person=warPerson(id),distance=warBetween(world,holoSeat());
+ person.until=g.r+Math.max(1,Math.ceil(distance/200))+1;
+ person.destination=holoSeat();person.returnToSeat=true;
+}
+function holoRound(){
+ const state=holoState();
+ if(state.last===g.r)return;
+ state.last=g.r;
+ for(const [id,p] of Object.entries(g.warfare?.people||{}))if(p.returnToSeat&&p.until<=g.r)delete p.returnToSeat;
+ holoRevalidate();
+ for(const o of warData().operations){
+  if(o.faction==='reb'||!o.lead)continue;
+  const decision=o.status==='choice'&&o.last===g.r,completion=o.ended===g.r,report=warActive(o)&&o.counted===3&&o.last===g.r;
+  if(!decision&&!completion&&!report)continue;
+  const c=holoContact(o.lead);
+  if(!c.remote)continue;
+  const event=decision?o.decision:completion?'completion':'progress';
+  holoEnqueue(c,event,decision?(o.decision==='budget'||o.decision==='officer'?'critical':'urgent'):'info',o.id);
+ }
+ if(g.r>2&&g.r%6===0&&state.calls.filter(a=>['pending','deferred'].includes(a.status)).length<5){
+  const domain=g.r%12===0?'finance':'politics';
+  const id=[...castNames.keys()].find(id=>castProfiles[id]?.[1]===domain&&holoContact(id).remote);
+  if(id)holoEnqueue(holoContact(id),domain==='finance'?'economic':'political','info',0);
+ }
+}
+function holoEnqueue(contact,event,urgency,operation){
+ const state=holoState();
+ const key=[contact.id,event,operation].join('.');
+ if(state.calls.some(c=>c.key===key&&(operation||['pending','deferred'].includes(c.status))))return;
+ if(state.calls.filter(c=>['pending','deferred'].includes(c.status)).length>=8)return;
+ state.calls.push({id:state.next++,key,who:contact.id,faction:contact.f,event,urgency,operation,round:g.r,until:g.r+(urgency==='info'?6:4),status:'pending'});
+ if(state.calls.length>48)state.calls=state.calls.filter((c,i)=>i>=state.calls.length-48||['pending','deferred','accepted'].includes(c.status));
+}
+function holoRevalidate(){
+ const state=holoState();
+ for(const call of state.calls)if(['pending','deferred','accepted'].includes(call.status)){
+  const contact=holoContact(call.who);
+  const order=call.operation&&warData().operations.find(o=>o.id===call.operation);
+  const stale=call.status!=='accepted'&&['budget','supply','officer','terms'].includes(call.event)&&(!order||order.status!=='choice'||order.decision!==call.event);
+  if(stale||g.r>call.until||call.faction!==contact.f||!contact.visible||['dead','captured','missing','denied','future'].includes(contact.reason))call.status='expired';
+ }
+ const entry=holoEntry(state.active);
+ if(entry&&(entry.faction!==warAllegiance(entry.characterId)||!warSides().includes(entry.faction))){
+  entry.connection='ended';state.active=0;
+ }
+}
+function holoEntry(id){
+ if(!id)return null;
+ return g.journal?.decisions.findLast(row=>row.communicationId===id)||null;
+}
+function holoInterception(c,entry){
+ if(c.f!=='sep'||!c.security||c.signal>=58||g.o.ea+g.o.inv<65||entry.detected)return false;
+ entry.detected=true;ap('ver+2 ea+2');
+ entry.summary=['Die Ermittler haben unvollständige Übertragungsdaten entdeckt.','Investigators picked up incomplete transmission data.'];return true;
+}
+function holoCategory(c){
+ if(c.operation||c.legacy)return c.security?'intelligence':'military';
+ return ({finance:'economic',civic:'diplomatic',politics:'political',fleet:'military',force:'military',intel:'intelligence'})[castProfiles[c.id]?.[1]]||'political';
+}
+function holoLog(c,kind,call=null){
+ const state=holoState(),id=state.next++;
+ return journalEntry('decisions',{title:[kind==='holo'?'Hologrammgespräch':'Persönliche Audienz',kind==='holo'?'Hologram conversation':'In-person audience'],
+  communicationId:id,characterId:c.id,actors:[characterTitle(c.id)],kind,direction:call?'incoming':'outgoing',
+  category:holoCategory(c),connection:'ready',encrypted:kind==='holo'&&c.security,call:call?.id??0,event:call?.event??'direct',
+  heading:holoChannels[c.f],summary:holoIntro(c),operationId:c.operation?'war.'+c.operation.id:undefined,communicationActions:[]},c.f);
+}
+function holoRecordAction(entry,label,info={}){
+ entry.communicationActions.push({time:Date.now(),round:g.r,label,...info});
+ const state=holoState();state.revision=(state.revision??0)+1;
+ entry.answer=label;
+ if(g.analytics)statsSnapshot('action','com.'+entry.communicationId+'.'+entry.communicationActions.length);
+ auto();
+}
+
+let holoVisual=true;
+function holoSetMotion(enabled){holoVisual=enabled;LS.set('sc_holo_motion',enabled?'on':'off');}
+const holoModal=()=>document.querySelector('dialog.holo-dialog[open]');
+const holoSafe=(de,en)=>guideEscape(tr(de,en));
+const holoLabel=key=>guideEscape(holoText(key));
+function holoIntro(c){
+ const address=c.f==='sep'?(c.id==='dooku'?['Mein Meister','My master']:['Lord Sidious','Lord Sidious']):
+  c.f==='rep'?['Herr Kanzler','Chancellor']:c.id==='vader'?['Mein Meister','My master']:['Mein Imperator','My Emperor'];
+ const lines={
+  fleet:['Ich habe die Einsatzlage ausgewertet.','I have reviewed the operational situation.'],
+  force:['Ich warte auf weitere Anweisungen.','I await further instructions.'],
+  intel:['Nur bestätigte Informationen sind im Bericht vermerkt.','The report contains confirmed information.'],
+  finance:['Die aktuellen Zahlen liegen für Euch bereit.','The latest figures are ready for you.'],
+  civic:['Ich kann Euch über die Lage vor Ort unterrichten.','I can brief you on local conditions.'],
+  politics:['Ich stehe für eine Lagebesprechung zur Verfügung.','I am available for a briefing.']
+ };
+ const line=lines[castProfiles[c.id]?.[1]]||lines.politics;
+ return [address[0]+', '+line[0],address[1]+', '+line[1]];
+}
+function holoOperation(c){
+ if(c.operation)return tr(...warTitle(c.operation));
+ if(c.legacy)return localizeText(missions[c.legacy.i][1]);
+ if(c.job)return tr('Sektorverwaltung','Sector administration')+' · '+PD[+c.job[0]][0];
+ return tr('Kein laufender Auftrag','No ongoing assignment');
+}
+function holoDescription(c){
+ const location=c.world==null?tr('Nicht bestätigt','Unconfirmed'):PD[c.world][0];
+ return '<p>'+holoSafe('Aufenthaltsort','Location')+' · '+guideEscape(location)+(c.target!=null&&c.target!==c.world?' · '+holoSafe('Ziel','Destination')+' '+warName(c.target):'')+'</p>'+
+  '<p>'+guideEscape(holoOperation(c))+(c.operation?' · '+guideEscape(warText(warStatus,c.operation.status))+' · '+c.operation.progress+' %':'')+
+  (c.left!=null?' · '+holoSafe('Verbleibend','Remaining')+' ~'+c.left+' '+holoSafe('Runden','rounds'):'')+'</p>';
+}
+function holoReport(c){
+ if(c.operation||c.legacy||c.job)return holoDescription(c);
+ if(holoCategory(c)==='economic')return '<p>'+holoSafe('Staatskasse','Treasury')+' '+credit(balance(c.f))+(g.im.on?' · '+holoSafe('Rohstoffe','Raw materials')+' '+g.im.c.raw:'')+'</p>';
+ if(holoCategory(c)==='military')return '<p>'+holoSafe('Freie Flotte / Bodentruppen','Free fleet / ground forces')+' '+warCapacity(c.f).free.join(' / ')+'</p>';
+ const p=g.im.on?g.im.c.authority:c.f==='rep'?g.R.sen:g.S.fue;
+ return '<p>'+holoSafe('Politischer Rückhalt','Political support')+' '+p+' / 100</p>';
+}
+function holoOpen(id,kind='holo',callId=0,resume=false){
+ if(!inG||!g||g.ov||holoTimed())return;
+ const c=holoContact(id),state=holoState(),call=callId&&state.calls.find(a=>a.id===callId);
+ if(call?.status==='accepted'&&(!resume||holoEntry(state.active)?.call!==callId))return;
+ if((kind==='holo'?!c.remote:kind!=='personal'||!c.personal)||callId&&(!call||call.who!==id||call.faction!==c.f||g.r>call.until||
+  !['pending','deferred','accepted'].includes(call.status)))return;
+ const old=holoEntry(state.active);
+ if(resume&&(!old||old.characterId!==id||old.faction!==c.f||old.kind!==kind))return;
+ document.querySelector('dialog.holo-directory-dialog[open]')?.close();
+ const modal=makeGuideDialog(tr(...holoHeading),'guide-choice holo-dialog'+(kind==='holo'?' holo-screen':''));
+ if(!modal)return;
+ const entry=resume?old:holoLog(c,kind,call);
+ if(old&&old!==entry)old.connection='ended';
+ entry.connection=c.connection;
+ state.active=entry.communicationId;
+ if(call)call.status='accepted';
+ const ui=modal.dialog;ui.dataset.untranslated='';
+ const name=characterTitle(id);
+ ui.innerHTML='<header><div><span class="holo-call-mode">'+holoLabel(kind)+'</span><h2>'+guideEscape(name)+'</h2></div><button type="button" data-close aria-label="'+holoSafe('Schließen','Close')+'">×</button></header>'+
+  '<div class="holo-signal'+(holoVisual?' holo-effect':'')+'"><span aria-hidden="true">'+guideEscape(name.split(/\s+/).slice(-2).map(p=>p[0]).join(''))+'</span>'+
+  '<div><b>'+guideEscape(tr(...holoChannels[c.f]))+'</b><p>'+warFactionLabel(c.f)+' · '+holoLabel(c.reason)+(c.rank?' · '+holoSafe('Dienstgrad','Rank tier')+' '+c.rank:'')+'</p>'+
+  (kind==='holo'?'<p>'+holoLabel(c.connection)+' · '+c.signal+' % · '+(c.security?holoSafe('Verschlüsselt','Encrypted'):holoSafe('Standardverbindung','Standard link'))+'</p>':'')+'</div></div>'+
+  holoDescription(c)+'<p class="holo-speech">'+guideEscape(tr(...holoIntro(c)))+'</p>'+
+  (call?'<p>'+holoCallLabel(call)+'</p>':'')+'<div role="status" data-com-result></div>'+
+  '<div class="war-actions holo-actions"><button data-report>A · '+holoSafe('Bericht anfordern','Request report')+'</button>'+
+  '<button data-orders '+(kind==='holo'&&!c.commands?'disabled':'')+'>B · '+holoSafe(c.operation||c.legacy?'Anweisungen prüfen':'Beratung einholen',c.operation||c.legacy?'Review orders':'Seek advice')+'</button>'+
+  '<button data-recall '+(!c.commands||warBlocked()||(!c.operation&&!c.legacy&&(c.world===holoSeat()||c.f==='sep'||c.reason==='returning'))?'disabled':'')+'>C · '+holoSafe('Rückruf befehlen','Recall character')+'</button>'+
+  '<button data-end>D · '+holoSafe('Gespräch beenden','End conversation')+'</button></div>'+
+  '<div data-com-orders></div><label class="holo-motion"><input type="checkbox" data-motion '+(!holoVisual?'checked':'')+'> '+holoSafe('Effekte reduzieren','Reduce effects')+'</label>';
+ const output=ui.querySelector('[data-com-result]');
+ const finish=()=>{
+  if(holoState().active===entry.communicationId){entry.connection='ended';holoState().active=0;auto();}
+  modal.close();if(!g.campaign.transition)tabv();
+ };
+ const validate=(commands=false)=>{
+  if(holoState().active!==entry.communicationId)return null;
+  const current=holoContact(id);
+  if(current.f!==entry.faction||(kind==='personal'?!current.personal:!current.remote)){
+   entry.connection='interrupted';entry.interrupted=true;
+   output.textContent=holoText('interrupted');auto();return null;
+  }
+  if(commands&&(holoTimed()||!current.commands||warBlocked())){
+   output.textContent=tr('Derzeit ist kein Fernbefehl möglich.','Remote orders are unavailable at this time.');return null;
+  }
+  return current;
+ };
+ const execute=(action,arg='')=>{
+  const current=validate(true);if(!current)return;
+  if(action==='recall'&&!current.operation){
+   if(current.reason==='returning'||current.f==='sep'||(!current.legacy&&current.world===holoSeat())||
+    !warConfirm('Rückkehr zur Hauptstadt befehlen?','Order a return to the capital?'))return;
+   if(current.legacy)g.im.c.missions=g.im.c.missions.filter(job=>job!==current.legacy);
+   if(current.job){
+    current.job[1].governor='';
+    if(g.im.on)g.pn[+current.job[0]].imperial.governor='';
+   }
+   holoReturn(id,current.legacy?.world??current.world);
+   holoRecordAction(entry,['Rückruf bestätigt','Recall confirmed'],{command:'recall'});
+  }else if(current.operation){
+   const o=current.operation;
+   if(action==='recall'&&o.status==='retreat')return;
+   const before=[o.status,o.budget,o.plan,o.rules,o.supply,o.decision].join('|');
+   const cash=balance(current.f);
+   warEdit(o.id,action,arg);
+   if(before===[o.status,o.budget,o.plan,o.rules,o.supply,o.decision].join('|'))return;
+   if(action==='recall'&&o.status==='retreat'&&current.f!=='sep'){
+    o.recallWho=id;
+    o.returnAt=Math.max(o.returnAt,g.r+1+Math.ceil(warBetween(current.world,holoSeat())/200));
+   }
+   const detected=holoInterception(current,entry);
+   holoRecordAction(entry,holoRemoteLabels[action],{command:action,operation:o.id,spending:Math.max(0,cash-balance(current.f)),detected});
+  }else return;
+  output.textContent=tr('Befehl bestätigt.','Order confirmed.');
+ };
+ ui.querySelector('[data-report]').onclick=()=>{
+  const current=validate();if(!current)return;
+  output.innerHTML=holoReport(current);
+  if(!entry.communicationActions.some(a=>a.command==='report'))holoRecordAction(entry,['Bericht angefordert','Report requested'],{command:'report'});
+ };
+ ui.querySelector('[data-orders]').onclick=()=>{
+  const current=validate();if(!current)return;
+  const pane=ui.querySelector('[data-com-orders]');
+  const feedback=()=>{
+   if(!current.commands||warBlocked())return;
+   const controls=document.createElement('div');controls.className='war-actions';
+   controls.innerHTML='<button data-praise>'+holoSafe('Loben','Praise')+'</button><button data-warn>'+holoSafe('Verwarnen','Warn')+'</button>';
+   controls.querySelector('[data-praise]').onclick=()=>{
+    const latest=validate(true);if(!latest||warPerson(id).praised===g.r||!warConfirm('Lob aussprechen?','Praise this contact?'))return;
+    warPerson(id).praised=g.r;changeCharacter(id,{favor:1,pressure:-2});holoRecordAction(entry,['Gelobt','Praised'],{command:'praise'});
+    output.textContent=tr('Lob übermittelt.','Praise delivered.');
+   };
+   controls.querySelector('[data-warn]').onclick=()=>{
+    if(!validate(true))return;
+    const previous=warData().people[id]?.warned;warWarn(id);
+    if(previous!==warData().people[id]?.warned){holoRecordAction(entry,['Verwarnt','Warned'],{command:'warn'});output.textContent=tr('Verwarnung übermittelt.','Warning delivered.');}
+   };
+   pane.append(controls);
+  };
+  if(!current.operation){
+   const profile=castProfiles[id];
+   pane.innerHTML='<p>'+guideEscape(tr(...profile.slice(4,6)))+'</p>';
+   if(!current.legacy&&!current.job&&!warBusy(id)&&!warBlocked()&&current.commands&&current.reason!=='returning'&&current.reason!=='rest')holoPlanControls(pane,current,entry,modal);
+   if(!entry.communicationActions.some(a=>a.command==='advice'))holoRecordAction(entry,['Beratung angefordert','Advice requested'],{command:'advice'});
+   feedback();return;
+  }
+  const o=current.operation;
+  const decision=o.status==='choice'?warBriefOptions(o).map(([key])=>key).filter(key=>Object.hasOwn(holoRemoteLabels,key)):[];
+  const options=o.status==='retreat'?[]:[...new Set([...decision,'reinforce','budget',o.status==='pause'?'continue':'pause','retreat','cancel'])];
+  pane.innerHTML='<div class="war-actions">'+options.map(key=>'<button data-holo-command="'+key+'">'+guideEscape(tr(...holoRemoteLabels[key]))+'</button>').join('')+'</div>'+
+   (o.status==='retreat'?'':'<label>'+holoSafe('Strategie ändern','Change strategy')+' '+warSelect('holo-strategy',[['','—'],...warOptions(warPlans).filter(([id])=>id!=='diplomacy')],'')+'</label>');
+  for(const button of pane.querySelectorAll('[data-holo-command]'))button.onclick=()=>execute(button.dataset.holoCommand);
+  const strategy=pane.querySelector('select');
+  if(strategy)strategy.onchange=()=>{if(strategy.value)execute('strategy',strategy.value);strategy.value='';};
+  feedback();
+ };
+ ui.querySelector('[data-recall]').onclick=()=>execute('recall');
+ ui.querySelector('[data-close]').onclick=modal.close;
+ ui.querySelector('[data-end]').onclick=finish;
+ ui.querySelector('[data-motion]').onchange=e=>{holoSetMotion(!e.target.checked);ui.querySelector('.holo-signal').classList.toggle('holo-effect',holoVisual);};
+ auto();modal.open();
+}
+const holoRemoteLabels={reinforce:['Verstärken','Authorize reinforcements'],budget:['Budget erhöhen','Increase budget'],pause:['Unterbrechen','Suspend'],
+ continue:['Fortsetzen','Resume'],retreat:['Rückzug befehlen','Order withdrawal'],recall:['Rückruf befehlen','Recall character'],cancel:['Abbrechen','Cancel operation'],
+ strategy:['Strategie geändert','Strategy changed'],accept:['Angebot annehmen','Accept terms'],condition:['Bedingungen stellen','Set conditions'],
+ negotiate:['Weiter verhandeln','Continue negotiating'],decline:['Angebot ablehnen','Decline terms']};
+function holoPlanControls(pane,c,entry,modal){
+ const types=Object.keys(warTypes).filter(type=>warRolesFor(c.id).includes(warTypes[type][2])&&
+  (c.f==='imp'||!['jedi','fleet','base'].includes(type)));
+ if(!types.length)return;
+ const wrap=document.createElement('div');wrap.className='war-actions';
+ wrap.innerHTML='<label>'+holoSafe('Zielsystem','Target system')+' '+warSelect('destination',atlasAlphabetic.map(i=>[i,warName(i)]),PS)+'</label>'+
+  '<label>'+holoSafe('Auftrag','Mission')+' '+warSelect('type',types.map(t=>[t,guideEscape(warText(warTypes,t))]),types[0])+'</label>'+
+  '<button type="button">'+holoSafe('Auftrag im Oberkommando prüfen','Review order in High Command')+'</button>';
+ wrap.querySelector('button').onclick=()=>{
+  const latest=holoContact(c.id);
+  if(latest.f!==c.f||!latest.commands||warBlocked()||holoState().active!==entry.communicationId)return;
+  const world=+wrap.querySelector('[name=destination]').value,type=wrap.querySelector('[name=type]').value;
+  modal.close();warPlanner(world,c.f,type,0,-1,false,c.id,operation=>{
+   const detected=holoInterception(holoContact(c.id),entry);
+   holoRecordAction(entry,['Fernauftrag erteilt','Remote operation authorized'],{command:'deploy',operation:operation.id,spending:operation.budget,detected});
+  });
+ };
+ pane.append(wrap);
+}
+function holoCallLabel(call){
+ const event=({completion:['Missionsabschluss','Mission completed'],progress:['Fortschrittsmeldung','Progress report'],
+  budget:['Budgetanfrage','Budget request'],supply:['Versorgungsanfrage','Supply request'],officer:['Kommandostab benötigt Anweisung','Command staff requests orders'],
+  terms:['Gegnerisches Angebot','Terms offered']})[call.event]||holoLabels[call.event]||holoLabels.info;
+ return guideEscape(tr(...event));
+}
+function holoManageCall(id,action){
+ if(!inG||!g||holoTimed())return;
+ const call=holoState().calls.find(row=>row.id===id);
+ if(!call||!['pending','deferred','accepted'].includes(call.status)||g.r>call.until)return;
+ if(action==='accept'){
+  const same=holoEntry(holoState().active);
+  if(call.status==='accepted'&&same?.call!==call.id)return;
+  holoOpen(call.who,'holo',call.id,same?.call===call.id);return;
+ }
+ if(call.status==='accepted')return;
+ if(action==='decline'||action==='defer'&&call.urgency==='info'){
+  call.status=action==='decline'?'declined':'deferred';
+  const c=holoContact(call.who);
+  if(c.f===call.faction&&warSides().includes(c.f)){
+   const entry=holoLog(c,'holo',call);
+   entry.kind='call';entry.connection=call.status;entry.answer=holoLabels[call.status];
+  }
+  auto();holoPanel('',document.querySelector('.holo-directory-dialog[open] [data-directory]'));
+ }
+}
+
+let holoChannel='',holoQuery='',holoFilter='',holoSort='name',holoWorld='',holoMission='',holoStatus='',holoLogFilter='',holoLogDirection='',holoLogName='',holoLogEra='',holoLogRound='';
+function holoMain(){
+ if(!inG||!g||g.ov||holoTimed())return;
+ if(g.campaign.transition){
+  const modal=makeGuideDialog(tr(...holoHeading),'guide-choice holo-dialog holo-directory-dialog');
+  if(!modal)return;
+  modal.dialog.innerHTML='<header data-untranslated><h2>'+guideEscape(tr(...holoHeading))+'</h2><button type="button">'+holoSafe('Schließen','Close')+'</button></header><div data-directory></div>';
+  modal.dialog.querySelector('button').onclick=modal.close;
+  modal.open();holoPanel('',modal.dialog.querySelector('[data-directory]'));return;
+ }
+ tab=g.im.on?'aud':'comms';tabv();
+}
+function holoContactMarkup(c){
+ const can=!holoTimed(),id=c.id;
+ return '<p>'+holoLabel(c.reason)+' · '+holoSafe('Fernkontakt','Remote contact')+' '+holoLabel(c.connection)+'</p>'+holoDescription(c)+
+  '<div class="war-actions"><button type="button" onclick="holoOpen(\''+id+'\',\'personal\')" '+(can&&c.personal?'':'disabled')+'>'+holoLabel('personal')+'</button>'+
+  '<button type="button" onclick="holoOpen(\''+id+'\')" '+(can&&c.remote?'':'disabled')+'>'+holoSafe('Hologramm rufen','Call by hologram')+'</button></div>';
+}
+function holoProfile(id){
+ const c=holoContact(id);
+ if(!c.visible||!warSides().includes(c.f)||c.reason==='denied')return '';
+ return '<div class="holo-contact" data-untranslated>'+holoContactMarkup(c)+'</div>';
+}
+function holoPanel(native='',root=null){
+ const draw=root?html=>{root.innerHTML=html;}:Q2;
+ const channels=warSides();
+ const active=holoEntry(holoState().active),faction=channels.includes(holoChannel)?holoChannel:channels[0];
+ holoChannel=faction;
+ let contacts=[...castNames.keys()].map(holoContact).filter(c=>c.visible&&c.f===faction);
+ const worlds=[...new Set(contacts.map(c=>c.world).filter(i=>i!=null))].sort((a,b)=>PD[a][0].localeCompare(PD[b][0]));
+ const calls=holoState().calls.filter(call=>call.faction===faction&&['pending','deferred'].includes(call.status)&&call.until>=g.r);
+ const priority={info:1,urgent:2,critical:3};
+ calls.sort((a,b)=>priority[b.urgency]-priority[a.urgency]||b.round-a.round);
+ const order=(a,b)=>characterTitle(a.id).localeCompare(characterTitle(b.id),gameLanguage);
+ contacts=contacts.filter(c=>characterTitle(c.id).toLowerCase().includes(holoQuery.toLowerCase())&&
+  (!holoFilter||(holoFilter==='personal'?c.personal:holoFilter==='remote'?c.remote:!c.remote))&&
+  (!holoWorld||String(c.world)===holoWorld)&&(!holoMission||(holoMission==='busy'?c.operation||c.legacy||c.job:!c.operation&&!c.legacy&&!c.job))&&
+  (!holoStatus||holoStatus===c.reason));
+ contacts.sort(holoSort==='rank'?(a,b)=>b.rank-a.rank||order(a,b):order);
+ draw(native+'<section class="holo-center" data-untranslated><h3>'+guideEscape(tr(...holoHeading))+'</h3>'+
+  '<div class="war-actions">'+channels.map(f=>'<button type="button" aria-pressed="'+(f===faction)+'" onclick="holoSwitchChannel(\''+f+'\')">'+guideEscape(tr(...holoChannels[f]))+'</button>').join('')+
+  (root?'':'<button type="button" onclick="holoJournal()">'+holoSafe('Kommunikationsprotokoll','Communication log')+'</button>')+'</div>'+
+  (active?.faction===faction&&['holo','personal'].includes(active.kind)?holoResumeControl(active):'')+
+  '<h4>'+holoSafe('Eingehende Anrufe','Incoming calls')+'</h4>'+
+  (calls.length?calls.map(call=>'<div class="war-card"><b>'+guideEscape(characterTitle(call.who))+'</b><p>'+holoCallLabel(call)+' · '+holoLabel(call.urgency)+' · '+holoLabel(call.status)+'</p>'+
+   '<div class="war-actions"><button onclick="holoManageCall('+call.id+',\'accept\')">'+holoSafe('Annehmen','Accept')+'</button>'+
+   (call.urgency==='info'&&call.status==='pending'?'<button onclick="holoManageCall('+call.id+',\'defer\')">'+holoSafe('Zurückstellen','Defer')+'</button>':'')+
+   '<button onclick="holoManageCall('+call.id+',\'decline\')">'+holoSafe('Ablehnen','Decline')+'</button></div></div>').join(''):
+   '<p>'+holoSafe('Keine offenen Anrufe.','No pending calls.')+'</p>')+
+  '<h4>'+holoSafe('Kontakte','Contacts')+'</h4><form class="war-actions" id="holo-search"><label>'+holoSafe('Charakter suchen','Find a character')+
+  ' <input type="search" name="query" value="'+guideEscape(holoQuery)+'" maxlength="60"></label>'+
+  '<label>'+holoSafe('Verfügbarkeit','Availability')+' '+warSelect('access',[['',holoSafe('Alle','All')],['personal',holoLabel('personal')],['remote',holoLabel('holo')],['blocked',holoLabel('blocked')]],holoFilter)+'</label>'+
+  '<label>'+holoSafe('Ort','Location')+' '+warSelect('world',[['',holoSafe('Alle Orte','All locations')],...worlds.map(i=>[i,warName(i)])],holoWorld===''?'':+holoWorld)+'</label>'+
+  '<label>'+holoSafe('Mission','Assignment')+' '+warSelect('mission',[['',holoSafe('Alle','All')],['busy',holoLabel('mission')],['idle',holoSafe('Ohne Auftrag','No assignment')]],holoMission)+'</label>'+
+  '<label>'+holoSafe('Status','Status')+' '+warSelect('status',[['',holoSafe('Alle','All')],...['local','away','mission','travel','returning','battle','secret','gov','rest','injured','captured','missing','dead'].map(key=>[key,holoLabel(key)])],holoStatus)+'</label>'+
+  '<label>'+holoSafe('Sortierung','Sort by')+' '+warSelect('sort',[['name',holoSafe('Name','Name')],['rank',holoSafe('Dienstgrad','Rank')]],holoSort)+'</label><button>'+holoSafe('Anwenden','Apply')+'</button></form>'+
+  '<div class="holo-directory">'+contacts.map(c=>'<article class="war-card"><h4>'+guideEscape(characterTitle(c.id))+'</h4>'+holoContactMarkup(c)+'</article>').join('')+'</div></section>');
+ const form=$('#holo-search');
+ form.onsubmit=e=>{
+  e.preventDefault();const x=form.elements;
+  holoQuery=x.query.value;holoFilter=x.access.value;holoSort=x.sort.value;holoStatus=x.status.value;holoMission=x.mission.value;holoWorld=x.world.value;
+  if(root)holoPanel('',root);else tabv();
+ };
+}
+function holoSwitchChannel(f){
+ if(!warSides().includes(f))return;
+ holoChannel=f;holoWorld='';
+ const root=document.querySelector('.holo-directory-dialog[open] [data-directory]');
+ if(root)holoPanel('',root);else tabv();
+}
+function holoResumeControl(entry){
+ const c=holoContact(entry.characterId),available=entry.kind==='personal'?c.personal:c.remote;
+ return '<button type="button" onclick="holoResume()" '+(available?'':'disabled')+'>'+holoSafe('Verbindung erneut öffnen','Resume connection')+'</button>'+
+  (available?'':'<p>'+holoLabel(c.remote?c.reason:c.connection)+'</p>');
+}
+function holoResume(){
+ const entry=holoEntry(holoState().active);
+ if(!entry)return;
+ const call=holoState().calls.find(c=>c.id===entry.call&&c.status==='accepted'&&g.r<=c.until);
+ holoOpen(entry.characterId,entry.kind,call?.id??0,true);
+}
+function holoJournal(){journalUI.type='communications';journalUI.limit=50;tab='log';tabv();}
+function holoJournalItems(items){
+ return items.filter(e=>(!holoLogFilter||(holoLogFilter==='encrypted'?e.encrypted:holoLogFilter===e.kind||holoLogFilter===e.category))&&
+  (!holoLogDirection||e.direction===holoLogDirection)&&(!holoLogName||e.actors?.join(' ').toLowerCase().includes(holoLogName.toLowerCase()))&&
+  (!holoLogEra||e.era===+holoLogEra)&&(!holoLogRound||e.round===+holoLogRound));
+}
+function holoJournalFilters(){
+ return '<form id="holo-journal-controls" class="war-actions" data-untranslated><label>'+holoSafe('Art','Type')+' '+
+  warSelect('kind',[['',holoSafe('Alle','All')],...['holo','personal','military','political','diplomatic','economic','intelligence'].map(k=>[k,holoLabel(k)]),['encrypted',holoSafe('Verschlüsselt','Encrypted')]],holoLogFilter)+'</label>'+
+  '<label>'+holoSafe('Richtung','Direction')+' '+warSelect('direction',[['',holoSafe('Alle','All')],['incoming',holoLabel('incoming')],['outgoing',holoLabel('outgoing')]],holoLogDirection)+'</label>'+
+  '<label>'+holoSafe('Name','Name')+' <input name="name" type="search" value="'+guideEscape(holoLogName)+'"></label>'+
+  '<label>'+holoSafe('Epoche','Era')+' <input name="era" type="number" min="1" max="6" value="'+guideEscape(holoLogEra)+'"></label>'+
+  '<label>'+holoSafe('Runde','Round')+' <input name="round" type="number" min="1" value="'+guideEscape(holoLogRound)+'"></label><button>'+holoSafe('Anwenden','Apply')+'</button></form>';
+}
+function holoBindJournal(){
+ const form=$('#holo-journal-controls');if(!form)return;
+ form.onsubmit=e=>{
+  e.preventDefault();const x=form.elements;
+  holoLogFilter=x.kind.value;holoLogDirection=x.direction.value;holoLogName=x.namedItem('name').value;
+  holoLogEra=x.era.value;holoLogRound=x.round.value;journalPanel();
+ };
+}
+function holoJournalDetail(item){
+ return '<div data-untranslated><p>'+[item.kind,item.direction,item.category,item.connection].filter(key=>Object.hasOwn(holoLabels,key)).map(holoLabel).join(' · ')+
+  (item.encrypted?' · '+holoSafe('Verschlüsselt','Encrypted'):'')+' · #'+item.communicationId+'</p>'+
+  (item.heading?'<p>'+journalText(item.heading)+'</p>':'')+
+  (item.operationId?'<p>'+holoSafe('Operation','Operation')+' '+guideEscape(item.operationId)+'</p>':'')+
+  '<ol>'+(item.communicationActions||[]).map(a=>'<li>'+guideEscape(journalDate(a.time))+' · '+journalText(a.label)+(a.spending?' · '+credit(a.spending):'')+'</li>').join('')+'</ol></div>';
+}
+function registerHoloStatistics(){
+ const cache=new WeakMap();
+ function conversations(x){
+  const source=x.journal.decisions,prior=cache.get(x);
+  if(prior?.length===source.length&&prior.revision===x.comms.revision)return prior.groups;
+  const groups={rep:[],sep:[],imp:[]};
+  for(const entry of source)if(entry.communicationId&&Object.hasOwn(groups,entry.faction))groups[entry.faction].push(entry);
+  cache.set(x,{length:source.length,revision:x.comms.revision,groups});return groups;
+ }
+ for(const f of ['rep','sep','imp']){
+  const read=(x,match)=>x.comms?conversations(x)[f].reduce((sum,e)=>sum+Number(Boolean(match(e))),0):null;
+  const labels=[
+   ['personal','Persönliche Audienzen','In-person audiences',e=>e.kind==='personal'],
+   ['holo','Hologrammgespräche','Hologram conversations',e=>e.kind==='holo'],
+   ['incoming','Angenommene Anrufe','Accepted calls',e=>e.kind==='holo'&&e.direction==='incoming'],
+   ['outgoing','Ausgehende Gespräche','Outgoing calls',e=>e.kind==='holo'&&e.direction==='outgoing'],
+   ['declined','Abgelehnte Anrufe','Declined calls',e=>e.connection==='declined'],
+   ['deferred','Zurückgestellte Anrufe','Deferred calls',e=>e.connection==='deferred'],
+   ['interrupted','Unterbrochene Verbindungen','Interrupted connections',e=>e.interrupted],
+   ['military','Militärische Gespräche','Military conversations',e=>e.category==='military'&&e.kind!=='call'],
+   ['political','Politische Gespräche','Political conversations',e=>e.category==='political'&&e.kind!=='call'],
+   ['diplomatic','Diplomatische Gespräche','Diplomatic conversations',e=>e.category==='diplomatic'&&e.kind!=='call'],
+   ['encrypted','Geheime Gespräche','Secure conversations',e=>e.encrypted&&e.kind==='holo'],
+   ['reports','Missions- und Lageberichte','Mission and situation reports',e=>e.communicationActions.some(a=>a.command==='report')],
+   ['orders','Gespräche mit bestätigtem Fernbefehl','Conversations with an authorized remote order',e=>e.communicationActions.some(a=>a.command&&!['report','advice'].includes(a.command))]
+  ];
+  for(const [key,de,en,match] of labels)statRegister(f+'.holo.'+key,'politics',f,de,en,'count',x=>read(x,match),0,'communication');
+  for(const [id,name] of castNames){
+   if(id==='palpatine'||f==='sep'&&!['dooku','grievous','gunray'].includes(id)||f==='rep'&&['dooku','grievous','gunray'].includes(id)||f==='imp'&&!figureRoster.some(r=>r[0]===id))continue;
+   const person=f==='imp'?id:castRepublic.get(id)??id;
+   statRegister((f==='imp'?'imp':'rep')+'.person.'+person+'.communications','people',f,name+' · Kontakte',name+' · Contacts','count',
+    x=>{const n=read(x,e=>e.characterId===id&&['holo','personal'].includes(e.kind));return n>0||x===g&&characterVisible(id)&&warAllegiance(id)===f?n:null;},0,'communication');
+  }
+ }
+}
+function holoHandbook(root){
+ const paragraphs=[
+  ['Im Kommunikationsmenü siehst du, wer an der Hauptstadt persönlich erreichbar ist. Eingesetzte, reisende und abwesende Charaktere können bei ausreichendem Signal per Hologramm antworten.',
+   'The Communications menu shows who can attend in person in the capital. Officers on missions or in transit can answer by hologram if the signal is strong enough.'],
+  ['Republikanische Gespräche nutzt der Kanzler. Separatistische Gespräche laufen verschlüsselt über Darth Sidious. Nach der Gründung gilt der imperiale Kanal.',
+   'The Chancellor uses Republic communications. Separatist calls use Darth Sidious’s encrypted channel. The Imperial channel takes over after the Empire is founded.'],
+  ['Berichte kosten keine Runde. Fernbefehle brauchen dieselbe Freigabe und dieselben Mittel wie im Oberkommando. Ein Rückruf endet erst nach der Rückreise.',
+   'Reports consume no round. Remote orders have the same authorization and funding requirements as High Command orders. Recalled officers become available after returning.'],
+  ['Anrufe warten während bestehender Sitzungen. Du kannst sie später annehmen oder ablehnen. Bei schwachem Signal sind Berichte unter Umständen möglich, Befehle können gesperrt sein. Historische Gespräche stehen im Ereignisprotokoll.',
+   'Calls wait during existing timed sessions. You can answer or decline them later. A weak signal may still allow reports while blocking orders. Past conversations appear in the event log.']
+ ];
+ root.innerHTML='<section data-untranslated><h3 tabindex="-1">'+guideEscape(tr(...holoHeading))+'</h3>'+paragraphs.map(p=>'<p>'+guideEscape(tr(...p))+'</p>').join('')+'</section>';
+}
+
+function holoCount(){
+ return g.comms?.calls.filter(call=>warSides().includes(call.faction)&&['pending','deferred'].includes(call.status)&&call.until>=g.r).length??0;
+}
+
+initializeLanguage();bindPowerInfo();registerDynamicCast();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();holoVisual=LS.get("sc_holo_motion")!=="off";home();
 </script></body></html>
