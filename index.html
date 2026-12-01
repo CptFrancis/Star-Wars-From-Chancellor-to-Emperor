@@ -1220,11 +1220,10 @@ const CD=[
 {n:'Mace Windu',p:'Mitglied des Jedi-Rates',col:'#6a3a8a',r:'Misstrauisch gegenüber dem Kanzler',z:'Die Wahrheit über Sidious finden.',m:{anakin:'Er verübelt dir, dass du Anakin umwirbst.'},v:g=>[g.cv.cw,g.cv.cw-g.o.ij/2,g.R.jed]},
 {n:'Obi-Wan Kenobi',p:'Jedi-Meister und General',col:'#8a6a3a',r:'Loyal zur Republik, aufmerksam',z:'Den Krieg beenden, die Republik bewahren.',m:{},v:g=>[g.cv.co,g.cv.co+5-g.ver/4,g.R.jed-10]},
 {n:'Anakin Skywalker',p:'Jedi-Ritter und General',col:'#3a5a8a',r:'Sieht in dir einen Mentor',z:'Anerkennung und Macht, Padmé schützen.',m:{anakin:'Er sucht deine Nähe.'},v:g=>[g.cv.ca,g.cv.ca+(g.f.anakin?10:0),40]}];
-XT.cha=()=>{characterList('Charaktere',CD.map((person,index)=>{
+XT.cha=()=>characterList('Charaktere',CD.map((person,index)=>{
  const [loyal,trust,influence]=person.v(g).map(v=>Math.round(C(v,0,100)));
- return {name:person.n,role:person.p,loyal,trust,influence,person,index};
+ return {id:castRepublicIds[index],name:person.n,role:person.p,loyal,trust,influence,person,index};
 }),({person:c,index,loyal:l,trust:t,influence:i})=>{return`<div class="pan"><svg viewBox="0 0 40 40" style="width:42px;height:42px;display:inline-block;vertical-align:middle;background:none"><circle cx="20" cy="20" r="19" fill="${c.col}"/><text x="20" y="26" text-anchor="middle" font-size="15" fill="#fff">${c.n.split(' ').map(w=>w[0]).join('').slice(0,2)}</text></svg> <b>${c.n}</b> – ${c.p}<br><small>Status: ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen'],['i','Einfluss']],{l,t,i},c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small>${characterMemory(index)}${characterProfilePanel(castRepublicIds[index])}${warProfile(castRepublicIds[index])}</div>`});
-renderSenateProfiles();};
 function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  u('cg',S.mils>55?1:-1);u('cn',S.res>800&&S.wirs>45?1:-1);u('cm',R.sen>55?1:-1);u('cc',R.vol>50?1:-1);u('cw',(R.jed>55?1:-1)-(g.ver>40?1:0));u('co',R.jed>55?1:-1);u('ca',(g.f.anakin?1:0)-(R.jed<40?1:0));
  [['cg','mils-6 fro-3','Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
@@ -2294,7 +2293,7 @@ function characterTurnImperial(L){
 }
 function characterCampaignPanel(){
  const f=g.im.c.figures,age=imperialAge(g);
- characterList('Figuren des Imperiums und seiner Gegner',Object.entries(f).filter(([id,p])=>characterVisible(id)&&p.status!=='Verstorben').map(([id,p])=>({...p,id,name:characterTitle(id)})),p=>
+ characterList('Figuren des Imperiums und seiner Gegner',Object.entries(f).filter(([id,p])=>characterVisible(id)).map(([id,p])=>({...p,id,name:characterTitle(id)})),p=>
   `<article class="pan"><h4>${p.name} · ${p.status}</h4><p>${p.role} · ${p.faction} · ${p.where}. Lebensphase: ${p.since===18?'junge erwachsene Person':'im Amt, im Einsatz oder im Exil'}.</p>
   <p>Ziel: ${p.goal}. Verhältnis zu Palpatine: ${p.trust>=65?'vertraut':p.trust>=35?'distanziert':'misstrauisch'}.</p>
   ${empireBar([['loyal','Loyalität'],['trust','Vertrauen'],['influence','Einfluss'],['power','Macht'],['threat','Bedrohung']],p)}
@@ -5067,16 +5066,81 @@ const characterAliases={
 };
 let activeCharacterQuery='',characterSorting=LS.get('sc_character_sort')||'name:asc';
 const charSortLabels={name:['Name','Name'],loyal:['Loyalität','Loyalty'],trust:['Vertrauen','Trust'],influence:['Einfluss','Influence']};
+function characterRoster(entries){
+ const ids=new Map();
+ for(const id of castNames.keys()){
+  const key=expansionOriginalId(expansionAliases[id]||id);
+  if(!ids.has(key)||id===key)ids.set(key,id);
+ }
+ for(const p of expansionPeople.values())ids.set(expansionOriginalId(p.id),p.id);
+ const rows=new Map();
+ for(const [id,source] of ids){
+  const dossier=expansionPeople.get(source),profile=castProfiles[id];
+  const known=characterVisible(id),military=g.warfare?.people?.[id],archive=g.im.on?g.campaign.archive[id]:null;
+  const bank=bankingCharacter(id),delegateIndex=castSenate.get(id);
+  const delegate=!g.im.on&&delegateIndex!==undefined?delegates[delegateIndex]:null;
+  const figure=g.im.on&&known?g.im.c.figures[id]:null;
+  const ratings=known&&expansionNew.has(id)?expansionRatings(id):null;
+  const status=archive?.[1]||(dossier?.historical?tr('Historische Referenz','Historical reference'):
+   military?.status==='dead'?tr('Verstorben oder zerstört','Deceased or destroyed'):
+   figure?.status||(known?tr('In dieser Epoche verfügbar','Available in this era'):tr('In dieser Epoche inaktiv','Inactive in this era')));
+  const name=known?characterTitle(id):id==='anakin'?characterName(id):dossier?.name||characterName(id);
+  const role=figure?.role||(profile?tr(...castDomains[profile[1]]):dossier?tr(...expansionGroups[dossier.group].slice(4,6)):'');
+  rows.set(id,{id,name,role,dossier,profile,known,archive,status,delegate,bank,
+   loyal:figure?.loyal??ratings?.loyalty,
+   trust:figure?.trust??(bank?.active?bankingRead().people[bank.key].trust:ratings?.trust),
+   influence:figure?.influence});
+ }
+ for(const entry of entries){
+  if(entry.id)rows.set(entry.id,{...rows.get(entry.id),...entry,id:entry.id,original:true});
+ }
+ return [...rows.values()];
+}
+function characterRosterDetails(entry){
+ const {id,role,known,delegate,bank,dossier}=entry;
+ const world=delegate?.[1]||(bank?bankingPlaces[bank.key]:!known?dossier?.world:null);
+ const keys=['loyal','trust','influence'];
+ const ratings=keys.filter(key=>Number.isFinite(entry[key]));
+ const labels=ratings.map(key=>[key,tr(...charSortLabels[key])]);
+ const missing=keys.filter(key=>!ratings.includes(key)).map(key=>tr(...charSortLabels[key]));
+ const metrics=ratings.length?bars(labels,entry,'#c6a363'):'';
+ const identity=[role,world].filter(Boolean).map(guideEscape).join(' · ');
+ return (identity?'<p>'+identity+'</p>':'')+
+  (delegate?'<p>'+tr('Delegationsziel','Delegation goal')+' · '+guideEscape(delegate[2])+' · '+
+   tr('Stimmen','Votes')+' '+delegate[3]+'</p>':'')+metrics+
+  (missing.length?'<p><small>'+guideEscape(missing.join(' · '))+' — '+tr('Kein Spielwert verfügbar','No gameplay value available')+'</small></p>':'')+
+  (bank?.active?'<button type="button" data-character-bank="'+id+'">'+tr('Finanzbriefing öffnen','Open financial briefing')+'</button>':'');
+}
+function characterRosterProfile(entry){
+ const {id,name,known,profile,dossier,archive,status}=entry;
+ if(dossier&&!archive)return expansionProfile(dossier,entry);
+ return '<article class="pan"><h4>'+guideEscape(name)+'</h4><p>'+guideEscape(status)+'</p>'+
+  (archive?.[2]?'<p>'+guideEscape(archive[2])+'</p>':'')+characterRosterDetails(entry)+
+  (known?characterProfilePanel(id)+warProfile(id):profile?'<p>'+guideEscape(tr(profile[4],profile[5]))+'</p>':'')+'</article>';
+}
 function characterList(title,entries,render){
+ const aliasesById=new Map();
+ for(const [alias,id] of Object.entries(expansionAliases)){
+  const key=expansionOriginalId(id);
+  if(!aliasesById.has(key))aliasesById.set(key,[]);
+  aliasesById.get(key).push(alias);
+ }
+ const roster=characterRoster(entries).map(item=>({...item,searchText:guideNormalize([
+  item.name,item.role,item.id,characterName(item.id),item.dossier?.name,
+  characterAliases[item.name],characterAliases[item.dossier?.name],
+  item.id==='anakin'||item.id==='vader'?'Anakin Skywalker Darth Vader':'',...(aliasesById.get(item.id)||[])
+ ].join(' '))}));
+ const pageSize=24;
+ let page=0;
  Q2(`<h3>${title}</h3><div class="character-filters"><label>${tr('Charakter suchen','Find a character')} <input id="character-query" type="search"></label>
- <button id="character-clear">${tr('Suche leeren','Clear search')}</button><label>${tr('Sortierung','Sort by')} <select id="character-sort">${Object.entries(charSortLabels).flatMap(([key,text])=>['asc','desc'].map(order=>`<option value="${key}:${order}">${tr(...text)} · ${key==='name'?(order==='asc'?'A–Z':'Z–A'):order==='asc'?tr('Niedrigste zuerst','Lowest first'):tr('Höchste zuerst','Highest first')}</option>`)).join('')}</select></label></div><div id="character-results"></div>`);
+ <button id="character-clear">${tr('Suche leeren','Clear search')}</button><label>${tr('Sortierung','Sort by')} <select id="character-sort">${Object.entries(charSortLabels).flatMap(([key,text])=>['asc','desc'].map(order=>`<option value="${key}:${order}">${tr(...text)} · ${key==='name'?(order==='asc'?'A–Z':'Z–A'):order==='asc'?tr('Niedrigste zuerst','Lowest first'):tr('Höchste zuerst','Highest first')}</option>`)).join('')}</select></label></div><div id="character-pages"></div><div id="character-results"></div>`);
  const input=$('#character-query'),sort=$('#character-sort');
  input.value=activeCharacterQuery;sort.value=characterSorting;
  if(!sort.value)sort.value='name:asc';
  const redraw=()=>{
   const words=guideNormalize(input.value).split(' ').filter(Boolean);
   const [key,order]=sort.value.split(':'),direction=order==='asc'?1:-1;
-  const list=entries.filter(item=>{const haystack=guideNormalize([item.name,item.role,characterAliases[item.name]||''].join(' '));return words.every(word=>haystack.includes(word));});
+  const list=roster.filter(item=>words.every(word=>item.searchText.includes(word)));
   list.sort((a,b)=>{
    const aValue=a[key],bValue=b[key],name=a.name.localeCompare(b.name,gameLanguage);
    if(key==='name')return direction*name;
@@ -5084,11 +5148,36 @@ function characterList(title,entries,render){
    if(!Number.isFinite(bValue))return -1;
    return direction*(aValue-bValue)||name;
   });
-  $('#character-results').innerHTML=list.length?list.map(render).join(''):`<p role="status">${tr('Keine passenden Charaktere.','No matching characters.')}</p>`;
+  const pages=Math.max(1,Math.ceil(list.length/pageSize));
+  page=Math.min(page,pages-1);
+  const visible=list.slice(page*pageSize,(page+1)*pageSize);
+  const count=visible.length?(page*pageSize+1)+'–'+(page*pageSize+visible.length)+' / '+list.length:'0';
+  $('#character-pages').innerHTML='<div class="character-filters" data-untranslated><span role="status">'+
+   tr('Charaktere','Characters')+' '+count+'</span>'+(pages>1?
+    '<button type="button" data-character-page="-1" '+(page===0?'disabled':'')+'>'+tr('Zurück','Previous')+'</button>'+
+    '<button type="button" data-character-page="1" '+(page+1===pages?'disabled':'')+'>'+tr('Weiter','Next')+'</button>':'')+'</div>';
+  $('#character-results').innerHTML=visible.length?visible.map(entry=>'<div data-roster-id="'+guideEscape(entry.id)+'">'+
+   (entry.original?render(entry):characterRosterProfile(entry))+'</div>').join(''):
+   '<p role="status">'+tr('Keine passenden Charaktere.','No matching characters.')+'</p>';
  };
- input.oninput=()=>{activeCharacterQuery=input.value;redraw();};
- sort.onchange=()=>{characterSorting=sort.value;LS.set('sc_character_sort',characterSorting);redraw();};
- $('#character-clear').onclick=()=>{input.value=activeCharacterQuery='';redraw();input.focus();};
+ const reset=()=>{page=0;redraw();};
+ input.oninput=()=>{activeCharacterQuery=input.value;reset();};
+ sort.onchange=()=>{characterSorting=sort.value;LS.set('sc_character_sort',characterSorting);reset();};
+ $('#character-clear').onclick=()=>{input.value=activeCharacterQuery='';reset();input.focus();};
+ $('#character-pages').onclick=event=>{
+  const button=event.target.closest('button[data-character-page]');
+  if(!button)return;
+  page+=Number(button.dataset.characterPage);redraw();
+  const next=$('#character-pages [data-character-page="'+button.dataset.characterPage+'"]:enabled')||
+   $('#character-pages button:enabled');
+  next?.focus();
+ };
+ $('#character-results').onclick=event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  if(button.dataset.characterBank)bankingStartBrief(button.dataset.characterBank.slice(5));
+  expansionProfileAction(button,redraw);
+ };
  redraw();
 }
 const profileContext={
@@ -7731,14 +7820,7 @@ function openCharacterStatistics(id){
  if(view.faction!=='all')view.faction='all';
  view.epoch=0;tab='stat';go();
 }
-function renderSenateProfiles(){
- const root=$('#mn');
- if(!root)return;
- const extra=[...castSenate].filter(([id])=>!castRepublic.has(id));
- if(!extra.length)return;
- root.insertAdjacentHTML('beforeend','<section class="pan"><h4>'+tr('Delegierte im Charakterregister','Delegates in the character register')+'</h4>'+
-  extra.map(([id])=>'<article><h5>'+safeText(characterName(id))+'</h5>'+characterProfilePanel(id)+'</article>').join('')+'</section>');
-}
+
 
 
 
@@ -14092,7 +14174,7 @@ const expansionTitle=['Verbände und Netzwerke','Units and networks'];
 const expansionPersonName=id=>expansionPeople.get(id)?.name||castNames.get(id)||id;
 const expansionLoreLabel=lore=>({canon:tr('Canon','Canon'),legends:'Legends',mixed:tr('Canon mit Legends-Ergänzungen','Canon with Legends material'),reference:tr('Historische Referenz','Historical reference')})[lore]||lore;
 const expansionTypeLabels={team:['Einsatzteam','Team'],legion:['Legion','Legion'],battalion:['Truppenverband','Ground formation'],fleet:['Flottenverband','Fleet formation'],air:['Jagdverband','Fighter formation'],network:['Netzwerk','Network']};
-function expansionProfile(p){
+function expansionProfile(p, rosterEntry=null){
  const id=expansionOriginalId(p.id),live=castNames.has(id)&&expansionMemberAvailable(p.id);
  const [,,,,de,en]=expansionGroups[p.group];
  const affiliations=[...expansionTeams.values()].filter(t=>t.crew.includes(p.id)&&expansionTeamPresent(t));
@@ -14104,25 +14186,25 @@ function expansionProfile(p){
   tr('Spielwerte','Gameplay attributes')+' · '+tr(...style.disposition)+' · '+tr('Einsatztalent','Mission aptitude')+' '+style.specialty+'/8</p><p>'+
   tr('Stärke','Strength')+' · '+tr(...style.focus.slice(0,2))+'<br>'+tr('Schwäche','Weakness')+' · '+tr(...style.focus.slice(2,4))+
   '<br>'+tr('Persönliches Ziel','Personal goal')+' · '+tr(...style.focus.slice(4,6))+'</p></details>':'';
- const current=(g.warfare?.operations||[]).find(o=>warActive(o)&&warTeam(o).includes(id));
+ const current=live?(g.warfare?.operations||[]).find(o=>warActive(o)&&warTeam(o).includes(id)):null;
  const repair=person?.status==='dead'&&expansionDroidIds.has(id)&&warSides().includes(expansionSide(id))&&!warBlocked();
  const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
- return '<article class="pan"><h4>'+guideEscape(live?characterTitle(id):p.name)+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
+ return '<article class="pan"><h4>'+guideEscape(rosterEntry?.name||(live?characterTitle(id):p.name))+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
   (p.historical?tr('Historische Referenz','Historical reference'):person?.status==='captured'?tr('Gefangen','In custody'):
    person?.status==='dead'?tr('Verstorben oder zerstört','Deceased or destroyed'):
-   live?tr('Aktuell verfügbar','Currently available'):tr('Derzeit inaktiv','Currently inactive'))+'</p>'+
- '<p>'+guideEscape(bio)+'</p>'+(live?'<p>'+hierarchySideLabel(hierarchyFaction(id))+' · '+guideEscape(p.world)+' · '+
-  tr('Erfahrung','Experience')+' '+hierarchyExperience(id)+' · '+tr('Vertrauen','Trust')+' '+rating.trust+' · '+tr('Loyalität','Loyalty')+' '+rating.loyalty+
+   live?tr('Aktuell verfügbar','Currently available'):rosterEntry?.status||tr('Derzeit inaktiv','Currently inactive'))+'</p>'+
+ '<p>'+guideEscape(bio)+'</p>'+(rosterEntry?characterRosterDetails(rosterEntry):'')+(live?'<p>'+hierarchySideLabel(hierarchyFaction(id))+' · '+guideEscape(p.world)+' · '+
+  tr('Erfahrung','Experience')+' '+hierarchyExperience(id)+(rosterEntry?'':' · '+tr('Vertrauen','Trust')+' '+rating.trust+' · '+tr('Loyalität','Loyalty')+' '+rating.loyalty)+
   ' · '+tr('Ruf','Reputation')+' '+(person?.rep??0)+'</p>':'')+
  (current?'<p>'+tr('Aktueller Einsatz','Current deployment')+' · '+guideEscape(PD[current.world][0])+' · '+current.progress+' %</p>':'')+
  (affiliations.length?'<p>'+affiliations.map(t=>guideEscape(tr(...t.name))).join(' · ')+'</p>':'')+
  (p.source?'<p><a href="https://www.starwars.com/databank/'+p.source+'" target="_blank" rel="noopener noreferrer">'+tr('Offizielle Figurenbiografie','Official character biography')+'</a></p>':'')+
- details+(live?hierarchyCharacterPanel(id):'')+
+ details+(live?(rosterEntry?characterProfilePanel(id)+warProfile(id):hierarchyCharacterPanel(id)):'')+
  (transfer?'<button type="button" data-exp-transfer="'+id+'">'+tr('Fraktionswechsel prüfen','Review transfer')+'</button>':'')+
  (hasContact?'<button type="button" data-exp-contact="'+id+'">'+tr('Kontakt öffnen','Open contact')+'</button>':'')+
  (hire?'<button type="button" data-exp-contract="'+id+'">'+tr('Einsatzvertrag prüfen','Review mission contract')+'</button>':'')+
  (repair?'<button type="button" data-exp-repair="'+id+'">'+tr('Rekonstruktion genehmigen','Authorize reconstruction')+'</button>':'')+
- expansionStoryButton(p.id)+'</article>';
+ (!rosterEntry||live?expansionStoryButton(p.id):'')+'</article>';
 }
 function expansionUnitCard(t){
  const stats=expansionOperationalStats(t.id),side=expansionTeamSide(t),members=expansionTeamPeople(t);
@@ -14199,14 +14281,18 @@ function expansionDesk(){
   if(button.dataset.exPage){filter.offset=Math.max(0,filter.offset+Number(button.dataset.exPage));draw();}
   if(button.dataset.expOrder)expansionOrderDialog(button.dataset.expOrder);
   if(button.dataset.expReplace)expansionReplaceDialog(button.dataset.expReplace);
-  if(button.dataset.expStory)expansionStoryDialog(button.dataset.expStory);
   if(button.dataset.expProgram)expansionProgramDialog(button.dataset.expProgram);
-  if(button.dataset.expTransfer)expansionTransferDialog(button.dataset.expTransfer);
-  if(button.dataset.expRepair&&expansionRepairDroid(button.dataset.expRepair))draw();
-  if(button.dataset.expContract)expansionContractDialog(button.dataset.expContract);
-  if(button.dataset.expContact)holoOpen(button.dataset.expContact,'holo');
+  expansionProfileAction(button,draw);
  });
  draw();
+}
+function expansionProfileAction(button,redraw){
+ const {expStory,expTransfer,expRepair,expContract,expContact}=button.dataset;
+ if(expStory)expansionStoryDialog(expStory);
+ if(expTransfer)expansionTransferDialog(expTransfer);
+ if(expRepair&&expansionRepairDroid(expRepair))redraw();
+ if(expContract)expansionContractDialog(expContract);
+ if(expContact)holoOpen(expContact,'holo');
 }
 function expansionUnitOption(world){
  return '<option value="'+world+'">'+guideEscape(PD[world][0])+'</option>';
