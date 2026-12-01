@@ -912,7 +912,7 @@ function dend(){
 /* ===== ERWEITERUNG v3: Karte, Geheimoperationen, Charaktere, Ermittlungen, Order 66, Imperium ===== */
 Object.assign(LB,{ij:'Ermittlung der Jedi',cg:'Grievous · Loyalität',cn:'Gunray · Loyalität',cm:'Amedda · Loyalität',cc:'Chuchi · Loyalität',cw:'Windu · Loyalität',co:'Kenobi · Loyalität',ca:'Skywalker · Loyalität',ik:'Imperium · Kasse',fl:'Imperium · Flotte',ss:'Imperium · Sturmtruppen',pl:'Imperium · Planetenloyalität',gv:'Imperium · Gouverneure',st:'Imperium · Stabilität',rb:'Imperium · Rebellion',iw:'Imperium · Wirtschaft',pk:'Imperium · Politische Kontrolle'});
 Object.assign(EN,{irb:['Die Rebellion siegt','Der Widerstand stürzt das Imperium. Deine Herrschaft endet im Feuer der Aufstände.'],ieco:['Imperialer Staatsbankrott','Die Kassen sind leer, die Flotte unbezahlt. Das Imperium zerfällt.'],ifl:['Die Flotte ist vernichtet','Ohne Flotte verliert das Imperium die Kontrolle über die Systeme.'],ist:['Palast-Revolte','Gouverneure und Admirale stürzen den Imperator in einem internen Machtkampf.'],iwin:['Tausend Jahre Imperium','Rebellion und Chaos sind niedergehalten. Dein Imperium besteht – und mit ihm dein Schatten über der Galaxis.']});
-TB[0][1]='Hauptübersicht';TB.splice(5,0,['sen','Senat'],['cha','Charaktere'],['map','Galaktische Karte'],['ops','Geheimoperationen'],['ivs','Ermittlungen'],['o66','Klonarmee / Order 66'],['imp','Imperium']);
+TB[0][1]='Hauptübersicht';TB.splice(5,0,['sen','Senat'],['cha','Charaktere'],['map','Galaktische Karte'],['ops','Geheimoperationen'],['ivs','Ermittlungen'],['o66','Klonarmee / Order 66']);
 const XT={},SCOL=['#4a86d8','#e0883a','#8892a6'],SN=['Republik','Separatisten','neutral'],EVI=['Palpatine und die Separatisten','Sidious’ geheime Identität','Manipulation des Krieges','Verdächtige Entscheidungen','Geheime Operationen','Verbindungen zu Dooku','Auffälligkeiten bei der Klonarmee'];
 let PS=0,MS='',MT='',MC='';
 const Q2=h=>{$('#mn').innerHTML='<div class="pan">'+(MS&&MT==tab?`<div class="pan"><p class="${MC}">${MS}</p></div>`:'')+h+'</div>'};
@@ -4505,13 +4505,21 @@ function trackAction(fn,describe){
  };
 }
 const journalUI={type:'decisions',filters:{decisions:'all',sessions:'all',credits:'all'},limit:50};
-const journalNames={decisions:['Entscheidungen','Decisions'],sessions:['Senatssitzungen / Imperiale Audienzen','Senate sessions / Imperial audiences'],credits:['Credit-Ausgaben','Credit spending']};
+const journalNames={
+ decisions:['Entscheidungen','Decisions'],
+ sessions:{republic:['Senatssitzungen','Senate sessions'],imperial:['Imperiale Audienzen','Imperial audiences']},
+ credits:['Credit-Ausgaben','Credit spending']
+};
+function journalLabel(type,imperial=g.im.on){
+ const labels=journalNames[type];
+ return tr(...(type==='sessions'?labels[imperial?'imperial':'republic']:labels));
+}
 const safeText=value=>guideEscape(String(value??''));
 const journalText=value=>safeText(Array.isArray(value)?tr(...value):value);
 const journalDate=time=>Number.isFinite(time)&&Math.abs(time)<=8.64e15?new Intl.DateTimeFormat(tr('de-DE','en-GB'),{dateStyle:'short',timeStyle:'medium'}).format(time):tr('Zeitpunkt nicht erfasst','Time not recorded');
 function journalMeta(item,type){
  const phase=item.era>=3?tr('Imperiumsphase','Imperial era'):item.era===2?'Order 66':item.era===1?tr('Kanzlerphase','Chancellor era'):tr('Epoche nicht erfasst','Era not recorded');
- return `<small>${safeText(journalDate(item.time))} · ${tr('Runde','Round')} ${item.round} · ${phase} · ${item.faction?factionText(item.faction):tr('Fraktion nicht erfasst','Faction not recorded')} · ${tr(...journalNames[type])}</small>`;
+ return `<small>${safeText(journalDate(item.time))} · ${tr('Runde','Round')} ${item.round} · ${phase} · ${item.faction?factionText(item.faction):tr('Fraktion nicht erfasst','Faction not recorded')} · ${journalLabel(type,item.faction==='imp'||item.era>=3)}</small>`;
 }
 const journalMetricNames={authority:'Autorität',officers:'Loyalität der Offiziere',intel:'Aufklärung',raw:'Rohstoffe'};
 function journalChanges(changes){
@@ -4542,7 +4550,7 @@ function journalPanel(){
  const old=type==='decisions'?(g.journal.legacy||[]).map(row=>({round:row.r,title:row.title,answer:row.answer})):[]; 
  const entries=[...old,...g.journal[type]].filter(item=>filter==='all'||item.faction===filter);
  const creditStats=type==='credits'?`<p>${tr('Gesamtausgaben','Total spending')}: ${credit(entries.reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))} · ${tr('Buchungen','Transactions')}: ${entries.length}</p><p>${options.filter(id=>id!=='all'&&(filter==='all'||id===filter)).map(id=>factionText(id)+': '+credit(entries.filter(e=>e.faction===id).reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))).join(' · ')}</p>`:'';
- Q2(`<h3>Ereignisprotokoll</h3><div class="nav">${Object.entries(journalNames).map(([id,name])=>`<button class="${type===id?'on':''}" onclick="setJournalView('${id}')">${tr(...name)}</button>`).join('')}</div>
+ Q2(`<h3>Ereignisprotokoll</h3><div class="nav">${Object.keys(journalNames).map(id=>`<button class="${type===id?'on':''}" onclick="setJournalView('${id}')">${journalLabel(id)}</button>`).join('')}</div>
  <label>${tr('Fraktion','Faction')} <select id="journal-filter">${options.map(id=>`<option value="${id}" ${id===filter?'selected':''}>${id==='all'?tr('Alle Fraktionen','All factions'):factionText(id)+(g.im.on&&id!=='imp'?tr(' – Archiv',' – Archive'):'')}</option>`).join('')}</select></label>${creditStats}
  ${entries.length?entries.slice(-limit).reverse().map(e=>`<details class="pan"><summary>${journalText(e.title)}</summary>${journalMeta(e,type)}${journalBody(e,type)}</details>`).join(''):`<p>${tr('Keine Einträge vorhanden.','No entries yet.')}</p>`}
  ${entries.length>limit?`<button onclick="journalUI.limit+=50;journalPanel()">${tr('Ältere Einträge anzeigen','Show older entries')}</button>`:''}
