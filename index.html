@@ -379,6 +379,10 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 @media(max-width:500px){.holo-actions button{width:100%;text-align:left}.holo-signal{gap:.65rem}}
 
 
+.campaign-header-meta,.campaign-audience-heading{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.35rem .8rem}
+.campaign-header-meta,.campaign-header-difficulty{margin-inline-start:auto}
+.campaign-header-meta .campaign-header-difficulty{margin-inline-start:0}
+.campaign-audience-heading h2{margin-block:.35rem}
 .df-picker{margin:.85rem 0;padding:.65rem;border:1px solid #66573b;text-align:left}
 .df-options{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
 .df-options>div,.df-indicator,.df-filter,.df-current{display:flex;align-items:center;gap:.35rem}
@@ -723,7 +727,7 @@ function nextEvent(){
 }
 function office(e){
  if(!g.office||g.office.id!==e.id){g.office={id:e.id,startedAt:Date.now(),deadline:Date.now()+e.seconds*1000};g.u[e.id]=g.r;auto();}
- A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><span>Runde ${g.r}</span></div><div class="pan">${SC}<h2>${hierarchyStoryText(e.t)}</h2><p>${hierarchyStoryText(e.x)}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${hierarchyStoryText(c.t)}</button>`).join('')}</div>`;
+ A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><div class="campaign-header-meta"><span>Runde ${g.r}</span>${difficultyHeader()}</div></div><div class="pan">${SC}<h2>${hierarchyStoryText(e.t)}</h2><p>${hierarchyStoryText(e.x)}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${hierarchyStoryText(c.t)}</button>`).join('')}</div>`;
  runCountdown(g.office.deadline,e.seconds,()=>pick(-1));
 }
 function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[];
@@ -759,7 +763,7 @@ function over(){clearInterval(debateTimer);recordFinalStatistics();const autosav
 const bars=(l,o,c)=>l.map(([k,n])=>`<div class="st"><span>${n}</span><b>${Math.round(o[k])}</b></div><div class="bar"><i style="width:${o[k]}%;background:${o[k]<25?'#d33':c}"></i></div>`).join('');
 function view(h){VH=h;const e=$('#ev');if(e)e.innerHTML=h;upd()}
 function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
- if(t)t.innerHTML=`Runde <b>${g.r}</b> · ${DF[g.d].n}`;
+ if(t)t.innerHTML=`Runde <b>${g.r}</b>`;
  refreshConflict();
  if(L)L.innerHTML='<h3>Galaktische Republik</h3>'+bars(RS,g.R,'#4a86d8')+`<div class="st"><span>Staatskasse</span><b>${credit(g.R.kas)}</b></div>`;
  if(Q)Q.innerHTML='<h3>Separatisten-Allianz</h3>'+bars(SS,g.S,'#e0883a')+`<div class="st"><span>Credits</span><b>${credit(g.S.res)}</b></div>`;
@@ -772,7 +776,7 @@ function campaignNavigation(tabs){
  ${campaignToolBar()}`;
 }
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
- A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><span id="tp"></span></div><div id="power-balance"></div>${campaignProgress()}${campaignNavigation(TB)}<div id="mn"></div>`;
+ A.innerHTML=`<div class="top"><b style="color:#c9a24a">Star Wars: From Chancellor to Emperor</b><div class="campaign-header-meta"><span id="tp"></span>${difficultyHeader()}</div></div><div id="power-balance"></div>${campaignProgress()}${campaignNavigation(TB)}<div id="mn"></div>`;
  upd();tabv()}
 function lage(){$('#mn').innerHTML=`<div class="grid"><div class="pan" id="L"></div><div><div class="pan" style="padding:0">${SC}</div><div class="pan" id="cs"></div><div class="pan" id="ev"></div></div><div class="pan" id="Rt"></div></div>`;upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
@@ -1026,7 +1030,7 @@ function deb(){
   auto();
  }
  const s=g.sitting, [title,,,motion]=sessionTypes[s.type];
- const heading=stage=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${title}</b><span>${stage}</span></div>`;
+ const heading=stage=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${title}</b><div class="campaign-header-meta"><span>${stage}</span>${difficultyHeader()}</div></div>`;
  if(s.stage==='intro'){
   A.innerHTML=campaignToolBar()+campaignProgress()+heading('Beginn')+chamber('')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
   return;
@@ -1761,7 +1765,7 @@ function launchOrder(){
 function orderPanel(){
  const state=g.campaign.transition;
  const [title,message,choices]=orderStages[state.step];
- A.innerHTML=campaignToolBar()+campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong></div><nav class="nav" aria-label="Spielbereiche"><button type="button" onclick="holoMain()" data-untranslated>${tr(...holoHeading)}${holoCount()?' ('+holoCount()+')':''}</button></nav><section class="pan">${SC}<h3>${title}</h3><p>${message}</p><p><button type="button" onclick="openHandbook('hierarchy')" data-untranslated>${tr('Rangpyramiden öffnen','Open rank pyramids')}</button></p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
+ A.innerHTML=campaignToolBar()+campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong>${difficultyHeader()}</div><nav class="nav" aria-label="Spielbereiche"><button type="button" onclick="holoMain()" data-untranslated>${tr(...holoHeading)}${holoCount()?' ('+holoCount()+')':''}</button></nav><section class="pan">${SC}<h3>${title}</h3><p>${message}</p><p><button type="button" onclick="openHandbook('hierarchy')" data-untranslated>${tr('Rangpyramiden öffnen','Open rank pyramids')}</button></p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
 }
 function orderDecision(choice,step){
  const t=g.campaign.transition;
@@ -2572,7 +2576,7 @@ function openAudience(queued=false){
 function renderAudience(){
  const a=g.im.c.audience,row=hearingById((a.step===1&&a.stage==='question'||a.step===2)?(a.followUp||a.id):a.id);
  document.body.classList.add('imperial');
- const title=hierarchyStoryText(row[2]),opening=campaignToolBar()+campaignProgress()+`<section class="pan"><h2>${title}</h2>${a.stage==='intro'?throneScene:''}`;
+ const title=hierarchyStoryText(row[2]),opening=campaignToolBar()+campaignProgress()+`<section class="pan"><header class="campaign-audience-heading"><h2>${title}</h2>${difficultyHeader()}</header>${a.stage==='intro'?throneScene:''}`;
  if(a.stage==='intro'){A.innerHTML=opening+`<p>${hierarchyStoryText(row[3])}</p><button class="ch" onclick="startAudienceQuestion()">Audienz beginnen</button></section>`;return;}
  if(a.stage==='answer'){A.innerHTML=opening+`${audienceOutcome(a)}<button class="ch" onclick="${a.step<2?'startAudienceQuestion()':'closeAudience()'}">Weiter</button></section>`;return;}
  const followUp=a.followUp?row[3]:a.weighted?'Die Runde bleibt skeptisch und bittet um eine verbindliche Entscheidung.':'Die Runde fragt, welche Konsequenz aus der ersten Antwort folgt.';
@@ -2765,7 +2769,7 @@ function imperialGo(){
  document.body.classList.add('imperial');
  if(g.im.c.audience){renderAudience();return;}
  if(!campaignPanels[tab])tab='throne';
- A.innerHTML=`<div class="top"><strong>Star Wars: From Chancellor to Emperor</strong><span>The Road to Absolute Power</span></div><div id="power-balance"></div>
+ A.innerHTML=`<div class="top"><strong>Star Wars: From Chancellor to Emperor</strong><div class="campaign-header-meta"><span>The Road to Absolute Power</span>${difficultyHeader()}</div></div><div id="power-balance"></div>
  ${campaignProgress()}${campaignNavigation(imperialTabs)}<div id="mn"></div>`;
  tabv();
 }
@@ -4671,7 +4675,7 @@ function campaignToolBar(){
  return `<nav class="campaign-tools" aria-label="Spielverwaltung"><span class="campaign-tools-label">Spielverwaltung</span>${g.testMode?`<span class="test-status">${tr('Testmodus','Test mode')}</span>`:''}<div class="campaign-tools-actions">
  <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button>
  <button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
- <button onclick="home()">Menü</button></div>${difficultyCampaignBadge(g.d)}</nav>`;
+ <button onclick="home()">Menü</button></div></nav>`;
 }
 function currentDeleteButton(){
  return `<button onclick="confirmCampaignRemoval(null,document.getElementById('campaign-settings'))">${tr('Aktuellen Spielstand löschen','Delete current save')}</button>`;
@@ -10238,8 +10242,8 @@ function difficultyGuideMarkup(){
  'Hover over a level or tap its information icon. The comparison puts Easy, Normal and Hard side by side. Green marks an easier setting, red a harder setting, and gold a baseline or a shared rule. Text labels identify each as well.')+'</p><p>'+
  tr('Prozent vergleichen einen Wert relativ zur Basis. Prozentpunkte sind die absolute Differenz zwischen Prozentwerten. Ein Multiplikator wie ×1,35 bedeutet 35 % mehr für den betroffenen Faktor. Rundung, Höchstwerte und die konkrete Lage können den Endwert beeinflussen.',
  'Percent states a relative difference from the baseline. Percentage points are the absolute difference between percentages. A multiplier such as ×1.35 means 35% more for that factor. Rounding, caps and the current situation can affect the final value.')+'</p><p>'+
- tr('Die aktuelle Stufe steht in der Spielverwaltung, im Spielstand und in der Statistik. Grundregeln wie Genehmigungspflicht und Siegbedingungen gelten auf jeder Stufe.',
- 'The current level appears in game management, save slots and statistics. Core rules such as authorization requirements and victory conditions apply on every level.')+'</p>'+
+ tr('Die aktuelle Stufe steht oben in der Kampagne, im Spielstand und in der Statistik. Grundregeln wie Genehmigungspflicht und Siegbedingungen gelten auf jeder Stufe.',
+ 'The current level appears in the campaign header, save slots and statistics. Core rules such as authorization requirements and victory conditions apply on every level.')+'</p>'+
  difficultyCompareButton(difficultySelected())+'</section>';
 }
 function difficultySummary(index){
@@ -10267,6 +10271,7 @@ function difficultyIndicator(index){
  if(!DF[index])return '<span data-untranslated>'+guideEscape(difficultyName(index))+'</span>';
  return '<span class="df-indicator" data-untranslated><span>'+guideEscape(difficultyName(index))+'</span>'+difficultyInfo(index)+'</span>';
 }
+function difficultyHeader(){return '<span class="campaign-header-difficulty">'+difficultyIndicator(g.d)+'</span>';}
 function difficultySet(index){if(DF[index]){cfg.d=index;cf();}}
 function difficultyPicker(){
  return '<fieldset class="df-picker" data-untranslated><legend>'+tr('Schwierigkeit für die neue Kampagne','Difficulty for the new campaign')+'</legend>'+
