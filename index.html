@@ -2967,7 +2967,7 @@ function guideExcerpt(value,word){
 function timedGuideScreen(){
  return !!(inG&&g&&(g.sitting?.stage==='question'||g.office||g.im.c?.audience?.stage==='question'));
 }
-function makeGuideDialog(label,classes='',allowNested=false){
+function makeGuideDialog(label,classes='',allowNested=false,onDismiss=null){
  if(!allowNested&&document.querySelector('dialog[open]'))return null;
  const origin=document.activeElement,dialog=document.createElement('dialog');
  dialog.className='guide-dialog '+classes;
@@ -2976,12 +2976,15 @@ function makeGuideDialog(label,classes='',allowNested=false){
   if(!dialog.isConnected)return;
   dialog.remove();
   if(origin?.isConnected)origin.focus({preventScroll:true});
+  onDismiss?.();
  };
+ const close=()=>{if(dialog.open)dialog.close();dispose();};
  dialog.addEventListener('close',dispose);
- return {dialog,open:()=>{document.body.append(dialog);dialog.showModal();},close:()=>{if(dialog.open)dialog.close();dispose();}};
+ if(onDismiss)dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+ return {dialog,open:()=>{document.body.append(dialog);dialog.showModal();},close};
 }
-function openHandbook(id=handbookChapter,context=null){
- const modal=makeGuideDialog('Spielanleitung','handbook');
+function openHandbook(id=handbookChapter,context=null,onDismiss=null){
+ const modal=makeGuideDialog('Spielanleitung','handbook',false,onDismiss);
  if(!modal)return;
  const {dialog}=modal;
  let selected=guideChapterIndex.has(id)||id==='glossary'||id==='characters'?id:'intro',entry='',note=context;
@@ -3172,13 +3175,18 @@ function migrateGuideTraining(x){
  x.guideTraining={republic:group('republic','inactive'),imperial:group('imperial',x.im.on?'skipped':'inactive')};
 }
 function chooseGameTutorial(){
- const modal=makeGuideDialog('Neue Kampagne','guide-choice');
+ const firstCampaign=!scSlots.some(saveData);
+ let training;
+ const modal=makeGuideDialog('Neue Kampagne','guide-choice',false,()=>{
+  if(firstCampaign){openHandbook('intro',null,()=>neu(training===true));return;}
+  if(training!==undefined)neu(training);
+ });
  if(!modal)return;
  const {dialog}=modal;
  dialog.innerHTML=`<h2>Neue Kampagne</h2><p>Im Tutorial lernst du die wichtigsten Menüs durch kurze Aufgaben kennen. Du kannst jeden Schritt überspringen oder jederzeit aufhören.</p>
- <div class="guide-choices"><button type="button" data-training="yes">Mit Tutorial starten</button><button type="button" data-training="no">Ohne Tutorial starten</button><button type="button" data-training="cancel">Zurück</button></div>`;
- dialog.querySelector('[data-training="yes"]').onclick=()=>{modal.close();neu(true);};
- dialog.querySelector('[data-training="no"]').onclick=()=>{modal.close();neu(false);};
+ <div class="guide-choices"><button type="button" data-training="yes">Mit Tutorial starten</button><button type="button" data-training="no">Ohne Tutorial starten</button><button type="button" data-training="cancel">${firstCampaign?'Schließen':'Zurück'}</button></div>`;
+ dialog.querySelector('[data-training="yes"]').onclick=()=>{training=true;modal.close();};
+ dialog.querySelector('[data-training="no"]').onclick=()=>{training=false;modal.close();};
  dialog.querySelector('[data-training="cancel"]').onclick=modal.close;
  modal.open();dialog.querySelector('[data-training="yes"]').focus();
 }
