@@ -6273,7 +6273,7 @@ root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedi
    return `<details class="pan" data-ency-id="${safeText(e.id)}"><summary data-untranslated>${safeText(e.label)}</summary><ul data-untranslated>${roleText}</ul>
     ${e.places.size?`<p data-untranslated>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
     ${context?`<p data-untranslated>${tr(...context)}</p>`:''}
-    ${p?'<p>'+expansionLoreLabel(p.lore)+'</p>':''}
+    ${p?'<p>'+expansionLoreLabel(p.lore)+' · '+tr(...expansionRelevanceLabels[expansionRelevance(p.id)])+'</p>':''}
     ${encyclopediaFacts(e.name)}
     ${g&&inG?warProfile(e.id,true)+hierarchyCharacterPanel(e.id,{withActions:false,includeHistorical:true}):''}
     ${e.name==='Thrawn'?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. Sein Einstieg und spätere Beförderungen richten sich nach dem Stand dieser Kampagne.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. His starting grade and later promotions depend on the state of this campaign.')+'</p>':''}
@@ -10525,11 +10525,66 @@ const holoTopics={
  intel:[['Unbestätigte Meldungen können veraltet sein. Quervergleiche schützen uns vor falschen Schlussfolgerungen.','Unconfirmed reports may be outdated. Cross-checks protect us against false conclusions.'],['Ein gezielter Aufklärungsauftrag ist sinnvoll, bevor wir nach unbestätigten Meldungen handeln.','A focused reconnaissance assignment makes sense before acting on unconfirmed reports.']],
  force:[['Ein voreiliger Einsatz bindet Personal und kann das Ziel warnen.','Acting prematurely commits personnel and may alert the target.'],['Eine Suche oder Verteidigung lässt sich vorbereiten, bevor wir eine Offensive freigeben.','We can prepare a search or defense before authorizing an offensive.']]
 };
+const holoPersonalTopics={
+ 'ahsoka-tano':[
+  ['Ob der Rat uns glaubt, hängt davon ab, wer die Aussagen unabhängig bestätigen kann.','Whether the Council believes us depends on who can corroborate the testimony.'],
+  ['Ich würde zuerst mit den Betroffenen sprechen und ihre Aussagen getrennt aufnehmen.','I would speak to those involved first and take their accounts separately.']],
+ wolffe:[
+  ['Die Eskorte und das Bergungsteam dürfen nicht auf verschiedene Befehle warten.','The escort and recovery team cannot afford to wait for conflicting orders.'],
+  ['Ich kann einen gemeinsamen Meldepunkt für beide Gruppen festlegen.','I can establish a single reporting point for both groups.']],
+ 'dedra-meero':[
+  ['Ein einzelner Sektorbericht reicht nicht aus. Die Unterschiede zwischen den Akten können entscheidend sein.','A single sector report is insufficient. The differences between files may be decisive.'],
+  ['Gebt mir die getrennten Akten zur Auswertung. Dann kann eine zweite Stelle meine Schlüsse prüfen.','Let me examine the separate files. A second office can then check my conclusions.']],
+ 'lio-partagaz':[
+  ['Wenn zwei Stellen dieselbe Annahme übernehmen, zählen ihre Berichte nicht als unabhängige Bestätigung.','Two offices adopting the same assumption do not provide independent confirmation.'],
+  ['Wir können die Zuständigkeit festlegen und den Gegenbericht auf einem getrennten Dienstweg anfordern.','We can establish responsibility and request a second report through a separate chain of review.']],
+ 'iden-versio':[
+  ['Wenn die Einsatzgrenzen unklar sind, muss mein Team im entscheidenden Moment widersprüchliche Befehle abwägen.','If the remit is unclear, my team will be weighing conflicting orders at the worst possible moment.'],
+  ['Legt die Grenzen vorab schriftlich fest. Dann kann ich die Vorbereitung darauf ausrichten.','Put the limits in writing up front. I can then prepare the team accordingly.']],
+ 'breha-organa':[
+  ['Eine Zusage für Alderaan hilft wenig, wenn sie die zivilen Einrichtungen vor Ort übergeht.','A pledge to Alderaan is of little use if it bypasses our civilian institutions.'],
+  ['Lasst mich mit den örtlichen Vertretungen sprechen, bevor wir neue Verpflichtungen beschließen.','Let me consult local representatives before we agree to new obligations.']]
+};
 function holoTopic(c,topic){
- const profile=castProfiles[c.id],pair=holoTopics[profile[1]]||holoTopics.politics;
+ const profile=castProfiles[c.id];
+ const personal=c.id==='ahsoka-tano'&&g.im.on?null:holoPersonalTopics[c.id];
+ const pair=personal||holoTopics[profile[1]]||holoTopics.politics;
  if(topic==='capability')return ['Ich kann diese Rollen übernehmen:','I can take these roles:'].map((intro,locale)=>intro+' '+warRolesFor(c.id).map(role=>warRoles[role][locale]).join(', '));
  if(topic==='risk'&&c.operation)return ['Versorgung','Supply'].map((label,locale)=>label+' '+c.operation.supply+' % · '+warStatus[c.operation.status][locale]+'. '+pair[0][locale]);
  return pair[topic==='risk'?0:1];
+}
+function holoCareerCase(id){
+ if(warBlocked()||holoTimed()||g.expansion?.lastConsultation===g.r)return null;
+ for(const key of expansionCareerRules.keys()){
+  const card=expansionCards.get(key);
+  if(card.subject===id&&expansionCardOpen(card))return card;
+ }
+ return null;
+}
+function holoCareerControl(pane,id,entry,validate){
+ const card=holoCareerCase(id);
+ if(!card)return;
+ const details=document.createElement('details');
+ const summary=document.createElement('summary');
+ summary.textContent=card.t;details.append(summary);
+ const question=document.createElement('p');question.textContent=card.x;details.append(question);
+ const controls=document.createElement('div');controls.className='war-actions';
+ const choices=card.ch.map((choice,i)=>['case-'+i,card.labels.slice(i*2,i*2+2)]);
+ holoRegisterChoices(entry,'career',choices);
+ for(const [i,[command,label]] of choices.entries()){
+  const button=document.createElement('button');button.type='button';button.dataset.careerChoice=String(i);
+  button.textContent='ABCD'[i]+' · '+tr(...label);
+  button.onclick=()=>{
+   const current=validate(true);
+   if(!current||holoCareerCase(id)!==card||!expansionCommitConsultation(card,i,entry.faction))return;
+   holoAppendTranscript(entry,'contact',card.prompt);
+   holoRecordAction(entry,label,{command});
+   controls.replaceChildren();
+   question.textContent=tr('Entscheidung im Protokoll erfasst.','Decision recorded in the log.');
+  };
+  controls.append(button);
+ }
+ details.append(controls);pane.append(details);
 }
 let holoSoundContext;
 function holoSound(pattern){
@@ -11180,7 +11235,9 @@ function holoConnect(id,kind,callId=0,resume=false){
    pane.innerHTML='<p>'+guideEscape(tr(...reply))+'</p>';
    if(!current.legacy&&!current.job&&!warBusy(id)&&!warBlocked()&&current.commands&&current.reason!=='returning'&&current.reason!=='rest')holoPlanControls(pane,current,entry,modal);
    if(!entry.communicationActions.some(a=>a.command==='advice'))holoRecordAction(entry,['Beratung angefordert','Advice requested'],{command:'advice',reply});
-   followup();feedback();auto();return;
+   followup();feedback();
+   if(current.commands)holoCareerControl(pane,id,entry,validate);
+   auto();return;
   }
   const o=current.operation;
   const decision=o.status==='choice'?warBriefOptions(o).map(([key])=>key).filter(key=>Object.hasOwn(holoRemoteLabels,key)):[];
@@ -13898,6 +13955,7 @@ function bankingConnectBrief(id,c){
 
 const hierarchyOrganizations={
  executive:['Staatsführung','Head of state'],senate:['Galaktischer Senat','Galactic Senate'],imperialAdmin:['Imperiale Verwaltung','Imperial administration'],
+ alderaanRoyal:['Königshaus von Alderaan','Royal House of Alderaan'],
  republicArmy:['Republikanische Armee','Republic Army'],imperialArmy:['Imperiale Armee','Imperial Army'],
  jediApprentices:['Jedi-Ausbildung','Jedi training'],
  jedi:['Jedi-Orden','Jedi Order'],clone:['Klonarmee','Clone Army'],republicFleet:['Republikanische Flotte','Republic Navy'],
@@ -13910,6 +13968,7 @@ const hierarchyOrganizations={
 };
 const hierarchyRungs={
  executive:[['chancellor','Oberster Kanzler','Supreme Chancellor'],['emperor','Imperator','Emperor']],
+ alderaanRoyal:[['alderaanQueen','Königin von Alderaan','Queen of Alderaan']],
  senate:[['delegate','Delegierte Person','Delegate'],['senator','Senatorischer Sitz','Senatorial seat'],['viceChancellor','Vizekanzler','Vice Chancellor']],
  imperialAdmin:[['administrator','Verwaltungsposten','Administrator'],['governor','Gouverneur','Governor'],['moff','Moff','Moff'],['grandMoff','Großmoff','Grand Moff'],['vizier','Großwesir','Grand Vizier']],
  jediApprentices:[['padawan','Padawan','Padawan']],
@@ -13935,6 +13994,7 @@ const hierarchyRungs={
 // Minimum grade for each role in the organization's chain of command.
 const hierarchyPermissions={
  executive:{command:0,fleet:0,ground:0,strategy:0,intel:0,supply:0,diplomacy:0,occupation:0,government:0,defense:0},
+ alderaanRoyal:{strategy:0,supply:0,diplomacy:0,government:0},
  senate:{strategy:0,supply:0,diplomacy:0,government:0},
  imperialAdmin:{command:1,fleet:1,ground:1,strategy:0,intel:0,supply:0,diplomacy:0,occupation:1,government:1,defense:1},
  republicArmy:{command:1,ground:0,strategy:0,supply:0,occupation:1,defense:0},
@@ -14246,6 +14306,7 @@ function hierarchyPlan(id,kind,office){
  if(!['promote','demote','exceptional'].includes(kind))return null;
  if(e.faction==='bank'&&kind==='demote'&&bankingRead().chair===id.slice(5))return null;
  const higher=kind!=='demote',target=higher?current.above:current.below,t=hierarchyRanks.get(target);
+ if(id==='garrick-versio'&&higher&&target==='impAdmiral'&&!expansionInfernoFormed(g))return null;
  const bounds=hierarchyRanks.get(higher?e.high:e.low);
  if(!t||t.org!==e.org||higher&&t.level>bounds.level||!higher&&t.level<bounds.level)return null;
  const cost=kind==='exceptional'?150:higher?90:0;
@@ -15313,6 +15374,12 @@ const expansionGroups={
  finance:['bank','finance','bankRepresentative','Scipio','Bankenrat','Banking Council']
 };
 const expansionSpecial={
+ 'breha-organa':{world:'Alderaan',source:'queen-breha-organa',role:'civic',rank:'alderaanQueen',
+  de:'Königin Breha Organa leitet das Königshaus von Alderaan und ist für die Bildungspolitik ihres Planeten zuständig.',
+  en:'Queen Breha Organa leads Alderaan’s royal family and oversees education on her homeworld.'},
+ 'bultar-swan':{rank:'jediKnight',source:'bultar-swan',
+  de:'Jedi-Ritterin Bultar Swan gehört zum Rettungstrupp, der nach Geonosis entsandt wird.',
+  en:'Jedi Knight Bultar Swan is one of the Jedi dispatched to Geonosis on a rescue mission.'},
  maul:{start:7,imperialStart:4,world:'Mandalore',role:'force'},
  'ahsoka-tano':{side:'rep',later:'reb',start:2,world:'Coruscant',rank:'padawan',role:'force',source:'ahsoka-tano',de:'Anakins Padawan untersucht den Tempelanschlag und sucht später eine eigene Rolle im Widerstand.',en:'Anakin’s Padawan investigates the temple bombing and later seeks an independent role in the resistance.'},
  'cal-kestis':{side:'rep',later:'other',rank:'padawan',world:'Bracca',source:'cal-kestis',de:'Jaro Tapals ehemaliger Padawan sucht nach dem Umbruch Schutz und Verbündete.',en:'Jaro Tapal’s former Padawan seeks shelter and allies after the transition.'},
@@ -15321,10 +15388,19 @@ const expansionSpecial={
   de:'Wächst auf Lothal auf, schließt sich der Ghost-Crew an und lernt bei Kanan Jarrus den Umgang mit der Macht.',
   en:'Grows up on Lothal, joins the Ghost crew and studies the Force under Kanan Jarrus.'},
  'cere-junda':{later:'other',world:'Jedha'},'eno-cordova':{later:'other',world:'Jedha'},'kelleran-beq':{later:'other'},
- 'quinlan-vos':{later:'other'},'gungi':{rank:'padawan',later:'other',world:'Kashyyyk'},'barriss-offee':{rank:'padawan',later:'other'},
+ 'quinlan-vos':{later:'other'},'gungi':{rank:'padawan',later:'other',world:'Kashyyyk'},
+ 'barriss-offee':{rank:'padawan',later:'other',source:'barriss-offee',
+  de:'War Padawan von Luminara Unduli und stellte die Rolle des Ordens im Krieg offen infrage.',
+  en:'Trained under Luminara Unduli and openly questioned the Order’s role in the war.'},
+ 'depa-billaba':{rank:'jediMaster',end:2,source:'depa-billaba',
+  de:'Depa Billaba sitzt im Jedi-Rat und bildet während der Klonkriege Caleb Dume als Padawan aus.',
+  en:'Depa Billaba serves on the Jedi Council and trains Caleb Dume as a Padawan during the Clone Wars.'},
  'taron-malicos':{side:'rep',later:'other',world:'Dathomir'},'jaro-tapal':{end:2},'shaak-ti':{rank:'jediMaster',end:2,world:'Kamino'},
  'kit-fisto':{rank:'jediMaster',end:2},'agen-kolar':{rank:'jediMaster',end:2},'saesee-tiin':{rank:'jediMaster',end:2},
- 'ki-adi-mundi':{rank:'jediMaster',end:2},'ayla-secura':{rank:'jediMaster',end:2},'aayla-secura':{rank:'jediMaster',end:2},
+ 'ki-adi-mundi':{rank:'jediMaster',end:2},
+ 'aayla-secura':{rank:'jediKnight',end:2,source:'aayla-secura',
+  de:'Aayla Secura lernt bei Quinlan Vos und führt während der Klonkriege Truppen an der Seite von Commander Bly.',
+  en:'Aayla Secura trains under Quinlan Vos and leads troops alongside Commander Bly during the Clone Wars.'},
  'plo-koon':{rank:'jediMaster',end:2},'cin-drallig':{rank:'jediMaster',end:2},'stass-allie':{rank:'jediMaster',end:2},
  'coleman-trebor':{historical:true},'even-piell':{rank:'jediMaster',lastRound:8},'adi-gallia':{rank:'jediMaster',lastRound:13},
  'nahdar-vebb':{lastRound:5},'pong-krell':{rank:'jediMaster',lastRound:13},'tera-sinube':{rank:'jediMaster',end:2},
@@ -15335,6 +15411,8 @@ const expansionSpecial={
  echo:{role:'intel',later:'other',source:'echo',de:'Wechselt von Domino und der 501. zu Kloneinheit 99 und unterstützt technische Einsätze.',en:'Moves from Domino and the 501st to Clone Force 99 and supports technical operations.'},
  omega:{side:'other',start:1,world:'Kamino',role:'civic',rank:'civilian',source:'omega',de:'Entwickelt sich auf Kamino und unterstützt Kloneinheit 99 in einer nicht befehligenden Rolle.',en:'Grows up on Kamino and supports Clone Force 99 in a non-command role.'},
  boss:{rank:'cloneCaptain',role:'force',later:'imp'},fixer:{role:'intel',later:'imp'},scorch:{role:'force',later:'imp',imperialRank:'cloneCommander',source:'clone-commander-scorch',de:'Dient zunächst in Delta Squad und übernimmt später Befehlsaufgaben im imperialen Forschungsprogramm.',en:'Serves with Delta Squad before taking command duties in the Imperial research program.'},sev:{role:'intel',later:'imp'},appo:{rank:'cloneCommander',later:'imp'},
+ darman:{de:'Darman ist der Sprengstoffspezialist von Omega Squad. Im Einsatz arbeitet der Klon mit der Jedi-Padawan Etain Tur-Mukan zusammen.',
+  en:'Darman is Omega Squad’s demolitions specialist. In the field, the clone works with Jedi Padawan Etain Tur-Mukan.'},
  fives:{lastRound:17,role:'intel',source:'arc-trooper-fives',de:'Spürt Unstimmigkeiten in den Aufzeichnungen über die Inhibitorchips auf.',en:'Investigates discrepancies in the inhibitor chip records.'},
  cody:{rank:'cloneCommander',later:'imp'},wolffe:{rank:'cloneCommander',later:'other',source:'clone-commander-wolffe',
   de:'Klonkommandant Wolffe führt die Wolfpack und dient an der Seite von Jedi-General Plo Koon.',
@@ -15370,7 +15448,19 @@ const expansionSpecial={
   en:'Works in the underground resistance and combines intelligence from cells operating independently.'},
  'jyn-erso':{start:18,role:'intel',source:'jyn-erso'},
  'chirrut-imwe':{start:18,role:'force',world:'Jedha'},'baze-malbus':{start:18,role:'force',world:'Jedha'},
- 'iden-versio':{start:20,source:'iden-versio'},'del-meeko':{start:20},'gideon-hask':{start:20},'seyn-marana':{start:20},
+ 'iden-versio':{start:20,source:'commander-iden-versio',world:'Vardos',
+  de:'Iden Versio stammt von Vardos, wo sie sich in der imperialen Offiziersausbildung auf Flug- und Gefechtsdienst vorbereitet.',
+  en:'Iden Versio comes from Vardos, where her Imperial officer training prepares her for flight and field duty.'},
+ 'del-meeko':{start:20,source:'agent-del-meeko',world:'Coruscant',
+  de:'Del Meeko wechselt vom Dienst als Sturmtruppler in die technische Arbeit auf einem Sternenzerstörer.',
+  en:'Del Meeko moves from stormtrooper service into engineering aboard a Star Destroyer.'},
+ 'gideon-hask':{start:20,source:'agent-gideon-hask',world:'Kuat',
+  de:'Gideon Hask wächst auf Kuat auf und setzt seine früh begonnene Kampfausbildung im imperialen Dienst ein.',
+  en:'Gideon Hask grows up on Kuat and puts his early combat training to work in Imperial service.'},
+ 'seyn-marana':{start:20,requiresInferno:true},
+ 'garrick-versio':{source:'admiral-garrick-versio',world:'Vardos',
+  de:'Garrick Versio dient der imperialen Flotte und ist der Vater von Iden Versio.',
+  en:'Garrick Versio serves in the Imperial Navy and is Iden Versio’s father.'},
  'dedra-meero':{start:14,rank:'isbSupervisor',source:'dedra-meero',
   de:'ISB-Aufseherin Dedra Meero untersucht Vorfälle aus verschiedenen Sektoren auf gemeinsame Muster.',
   en:'ISB Supervisor Dedra Meero examines incidents across multiple sectors for a common pattern.'},
@@ -15387,6 +15477,10 @@ const expansionSpecial={
  'wac-47':{side:'rep'},'qt-kt':{side:'rep'},'u9-c4':{side:'rep'},'m5-bz':{side:'rep'}
 };
 const expansionRepublicBiographies={
+ 'aayla-secura':['Aayla Secura lernt bei Quinlan Vos und führt während der Klonkriege Truppen an der Seite von Commander Bly.',
+  'Aayla Secura trains under Quinlan Vos and leads troops alongside Commander Bly during the Clone Wars.'],
+ 'barriss-offee':['Luminara Undulis Padawan vertieft sich in die Schriften des Jedi-Tempels.',
+  'Luminara Unduli’s Padawan devotes herself to studying the Jedi Temple’s writings.'],
  'ahsoka-tano':['Anakins Padawan übernimmt Aufklärungs- und Feldeinsätze für den Jedi-Orden.','Anakin’s Padawan undertakes reconnaissance and field missions for the Jedi Order.'],
  'cal-kestis':['Jaro Tapals Padawan lernt den Umgang mit der Macht.','Jaro Tapal’s Padawan learns to use the Force.'],
  kanan:['Caleb Dume begleitet seine Meisterin Depa Billaba als Padawan bei Einsätzen der Republik.',
@@ -15401,7 +15495,7 @@ const expansionRepublicBiographies={
 };
 // Sources describe the characters. Round and age gates below are campaign values.
 const expansionAliases={sidious:'palpatine',vader:'anakin',tyranus:'dooku','caleb-dume':'kanan','c1-10p':'chopper',
- hobbie:'derek-hobbie-klivian',dutch:'jon-dutch-vander',draven:'davits-draven',
+ hobbie:'derek-hobbie-klivian',dutch:'jon-dutch-vander',draven:'davits-draven','ayla-secura':'aayla-secura',
  'admiral-versio':'garrick-versio','triple-zero':'0-0-0','trilla-suduri':'zweite-schwester','reva-sevander':'reva',
  'lyn-rakish':'vierte-schwester','bil-valen':'sechster-bruder','masana-tide':'neunte-schwester','prosset-dibs':'zehnter-bruder'};
 const expansionPartner={
@@ -15561,6 +15655,7 @@ function expansionAvailableAt(p,s){
  const side=expansionSide(p.id,s);
  if(s.im.on){
   if(p.end===2||p.lastRound||side==='rep'||side==='sep'||side==='bank')return false;
+  if(p.requiresInferno&&!expansionInfernoFormed(s))return false;
   return expansionPhase(s)>=expansionEntryTime(p,true);
  }
  if(expansionPeriod[p.side]||side==='imp'||side==='reb'||p.end===2&&s.campaign.epoch>2)return false;
@@ -15573,6 +15668,7 @@ function expansionMemberAvailable(id,s=g){
 }
 function expansionGrade(id,s){
  const p=expansionPeople.get(id),side=expansionSide(id,s);
+ if(id==='barriss-offee'&&s.im.on&&side==='imp')return 'inquisitor';
  const entered=(s.im.on?p.imperialRank:null)||p.rank;
  const branch=hierarchyRanks.get(entered);
  if(side==='imp'&&branch.org==='clone')return entered;
@@ -15654,6 +15750,7 @@ function expansionTeamSide(t,s=g){
 }
 function expansionTeamPresent(t,s=g){
  if(t.lore==='reference'||s.expansion?.teams[t.id]?.closed)return false;
+ if(t.id==='inferno'&&!expansionInfernoFormed(s))return false;
  if(s.im.on)return (t.late||!['rep','sep'].includes(t.early))&&expansionPhase(s)>=t.age;
  return t.round>0&&s.r>=t.round;
 }
@@ -15934,6 +16031,7 @@ function expansionBuildCards(){
  }
  expansionAddFollowups();
  expansionAddUnitArcs();
+ expansionAddCareerCases();
  expansionLocalizeCards();
 }
 function expansionTeamCard(t,imperial,stage){
@@ -15959,7 +16057,8 @@ function expansionCardOpen(card,s=g){
  if(!s||s.ov||Boolean(card.im)!==Boolean(s.im.on)||expansionPhase(s)<card.when||Object.hasOwn(s.expansion?.answers||{},card.id))return false;
  const locked=card.previous&&!Object.hasOwn(s.expansion?.answers||{},'exp.'+card.previous);
  const retained=card.id==='exp.ahsoka-mandalore'&&s.expansion?.flags?.['ahsoka-trial']===0;
- if(locked&&!retained||!expansionStoryReady(card,s))return false;
+ if(locked&&!retained||!expansionStoryReady(card,s)||!expansionCareerReady(card,s))return false;
+ if(card.subject==='iden-versio'&&!card.id.startsWith('exp.person.')&&!expansionInfernoFormed(s))return false;
  if(expansionTeams.has(card.subject)){
   const team=expansionTeams.get(card.subject);
   return expansionTeamPresent(team,s)&&(!card.id.startsWith('exp.team-arc.')||expansionUnitArcReady(card,team,s));
@@ -15971,6 +16070,7 @@ function expansionResolve(card,i){
  if(!expansionCardOpen(card)||![0,1,2,3].includes(i))return false;
  const st=expansionState();
  st.answers[card.id]=i;
+ if(expansionCareerOutcome(card,i,st))return true;
  expansionStoryConsequence(card,i,st);
  expansionFollowupEffect(card,i);
  if(card.subject.startsWith('org.')&&i<3){
@@ -16149,9 +16249,149 @@ const expansionLeadCharacters=new Set([
  'jyn-erso','cassian-andor','luthen-rael','mon','dedra-meero','bo-katan-kryze'
 ]);
 function expansionStoryPriority(card){
+ if(card.id.startsWith('exp.person.'))return expansionRelevance(card.subject)==='secondary'?1:2;
  if(/^exp\.(person|unit|org)\./.test(card.id))return 2;
  if(expansionLeadCharacters.has(card.subject)||card.id.startsWith('exp.team-arc.'))return 0;
  return 1;
+}
+
+// These case outcomes are alternate campaign paths.
+const expansionCareerCases=[
+ ['cal-contact','cal-kestis',5,9,'arc.cal-kestis.empire.decision',0,
+  ['Ein Angebot an die Mantis','An offer to the Mantis'],
+  ['Ein Vermittler bietet an, Cal und der Besatzung einen unabhängigen Status zu sichern. Cal verlangt, dass bereits gesicherte Kontakte vertraulich bleiben.',
+   'An intermediary offers to secure independent status for Cal and his crew. Cal insists that existing confidential contacts stay protected.'],
+  ['Das zivile Schutzabkommen anerkennen.','Recognize the civilian protection agreement.','Cal bei der nächsten Meldung festsetzen.','Detain Cal when he next checks in.'],
+  [['link','cere-junda',5],['capture']]],
+ ['ahsoka-envoy','ahsoka-tano',2,9,'ahsoka-custody',0,
+  ['Ein befristetes Mandat','A limited mandate'],
+  ['Nach der Freilassung bietet Ahsoka an, zivile Gefangene zu vermitteln. Ihre Bereitschaft hängt davon ab, ob sie ihre Unabhängigkeit behält.',
+   'After her release, Ahsoka offers to mediate over civilian prisoners. She is willing to help if she remains independent.'],
+  ['Ahsoka als unabhängige Vermittlerin anerkennen.','Recognize Ahsoka as an independent mediator.','Die Gespräche durch den Sicherheitsdienst überprüfen lassen.','Have the security service review the talks.'],
+  [['standing',4,3,-4,'pub+2'],['standing',-3,1,4,'isb+2']]],
+ ['trilla-custody','zweite-schwester',5,10,'arc.zweite-schwester.empire.decision',0,
+  ['Trillas letzter Einspruch','Trilla’s final appeal'],
+  ['Trilla stellt infrage, ob sie nach der Prüfung überhaupt zum Inquisitorius zurückkehren will. Der Stab verlangt eine Entscheidung über ihren Dienststatus.',
+   'Trilla questions whether she wants to return to the Inquisitorius after the review. The staff requests a decision on her service status.'],
+  ['Trilla aus dem Inquisitorius entlassen.','Release Trilla from the Inquisitorius.','Trilla in Gewahrsam halten.','Keep Trilla in custody.'],
+  [['side','other'],['capture']]],
+ ['hemlock-remit','dr-royce-hemlock',4,10,'arc.dr-royce-hemlock.empire.decision',0,
+  ['Getrennte Zuständigkeiten auf Tantiss','Separate powers on Tantiss'],
+  ['Die unabhängige Prüfung stellt Hemlocks Stellung infrage. Emerie hält den vertraulichen Dienstweg für den größten Hinderungsgrund ihrer Arbeit.',
+   'The independent audit questions Hemlock’s position. Emerie says the confidential chain of command is the main obstacle to her work.'],
+  ['Forschungsdienste unter Aufsicht weiterführen.','Continue research under supervision.','Hemlock die bestehende Leitung belassen.','Leave Hemlock in charge.'],
+  [['standing',-3,2,6,'corrupt-2'],['standing',4,2,1,'intel+1']]],
+ ['galen-disclosure','galen-erso',9,17,'arc.galen-erso.empire.decision',0,
+  ['Galens versiegelter Bericht','Galen’s sealed report'],
+  ['Galen übergibt technische Einwände vertraulich. Seine Bereitschaft zur Zusammenarbeit hängt davon ab, ob seine Familie unbehelligt bleibt.',
+   'Galen privately submits technical objections. He is willing to cooperate if his family is left alone.'],
+  ['Den Einwand prüfen und Galen unter Schutz stellen.','Review the objection and place Galen under protection.','Den Einwand abweisen und den Bericht weiterleiten.','Reject the objection and forward the report.'],
+  [['standing',5,3,-5,'intel+1'],['standing',-5,0,9,'officers+1']]],
+ ['maul-deal','maul',8,15,'arc.maul.decision',0,
+  ['Zugang zu Crimson Dawn','Access to Crimson Dawn'],
+  ['Ein Mittelsmann von Crimson Dawn legt ein Angebot vor. Maul verlangt eine Zusage, dass seine bestehenden Verbindungen aus imperialen Berichten herausgehalten werden.',
+   'An intermediary from Crimson Dawn presents an offer. Maul asks for an assurance that his existing contacts will be kept out of Imperial reports.'],
+  ['Den diplomatischen Kanal anerkennen.','Recognize the diplomatic channel.','Das Angebot der Sicherheitsaufsicht melden.','Refer the offer to security oversight.'],
+  [['standing',4,1,-2,'pub+1'],['standing',-4,0,4,'isb+2']]],
+ ['dedra-review','dedra-meero',16,22,'arc.dedra-meero.empire.decision',0,
+  ['Wer leitet die Auswertung?','Who leads the review?'],
+  ['Die gemeinsame Auswertung hat mehrere Fälle verbunden. Partagaz verlangt eine Entscheidung darüber, ob Dedra die Akte weiterführt.',
+   'The joint review has linked several cases. Partagaz asks for a decision on whether Dedra will keep the file.'],
+  ['Dedra weiterhin die Leitung anvertrauen.','Keep Dedra in charge.','Eine unabhängige Nachprüfung anordnen.','Order an independent review.'],
+  [['standing',5,4,-2,'intel+2'],['standing',-2,2,4,'corrupt-2']]],
+ ['iden-command','iden-versio',21,24,'arc.iden-versio.empire.decision',1,
+  ['Infernos neue Dienstanweisung','Inferno’s new directive'],
+  ['Iden hat die Weisung zur Begrenzung der Aufträge erhalten. Hask will wissen, wer bei Meinungsverschiedenheiten mit Garrick Versio entscheidet.',
+   'Iden has received the directive limiting the unit’s assignments. Hask asks who decides when the squad disagrees with Garrick Versio.'],
+  ['Idens Zuständigkeit als Kommandantin bestätigen.','Confirm Iden’s authority as commander.','Garricks Aufsicht ausdrücklich festschreiben.','Formally record Garrick’s oversight.'],
+  [['standing',5,4,-3,'officers+1'],['link','garrick-versio',-5]]],
+ ['zaarin-transfer','demetrius-zaarin',20,24,'arc.demetrius-zaarin.empire.decision',0,
+  ['Zaarins Feldkommando','Zaarin’s field command'],
+  ['Bei der Prüfung der Entwürfe wird deutlich, dass Zaarin seine Aufträge als weitreichender versteht als der Flottenstab. Die beiden Stellen ersuchen um getrennte Zuständigkeiten.',
+   'Reviewing the designs reveals that Zaarin interprets his remit more broadly than naval staff do. The two offices ask for separate responsibilities.'],
+  ['Aufsicht des Flottenstabs bestätigen.','Confirm oversight by naval staff.','Zaarin aus dem aktiven Dienst nehmen.','Remove Zaarin from active service.'],
+  [['standing',-2,2,5,'intel+2'],['reserve']]],
+ ['fives-testimony','fives',17,20,'arc.fives.decision',0,
+  ['Fives vor der Kommission','Fives before the commission'],
+  ['Unter dem zugesagten Schutz kann Fives die Chip-Akten vor unabhängigen Zeugen erläutern. Die Kommission erbittet eine Entscheidung über das Protokoll.',
+   'With protection in place, Fives can explain the chip files to independent witnesses. The commission requests a decision on the record.'],
+  ['Die Aussage im Prüfprotokoll festhalten.','Include the testimony in the audit record.','Die Aussage versiegeln und Fives weiter schützen.','Seal the testimony and maintain Fives’s protection.'],
+  [['standing',4,3,-5,'sen+2 klo+1'],['standing',2,1,-4,'ij-2']],false],
+ ['barriss-release','barriss-offee',15,19,'arc.barriss-offee.decision',0,
+  ['Die Verantwortung für Barriss','Custody of Barriss'],
+  ['Nach dem Vergleich der Aussagen bittet der Rat um Entscheidung, ob Barriss unter Aufsicht bleiben oder vorerst in Gewahrsam kommen soll.',
+   'After comparing the testimony, the Council asks whether Barriss should remain under supervision or be held in custody.'],
+  ['Aufsicht des Rats bestätigen.','Confirm the Council’s supervision.','Vorläufigen Gewahrsam anordnen.','Order temporary detention.'],
+  [['standing',2,3,-5,'jed+1'],['capture']],false],
+ ['barriss-after-order','barriss-offee',0,4,'career.barriss-release',1,
+  ['Barriss nach dem Ende des Ordens','Barriss after the fall of the Order'],
+  ['Der neue Sicherheitsdienst legt Barriss’ Haftakte vor. Barriss ist zu einem Gespräch bereit, bevor über ihre weitere Rolle entschieden wird.',
+   'The new security service submits Barriss’s prison file. Barriss agrees to a hearing before a decision on her future.'],
+  ['Barriss für den Inquisitorius freigeben.','Release Barriss into the Inquisitorius.','Barriss als unabhängige Zivilistin freilassen.','Release Barriss as an independent civilian.'],
+  [['release','imp'],['release','other']],true,'captured']
+];
+const expansionCareerRules=new Map();
+function expansionAddCareerCases(){
+ for(const [key,id,at,until,previous,answer,title,prompt,labels,choices,imperial=true,status=''] of expansionCareerCases){
+  const name='career.'+key;
+  expansionAddCard(name,id,imperial,at,title,prompt,previous,[...labels,
+   'Eine Stellungnahme zu Protokoll nehmen.','Record a statement for the file.',
+   'Ohne neuen Beschluss schließen.','Close without a new decision.']);
+  expansionCareerRules.set('exp.'+name,{until,previous:'exp.'+previous,answer,choices,status});
+ }
+}
+function expansionCareerReady(card,s){
+ const rule=expansionCareerRules.get(card.id);
+ if(!rule)return true;
+ const {subject}=card,person=s.warfare?.people?.[subject];
+ if(expansionPhase(s)>rule.until||s.expansion?.answers[rule.previous]!==rule.answer)return false;
+ if(rule.status)return person?.status===rule.status&&(s!==g||!warBusy(subject));
+ if(['dead','captured','missing','injured'].includes(person?.status))return false;
+ if(s===g&&(!hierarchyDutyAvailable(subject)||
+    rule.choices.some(([kind])=>kind==='reserve')&&!hierarchyPlan(subject,'retired')))return false;
+ return true;
+}
+function expansionCareerOutcome(card,i,state){
+ const rule=expansionCareerRules.get(card.id);
+ if(!rule)return false;
+ const id=card.subject,[kind,value,expertise,pressure,code]=rule.choices[i]||[];
+ if(kind==='standing'){
+  changeCharacter(id,{favor:value,expertise,pressure,note:card.title});
+  (g.im.on?ce:ap)(code);
+ }
+ if(kind==='link')changeCharacterLink(id,value,expertise);
+ if(kind==='side')state.affiliations[id]=value;
+ if(kind==='release'){
+  const actor=warPerson(id);
+  actor.status='injured';actor.until=g.r+2;
+  state.affiliations[id]=value;
+  changeCharacter(id,{favor:4,pressure:-4,note:card.title});
+ }
+ if(kind==='capture'){
+  const actor=warPerson(id);
+  actor.status='captured';actor.until=0;
+  changeCharacter(id,{favor:-4,pressure:5,note:card.title});
+ }
+ if(kind==='reserve')hierarchyExecute(id,'retired',undefined,false);
+ if(i===2)changeCharacter(id,{expertise:1,note:card.title});
+ return true;
+}
+function expansionRelevance(id){
+ if(expansionLeadCharacters.has(id)||expansionPersonArcs.some(([actor])=>actor===id))return 'main';
+ return expansionPeople.get(id)?.historical?'reference':
+  Object.hasOwn(expansionSpecialFocus,id)||Object.hasOwn(expansionPartner,id)?'secondary':'support';
+}
+const expansionRelevanceLabels={
+ main:['Hauptfigur','Major character'],secondary:['Nebenfigur','Recurring character'],
+ support:['Unterstützende Figur','Supporting character'],reference:['Historische Referenz','Historical reference']
+};
+function expansionInfernoFormed(s){
+ const d=s.im.c?.death;
+ if(!d)return false;
+ if(d.number===1&&d.damage>=100||d.first?.damage>=100)return true;
+ // A pre-update save may already have approved an Inferno mission.
+ return Boolean(s.expansion?.teams?.inferno||s.warfare?.operations?.some(o=>o.unit==='inferno')||
+  Object.keys(s.expansion?.answers||{}).some(key=>key.startsWith('exp.unit.inferno.')||key.startsWith('exp.arc.iden-versio.')||key.startsWith('exp.team-arc.inferno')));
 }
 
 
@@ -16177,6 +16417,7 @@ const expansionSpecialFocus={
  'hera-syndulla':['Versorgungsflüge und Koordination','Supply flights and coordination','Zugriff auf imperiale Ressourcen','Access to Imperial resources','Die Ghost-Crew und ihre Verbündeten zusammenhalten.','Keep the Ghost crew and its allies together.'],
  'ezra-bridger':['Improvisation und Kontakt zu Einheimischen','Improvisation and local contacts','Formale Kommandoführung','Formal chain of command','Lothal und die Ghost-Crew schützen.','Protect Lothal and the Ghost crew.'],
  wolffe:['Eskorte und Bergung','Escort and recovery','Getrennte Befehlsketten','Split chains of command','Seine Truppen bei Bergungsaufträgen schützen.','Protect his troops during recovery missions.'],
+ darman:['Technische Unterstützung im Kommando','Technical support for the squad','Fehlende Abstimmung mit neuen Teammitgliedern','Poor coordination with new squadmates','Omega bei schwierigen Einsätzen zusammenhalten.','Keep Omega together on difficult assignments.'],
  'luthen-rael':['Verdeckte Verbindungen','Covert contacts','Öffentliche Verhandlungen','Public negotiations','Getrennte Widerstandsgruppen unterstützen.','Support independent resistance cells.'],
  'ciena-ree':['Flottendisziplin','Fleet discipline','Konflikte zwischen Pflicht und Bindung','Conflicts between duty and personal ties','Pflicht und persönliche Beziehungen miteinander vereinbaren.','Reconcile duty with personal relationships.'],
  'boba-fett':['Eigenständige Auftragserfüllung','Independent contract work','Bindung an eine Fraktion','Commitment to one faction','Den eigenen Ruf als Auftragnehmer aufbauen.','Build his reputation as an independent contractor.']
@@ -16437,6 +16678,9 @@ function expansionProfileGroup(p){
  return !g.im.on&&['imp','reb'].includes(side)?castDomains[p.role]:[de,en];
 }
 function expansionProfileBiography(p){
+ if(p.id==='iden-versio'&&g.im.on&&expansionInfernoFormed(g))
+  return ['Iden Versio führt Inferno Squad. Ihre Ausbildung auf Vardos verbindet taktische Führung mit Flugerfahrung.',
+   'Iden Versio commands Inferno Squad. Her training on Vardos combines tactical leadership with flight experience.'];
  if(p.id==='echo'&&!g.im.on&&g.r>4){
   if(g.r>=12&&g.expansion?.flags?.['batch-echo']!==1)return [p.de,p.en];
   return ['Echo dient nach der Ausbildung im Domino Squad als ARC-Trooper in der 501. Legion.',
@@ -16463,7 +16707,7 @@ function expansionProfile(p, rosterEntry){
  const current=live?(g.warfare?.operations||[]).find(o=>warActive(o)&&warTeam(o).includes(id)):null;
  const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
  return '<article class="pan"><h4>'+characterAvatar(p.name)+' '+guideEscape(rosterEntry.name)+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
-  characterStatusLabel(rosterEntry.rosterStatus)+'</p><p>'+guideEscape(bio)+'</p>'+characterRosterDetails(rosterEntry)+
+  tr(...expansionRelevanceLabels[expansionRelevance(p.id)])+' · '+characterStatusLabel(rosterEntry.rosterStatus)+'</p><p>'+guideEscape(bio)+'</p>'+characterRosterDetails(rosterEntry)+
  (live?'<p>'+hierarchySideLabel(hierarchyFaction(id))+' · '+holoProfileLocation(id)+' · '+
   tr('Erfahrung','Experience')+' '+hierarchyExperience(id)+
   ' · '+tr('Ruf','Reputation')+' '+(person?.rep??0)+'</p>':'')+
@@ -16633,12 +16877,18 @@ function expansionStoryDialog(id){
  dialog.querySelector('[data-cancel]').onclick=modal.close;
  dialog.querySelectorAll('[data-option]').forEach(button=>button.onclick=()=>{
   const i=+button.dataset.option;
-  if(g.expansion?.lastConsultation===g.r||!expansionResolve(card,i))return;
-  expansionState().lastConsultation=g.r;
-  journalEntry('decisions',{title:card.title,summary:card.prompt,answer:card.ch[i].t,characterId:expansionNew.has(card.subject)?card.subject:undefined},expansionSubjectFaction(card.subject));
-  statsSnapshot('action');auto();modal.close();tabv();
+  if(!expansionCommitConsultation(card,i,expansionSubjectFaction(card.subject)))return;
+  modal.close();tabv();
  });
  modal.open();
+}
+function expansionCommitConsultation(card,i,faction){
+ if(warBlocked()||g.expansion?.lastConsultation===g.r||!expansionResolve(card,i))return false;
+ expansionState().lastConsultation=g.r;
+ journalEntry('decisions',{title:card.title,summary:card.prompt,answer:card.ch[i].t,
+  characterId:castNames.has(card.subject)?card.subject:undefined},faction);
+ statsSnapshot('action');auto();
+ return true;
 }
 function expansionContractDialog(id){
  if(warBlocked()||expansionSide(id)!=='other'||!expansionContractPrice(id)||!hierarchyDutyAvailable(id))return;
@@ -16672,6 +16922,8 @@ function expansionGuide(root){
    'Crew members cannot serve on a second assignment while deployed. Planning checks captive, injured and unavailable personnel.')+'</p><p>'+
   tr('Wenn ein Verband einen Bericht vorlegt, kannst du über seine Vorbereitung entscheiden. Ausbildung, Zusammenhalt und Loyalität können sich dadurch ändern. Eine Auswertung wird frühestens in der nächsten Runde verfügbar.',
    'When a unit files a report, you can decide how it prepares. Your decision can affect training, cohesion and loyalty. A review becomes available on a later turn.')+'</p><p>'+
+  tr('Unter Kommunikation kannst du persönliche Berichte besprechen. Wenn eine Figur einen offenen Karrierefall hat, findest du ihn auch im Gespräch unter Beratung einholen. Entscheidungen werden im Protokoll festgehalten.',
+   'Use Communications to discuss personal reports. If a character has an open career decision, you can also find it under Seek advice during a conversation. Decisions are recorded in the log.')+'</p><p>'+
   tr('Organisationen können genehmigte Forschungsaufträge, Produktion und Hilfe über mehrere Runden abwickeln. Die Kosten bucht das Spiel bei Genehmigung ab.',
    'Organizations can carry out authorized research, production and relief programs over several turns. The treasury is charged on approval.')+'</p>';
 }
