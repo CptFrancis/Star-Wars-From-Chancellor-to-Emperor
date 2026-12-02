@@ -643,6 +643,11 @@ html:not([data-command-profile=classic]) .command-content>.campaign-progress .ca
 .shadow-crisis-section>summary{cursor:pointer;color:var(--cc-gold,#e6c981);font-weight:650}
 .shadow-crisis-section>ul{padding-inline-start:1.35rem}
 .shadow-crisis-section li{margin-block:.35rem;overflow-wrap:anywhere}
+.shadow-planner{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.6rem;align-items:end}
+.shadow-planner label{display:grid;gap:.22rem}
+.shadow-planner :is(input,select){min-width:0;width:100%;box-sizing:border-box}
+.shadow-planner :is(p,button){grid-column:1/-1}
+.shadow-unit-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.35rem 1rem}
 .command-dashboard .command-republic{border-color:#3e6090}
 .command-dashboard .command-separatists{border-color:#6e5233;background:#211b18}
 .command-dashboard .command-threat{border-color:#73424b;background:#211922}
@@ -8771,7 +8776,7 @@ function warAllegiance(id){
 }
 function warBusy(id){
  const w=warData();
- return Boolean(g.shadow?.crisis?.envoy?.id===id||g.shadow?.contract?.id===id&&g.shadow.contract.until>g.r)||Boolean(holoLegacy(id))||w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
+ return shadowEscortBusy(id)||Boolean(g.shadow?.crisis?.envoy?.id===id||g.shadow?.contract?.id===id&&g.shadow.contract.until>g.r)||Boolean(holoLegacy(id))||w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
 }
 function warAvailable(id,faction,role){
  const p=warData().people[id];
@@ -8792,7 +8797,7 @@ function warMetrics(f){
 function warCapacity(f){
  const [, , baseFleet,baseGround]=warMetrics(f);
  const extra=warStrategicReserves(f),fleet=baseFleet+extra[0],ground=baseGround+extra[1];
- const bound=[0,0],rest=[0,0],damaged=[0,0];
+ const bound=shadowEscortCommitment(f),rest=[0,0],damaged=[0,0];
  for(const o of warData().operations)if(o.faction===f&&warActive(o)){bound[0]+=o.fleet;bound[1]+=o.ground;}
  for(const r of warData().recovery)if(r.faction===f&&r.until>g.r){const pool=r.damaged?damaged:rest;pool[0]+=r.fleet;pool[1]+=r.ground;}
  for(const [world,w] of Object.entries(warData().worlds))if(w.station&&warOwner(+world)===f)bound[1]+=w.station;
@@ -15197,7 +15202,7 @@ const shadowSide=()=>g.im.on?'imp':'rep';
 const shadowTreasury=()=>warFunds(shadowSide());
 const shadowAge=()=>g.im.c?.turn||0;
 function migrateShadow(save){
- if(save.shadow?.version===1&&shadowValid(save)){crisisState(save.shadow);return save.shadow;}
+ if(save.shadow?.version===1&&shadowValid(save)){crisisState(save.shadow);shadowArmySync(save.shadow);return save.shadow;}
  const dead=save.warfare?.people?.maul?.status==='dead';
  const captured=save.warfare?.people?.maul?.status==='captured';
  const world=shadowWorld(),planet=save.pn?.[world];
@@ -15205,13 +15210,13 @@ function migrateShadow(save){
  const s=save.shadow={version:1,last:save.r,next:save.r,phase:dead?'dead':captured?'captured':save.im.on?'underground':'dormant',
   controller,credits:0,force:0,network:0,legitimacy:65,resistance:5,knowledge:0,evidence:0,identity:0,revenge:0,guard:0,
   contacts:0,request:false,mandate:false,shadowCollective:false,dawn:false,allies:{},pressure:{},history:[],seen:{},mission:null,custody:0};
- crisisState(s);return s;
+ crisisState(s);shadowArmySync(s);return s;
 }
 const shadowState=()=>g.shadow||migrateShadow(g);
 function shadowValid(save){
  const s=save.shadow;
  if(s==null)return true;
- return crisisValid(s)&&s.version===1&&['dormant','rising','ruling','underground','captured','dead'].includes(s.phase)&&
+ return crisisValid(s)&&shadowLogisticsValid(s)&&shadowExpeditionValid(s)&&s.version===1&&['dormant','rising','ruling','underground','captured','dead'].includes(s.phase)&&
   ['council','maul','occupation','imperial'].includes(s.controller)&&
   Number.isSafeInteger(s.last)&&s.last>=0&&Number.isSafeInteger(s.next)&&s.next>=0&&
   ['credits','force','network','legitimacy','resistance','knowledge','evidence','identity','revenge','guard','contacts','custody']
@@ -15239,7 +15244,7 @@ function shadowConcluded(o){
  s.mandate=false;s.legitimacy=C(s.legitimacy-14,0,100);
  s.resistance=C(s.resistance+12,0,100);
  if(s.phase==='ruling'){
-  s.credits=Math.floor(s.credits*.66);s.force=Math.floor(s.force*.48);
+  s.credits=Math.floor(s.credits*.66);shadowArmyLoss(s,Math.ceil(s.force*.52),'ground');
   if(warRandom(o)<.55)shadowCaptureMaul(s,o.world);
   else{s.phase='underground';const maul=warPerson('maul');maul.world=o.world;shadowMaulLeaves();}
  }
@@ -15275,16 +15280,16 @@ function shadowRaidTurn(s,notes){
   const site=g.pn[raid.world];
   if(warOwner(raid.world)!==shadowSide())return;
   const defense=warDefense(raid.world)+raid.guard*14;
-  const strength=30+raid.force*4+Math.floor(s.network/4)+(s.contract?8:0);
+  const strength=30+raid.force*4+(raid.cover||0)+Math.floor(s.network/4)+(s.contract?8:0);
   if(defense>=strength){
-   s.force=Math.max(0,s.force-Math.ceil(raid.force/2));s.network=Math.max(0,s.network-6);
+   shadowArmyLoss(s,Math.ceil(raid.force/2),'fleet');s.network=Math.max(0,s.network-6);
    shadowRecord(s,['Ein Angriff auf die Logistik wurde abgewehrt.','An attack on logistics was repelled.'],notes);
   }else{
    site.route=Math.max(0,(site.route||0)-3);
    const damage=warDevelop(raid.world);
    damage.infrastructure=Math.max(20,damage.infrastructure-13);
    if(g.im.on)ce('raw-4 infiltration+2');else ap('wir-2 vol-2');
-   s.force=Math.max(0,s.force-1);
+   shadowArmyLoss(s,1,'fleet');
    shadowRecord(s,['Ein Angriff hat die Versorgung beeinträchtigt.','An attack disrupted supplies.'],notes);
   }
   return;
@@ -15295,7 +15300,8 @@ function shadowRaidTurn(s,notes){
  const world=targets.sort((a,b)=>warDefense(a)-warDefense(b))[0];
  if(world==null)return;
  s.credits-=165;
- s.raid={world,eta:g.r+3,force:Math.min(8,Math.floor(s.force/3)),guard:0};
+ const forces=shadowArmyReadiness(s);
+ s.raid={world,eta:g.r+3,force:Math.min(8,Math.max(1,Math.floor((forces.transport+forces.orbital)/3))),guard:0,cover:Math.floor(forces.orbital/3)};
  if(shadowKnown(s))shadowRecord(s,['Geheimdienstwarnung vor einem Angriff auf die Logistik.','Intelligence warns of an attack on logistics.'],notes);
 }
 function shadowMaulLeaves(){
@@ -15309,7 +15315,7 @@ function shadowMaulLeaves(){
  }
 }
 function shadowCaptureMaul(s,world){
- s.phase='captured';s.custody=54;s.mission=null;s.interrogated=false;
+ s.phase='captured';s.custody=54;shadowExpeditionReturn(s);s.interrogated=false;
  const p=warPerson('maul');p.status='captured';p.world=world;p.until=0;delete p.destination;
 }
 function shadowRound(notes){
@@ -15317,7 +15323,7 @@ function shadowRound(notes){
  if(s.last>=g.r)return;
  s.last=g.r;
  const status=g.warfare?.people?.maul?.status;
- if(status==='dead'){s.phase='dead';s.mission=null;}
+ if(status==='dead'){s.phase='dead';shadowExpeditionReturn(s);}
  else if(status==='captured'&&s.phase!=='captured')shadowCaptureMaul(s,g.warfare.people.maul.world);
  else if(s.phase==='captured'&&status!=='captured'){s.phase='underground';s.custody=0;}
  if(g.im.on&&s.controller==='maul'&&warOwner(shadowWorld())==='imp'){
@@ -15332,6 +15338,9 @@ function shadowRound(notes){
   const local=warDevelop(shadowWorld());local.unrest=C(local.unrest+12,0,100);local.stability=C(local.stability-5,0,100);
   shadowRecord(s,['Mandalorianische Proteste gefährden die Verwaltung.','Mandalorian protests threaten the administration.'],notes);
  }
+ shadowArmySync(s);
+ if(s.mission?.escort&&s.mission.escort.side!==shadowSide())shadowExpeditionReturn(s);
+ shadowExpeditionRound(s);
  const networks=crisisRound(s,notes);
  if(s.phase==='captured'){
   s.custody=C(s.custody-Math.floor(s.network/24),0,100);
@@ -15353,13 +15362,10 @@ function shadowRound(notes){
  shadowAnakinTurn(s,notes);
  const allies=Object.values(s.allies).filter(value=>value>=45).length;
  const income=18+allies*13+Math.floor(s.network/5)+(s.controller==='maul'?36:0)+networks;
- const upkeep=Math.ceil(s.force*1.6)+allies*6;
+ const upkeep=shadowArmyReadiness(s).upkeep+allies*6;
  s.credits=C(s.credits+income-upkeep,0,6000);
  crisisBooks(s,income,upkeep);
- if(!s.credits)s.force=Math.max(0,s.force-2);
- if(s.mission&&!s.mission.ready&&s.mission.arrival<=g.r){
-  s.mission.ready=true;warPerson('palpatine').world=s.mission.target;
- }
+ if(!s.credits)shadowArmyLoss(s,2,'upkeep');
  if(g.r<s.next)return;
  s.next=g.r+3;
  const alliance=shadowAllianceIds.find(id=>!(id in s.allies)&&s.credits>=(id==='hutts'?470:190));
@@ -15371,22 +15377,21 @@ function shadowRound(notes){
   s.credits-=alliance==='hutts'?210:105;
   s.allies[alliance]=alliance==='hutts'?31:55;
   s.network=C(s.network+7,0,100);
- }else if(s.credits>=150&&s.force<44){
-  s.credits-=95;s.force+=3;
- }else if(s.network<95&&s.credits>=105){
+ }else if(!shadowArmyMobilize(s)&&s.network<95&&s.credits>=105){
   s.credits-=55;s.network+=5;
  }
  if(!g.im.on&&s.controller==='council'&&warOwner(shadowWorld())==='other'&&s.force>=8&&s.network>=25&&allies>=2&&s.legitimacy<82&&g.r>=(crisisState(s).retakeAfter||0)){
   s.controller='maul';s.phase='ruling';s.shadowCollective=true;s.resistance=25;s.legitimacy-=10;
   s.allies['death-watch']=Math.max(0,(s.allies['death-watch']||0)-9);
-  s.supercommandos=Math.min(5,s.force);
+  const army=shadowArmy(s),transfer=Math.min(5,army.ground);
+  army.ground-=transfer;army.commandos+=transfer;shadowArmyPublish(s,army);
   shadowRecord(s,['Maul übt die tatsächliche Herrschaft auf dem neutralen Mandalore aus.','Maul exercises de facto control over neutral Mandalore.'],notes);
  }
  if(s.controller==='maul'){
   s.resistance=C(s.resistance+Math.floor((100-s.legitimacy)/15),0,100);
-  if(s.resistance>=55&&s.force>3){s.force-=2;s.legitimacy=Math.max(25,s.legitimacy-2);}
+  if(s.resistance>=55&&s.force>3){shadowArmyLoss(s,2,'ground');s.legitimacy=Math.max(25,s.legitimacy-2);}
  }
- if(s.supercommandos>s.force)s.supercommandos=s.force;
+
  if(s.resistance>=70&&s.allies['death-watch']>=45)s.allies['death-watch']-=4;
  if(g.im.on&&!s.dawn&&shadowAge()>=8&&s.network>=35&&s.credits>=550){
   s.dawn=true;s.credits-=260;s.shadowCollective=false;
@@ -15437,7 +15442,7 @@ function shadowActions(s){
   ['intercept',140,canAct&&shadowKnown(s)&&s.raid&&s.raid.guard<2,['Bedrohte Versorgung absichern','Secure threatened supplies']],
   ['protect',100,canAct&&s.guard<3&&(s.revenge>=10||s.anakinWarning),['Vertraulichen Personenschutz verstärken','Increase discreet protection']],
   ['freeze',130,canAct&&s.evidence>=2&&s.credits>=100,['Netzwerkeinnahmen unterbinden','Disrupt network revenue']],
-  ['travel',140,canAct&&s.knowledge>=45&&['ruling','rising','underground'].includes(s.phase)&&!s.mission,
+  ['travel',0,shadowExpeditionReady(s),
    ['Persönliche Begegnung vorbereiten','Prepare a personal encounter']],
   ['confront',0,canAct&&s.mission?.ready&&['ruling','rising','underground'].includes(s.phase),['Persönliche Konfrontation','Personal confrontation']],
   ['custody',100,canAct&&s.phase==='captured'&&s.custody<90,['Gefangenschaft absichern','Secure detention']],
@@ -15452,7 +15457,9 @@ function shadowActions(s){
 }
 function shadowAct(key){
  const s=shadowState(),action=shadowActions(s).find(row=>row.key===key);
- if(!action?.eligible||!warConfirm(...action.label))return false;
+ if(!action?.eligible)return false;
+ if(key==='travel'){shadowOpenExpedition();return true;}
+ if(!warConfirm(...action.label))return false;
  if(action.cost)warPay(shadowSide(),action.cost,action.label);
  switch(key){
   case 'investigate':s.knowledge=C(s.knowledge+15,0,100);s.evidence+=Number(s.knowledge>=30);break;
@@ -15462,12 +15469,6 @@ function shadowAct(key){
   case 'intercept':s.raid.guard++;break;
   case 'protect':s.guard++;break;
   case 'freeze':s.credits=Math.max(0,s.credits-150);s.network=Math.max(0,s.network-8);break;
-  case 'travel':{
-   const target=s.controller==='maul'?shadowWorld():g.warfare.people.maul?.world??shadowWorld();
-   const origin=g.warfare.people.palpatine?.world??holoSeat();
-   const days=Math.max(2,Math.ceil(warBetween(origin,target)/160));
-   s.mission={origin,target,arrival:g.r+days,ready:false};break;
-  }
   case 'confront':shadowConfront(s);break;
   case 'custody':s.custody=C(s.custody+22,0,100);break;
   case 'interrogate':s.interrogated=true;s.knowledge=C(s.knowledge+20,0,100);s.evidence+=2;break;
@@ -15483,19 +15484,18 @@ function shadowAct(key){
  return true;
 }
 function shadowConfront(s){
- const mission=s.mission;s.mission=null;
- const traveler=warPerson('palpatine');
- traveler.destination=mission.origin;traveler.until=g.r+Math.max(2,Math.ceil(warBetween(traveler.world,mission.origin)/160));
+ const mission=s.mission,cover=shadowExpeditionCover(mission);
+ shadowExpeditionReturn(s);
  const target=s.controller==='maul'?shadowWorld():g.warfare.people.maul?.world??shadowWorld();
  if(target!==mission.target)return shadowRecord(s,['Maul war bereits abgereist.','Maul had already left.']);
- const chance=C(44+s.knowledge*.31+s.guard*8-s.force*.55-g.d*8,15,85);
+ const chance=C(44+s.knowledge*.31+s.guard*8+cover-s.force*.55-g.d*8,15,85);
  const roll=Math.random()*100;
  if(roll<chance*.32){
   s.phase='dead';warPerson('maul').status='dead';s.next=g.r;
   if(s.controller==='maul')s.controller='council';
   shadowRecord(s,['Maul ist in der Konfrontation gefallen.','Maul died in the confrontation.']);
  }else if(roll<chance)shadowCaptureMaul(s,target);
- else if(s.revenge>=65&&s.guard===0&&roll>=97){
+ else if(s.revenge>=65&&s.guard===0&&cover<6&&roll>=97){
   g.ov='shadow-defeat';
  }else{
   s.guard=Math.max(0,s.guard-1);
@@ -15525,6 +15525,9 @@ function registerShadowStatistics(){
    ()=>available()?Object.values(crisisState(g.shadow).fronts).filter(f=>f.challenger).length:null,0,'operation');
   statRegister(side+'.shadow.observed-sites','military',side,'Bestätigte Unterweltstandorte','Confirmed underworld sites','count',
    ()=>available()?Object.values(crisisState(g.shadow).intelligence).filter(report=>g.r-report.round<=8).length:null,0,'operation');
+  for(const [id,{label}] of Object.entries(shadowCorps))statRegister(side+'.shadow.corps-'+id,'military',side,
+   label[0]+' · untere Schätzung',label[1]+' · lower estimate','count',
+   ()=>available()?Math.floor((g.shadow.crisis?.army?.[id]||0)/3)*3:null,0,'operation');
   for(const id of shadowAllianceIds){
    const [de,en]=shadowAllianceName(id);
    statRegister(side+'.shadow.ally-'+id,'military',side,de+' · geschätzte Bindung',en+' · estimated alignment','index',
@@ -15560,11 +15563,355 @@ function shadowPanel(){
    shadowText('Beweise','Evidence')+' '+Math.min(s.evidence,2)+'/2</li><li>'+shadowText('Gespräche mit Bo-Katan','Talks with Bo-Katan')+' '+Math.min(s.contacts,2)+'/2</li><li>'+
    shadowText('Offizielles Hilfeersuchen','Official appeal for aid')+' · '+(s.request?'✓':'—')+'</li><li>'+shadowText('Senatsvertrauen mindestens 60','Senate confidence of at least 60')+' · '+g.R.sen+'</li></ul></section>':'')+
   '<section class="pan"><h3>'+shadowText('Gegenmaßnahmen','Countermeasures')+'</h3>'+
-  (s.mission?'<p>'+shadowText('Persönliche Mission, Ankunft in Runde','Personal mission, arrival on round')+' '+s.mission.arrival+'</p>':'')+
+  (s.mission?'<p>'+shadowText('Persönliche Mission, Ankunft in Runde','Personal mission, arrival on round')+' '+s.mission.arrival+'</p>':'')+shadowExpeditionMarkup(s)+
   '<div class="war-actions">'+shadowActions(s).map(({key,cost,label,eligible})=>'<button type="button" data-shadow-action="'+key+'" onclick="shadowAct(\''+key+'\')"'+(eligible?'':' disabled')+'>'+shadowText(...label)+(cost?' · '+fiscalCredits(cost):'')+'</button>').join('')+
   (shadowContact()?'<button type="button" data-shadow-dial onclick="shadowDial()">'+shadowText('Maul verschlüsselt anrufen','Call Maul on a secure channel')+'</button>':'')+
   (s.mandate&&!g.im.on?'<button type="button" onclick="warPlanner(shadowWorld(),\'rep\',\'capture\')">'+shadowText('Belagerung planen','Plan the siege')+'</button>':'')+'</div></section>'+
   (card?shadowDecisionMarkup(card):'')+'<section class="pan"><h3>'+shadowText('Chronik','Chronicle')+'</h3><ol>'+s.history.slice(-12).reverse().map(row=>'<li>'+row.round+' · '+shadowText(...row.title)+'</li>').join('')+'</ol></section></article>');
+}
+
+const shadowCorps={
+ fleet:{label:['Kampfschiffe','Warships'],price:42,upkeep:3,limit:13},
+ transports:{label:['Transportflotte','Transports'],price:30,upkeep:2,limit:9},
+ ground:{label:['Bodentruppen','Ground troops'],price:27,upkeep:1,limit:24},
+ commandos:{label:['Mandalorianische Superkommandos','Mandalorian Super Commandos'],price:48,upkeep:3,limit:12},
+ security:{label:['Syndikatssicherheit','Syndicate security'],price:24,upkeep:1,limit:18}
+};
+const shadowLossOrders={
+ ground:['commandos','ground','security','transports','fleet'],
+ fleet:['fleet','transports','security','ground','commandos'],
+ upkeep:['security','ground','transports','fleet','commandos']
+};
+function shadowLogisticsValid(s){
+ const c=s.crisis;
+ if(!c)return true;
+ const count=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+ if(c.army&&(!Object.keys(shadowCorps).every(id=>count(c.army[id],80))||Object.keys(c.army).length!==5))return false;
+ const market=c.market;
+ if(!market)return true;
+ const validOrder=o=>o&&Object.hasOwn(crisisSites,o.id)&&Object.hasOwn(shadowGoods,o.good)&&Object.hasOwn(shadowTradeMode,o.mode)&&
+  count(o.quantity,5)&&o.quantity>0&&count(o.cost,2000)&&count(o.eta,Number.MAX_SAFE_INTEGER)&&['rep','imp'].includes(o.side);
+ return market.sites&&typeof market.sites==='object'&&Object.entries(market.sites).every(([id,goods])=>
+  Object.hasOwn(crisisSites,id)&&goods&&Object.entries(goods).every(([good,data])=>
+   Object.hasOwn(shadowGoods,good)&&data&&count(data.stock,18)&&count(data.demand,12)))&&
+  Array.isArray(market.orders)&&market.orders.length<=6&&market.orders.every(validOrder)&&
+  Array.isArray(market.history)&&market.history.length<=24&&market.history.every(o=>validOrder(o)&&count(o.round,Number.MAX_SAFE_INTEGER));
+}
+function shadowArmy(s){
+ const c=crisisState(s);
+ if(!c.army)c.army={fleet:0,transports:0,ground:0,commandos:0,security:0};
+ return c.army;
+}
+const shadowArmyTotal=army=>Object.values(army).reduce((sum,n)=>sum+n,0);
+function shadowArmySync(s){
+ const army=shadowArmy(s);
+ let missing=Math.floor(s.force)-shadowArmyTotal(army);
+ if(missing<0){
+  for(const key of shadowLossOrders.upkeep){
+   const remove=Math.min(army[key],-missing);army[key]-=remove;missing+=remove;
+  }
+ }else{
+  const prior=s.supercommandos||0;
+  if(prior>army.commandos){
+   const add=Math.min(missing,prior-army.commandos);army.commandos+=add;missing-=add;
+  }
+  for(const key of ['fleet','transports','security']){
+   const add=Math.min(missing,Math.max(0,Math.floor(s.force/5)-army[key]));
+   army[key]+=add;missing-=add;
+  }
+  army.ground+=missing;
+ }
+ shadowArmyPublish(s,army);
+ return army;
+}
+function shadowArmyPublish(s,army){
+ s.force=shadowArmyTotal(army);
+ s.supercommandos=army.commandos;
+}
+function shadowArmyMobilize(s){
+ const army=shadowArmySync(s),allies=Object.values(s.allies).filter(value=>value>=45).length;
+ if(s.force>=44)return false;
+ const candidates=s.controller==='maul'&&army.commandos<Math.min(12,Math.ceil(s.force/5))?['commandos']:
+  army.fleet<Math.ceil(s.force/6)?['fleet']:army.transports<Math.ceil(army.fleet/2)?['transports']:
+  allies&&army.security<allies*2?['security']:['ground','security'];
+ const kind=candidates.find(key=>army[key]<shadowCorps[key].limit&&s.credits>=shadowCorps[key].price);
+ if(!kind)return false;
+ const count=Math.min(kind==='fleet'||kind==='transports'?1:3,44-s.force,shadowCorps[kind].limit-army[kind],
+  Math.floor(s.credits/shadowCorps[kind].price));
+ if(!count)return false;
+ s.credits-=count*shadowCorps[kind].price;
+ army[kind]+=count;shadowArmyPublish(s,army);
+ return true;
+}
+function shadowArmyLoss(s,amount,order='ground'){
+ const army=shadowArmySync(s);
+ for(const key of shadowLossOrders[order]){
+  const loss=Math.min(amount,army[key]);army[key]-=loss;amount-=loss;
+  if(!amount)break;
+ }
+ shadowArmyPublish(s,army);
+}
+function shadowArmyReadiness(s){
+ const army=shadowArmySync(s);
+ return {ground:army.ground+army.commandos*2+Math.floor(army.security/2),
+  orbital:army.fleet*3+army.transports,transport:army.transports*3,
+  upkeep:Object.entries(army).reduce((sum,[key,count])=>sum+count*shadowCorps[key].upkeep,0)};
+}
+function shadowArmyMarkup(s){
+ if(!shadowKnown(s))return '<p>'+shadowText('Keine bestätigte Aufschlüsselung.','No confirmed breakdown.')+'</p>';
+ const army=shadowArmy(s);
+ return '<ul class="shadow-unit-list">'+Object.entries(shadowCorps).map(([id,{label}])=>{
+  const count=army[id],lower=Math.floor(count/3)*3;
+  return '<li>'+shadowText(...label)+' · '+lower+'–'+(lower+2)+'</li>';
+ }).join('')+(s.contract?'<li>'+shadowText('Aktiver Söldnervertrag','Active mercenary contract')+' · '+guideEscape(crisisLabel(s.contract.id))+'</li>':'')+'</ul>'+
+  '<p>'+shadowText('Stückzahlen sind Geheimdienstschätzungen. Flotte, Transporte und Bodentruppen erfüllen unterschiedliche Aufgaben.',
+   'Unit counts are intelligence estimates. Warships, transports and ground forces serve different roles.')+'</p>';
+}
+
+const shadowGoods={
+ supplies:{label:['Versorgungsgüter','Supplies'],base:29},
+ parts:{label:['Schiffskomponenten','Ship components'],base:47},
+ fuel:{label:['Treibstoff','Fuel'],base:38}
+};
+const shadowTradeMode={
+ civilian:['Zivile Lieferkette stärken','Support civilian supply'],
+ embargo:['Illegale Lieferkette stören','Disrupt illicit supply']
+};
+function shadowTrade(s){
+ return crisisState(s).market??={orders:[],history:[],sites:{}};
+}
+function shadowTradeStock(s,id,good){
+ const site=crisisState(s).sites[id],market=crisisState(s).market?.sites[id]?.[good];
+ return market??{stock:Math.max(5,Math.round((site?.trade||0)*.8)),demand:0};
+}
+function shadowTradeQuote(s,id,good,quantity,mode){
+ const c=crisisState(s),known=c.intelligence[id],site=c.sites[id];
+ if(!Object.hasOwn(crisisSites,id)||!Object.hasOwn(shadowGoods,good)||!Object.hasOwn(shadowTradeMode,mode)||
+  !site||!known||g.r-known.round>8||!Number.isSafeInteger(quantity)||quantity<1||quantity>5)return null;
+ const market=shadowTradeStock(s,id,good),stock=market.stock;
+ const cost=Math.max(15,shadowGoods[good].base+Math.max(0,10-stock)*3+market.demand*2+Math.floor(known.influence/10));
+ return {cost:quantity*cost,stock,unit:cost,eta:g.r+Math.max(2,Math.ceil(warBetween(holoSeat(),site.world)/180))};
+}
+function shadowPlaceTrade(id,good,quantity,mode){
+ const s=shadowState(),quote=shadowTradeQuote(s,id,good,quantity,mode);
+ if(!quote||warBlocked()||shadowTreasury()<quote.cost||quantity>quote.stock||
+  (crisisState(s).market?.orders||[]).some(order=>order.id===id))return false;
+ const label=shadowTradeMode[mode];
+ if(!warConfirm(...label))return false;
+ const market=shadowTrade(s),stock=shadowTradeStock(s,id,good);
+ (market.sites[id]??={})[good]={stock:stock.stock-quantity,demand:Math.min(12,stock.demand+quantity)};
+ warPay(shadowSide(),quote.cost,label);
+ market.orders.push({id,good,quantity,mode,eta:quote.eta,cost:quote.cost,side:shadowSide()});
+ crisisLog(s,label);statsSnapshot('action');auto();
+ return true;
+}
+function shadowTradeRound(s,notes){
+ const c=crisisState(s),market=c.market;
+ if(!market)return;
+ for(const goods of Object.values(market.sites))for(const stock of Object.values(goods)){
+  stock.stock=Math.min(18,stock.stock+1);
+  stock.demand=Math.max(0,stock.demand-1);
+ }
+ const due=market.orders.filter(order=>order.eta<=g.r);
+ market.orders=market.orders.filter(order=>order.eta>g.r);
+ for(const order of due){
+  const site=c.sites[order.id];
+  if(site){
+   const amount=order.quantity;
+   if(order.mode==='civilian'){
+    if(order.id==='mandalore'){
+     c.funds=C(c.funds+amount*11,0,1000);s.legitimacy=C(s.legitimacy+amount,0,100);
+    }
+    const relief=warDevelop(site.world);
+    relief.infrastructure=C(relief.infrastructure+amount*(order.good==='parts'?4:2),0,100);
+    if(order.good==='fuel')g.pn[site.world].route=Math.max(g.pn[site.world].route||0,amount+1);
+    if(order.good==='supplies')relief.stability=C(relief.stability+amount*2,0,100);
+   }else{
+    site.influence=Math.max(0,site.influence-amount*3);
+    s.credits=Math.max(0,s.credits-order.cost/2);
+    if(order.good==='parts')shadowArmyLoss(s,Math.min(amount,2),'fleet');
+    if(order.good==='fuel')c.audits[order.id]=Math.max(c.audits[order.id]||0,g.r+amount);
+   }
+  }
+  market.history.push({...order,round:g.r});if(market.history.length>24)market.history.shift();
+  crisisLog(s,['Handelsauftrag abgewickelt','Trade order completed'],notes);
+ }
+}
+function shadowOpenMarket(){
+ if(warBlocked())return;
+ const modal=commandModal('Unterwelt-Handel','Underworld trade');
+ if(!modal)return;
+ const {dialog}=modal;
+ const option=(id,text)=>'<option value="'+id+'">'+text+'</option>';
+ const label=(de,en,body)=>'<label>'+shadowText(de,en)+' '+body+'</label>';
+ const s=shadowState(),c=crisisState(s);
+ const sites=Object.keys(c.intelligence).filter(id=>Object.hasOwn(crisisSites,id)&&c.sites[id]&&g.r-c.intelligence[id].round<=8);
+ dialog.innerHTML=commandModalHeading(tr('Unterwelt-Handel','Underworld trade'))+
+  (sites.length?'<form class="shadow-planner">'+
+  label('Standort','Site','<select name="site">'+sites.map(id=>option(id,guideEscape(crisisSites[id]))).join('')+'</select>')+
+  label('Ware','Goods','<select name="good">'+Object.entries(shadowGoods).map(([id,g])=>option(id,shadowText(...g.label))).join('')+'</select>')+
+  label('Maßnahme','Action','<select name="mode">'+Object.entries(shadowTradeMode).map(([id,n])=>option(id,shadowText(...n))).join('')+'</select>')+
+  label('Menge','Quantity','<input name="quantity" type="number" min="1" max="5" value="1" required>')+
+  '<p data-market-quote role="status"></p><button type="submit">'+shadowText('Handelsauftrag bestätigen','Authorize trade order')+'</button></form>':
+  '<p>'+shadowText('Für Handelsaufträge brauchst du ein aktuelles Standortdossier.','Trade orders require a current site dossier.')+'</p>')+
+  '<div data-market-orders></div>';
+ dialog.querySelector('[data-command-close]').onclick=modal.close;
+ const recent=()=>{
+  const market=c.market||{orders:[],history:[]};
+  const items=[...market.orders,...market.history.slice(-8).reverse()].map(o=>'<li>'+guideEscape(crisisSites[o.id])+' · '+
+   shadowText(...shadowGoods[o.good].label)+' × '+o.quantity+' · '+fiscalCredits(o.cost)+' · '+
+   (o.round?shadowText('Abgewickelt','Completed'):shadowText('Ankunft in Runde','Arrival on round')+' '+o.eta)+'</li>').join('');
+  dialog.querySelector('[data-market-orders]').innerHTML=items?'<h3>'+shadowText('Aufträge','Orders')+'</h3><ul>'+items+'</ul>':'';
+ };
+ const form=dialog.querySelector('form');
+ if(form){
+  const args=()=>[form.elements.site.value,form.elements.good.value,form.elements.quantity.valueAsNumber,form.elements.mode.value];
+  const draw=()=>{
+   const quote=shadowTradeQuote(s,...args()),[site,,amount]=args();
+   const pending=(c.market?.orders||[]).some(o=>o.id===site);
+   form.querySelector('button').disabled=!quote||pending||amount>quote.stock||quote.cost>shadowTreasury();
+   form.querySelector('[data-market-quote]').innerHTML=quote?
+    shadowText('Stückpreis','Unit price')+' '+fiscalCredits(quote.unit)+' · '+shadowText('Gesamt','Total')+' '+fiscalCredits(quote.cost)+' · '+
+     shadowText('Verfügbare Menge','Available quantity')+' '+quote.stock+' · '+shadowText('Ankunft in Runde','Arrival on round')+' '+quote.eta+
+     (pending?' · '+shadowText('Auftrag läuft','Order pending'):''):shadowText('Keine gültige Preisauskunft.','No valid quote.');
+   recent();
+  };
+  form.oninput=draw;
+  form.onsubmit=event=>{event.preventDefault();shadowPlaceTrade(...args());draw();};
+  draw();
+ }else recent();
+ modal.open();
+}
+
+function shadowExpeditionValid(s){
+ const validRound=value=>Number.isSafeInteger(value)&&value>=0;
+ const validWorld=id=>Number.isSafeInteger(id)&&Boolean(PD[id]);
+ const validEscort=e=>e&&['rep','imp'].includes(e.side)&&
+  (e.commander===''||typeof e.commander==='string'&&castNames.has(e.commander))&&
+  validRound(e.fleet)&&e.fleet<=8&&validRound(e.ground)&&e.ground<=10&&validWorld(e.crewOrigin);
+ const active=s.mission,back=s.crisis?.escortReturn;
+ return (active==null||(validWorld(active.origin)&&validWorld(active.target)&&validRound(active.arrival)&&
+  typeof active.ready==='boolean'&&(active.escort==null||validEscort(active.escort))))&&
+  (back==null||validEscort(back)&&validRound(back.until));
+}
+function shadowExpeditionReady(s){
+ return !warBlocked()&&s.knowledge>=45&&['ruling','rising','underground'].includes(s.phase)&&!s.mission&&
+  !(crisisState(s).escortReturn?.until>g.r)&&!(g.warfare.people.palpatine?.until>g.r);
+}
+function shadowExpeditionTarget(s){
+ return s.controller==='maul'?shadowWorld():g.warfare.people.maul?.world??shadowWorld();
+}
+function shadowEscortAvailable(id,side){
+ return ['command','fleet','ground','defense'].some(role=>warAvailable(id,side,role));
+}
+function shadowExpeditionQuote(s,commander,fleet,ground){
+ if(!shadowExpeditionReady(s)||!Number.isSafeInteger(fleet)||!Number.isSafeInteger(ground)||fleet<0||fleet>8||ground<0||ground>10||
+  (commander!==''&&(!Object.hasOwn(castProfiles,commander)||!shadowEscortAvailable(commander,shadowSide()))))return null;
+ const side=shadowSide(),[freeFleet,freeGround]=warCapacity(side).free;
+ if(fleet>freeFleet||ground>freeGround)return null;
+ const target=shadowExpeditionTarget(s),origin=g.warfare.people.palpatine?.world??holoSeat();
+ if(!PD[target]||!PD[origin])return null;
+ const crewOrigin=commander?warOrigin(commander,side):origin;
+ const distance=Math.max(warBetween(origin,target),warBetween(crewOrigin,target));
+ const arrival=g.r+Math.max(2,Math.ceil(distance/(fleet?200:160)));
+ return {origin,target,arrival,ready:false,escort:{side,commander,fleet,ground,crewOrigin},
+  cost:140+18*fleet+12*ground+(commander?65:0)};
+}
+function shadowAuthorizeExpedition(commander,fleet,ground){
+ const s=shadowState(),quote=shadowExpeditionQuote(s,commander,fleet,ground);
+ if(!quote||shadowTreasury()<quote.cost||!warConfirm('Persönliche Expedition genehmigen?','Authorize personal expedition?'))return false;
+ warPay(shadowSide(),quote.cost,['Persönliche Expedition','Personal expedition']);
+ s.mission=quote;crisisLog(s,['Persönliche Expedition genehmigt','Personal expedition authorized']);statsSnapshot('action');auto();
+ return true;
+}
+function shadowEscortCommitment(side){
+ const s=g?.shadow,c=s?.crisis,active=s?.mission?.escort,returning=c?.escortReturn;
+ if(active?.side===side)return [active.fleet,active.ground];
+ if(returning?.side===side&&returning.until>g.r)return [returning.fleet,returning.ground];
+ return [0,0];
+}
+function shadowEscortBusy(id){
+ if(!id)return false;
+ const s=g?.shadow,r=s?.crisis?.escortReturn;
+ return s?.mission?.escort?.commander===id||(r?.commander===id&&r.until>g.r);
+}
+function shadowEscortPresent(id){
+ return Boolean(id&&characterActive(id)&&!['dead','captured','missing','injured'].includes(g.warfare.people[id]?.status));
+}
+function shadowExpeditionRound(s){
+ const mission=s.mission,escort=mission?.escort,c=crisisState(s);
+ if(c.escortReturn?.until<=g.r)delete c.escortReturn;
+ if(!mission||mission.ready||mission.arrival>g.r)return;
+ mission.ready=true;
+ warPerson('palpatine').world=mission.target;
+ if(shadowEscortPresent(escort?.commander))warPerson(escort.commander).world=mission.target;
+}
+function shadowExpeditionCover(mission){
+ const guard=mission?.escort;
+ if(!guard)return 0;
+ return guard.fleet*1.6+guard.ground*1.2+(shadowEscortPresent(guard.commander)?8:0);
+}
+function shadowExpeditionReturn(s){
+ const mission=s.mission;
+ if(!mission)return;
+ s.mission=null;
+ const p=warPerson('palpatine'),guard=mission.escort;
+ p.destination=mission.origin;
+ p.until=g.r+Math.max(2,Math.ceil(warBetween(p.world,mission.origin)/160));
+ if(!guard)return;
+ let until=p.until;
+ if(guard.commander){
+  const officer=warPerson(guard.commander);
+  if(shadowEscortPresent(guard.commander)){
+   officer.destination=guard.crewOrigin;
+   officer.until=g.r+Math.max(2,Math.ceil(warBetween(officer.world,guard.crewOrigin)/160));
+   until=Math.max(until,officer.until);
+  }
+ }
+ crisisState(s).escortReturn={...guard,until};
+}
+function shadowOpenExpedition(){
+ const s=shadowState();
+ if(!shadowExpeditionReady(s))return;
+ const modal=commandModal('Sith-Expedition planen','Plan Sith expedition');
+ if(!modal)return;
+ const {dialog}=modal,side=shadowSide(),[fleet,ground]=warCapacity(side).free;
+ const roster=[...castNames.keys()].filter(id=>shadowEscortAvailable(id,side));
+ dialog.innerHTML=commandModalHeading(tr('Sith-Expedition planen','Plan Sith expedition'))+
+  '<p>'+shadowText('Zielsystem','Destination')+' · '+warName(shadowExpeditionTarget(s))+'</p><form class="shadow-planner">'+
+  '<label>'+shadowText('Eskortenleitung','Escort commander')+' <select name="commander"><option value="">'+shadowText('Keine','None')+'</option>'+
+   roster.map(id=>'<option value="'+guideEscape(id)+'">'+guideEscape(characterTitle(id))+'</option>').join('')+'</select></label>'+
+  '<label>'+shadowText('Flottenstärke','Fleet strength')+' <input type="number" name="fleet" value="0" min="0" max="'+Math.min(8,fleet)+'" required></label>'+
+  '<label>'+shadowText('Bodentruppen','Ground troops')+' <input type="number" name="ground" value="0" min="0" max="'+Math.min(10,ground)+'" required></label>'+
+  '<p role="status" data-expedition-quote></p><button type="submit">'+shadowText('Expedition genehmigen','Authorize expedition')+'</button></form>';
+ const form=dialog.querySelector('form');
+ const args=()=>[form.elements.commander.value,form.elements.fleet.valueAsNumber,form.elements.ground.valueAsNumber];
+ const draw=()=>{
+  const quote=shadowExpeditionQuote(s,...args());
+  form.querySelector('button').disabled=!quote||quote.cost>shadowTreasury();
+  form.querySelector('[data-expedition-quote]').innerHTML=quote?shadowText('Kosten','Cost')+' · '+fiscalCredits(quote.cost)+' · '+
+   shadowText('Ankunft in Runde','Arrival on round')+' '+quote.arrival:
+   shadowText('Die ausgewählte Eskorte ist nicht verfügbar.','The selected escort is unavailable.');
+ };
+ dialog.querySelector('[data-command-close]').onclick=modal.close;
+ form.oninput=draw;
+ form.onsubmit=event=>{event.preventDefault();if(shadowAuthorizeExpedition(...args())){modal.close();shadowPanel();}else draw();};
+ draw();modal.open();
+}
+function shadowExpeditionMarkup(s){
+ const mission=s.mission,guard=mission?.escort,returning=crisisState(s).escortReturn;
+ const info=guard||returning;
+ if(!info)return '';
+ return '<p>'+shadowText('Eskorte','Escort')+' · '+(info.commander?guideEscape(characterTitle(info.commander))+' · ':'')+
+  shadowText('Flotte','Fleet')+' '+info.fleet+' · '+shadowText('Bodentruppen','Ground troops')+' '+info.ground+
+  (returning&&!guard?' · '+shadowText('Rückkehr bis Runde','Return through round')+' '+returning.until:'')+'</p>'+
+  (mission?'<button type="button" onclick="shadowCancelExpedition()">'+shadowText('Expedition zurückrufen','Recall expedition')+'</button>':'');
+}
+function shadowCancelExpedition(){
+ const s=shadowState();
+ if(!s.mission||!warConfirm('Expedition zurückrufen?','Recall the expedition?'))return false;
+ shadowExpeditionReturn(s);crisisLog(s,['Expedition zurückgerufen','Expedition recalled']);statsSnapshot('action');auto();shadowPanel();
+ return true;
 }
 
 const crisisEnvoys={
@@ -15759,13 +16106,14 @@ function crisisFrontsRound(s,c,notes){
    continue;
   }
   if(f.challenger){
-   const attack=f.challenger==='resistance'?s.resistance/3+f.supply/4:s.force+f.supply/6;
-   const defense=f.holder==='maul'?s.force:f.holder==='resistance'?s.resistance/4:warDefense(shadowWorld())/3;
+   const forces=shadowArmyReadiness(s);
+   const attack=f.challenger==='resistance'?s.resistance/3+f.supply/4:forces.ground+f.supply/6;
+   const defense=f.holder==='maul'?forces.ground:f.holder==='resistance'?s.resistance/4:warDefense(shadowWorld())/3;
    f.progress=C(f.progress+C(Math.round(15+(attack-defense)/3),6,34),0,100);
    f.supply=Math.max(0,f.supply-6);
    const losses=1+Number(attack<defense);
    f.losses+=losses;
-   if(f.holder==='maul'||f.challenger==='maul')s.force=Math.max(0,s.force-1);
+   if(f.holder==='maul'||f.challenger==='maul')shadowArmyLoss(s,1,'ground');
    if(f.holder==='resistance'||f.challenger==='resistance')c.funds=Math.max(0,c.funds-losses*4);
    continue;
   }
@@ -15875,6 +16223,7 @@ function crisisRound(s,notes){
  crisisFrontsRound(s,c,notes);
  crisisThreatTurn(s,c,notes);
  crisisPersonnelRound(s,c,notes);
+ shadowTradeRound(s,notes);
  crisisSuccessionRound(s,c,notes);
  return crisisNetworksRound(s,c,['rising','ruling','underground'].includes(s.phase));
 }
@@ -15961,10 +16310,12 @@ function crisisMarkup(s,expanded=[]){
    '<p>'+shadowText('Keine bestätigten Kandidaten.','No confirmed candidates.')+'</p>')+
   section('Unterweltnetze','Underworld networks',(networks?'<ul>'+networks+'</ul>':'<p>'+shadowText('Keine bestätigten Standorte.','No confirmed sites.')+'</p>')+
    (books?'<h4>'+shadowText('Finanzberichte','Financial reports')+'</h4><ul>'+books+'</ul>':'')+
-   (portfolios?'<h4>'+shadowText('Vermögen der Nachfolger','Successor portfolios')+'</h4><ul>'+portfolios+'</ul>':''))+
+   (portfolios?'<h4>'+shadowText('Vermögen der Nachfolger','Successor portfolios')+'</h4><ul>'+portfolios+'</ul>':'')+
+   '<button type="button" data-shadow-market onclick="shadowOpenMarket()">'+shadowText('Unterwelt-Handel öffnen','Open underworld trade')+'</button>')+
   section('Abkommen und Personenschutz','Agreements and personal protection',(publicReport?'<p>'+publicReport+'</p>':'')+'<ul>'+treaties+'</ul><div class="war-actions">'+
    ['open-protection','covert-protection'].map(id=>crisisButton(id)).join('')+
-   (known?['black-sun','pykes','hutts'].filter(id=>s.allies[id]>=20).map(id=>'<span>'+shadowText(...shadowAllianceName(id))+' '+crisisButton('intermediary',id)+'</span>').join(''):'')+'</div>');
+   (known?['black-sun','pykes','hutts'].filter(id=>s.allies[id]>=20).map(id=>'<span>'+shadowText(...shadowAllianceName(id))+' '+crisisButton('intermediary',id)+'</span>').join(''):'')+'</div>')+
+  section('Streitkräfte','Armed forces',shadowArmyMarkup(s));
 }
 
 // Visible briefings are driven by the current campaign rather than preassigned outcomes.
@@ -16247,14 +16598,6 @@ shadowReports.push(
  ['Die Zuständigkeit örtlichen Räten übertragen','Transfer responsibility to local councils','legitimacy',10,'vol+2','pl+1'],
  ['Die Maul-Akte schließen','Close the Maul file','revenge',-20]]]
 );
-function crisisReturnJourney(s){
- const mission=s.mission;
- if(!mission)return;
- s.mission=null;
- const p=warPerson('palpatine');
- p.destination=mission.origin;
- p.until=g.r+Math.max(2,Math.ceil(warBetween(p.world,mission.origin)/160));
-}
 function crisisChoice(key,delta,s){
  const c=crisisState(s);
  if(key==='open-protection'||key==='covert-protection'){
@@ -16268,7 +16611,7 @@ function crisisChoice(key,delta,s){
    s.truce=g.r+4;
    crisisTreaty(s,['Persönlich ausgehandelte Waffenruhe','Personally negotiated truce'],s.truce);
   }
-  crisisReturnJourney(s);
+  shadowExpeditionReturn(s);
  }else if(key==='prisoner-release'){
   s.evidence=C(s.evidence+2,0,100);s.phase='underground';s.custody=0;shadowMaulLeaves();
  }else if(key==='prisoner-end'){
@@ -17697,7 +18040,8 @@ function registerHandbookFeatures(){
  guideChapters.push({id:'shadow-collective',title:['Shadow Collective','Shadow Collective'],sections:[
   [['Mandalore und Mauls Netzwerk','Mandalore and Maul’s network'],()=>'<p data-untranslated>'+shadowText('Im Menü Militär und Sicherheit findest du unter Shadow Collective Ermittlungen, unabhängige Bündnisse und Gegenmaßnahmen. Die Lagekarte unterscheidet Mandalores politischen Status von der tatsächlichen Herrschaft.','Under Military and security, Shadow Collective shows investigations, independent alliances, and countermeasures. The map separates Mandalore’s political status from de facto control.')+'</p>'],
   [['Intervention und persönliche Begegnungen','Intervention and personal encounters'],()=>'<p data-untranslated>'+shadowText('Ein republikanischer Angriff setzt ein Hilfeersuchen, bestätigte Beweise und ein Mandat voraus. Danach muss die Belagerung noch ausdrücklich beauftragt werden. Persönliche Missionen brauchen Vorlauf und bieten mehrere Ausgänge.','A Republic attack requires an appeal for aid, corroborated evidence, and authorization. A siege still requires an explicit order. Personal missions take time and can have several outcomes.')+'</p>',true],
-  [['Fronten und Nachfolge','Fronts and succession'],()=>'<p data-untranslated>'+shadowText('Lokale Fronten auf Mandalore verändern die Kontrolle einzelner Gebiete über mehrere Runden. Bezahle Hilfe oder Verwaltung nur bei Bedarf. Im Nachfolgekampf konkurrieren überlebende Organisationen um Mauls Finanzmittel und Kontakte. Dossiers zu Unterweltstandorten veralten und müssen neu bestätigt werden.','Local fronts on Mandalore change control of individual districts over several rounds. Fund aid or administration as needed. In the succession contest, surviving organizations compete for Maul’s funds and contacts. Dossiers on underworld sites expire and need fresh confirmation.')+'</p>',true]
+  [['Fronten und Nachfolge','Fronts and succession'],()=>'<p data-untranslated>'+shadowText('Lokale Fronten auf Mandalore verändern die Kontrolle einzelner Gebiete über mehrere Runden. Bezahle Hilfe oder Verwaltung nur bei Bedarf. Im Nachfolgekampf konkurrieren überlebende Organisationen um Mauls Finanzmittel und Kontakte. Dossiers zu Unterweltstandorten veralten und müssen neu bestätigt werden.','Local fronts on Mandalore change control of individual districts over several rounds. Fund aid or administration as needed. In the succession contest, surviving organizations compete for Maul’s funds and contacts. Dossiers on underworld sites expire and need fresh confirmation.')+'</p>',true],
+  [['Flotten, Handel und Eskorten','Fleets, trade and escorts'],()=>'<p data-untranslated>'+shadowText('Streitkräfte zeigt Schätzwerte zu Mauls Kampfschiffen, Transporten, Bodentruppen, Superkommandos und Syndikatssicherheit. Für Unterwelt-Handel brauchst du ein aktuelles Standortdossier. Handelspreis und Ankunft hängen von Ware, Bestand und Entfernung ab. Eine ausgewählte Eskorte steht bis zur Rückkehr für andere Aufträge nicht zur Verfügung.','Armed forces shows estimates for Maul’s warships, transports, ground troops, Super Commandos, and syndicate security. Underworld trade requires a current site dossier. Prices and arrival dates depend on the goods, stock, and distance. An assigned escort is unavailable for other orders until it returns.')+'</p>']
  ]});
  const add=(id,...sections)=>guideChapters.find(chapter=>chapter.id===id).sections.push(...sections);
  add('intro',guideFeature(['Wo finde ich was?','Where do I find things?'],[
