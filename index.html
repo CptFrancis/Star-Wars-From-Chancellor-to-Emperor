@@ -640,6 +640,9 @@ html:not([data-command-profile=classic]) .command-content>.campaign-progress .ca
 .shadow-board dt{color:var(--cc-muted,#b0bed0);font-size:.9em}
 .shadow-board dd{margin:.22rem 0 0;font-weight:650;overflow-wrap:anywhere}
 .shadow-mandalore{border-inline-start:.2rem solid #905f62}
+.shadow-crisis-section>summary{cursor:pointer;color:var(--cc-gold,#e6c981);font-weight:650}
+.shadow-crisis-section>ul{padding-inline-start:1.35rem}
+.shadow-crisis-section li{margin-block:.35rem;overflow-wrap:anywhere}
 .command-dashboard .command-republic{border-color:#3e6090}
 .command-dashboard .command-separatists{border-color:#6e5233;background:#211b18}
 .command-dashboard .command-threat{border-color:#73424b;background:#211922}
@@ -4285,6 +4288,7 @@ function atlasSystemPanel(i,owner){
  <dl><div><dt>Wirtschaft</dt><dd>${d[3]}/10</dd></div><div><dt>Strategie</dt><dd>${d[4]}/10</dd></div><div><dt>Garnison</dt><dd>${warSides().includes(warOwner(i))?p.t:'—'}</dd></div><div><dt>Lage</dt><dd>${marked}</dd></div></dl>
  ${g.im.on?atlasImperialPanel(p,i):atlasRepublicPanel(p,i)}
  ${i===shadowWorld()?shadowStatusMarkup():''}
+ ${crisisAtlasMarkup(i)}
  ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${bankingMap(i)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
 }
 function atlasGridLabel({x,y,grid}){
@@ -8767,7 +8771,7 @@ function warAllegiance(id){
 }
 function warBusy(id){
  const w=warData();
- return Boolean(g.shadow?.contract?.id===id&&g.shadow.contract.until>g.r)||Boolean(holoLegacy(id))||w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
+ return Boolean(g.shadow?.crisis?.envoy?.id===id||g.shadow?.contract?.id===id&&g.shadow.contract.until>g.r)||Boolean(holoLegacy(id))||w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
 }
 function warAvailable(id,faction,role){
  const p=warData().people[id];
@@ -15193,20 +15197,21 @@ const shadowSide=()=>g.im.on?'imp':'rep';
 const shadowTreasury=()=>warFunds(shadowSide());
 const shadowAge=()=>g.im.c?.turn||0;
 function migrateShadow(save){
- if(save.shadow?.version===1&&shadowValid(save))return save.shadow;
+ if(save.shadow?.version===1&&shadowValid(save)){crisisState(save.shadow);return save.shadow;}
  const dead=save.warfare?.people?.maul?.status==='dead';
  const captured=save.warfare?.people?.maul?.status==='captured';
  const world=shadowWorld(),planet=save.pn?.[world];
  const controller=save.im.on&&planet?.imperial?.control==='Imperium'?'imperial':!save.im.on&&planet?.s===0?'occupation':'council';
- return save.shadow={version:1,last:save.r,next:save.r,phase:dead?'dead':captured?'captured':save.im.on?'underground':'dormant',
+ const s=save.shadow={version:1,last:save.r,next:save.r,phase:dead?'dead':captured?'captured':save.im.on?'underground':'dormant',
   controller,credits:0,force:0,network:0,legitimacy:65,resistance:5,knowledge:0,evidence:0,identity:0,revenge:0,guard:0,
   contacts:0,request:false,mandate:false,shadowCollective:false,dawn:false,allies:{},pressure:{},history:[],seen:{},mission:null,custody:0};
+ crisisState(s);return s;
 }
 const shadowState=()=>g.shadow||migrateShadow(g);
 function shadowValid(save){
  const s=save.shadow;
  if(s==null)return true;
- return s.version===1&&['dormant','rising','ruling','underground','captured','dead'].includes(s.phase)&&
+ return crisisValid(s)&&s.version===1&&['dormant','rising','ruling','underground','captured','dead'].includes(s.phase)&&
   ['council','maul','occupation','imperial'].includes(s.controller)&&
   Number.isSafeInteger(s.last)&&s.last>=0&&Number.isSafeInteger(s.next)&&s.next>=0&&
   ['credits','force','network','legitimacy','resistance','knowledge','evidence','identity','revenge','guard','contacts','custody']
@@ -15250,7 +15255,8 @@ function shadowAnakinTurn(s,notes){
  }
  if(g.r<s.anakinWarning+3||s.credits<140)return;
  s.anakinResolved=true;s.credits-=140;
- const risk=C(28+g.d*10+(s.force-8)*.6-s.guard*27,0,66);
+ const {open,covert}=crisisState(s).guardians;
+ const risk=C(28+g.d*10+(s.force-8)*.6-s.guard*27-open*16-covert*22,0,66);
  if(Math.random()*100>=risk){
   shadowRecord(s,['Anakin übersteht die Bedrohung.','Anakin survives the threat.'],notes);
   return;
@@ -15261,15 +15267,6 @@ function shadowAnakinTurn(s,notes){
  g.campaign.archive.anakin=['Anakin Skywalker','Verstorben',note[0]];
  ap('jed-6 klo-4 sup+4 ver+4');
  shadowRecord(s,note,notes);
-}
-function shadowSuccession(s,notes){
- s.endedAt??=g.r;
- if(s.successor||g.r<s.endedAt+3||s.network<28)return;
- const successor=g.im.on&&s.dawn?['qi-ra','dryden-vos'].find(id=>characterBaseActive(id)):
-  ['black-sun','pykes'].find(id=>s.allies[id]>=45);
- if(!successor)return;
- s.successor=successor;s.shadowCollective=false;
- if(shadowKnown(s))shadowRecord(s,['Ein Teil des Netzwerks besteht unter neuer Führung fort.','Parts of the network persist under new leadership.'],notes);
 }
 function shadowRaidTurn(s,notes){
  if(s.raid&&g.r>=s.raid.eta){
@@ -15302,8 +15299,10 @@ function shadowRaidTurn(s,notes){
  if(shadowKnown(s))shadowRecord(s,['Geheimdienstwarnung vor einem Angriff auf die Logistik.','Intelligence warns of an attack on logistics.'],notes);
 }
 function shadowMaulLeaves(){
- const p=warPerson('maul');
- const target=atlasSystemIds.get(atlasNameKey('Savareen'));
+ const s=shadowState(),c=crisisState(s),p=warPerson('maul');
+ const sites=Object.entries(c.sites).filter(([id,site])=>site.world!==p.world&&site.world!==shadowWorld()&&
+  (c.audits[id]||0)<g.r&&warOwner(site.world)!==shadowSide()).sort((a,b)=>b[1].influence-a[1].influence);
+ const target=sites[0]?.[1].world??atlasSystemIds.get(atlasNameKey('Savareen'));
  p.status='';
  if(target!=null&&target!==p.world){
   p.destination=target;p.until=g.r+Math.max(2,Math.ceil(warBetween(p.world,target)/160));
@@ -15333,6 +15332,7 @@ function shadowRound(notes){
   const local=warDevelop(shadowWorld());local.unrest=C(local.unrest+12,0,100);local.stability=C(local.stability-5,0,100);
   shadowRecord(s,['Mandalorianische Proteste gefährden die Verwaltung.','Mandalorian protests threaten the administration.'],notes);
  }
+ const networks=crisisRound(s,notes);
  if(s.phase==='captured'){
   s.custody=C(s.custody-Math.floor(s.network/24),0,100);
   if(s.custody<=25&&s.credits>=160&&g.r>=s.next){
@@ -15342,10 +15342,7 @@ function shadowRound(notes){
   }
   return;
  }
- if(s.phase==='dead'){
-  shadowSuccession(s,notes);
-  return;
- }
+ if(s.phase==='dead')return;
  if(!['rising','ruling','underground'].includes(s.phase))return;
  if(g.im.on&&s.phase==='rising')s.phase='underground';
  if(g.im.on&&!s.network&&shadowAge()>=4&&expansionMemberAvailable('maul')){
@@ -15355,9 +15352,10 @@ function shadowRound(notes){
  shadowRaidTurn(s,notes);
  shadowAnakinTurn(s,notes);
  const allies=Object.values(s.allies).filter(value=>value>=45).length;
- const income=18+allies*13+Math.floor(s.network/5)+(s.controller==='maul'?36:0);
+ const income=18+allies*13+Math.floor(s.network/5)+(s.controller==='maul'?36:0)+networks;
  const upkeep=Math.ceil(s.force*1.6)+allies*6;
  s.credits=C(s.credits+income-upkeep,0,6000);
+ crisisBooks(s,income,upkeep);
  if(!s.credits)s.force=Math.max(0,s.force-2);
  if(s.mission&&!s.mission.ready&&s.mission.arrival<=g.r){
   s.mission.ready=true;warPerson('palpatine').world=s.mission.target;
@@ -15378,7 +15376,7 @@ function shadowRound(notes){
  }else if(s.network<95&&s.credits>=105){
   s.credits-=55;s.network+=5;
  }
- if(!g.im.on&&s.controller==='council'&&warOwner(shadowWorld())==='other'&&s.force>=8&&s.network>=25&&allies>=2&&s.legitimacy<82){
+ if(!g.im.on&&s.controller==='council'&&warOwner(shadowWorld())==='other'&&s.force>=8&&s.network>=25&&allies>=2&&s.legitimacy<82&&g.r>=(crisisState(s).retakeAfter||0)){
   s.controller='maul';s.phase='ruling';s.shadowCollective=true;s.resistance=25;s.legitimacy-=10;
   s.allies['death-watch']=Math.max(0,(s.allies['death-watch']||0)-9);
   s.supercommandos=Math.min(5,s.force);
@@ -15406,10 +15404,12 @@ function shadowRound(notes){
   if(contractor){s.credits-=115;s.contract={id:contractor,until:g.r+5};}
  }
  s.identity=C(s.identity+Number(s.network>=24)*difficulty,0,100);
- if(s.identity>=66&&!s.exposed&&s.credits>=140){
-  s.exposed=g.r;s.credits-=140;
-  if(g.im.on)ce('auth-6 infiltration+4');else ap('sen-5 ver+8 inv+4');
-  shadowRecord(s,['Bestätigte Hinweise lösen eine politische Krise aus.','Corroborated evidence triggers a political crisis.'],notes);
+ crisisExposure(s,notes);
+ crisisSabotage(s,notes);
+ if(s.phase==='underground'&&s.credits>=190&&g.r%5===0&&!g.warfare.people.maul?.destination){
+  const before=g.warfare.people.maul?.world;
+  shadowMaulLeaves();
+  if(g.warfare.people.maul?.destination!=null&&g.warfare.people.maul.destination!==before)s.credits-=75;
  }
  if(s.revenge>=30&&g.r%2===0&&s.credits>=70&&g.r>(s.truce||0)){
   s.credits-=70;s.revenge=Math.max(0,s.revenge-8);
@@ -15457,7 +15457,7 @@ function shadowAct(key){
  switch(key){
   case 'investigate':s.knowledge=C(s.knowledge+15,0,100);s.evidence+=Number(s.knowledge>=30);break;
   case 'contact':s.contacts++;s.resistance=C(s.resistance+4,0,100);break;
-  case 'request':s.request=true;break;
+  case 'request':s.request=true;crisisTreaty(s,['Offizielles Hilfeersuchen','Official appeal for aid']);break;
   case 'mandate':shadowRequestVote();return true;
   case 'intercept':s.raid.guard++;break;
   case 'protect':s.guard++;break;
@@ -15521,11 +15521,21 @@ function registerShadowStatistics(){
   statRegister(side+'.shadow.evidence','military',side,'Beweise gegen Maul','Evidence against Maul','count',()=>available()?g.shadow.evidence:null,0,'operation');
   statRegister(side+'.shadow.estimate','military',side,'Mauls Streitkräfte, untere Schätzung','Maul’s forces, lower estimate','count',
    ()=>available()?Math.floor(g.shadow.force/10)*10:null,0,'operation');
+  statRegister(side+'.shadow.fronts','military',side,'Umkämpfte Gebiete auf Mandalore','Contested districts on Mandalore','count',
+   ()=>available()?Object.values(crisisState(g.shadow).fronts).filter(f=>f.challenger).length:null,0,'operation');
+  statRegister(side+'.shadow.observed-sites','military',side,'Bestätigte Unterweltstandorte','Confirmed underworld sites','count',
+   ()=>available()?Object.values(crisisState(g.shadow).intelligence).filter(report=>g.r-report.round<=8).length:null,0,'operation');
+  for(const id of shadowAllianceIds){
+   const [de,en]=shadowAllianceName(id);
+   statRegister(side+'.shadow.ally-'+id,'military',side,de+' · geschätzte Bindung',en+' · estimated alignment','index',
+    ()=>available()&&Number.isFinite(g.shadow.allies[id])?Math.floor(g.shadow.allies[id]/10)*10:null,0,'operation');
+  }
  }
 }
 function shadowPanel(){
  const s=shadowState(),known=shadowKnown(s),alliances=shadowAllianceIds.filter(id=>s.allies[id]>=45);
  const card=shadowEvent();
+ const expanded=[...document.querySelectorAll('#mn .shadow-crisis-section')].map(section=>section.open);
  const metric=(de,en,value)=>'<div><dt>'+shadowText(de,en)+'</dt><dd>'+value+'</dd></div>';
  const range=n=>Math.floor(n/10)*10+'–'+(Math.floor(n/10)*10+9);
  const unknown=shadowText('Unbekannt','Unknown');
@@ -15545,7 +15555,7 @@ function shadowPanel(){
   (s.dawn&&known?metric('Nachfolgeorganisation','Successor organization','Crimson Dawn'):'')+
   (s.successor&&known?metric('Bekannte Nachfolge','Known successor',guideEscape(expansionPeople.get(s.successor)?.name||tr(...shadowAllianceName(s.successor)))):'')+
   (s.contract&&known?metric('Unterweltvertrag','Underworld contract',guideEscape(expansionPeople.get(s.contract.id)?.name||unknown)):'')+
-  '</dl></section>'+shadowStatusMarkup()+
+  '</dl></section>'+shadowStatusMarkup()+crisisMarkup(s,expanded)+
   (!g.im.on?'<section class="pan"><h3>'+shadowText('Interventionsvoraussetzungen','Intervention requirements')+'</h3><ul><li>'+
    shadowText('Beweise','Evidence')+' '+Math.min(s.evidence,2)+'/2</li><li>'+shadowText('Gespräche mit Bo-Katan','Talks with Bo-Katan')+' '+Math.min(s.contacts,2)+'/2</li><li>'+
    shadowText('Offizielles Hilfeersuchen','Official appeal for aid')+' · '+(s.request?'✓':'—')+'</li><li>'+shadowText('Senatsvertrauen mindestens 60','Senate confidence of at least 60')+' · '+g.R.sen+'</li></ul></section>':'')+
@@ -15555,6 +15565,406 @@ function shadowPanel(){
   (shadowContact()?'<button type="button" data-shadow-dial onclick="shadowDial()">'+shadowText('Maul verschlüsselt anrufen','Call Maul on a secure channel')+'</button>':'')+
   (s.mandate&&!g.im.on?'<button type="button" onclick="warPlanner(shadowWorld(),\'rep\',\'capture\')">'+shadowText('Belagerung planen','Plan the siege')+'</button>':'')+'</div></section>'+
   (card?shadowDecisionMarkup(card):'')+'<section class="pan"><h3>'+shadowText('Chronik','Chronicle')+'</h3><ol>'+s.history.slice(-12).reverse().map(row=>'<li>'+row.round+' · '+shadowText(...row.title)+'</li>').join('')+'</ol></section></article>');
+}
+
+const crisisEnvoys={
+ 'obi-relief':['obi',115,'Obi-Wan mit Vermittlung beauftragen','Assign Obi-Wan to mediate'],
+ 'ahsoka-recon':['ahsoka-tano',135,'Ahsoka mit Aufklärung beauftragen','Assign Ahsoka to reconnaissance']
+};
+const crisisPersonnelActions={
+ 'obi-relief':crisisEnvoys['obi-relief'].slice(1),
+ 'ahsoka-recon':crisisEnvoys['ahsoka-recon'].slice(1),
+ 'transfer-prisoner':[160,'Maul in Zentralschutz überführen','Transfer Maul to central custody'],
+ 'protect-routes':[155,'Legale Handelsrouten schützen','Protect legitimate trade routes'],
+ 'intermediary':[110,'Ein Syndikat zur Neutralität bewegen','Seek neutrality from a syndicate']
+};
+function crisisPersonnelAllowed(key,target,s,c){
+ if(crisisEnvoys[key]){
+  const id=crisisEnvoys[key][0];
+  return !g.im.on&&s.controller==='maul'&&s.contacts>=1&&!c.envoy&&hierarchyDutyAvailable(id)&&
+   (id==='obi'||s.evidence>=2);
+ }
+ if(key==='transfer-prisoner')return s.phase==='captured'&&!c.transfer&&g.warfare.people.maul?.world!==holoSeat();
+ if(key==='protect-routes')return Boolean(c.intelligence[target]&&g.r-c.intelligence[target].round<=8&&(c.routes?.[target]||0)<g.r);
+ if(key==='intermediary')return shadowKnown(s)&&['black-sun','pykes','hutts'].includes(target)&&s.allies[target]>=20&&(c.deals?.[target]||0)<g.r;
+ return false;
+}
+function crisisPersonnelAction(key,target,s,c){
+ if(crisisEnvoys[key]){
+  const id=crisisEnvoys[key][0],p=warPerson(id),world=shadowWorld();
+  const travel=Math.max(2,Math.ceil(warBetween(p.world,world)/160));
+  c.envoy={id,action:key,from:p.world,eta:g.r+travel};
+  return;
+ }
+ if(key==='transfer-prisoner'){
+  const p=warPerson('maul'),world=holoSeat();
+  c.transfer={world,eta:g.r+Math.max(2,Math.ceil(warBetween(p.world,world)/160))};return;
+ }
+ if(key==='protect-routes'){
+  (c.routes??={})[target]=g.r+5;
+  if(g.im.on)ce('iw+2');else ap('wir+2');
+  return;
+ }
+ if(key==='intermediary'){
+  (c.deals??={})[target]=g.r+6;
+  s.allies[target]=Math.max(0,s.allies[target]-12);
+  const [de,en]=shadowAllianceName(target);
+  crisisTreaty(s,[de+' · Neutralitätszusage',en+' · neutrality commitment'],c.deals[target]);
+ }
+}
+function crisisPersonnelRound(s,c,notes){
+ if(c.envoy&&c.envoy.eta<=g.r){
+  const job=c.envoy;c.envoy=null;
+  if(characterBaseActive(job.id)){
+   const person=warPerson(job.id),world=shadowWorld();
+   person.world=world;person.destination=job.from;person.until=g.r+Math.max(2,Math.ceil(warBetween(world,job.from)/160));
+   if(job.id==='obi'){
+    s.legitimacy=C(s.legitimacy+9,0,100);s.resistance=Math.max(0,s.resistance-7);
+    if(c.satine==='detained'){c.satine='safe';const satine=warPerson('satine-kryze');satine.status='';satine.destination=job.from;satine.until=person.until;}
+   }else{s.knowledge=C(s.knowledge+14,0,100);s.evidence=C(s.evidence+2,0,100);}
+   hierarchyMeritRecord(job.id,'public',1,'shadow-envoy-'+g.r);
+   crisisLog(s,['Die mandalorianische Mission ist abgeschlossen.','The Mandalorian mission is complete.'],notes);
+  }
+ }
+ if(c.transfer){
+  if(s.phase!=='captured')c.transfer=null;
+  else if(c.transfer.eta<=g.r){
+   warPerson('maul').world=c.transfer.world;s.custody=C(s.custody+20,0,100);c.transfer=null;
+   crisisLog(s,['Maul ist im Zentralschutz angekommen.','Maul has arrived in central custody.'],notes);
+  }
+ }
+ if(!g.im.on&&s.controller==='maul'&&s.phase==='ruling'){
+  if(!c.vizsla&&s.resistance>=40&&characterBaseActive('pre-vizsla')&&s.allies['death-watch']>=36){
+   c.vizsla={due:g.r+2};
+   crisisLog(s,['Vizsla fordert Mauls Führung heraus.','Vizsla challenges Maul’s leadership.'],notes);
+  }
+  if(c.vizsla?.due===g.r){
+   if(s.force>=12){
+    warPerson('pre-vizsla').status='dead';s.allies['death-watch']=Math.max(0,s.allies['death-watch']-18);
+    c.vizsla.result='maul';
+    crisisLog(s,['Maul gewinnt den Machtkampf gegen Vizsla.','Maul wins the struggle for power against Vizsla.'],notes);
+   }else{
+    c.vizsla.result='vizsla';s.controller='council';s.phase='underground';c.retakeAfter=g.r+10;
+    crisisLog(s,['Vizslas Lager verdrängt Maul aus der Regierung.','Vizsla’s camp forces Maul out of government.'],notes);
+   }
+  }
+  if(!c.satine&&s.resistance>=47&&characterBaseActive('satine-kryze')){
+   c.satine='detained';const satine=warPerson('satine-kryze');satine.status='captured';satine.world=shadowWorld();
+   crisisLog(s,['Satine ist in mandalorianischem Gewahrsam.','Satine is in Mandalorian custody.'],notes);
+  }
+ }
+}
+function crisisPersonnelMarkup(s,c){
+ return (c.envoy?'<p>'+guideEscape(crisisLabel(c.envoy.id))+' · '+shadowText('Ankunft in Runde','Arrival on round')+' '+c.envoy.eta+'</p>':'')+
+  (c.transfer?'<p>'+shadowText('Gefangenentransport in Runde','Prisoner transfer due on round')+' '+c.transfer.eta+'</p>':'')+
+  (c.satine?'<p>'+shadowText('Satine Kryze','Satine Kryze')+' · '+(c.satine==='safe'?shadowText('In Sicherheit','Safe'):shadowText('In Gewahrsam','In custody'))+'</p>':'')+
+  '<div class="war-actions">'+['obi-relief','ahsoka-recon','transfer-prisoner'].map(id=>crisisButton(id)).join('')+'</div>';
+}
+
+const crisisDistricts={
+ sundari:['Sundari','Sundari'],docks:['Raumhäfen','Spaceports'],clans:['Clangebiete','Clan territories']
+};
+const crisisSides={
+ council:['Mandalorianischer Rat','Mandalorian council'],resistance:['Bo-Katans Widerstand','Bo-Katan’s resistance'],
+ maul:['Mauls Superkommandos','Maul’s Super Commandos'],imperial:['Imperiale Verwaltung','Imperial administration']
+};
+const crisisSites={
+ mandalore:'Mandalore',mustafar:'Mustafar',oba:'Oba Diah',nal:'Nal Hutta',savareen:'Savareen',nar:'Nar Shaddaa'
+};
+const crisisRivals=['qi-ra','dryden-vos','black-sun','pykes','savage-opress'];
+const crisisLabel=(id)=>expansionPeople.get(id)?.name||tr(...shadowAllianceName(id));
+function crisisState(s){
+ return s.crisis??={fronts:{},funds:0,aid:null,history:[],sites:{},audits:{},treaties:[],
+  succession:null,portfolios:{},guardians:{open:0,covert:0},protection:null,adminBudget:0,ledger:[],intelligence:{},last:-1};
+}
+function crisisValid(s){
+ const c=s.crisis;
+ if(c==null)return true;
+ const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+ const number=(value,max=10000)=>Number.isFinite(value)&&value>=0&&value<=max;
+ const round=value=>Number.isSafeInteger(value)&&value>=0;
+ const named=(set,id)=>typeof id==='string'&&Object.hasOwn(set,id);
+ const titles=label=>Array.isArray(label)&&label.length===2&&label.every(text=>typeof text==='string'&&text.length<=300);
+ if(!record(c)||!['fronts','sites','audits','portfolios','guardians','intelligence'].every(k=>record(c[k]))||
+  !['history','treaties','ledger'].every(k=>Array.isArray(c[k])&&c[k].length<=60)||
+  !number(c.funds,1000)||!number(c.adminBudget,300)||!(c.last===-1||round(c.last)))return false;
+ if(!Object.entries(c.fronts).every(([id,f])=>named(crisisDistricts,id)&&record(f)&&named(crisisSides,f.holder)&&
+  (f.challenger==null||named(crisisSides,f.challenger))&&number(f.progress,100)&&number(f.supply,100)&&number(f.losses,Number.MAX_SAFE_INTEGER)))return false;
+ if(!Object.entries(c.sites).every(([id,site])=>named(crisisSites,id)&&record(site)&&
+  site.world===atlasSystemIds.get(atlasNameKey(crisisSites[id]))&&number(site.influence,100)&&number(site.trade,100)))return false;
+ if(!Object.entries(c.intelligence).every(([id,report])=>named(c.sites,id)&&record(report)&&round(report.round)&&number(report.influence,100)))return false;
+ if(!Object.entries(c.audits).every(([id,date])=>named(c.sites,id)&&round(date)))return false;
+ if(!['open','covert'].every(id=>number(c.guardians[id],2)))return false;
+ if(c.aid!=null&&(!record(c.aid)||!round(c.aid.eta)||!number(c.aid.amount,200)||typeof c.aid.covert!=='boolean'))return false;
+ if(!c.history.every(row=>record(row)&&round(row.round)&&titles(row.title))||
+  !c.treaties.every(row=>record(row)&&round(row.round)&&titles(row.label)&&(row.until==null||round(row.until)))||
+  !c.ledger.every(row=>record(row)&&round(row.round)&&['income','expense','balance'].every(key=>number(row[key]))))return false;
+ if(!Object.entries(c.portfolios).every(([id,p])=>crisisRivals.includes(id)&&record(p)&&number(p.balance)&&number(p.reach,100)))return false;
+ const race=c.succession;
+ return race==null||record(race)&&round(race.opened)&&round(race.ends)&&race.ends>=race.opened&&number(race.capital)&&record(race.bids)&&
+  (race.winner===''||named(race.bids,race.winner))&&Object.entries(race.bids).every(([id,row])=>crisisRivals.includes(id)&&record(row)&&
+   number(row.standing)&&number(row.spent)&&number(row.pressure,4));
+}
+function crisisLog(s,title,notes){
+ const c=crisisState(s);
+ c.history.push({round:g.r,title});
+ if(c.history.length>36)c.history.shift();
+ shadowRecord(s,title,notes);
+}
+function crisisTreaty(s,label,until=null){
+ const c=crisisState(s);
+ c.treaties.push({label,until,round:g.r});
+ if(c.treaties.length>30)c.treaties.shift();
+}
+function crisisBooks(s,income,expense){
+ const c=crisisState(s);
+ c.ledger.push({round:g.r,income,expense,balance:s.credits});
+ if(c.ledger.length>36)c.ledger.shift();
+}
+function crisisEffectiveController(s){
+ return s.controller==='maul'?'maul':s.controller==='imperial'?'imperial':'council';
+}
+function crisisFrontsRound(s,c,notes){
+ const controlling=crisisEffectiveController(s);
+ if(!Object.keys(c.fronts).length&&
+   ((s.controller==='maul'&&s.resistance>=32)||(s.resistance>=64&&['occupation','imperial'].includes(s.controller)))){
+  for(const [i,id] of Object.keys(crisisDistricts).entries())c.fronts[id]={
+   holder:i===2?'resistance':controlling,challenger:null,progress:0,supply:46-i*8,losses:0
+  };
+  c.funds=100;
+  crisisLog(s,['Auf Mandalore bilden sich örtliche Fronten.','Local fronts form on Mandalore.'],notes);
+ }
+ if(!Object.keys(c.fronts).length)return;
+ const friendly=Object.values(c.fronts).filter(f=>f.holder==='resistance').length;
+ c.funds=C(c.funds+12+friendly*9+Math.floor(s.resistance/12),0,1000);
+ if(c.adminBudget>=20&&['occupation','imperial'].includes(s.controller)){
+  c.adminBudget-=20;
+  const local=warDevelop(shadowWorld());
+  local.infrastructure=C(local.infrastructure+2,0,100);
+  s.legitimacy=C(s.legitimacy+1,0,100);
+ }
+ if(c.aid&&c.aid.eta<=g.r){
+  const aid=c.aid;c.aid=null;
+  const intercepted=controlling==='maul'&&s.force>=25&&s.knowledge<40&&aid.covert;
+  c.funds=C(c.funds+(intercepted?35:aid.amount),0,1000);
+  s.resistance=C(s.resistance+(aid.covert?2:-5),0,100);
+  crisisLog(s,intercepted?['Ein Teil der verdeckten Hilfe wurde abgefangen.','Some covert aid was intercepted.']:
+   ['Die Hilfslieferung hat Mandalore erreicht.','The aid shipment has reached Mandalore.'],notes);
+ }
+ for(const [i,[id,f]] of Object.entries(c.fronts).entries()){
+  if(f.challenger&&f.progress>=100){
+   f.holder=f.challenger;f.challenger=null;f.progress=0;f.supply=Math.max(15,f.supply-12);
+   crisisLog(s,[crisisDistricts[id][0]+' wechselt die örtliche Kontrolle.',crisisDistricts[id][1]+' changes local control.'],notes);
+   s.legitimacy=C(s.legitimacy+(f.holder==='council'?4:-3),0,100);
+   continue;
+  }
+  if(f.challenger){
+   const attack=f.challenger==='resistance'?s.resistance/3+f.supply/4:s.force+f.supply/6;
+   const defense=f.holder==='maul'?s.force:f.holder==='resistance'?s.resistance/4:warDefense(shadowWorld())/3;
+   f.progress=C(f.progress+C(Math.round(15+(attack-defense)/3),6,34),0,100);
+   f.supply=Math.max(0,f.supply-6);
+   const losses=1+Number(attack<defense);
+   f.losses+=losses;
+   if(f.holder==='maul'||f.challenger==='maul')s.force=Math.max(0,s.force-1);
+   if(f.holder==='resistance'||f.challenger==='resistance')c.funds=Math.max(0,c.funds-losses*4);
+   continue;
+  }
+  f.supply=C(f.supply+3,0,70);
+  if(g.r%3!==i||s.resistance<29||s.legitimacy>=82)continue;
+  if(f.holder!=='resistance'&&c.funds>=75){
+   c.funds-=55;f.challenger='resistance';
+  }else if(f.holder==='resistance'&&controlling==='maul'&&s.phase==='ruling'&&s.credits>=125&&s.force>=9){
+   s.credits-=95;f.challenger='maul';
+  }
+ }
+ if(s.controller==='maul'&&s.force<5&&Object.values(c.fronts).every(f=>f.holder==='resistance')){
+  s.controller='council';s.phase='underground';s.legitimacy=C(s.legitimacy+28,0,100);
+  c.retakeAfter=g.r+10;
+  crisisLog(s,['Der Widerstand entzieht Maul die Herrschaft auf Mandalore.','The resistance ends Maul’s rule on Mandalore.'],notes);
+ }
+ if(s.resistance<20&&s.legitimacy>=72&&Object.values(c.fronts).every(f=>!f.challenger)){
+  c.fronts={};
+  crisisLog(s,['Der örtliche Waffenstillstand stabilisiert Mandalore.','A local ceasefire stabilizes Mandalore.'],notes);
+ }
+}
+function crisisNetworksRound(s,c,active){
+ if(!active)return 0;
+ const connected=Object.entries(c.sites);
+ if(g.r%4===0&&s.network>=15&&s.credits>=145&&connected.length<5){
+  const site=Object.entries(crisisSites).find(([id,name])=>!c.sites[id]&&atlasSystemIds.has(atlasNameKey(name)));
+  if(site){
+   const [id,name]=site;
+   s.credits-=90;
+   c.sites[id]={world:atlasSystemIds.get(atlasNameKey(name)),influence:18,trade:12};
+  }
+ }
+ let income=0;
+ for(const [id,site] of Object.entries(c.sites)){
+  if((c.audits[id]||0)>=g.r){
+   site.influence=Math.max(0,site.influence-3);
+   continue;
+  }
+  if(g.r%3===0)site.influence=C(site.influence+2,0,65);
+  income+=Math.round(site.trade*site.influence/42*((c.routes?.[id]||0)>=g.r ? .55 : 1));
+ }
+ return income;
+}
+function crisisStartSuccession(s,c){
+ if(c.succession||s.successor||s.network<28)return;
+ const ids=crisisRivals.filter(id=>expansionPeople.has(id)?
+  characterBaseActive(id)&&(id==='savage-opress'?!g.im.on:g.im.on&&s.dawn):s.allies[id]>=36);
+ if(!ids.length)return;
+ const reserve=Math.min(s.credits,ids.length*150);
+ s.credits-=reserve;
+ c.succession={opened:g.r,ends:g.r+Math.max(3,ids.length+1),winner:'',capital:reserve,
+  bids:Object.fromEntries(ids.map(id=>[id,{standing:12+(s.allies[id]||0)/2,spent:0,pressure:0}]))};
+}
+function crisisSuccessionRound(s,c,notes){
+ if(s.phase!=='dead'&&!(s.phase==='captured'&&s.custody>=60))return;
+ crisisStartSuccession(s,c);
+ const race=c.succession;
+ if(!race||race.winner)return;
+ if(g.r>=race.ends){
+  const [winner]=Object.keys(race.bids).sort((a,b)=>race.bids[b].standing-race.bids[a].standing||a.localeCompare(b));
+  const result=race.bids[winner];
+  const returned=Math.floor((race.capital+result.spent)*.65);
+  c.portfolios[winner]={balance:returned,reach:C(Math.floor(result.standing),0,100)};
+  for(const [id,bid] of Object.entries(race.bids)){
+   if(id!==winner)c.portfolios[id]={balance:Math.floor(bid.spent*.24),reach:C(Math.floor(bid.standing/2),0,100)};
+  }
+  race.capital=0;race.winner=winner;s.successor=winner;s.shadowCollective=false;
+  s.network=C(s.network-Math.max(4,Object.keys(race.bids).length*3),0,100);
+  if(shadowKnown(s))crisisLog(s,['Die Nachfolge im Schattennetzwerk ist entschieden.','The battle for control of the Shadow network has ended.'],notes);
+  return;
+ }
+ for(const [id,bid] of Object.entries(race.bids)){
+  const investment=Math.min(race.capital,Math.max(0,55-bid.pressure*8));
+  race.capital-=investment;bid.spent+=investment;
+  bid.standing=Math.max(0,bid.standing+investment/9+(s.allies[id]||0)/30-bid.pressure*1.5);
+ }
+}
+function crisisExposure(s,notes){
+ const c=crisisState(s);
+ if(s.exposed||s.identity<66||s.credits<140)return;
+ const weights=g.im.on?{officers:Math.floor((100-g.im.c.officers)/3),senate:g.im.c.senate?12:0}:
+  {senate:Math.floor((100-g.R.sen)/3)+g.o.inv/5,jedi:Math.floor(g.o.ij/3)+(100-g.R.jed)/4};
+ const scored=Object.entries(weights).map(([id,weight])=>[id,Math.round(s.identity*.53+weight-s.knowledge*.14)]);
+ const [recipient,credibility]=scored.sort((a,b)=>b[1]-a[1])[0];
+ s.exposed=g.r;s.credits-=140;
+ c.disclosure={recipient,credibility:credibility>=57?'confirmed':'disputed'};
+ if(g.im.on)ce(credibility>=57?'auth-6 infiltration+4':'infiltration+2');
+ else if(credibility>=57)ap(recipient==='jedi'?'jed-5 ver+11 ij+5':'sen-6 ver+5 inv+7');
+ else ap('ver+3 inv+2');
+ crisisLog(s,credibility>=57?['Bestätigte Hinweise lösen eine politische Krise aus.','Corroborated evidence triggers a political crisis.']:
+  ['Umstrittene Hinweise lösen eine Untersuchung aus.','Disputed evidence prompts an inquiry.'],notes);
+}
+function crisisSabotage(s,notes){
+ const c=crisisState(s);
+ if(g.im.on||s.identity<40||s.network<42||s.credits<170||g.o6.p<30||g.campaign.transition||
+  (c.lastSabotage||0)+12>g.r||g.r<=(s.truce||0))return;
+ c.lastSabotage=g.r;
+ s.credits-=120;
+ const setback=s.knowledge>=60?4:11;
+ g.o6.p=Math.max(0,g.o6.p-setback);ap('klo-2');
+ crisisLog(s,['Die Vorbereitungen der Klonarmee geraten ins Stocken.','Clone Army preparations suffer a setback.'],notes);
+}
+function crisisRound(s,notes){
+ const c=crisisState(s);
+ if(c.last>=g.r)return 0;
+ c.last=g.r;
+ crisisFrontsRound(s,c,notes);
+ crisisThreatTurn(s,c,notes);
+ crisisPersonnelRound(s,c,notes);
+ crisisSuccessionRound(s,c,notes);
+ return crisisNetworksRound(s,c,['rising','ruling','underground'].includes(s.phase));
+}
+function crisisAllowed(id,target,s,c){
+ if(warBlocked())return false;
+ if(id==='aid'||id==='covert-aid')return Boolean(!g.im.on&&s.contacts>=1&&!c.aid&&Object.keys(c.fronts).length);
+ if(id==='open-protection')return !g.im.on&&s.anakinWarning&&!s.anakinResolved&&c.guardians.open<2;
+ if(id==='covert-protection')return !g.im.on&&s.anakinWarning&&!s.anakinResolved&&c.guardians.covert<2;
+ if(id==='admin')return ['occupation','imperial'].includes(s.controller)&&c.adminBudget<160;
+ if(id==='audit')return Boolean(c.sites[target]&&c.intelligence[target]&&g.r-c.intelligence[target].round<=8&&(c.audits[target]||0)<g.r);
+ if(id==='dossier')return Boolean(c.sites[target]&&s.knowledge>=24&&(!c.intelligence[target]||g.r-c.intelligence[target].round>=4));
+ if(id==='rival')return Boolean(shadowKnown(s)&&c.succession&&!c.succession.winner&&c.succession.bids[target]&&c.succession.bids[target].pressure<3);
+ return crisisPersonnelAllowed(id,target,s,c);
+}
+const crisisActions={...crisisPersonnelActions,
+ aid:[120,'Zivile Hilfslieferung freigeben','Authorize a civilian aid shipment'],
+ 'covert-aid':[145,'Verdeckte Hilfe für den Widerstand freigeben','Authorize covert aid for the resistance'],
+ 'open-protection':[95,'Anakin offen schützen','Protect Anakin openly'],
+ 'covert-protection':[125,'Anakin verdeckt schützen','Protect Anakin covertly'],
+ admin:[140,'Verwaltungsbudget bereitstellen','Fund the local administration'],
+ audit:[105,'Netzwerkzugang sperren','Restrict network access'],
+ dossier:[70,'Unterweltdossier aktualisieren','Update underworld dossier'],
+ rival:[115,'Nachfolgekanal stören','Disrupt succession channel']
+};
+function crisisAct(id,target=''){
+ const spec=Object.hasOwn(crisisActions,id)&&crisisActions[id],s=shadowState(),c=crisisState(s);
+ if(!spec||!crisisAllowed(id,target,s,c)||shadowTreasury()<spec[0]||!warConfirm(spec[1],spec[2]))return false;
+ warPay(shadowSide(),spec[0],spec.slice(1));
+ if(id==='aid'||id==='covert-aid')c.aid={eta:g.r+2,amount:id==='aid'?90:135,covert:id==='covert-aid'};
+ else if(id==='open-protection'){c.guardians.open++;ap('jed+1 inf-1');}
+ else if(id==='covert-protection'){c.guardians.covert++;ap('ver+1');}
+ else if(id==='admin')c.adminBudget+=spec[0];
+ else if(id==='audit'){c.audits[target]=g.r+5;s.network=Math.max(0,s.network-3);}
+ else if(id==='dossier')c.intelligence[target]={round:g.r,influence:Math.floor(c.sites[target].influence/10)*10};
+ else if(id==='rival')c.succession.bids[target].pressure++;
+ else crisisPersonnelAction(id,target,s,c);
+ crisisLog(s,spec.slice(1));statsSnapshot('action');auto();shadowPanel();
+ return true;
+}
+function crisisButton(id,target=''){
+ const spec=crisisActions[id],s=shadowState();
+ return '<button type="button" data-crisis="'+id+'" onclick="crisisAct('+"'"+id+"','"+guideEscape(target)+"'"+')"'+
+  (crisisAllowed(id,target,s,crisisState(s))&&shadowTreasury()>=spec[0]?'':' disabled')+'>'+shadowText(spec[1],spec[2])+' · '+fiscalCredits(spec[0])+'</button>';
+}
+function crisisAtlasMarkup(i){
+ const s=shadowState(),c=crisisState(s);
+ if(!shadowKnown(s))return '';
+ const match=Object.entries(c.sites).find(([,row])=>row.world===i);
+ if(!match)return '';
+ const intel=c.intelligence[match[0]];
+ if(!intel||g.r-intel.round>8)return '';
+ return '<p data-untranslated>'+shadowText('Bestätigter Unterwelteinfluss','Confirmed underworld influence')+' · '+intel.influence+
+  '–'+(intel.influence+9)+' % · '+shadowText('Erfasst in Runde','Recorded on round')+' '+intel.round+'</p>';
+}
+function crisisMarkup(s,expanded=[]){
+ const c=crisisState(s),race=c.succession,known=shadowKnown(s);
+ let sectionIndex=0;
+ const section=(de,en,body)=>'<details class="pan shadow-crisis-section"'+(expanded[sectionIndex++]?' open':'')+'><summary>'+shadowText(de,en)+'</summary>'+body+'</details>';
+ const item=(text)=>'<li>'+text+'</li>';
+ const fronts=Object.entries(c.fronts).map(([id,f])=>item(shadowText(...crisisDistricts[id])+' · '+shadowText(...crisisSides[f.holder])+
+  (f.challenger?' · '+shadowText(...crisisSides[f.challenger])+' '+f.progress+' %':'')+' · '+shadowText('Verluste','Losses')+' '+f.losses)).join('');
+ const rivals=known&&race?Object.entries(race.bids).map(([id])=>item(guideEscape(crisisLabel(id))+
+  (race.winner===id?' · '+shadowText('Führung übernommen','Assumed leadership'):!race.winner?' '+crisisButton('rival',id):''))).join(''):'';
+ const networks=Object.entries(crisisSites).filter(([id])=>c.sites[id]&&known).map(([id,name])=>{
+  const intel=c.intelligence[id],fresh=intel&&g.r-intel.round<=8;
+  return item(guideEscape(name)+' · '+(fresh?intel.influence+'–'+(intel.influence+9)+' %':shadowText('Keine aktuellen Zahlen','No current figures'))+
+   ' '+crisisButton('dossier',id)+(fresh?' '+crisisButton('audit',id)+' '+crisisButton('protect-routes',id):''));
+ }).join('');
+ const portfolios=known?Object.entries(c.portfolios).map(([id,p])=>item(guideEscape(crisisLabel(id))+' · '+
+  shadowText('Vermögen, untere Schätzung','Assets, lower estimate')+' '+fiscalCredits(Math.floor(p.balance/50)*50)+' · '+
+  shadowText('Reichweite, untere Schätzung','Reach, lower estimate')+' '+Math.floor(p.reach/10)*10+' %')).join(''):'';
+ const books=known?c.ledger.slice(-5).reverse().map(entry=>item(shadowText('Runde','Round')+' '+entry.round+' · '+
+  shadowText('Eingänge und Unterhalt, geschätzt','Estimated income and upkeep')+' '+fiscalCredits(Math.floor(entry.income/10)*10)+' / '+
+  fiscalCredits(Math.floor(entry.expense/10)*10))).join(''):'';
+ const publicReport=c.disclosure?(c.disclosure.credibility==='confirmed'?
+  shadowText('Die ausgewerteten Beweise gelten als glaubwürdig.','The assessed evidence is considered credible.'):
+  shadowText('Die ausgewerteten Hinweise bleiben umstritten.','The assessed evidence remains disputed.')):'';
+ const treaties=c.treaties.slice(-10).reverse().map(t=>item(t.round+' · '+shadowText(...t.label)+(t.until!=null?' · '+shadowText('Bis Runde','Through round')+' '+t.until:''))).join('');
+ return section('Bürgerkrieg und Verwaltung','Civil war and administration','<ul>'+fronts+'</ul>'+
+  (c.aid?'<p>'+shadowText('Hilfslieferung in Runde','Aid shipment due on round')+' '+c.aid.eta+'</p>':'')+
+  '<p>'+shadowText('Bewilligtes Verwaltungsbudget','Authorized administration budget')+' · '+fiscalCredits(c.adminBudget)+'</p>'+
+  '<div class="war-actions">'+['aid','covert-aid','admin'].map(id=>crisisButton(id)).join('')+'</div>'+crisisPersonnelMarkup(s,c))+
+  section('Nachfolgekampf','Succession contest',rivals?'<p>'+shadowText('Entscheidung in Runde','Decision on round')+' '+race.ends+'</p><ul>'+rivals+'</ul>':
+   '<p>'+shadowText('Keine bestätigten Kandidaten.','No confirmed candidates.')+'</p>')+
+  section('Unterweltnetze','Underworld networks',(networks?'<ul>'+networks+'</ul>':'<p>'+shadowText('Keine bestätigten Standorte.','No confirmed sites.')+'</p>')+
+   (books?'<h4>'+shadowText('Finanzberichte','Financial reports')+'</h4><ul>'+books+'</ul>':'')+
+   (portfolios?'<h4>'+shadowText('Vermögen der Nachfolger','Successor portfolios')+'</h4><ul>'+portfolios+'</ul>':''))+
+  section('Abkommen und Personenschutz','Agreements and personal protection',(publicReport?'<p>'+publicReport+'</p>':'')+'<ul>'+treaties+'</ul><div class="war-actions">'+
+   ['open-protection','covert-protection'].map(id=>crisisButton(id)).join('')+
+   (known?['black-sun','pykes','hutts'].filter(id=>s.allies[id]>=20).map(id=>'<span>'+shadowText(...shadowAllianceName(id))+' '+crisisButton('intermediary',id)+'</span>').join(''):'')+'</div>');
 }
 
 // Visible briefings are driven by the current campaign rather than preassigned outcomes.
@@ -15749,7 +16159,9 @@ shadowReports.push(
 function shadowEvent(){
  const s=shadowState();
  if(warBlocked()||s.answered===g.r)return null;
- return shadowReports.find(([id,,,gate])=>!s.seen[id]&&gate(s))||null;
+ const urgent=[25,58,43,44,37,49];
+ const eligible=shadowReports.filter(([id,,,gate])=>!s.seen[id]&&gate(s));
+ return urgent.map(id=>eligible.find(row=>row[0]===id)).find(Boolean)||eligible[0]||null;
 }
 function shadowDecisionMarkup(card){
  const [id,title,prompt,,choices]=card;
@@ -15764,17 +16176,129 @@ function shadowAnswer(id,index){
  if(cost>shadowTreasury()||!warConfirm(de,en))return false;
  if(cost)warPay(shadowSide(),cost,[de,en]);
  s.seen[id]=index+1;s.answered=g.r;
- if(shadowAllianceIds.includes(key))s.allies[key]=C((s.allies[key]||0)+change,0,100);
- else if(key==='credit')s.credits=C(s.credits+change,0,6000);
- else if(key==='contacts'||key==='guard')s[key]=C(s[key]+change,0,3);
- else s[key]=C(s[key]+change,0,100);
+ if(!crisisChoice(key,change,s)){
+  if(shadowAllianceIds.includes(key))s.allies[key]=C((s.allies[key]||0)+change,0,100);
+  else if(key==='credit')s.credits=C(s.credits+change,0,6000);
+  else if(key==='contacts'||key==='guard')s[key]=C(s[key]+change,0,3);
+  else s[key]=C(s[key]+change,0,100);
+ }
  const effect=g.im.on?imp:rep;
  if(effect){if(g.im.on)ce(effect);else ap(effect);}
- shadowRecord(s,[report[1][0]+' – '+de,report[1][1]+' – '+en]);statsSnapshot('action');auto();shadowPanel();
+ shadowRecord(s,[report[1][0]+' – '+de,report[1][1]+' – '+en]);
+ if(g.ov){over();return true;}
+ if(key==='senate'){shadowRequestVote();return true;}
+ statsSnapshot('action');auto();shadowPanel();
  return true;
 }
 function registerShadowEnding(){
  EN['shadow-defeat']=['Palpatine im Duell gefallen','Maul überlebt die Konfrontation. Palpatines Kampagne endet.'];
+}
+
+shadowReports.push(
+ [25,['Gefahr für Anakin','Anakin in danger'],['Die Warnung betrifft Anakin persönlich. Die Schutzmaßnahmen dieser Runde beeinflussen den bevorstehenden Angriff.','The warning concerns Anakin directly. Protection approved this round affects the pending attack.'],s=>!g.im.on&&s.anakinWarning&&!s.anakinResolved,[
+ ['Offenes Geleit genehmigen','Authorize an open escort','open-protection',1,'jed+1 inf-1','',95],
+ ['Verdecktes Geleit genehmigen','Authorize a covert escort','covert-protection',1,'ver+1','',125],
+ ['Den Rat allgemein warnen','Give the Council a general warning','guard',1,'jed+1',''],
+ ['Die Warnung einstufen','Classify the warning','identity',-3]]],
+ [37,['Senatsdebatte über Mandalore','Senate debate on Mandalore'],['Die rechtlichen Voraussetzungen für eine Anhörung sind erfüllt. Die Entscheidung über ein Mandat liegt beim Senat.','The legal conditions for a hearing are met. The Senate decides whether to grant a mandate.'],s=>shadowNeedsMandate(s),[
+ ['Die Vorlage zur Abstimmung bringen','Call a vote on the motion','senate',0],
+ ['Die Delegationen vorab anhören','Hear the delegations first','legitimacy',6,'sen+2',''],
+ ['Die Rechtsgrundlage erneut prüfen','Review the legal basis again','evidence',1,'inf-1','',45],
+ ['Die Vorlage vertagen','Defer the motion','vote-delay',2]]],
+ [43,['Mauls Fluchtversuch','Maul attempts to escape'],['Die Bewacher melden Unregelmäßigkeiten. Die Sicherheit der Haft entscheidet über den weiteren Verlauf.','The guards report irregularities. Detention security will shape the outcome.'],s=>s.phase==='captured'&&s.custody<=36,[
+ ['Die Bewachung sofort erhöhen','Increase the guard immediately','custody',23,'','',95],
+ ['Die Geldgeber der Flucht verfolgen','Trace the escape funding','credit',-150,'','',75],
+ ['Festgesetzte Kontakte befragen','Question detained contacts','network',-8],
+ ['Den bestehenden Schutz beibehalten','Maintain current security','custody',-5]]],
+ [44,['Persönliche Sith-Konfrontation','Personal Sith confrontation'],['Die Reise ist abgeschlossen. Sidious kann die Begegnung auslösen, sich zurückziehen oder Bedingungen stellen.','The journey is complete. Sidious may initiate the encounter, withdraw, or set terms.'],s=>s.mission?.ready&&['rising','ruling','underground'].includes(s.phase),[
+ ['Maul gegenübertreten','Face Maul','duel',0],
+ ['Eine befristete Vereinbarung anbieten','Offer a temporary arrangement','personal-deal',0],
+ ['Die Begegnung abbrechen und zurückkehren','Call off the encounter and return','return-trip',0],
+ ['Den Ort erst genauer prüfen','Inspect the site first','knowledge',9]]],
+ [49,['Mauls Schicksal','Maul’s fate'],['Ein erster Haftbericht liegt vor. Entscheide, wie mit dem Gefangenen weiter verfahren wird.','An initial detention report is in. Decide how to proceed with the prisoner.'],s=>s.phase==='captured'&&s.interrogated,[
+ ['Die Haft unter Aufsicht fortsetzen','Continue detention under oversight','custody',15,'','',60],
+ ['Information gegen Freilassung eintauschen','Exchange information for release','prisoner-release',0],
+ ['Das endgültige Urteil vollstrecken','Carry out the final sentence','prisoner-end',0,'sen-3 ver+3','auth-2'],
+ ['Eine zivile Prüfung zulassen','Allow a civilian review','legitimacy',7,'vol+2','pl+1']]],
+ [51,['Mauls Netz überdauert Order 66','Maul’s network survives Order 66'],['In der frühen imperialen Phase tauchen Hinweise aus den Klonkriegen wieder auf.','Reports from the Clone Wars resurface in the early Imperial era.'],s=>g.im.on&&shadowAge()>=2&&shadowAge()<21&&s.network>=15&&['underground','ruling'].includes(s.phase),[
+ ['Die Akten aus den Klonkriegen zusammenführen','Consolidate the Clone Wars records','knowledge',12,'','intel+2'],
+ ['Ein Netz zur Beobachtung finanzieren','Fund surveillance of the network','network',-6,'','isb+1',95],
+ ['Mandalorianische Vertreter anhören','Hear Mandalorian representatives','legitimacy',6,'','pl+1'],
+ ['Die Berichte zurückstellen','Defer the reports','revenge',5]]],
+ [53,['Neue Führung im Schattennetz','New leadership in the Shadow network'],['Die konkurrierenden Nachfolger verlangen Zugang zu denselben verbliebenen Verbindungen.','Rival successors are seeking access to the same remaining contacts.'],s=>Boolean(crisisState(s).succession&&!crisisState(s).succession.winner&&shadowKnown(s)),[
+ ['Den stärksten Kanal unter Druck setzen','Put pressure on the strongest channel','succession-pressure',1,'','',90],
+ ['Die Finanzierung offenlegen','Expose the funding','evidence',2],
+ ['Zivile Gegenangebote finanzieren','Fund civilian alternatives','credit',-130,'wir+1','iw+1',110],
+ ['Die Kandidaten weiter beobachten','Keep the candidates under observation','knowledge',8]]],
+ [57,['Qi’ras Aufstieg','Qi’ra’s rise'],['Qi’ra nutzt ihre Verbindungen, um Teile von Crimson Dawn in ihre eigene Machtbasis zu überführen.','Qi’ra is using her connections to bring parts of Crimson Dawn into her own power base.'],s=>g.im.on&&s.dawn&&characterBaseActive('qi-ra')&&shadowKnown(s)&&
+  (crisisState(s).succession?.bids['qi-ra']||s.successor==='qi-ra'),[
+ ['Qi’ras Vermittler überprüfen','Review Qi’ra’s intermediaries','qira-pressure',2,'','intel+1',105],
+ ['Das legale Handelsangebot erweitern','Expand legitimate trade options','credit',-160,'','iw+1',130],
+ ['Die Beweiskette sichern','Preserve the chain of evidence','evidence',2],
+ ['Ihren Aufstieg vorerst hinnehmen','Accept her rise for now','qira-pressure',-1]]],
+ [58,['Mauls Rache an Vader','Maul’s revenge against Vader'],['Maul versucht, Vader in eine Konfrontation zu ziehen. Der bestehende Schutz beeinflusst den Ausgang.','Maul is trying to draw Vader into a confrontation. Existing protection affects the outcome.'],s=>g.im.on&&['ruling','underground'].includes(s.phase)&&s.revenge>=54&&shadowKnown(s)&&characterBaseActive('vader'),[
+ ['Vaders Begleitschutz verstärken','Increase Vader’s escort','vader-attack',3,'','isb+2',145],
+ ['Vader aus dem Einsatz abziehen','Pull Vader from the operation','vader-attack',2,'','fl-2'],
+ ['Die Verbindung auswerten','Assess the transmission','vader-attack',1,'','intel+3'],
+ ['Vader den bisherigen Auftrag lassen','Leave Vader on his current assignment','vader-attack',0]]],
+ [60,['Das Ende von Mauls Macht','The end of Maul’s power'],['Die unmittelbare Bedrohung durch Maul ist beendet. Die übrigen Organisationen behalten ihre eigenen Interessen.','Maul’s immediate threat has ended. The remaining organizations retain their own interests.'],s=>s.phase==='dead'&&Boolean(s.successor||s.network<28),[
+ ['Das verbliebene Netz weiter beobachten','Keep monitoring the remaining network','knowledge',12],
+ ['Zivile Handelskanäle absichern','Protect civilian trade channels','credit',-120,'wir+1','iw+1',95],
+ ['Die Zuständigkeit örtlichen Räten übertragen','Transfer responsibility to local councils','legitimacy',10,'vol+2','pl+1'],
+ ['Die Maul-Akte schließen','Close the Maul file','revenge',-20]]]
+);
+function crisisReturnJourney(s){
+ const mission=s.mission;
+ if(!mission)return;
+ s.mission=null;
+ const p=warPerson('palpatine');
+ p.destination=mission.origin;
+ p.until=g.r+Math.max(2,Math.ceil(warBetween(p.world,mission.origin)/160));
+}
+function crisisChoice(key,delta,s){
+ const c=crisisState(s);
+ if(key==='open-protection'||key==='covert-protection'){
+  const channel=key.startsWith('open')?'open':'covert';
+  c.guardians[channel]=C(c.guardians[channel]+delta,0,2);
+ }else if(key==='vote-delay')s.nextVote=g.r+delta;
+ else if(key==='senate')return true;
+ else if(key==='duel')shadowConfront(s);
+ else if(key==='personal-deal'||key==='return-trip'){
+  if(key==='personal-deal'&&s.revenge<65){
+   s.truce=g.r+4;
+   crisisTreaty(s,['Persönlich ausgehandelte Waffenruhe','Personally negotiated truce'],s.truce);
+  }
+  crisisReturnJourney(s);
+ }else if(key==='prisoner-release'){
+  s.evidence=C(s.evidence+2,0,100);s.phase='underground';s.custody=0;shadowMaulLeaves();
+ }else if(key==='prisoner-end'){
+  s.phase='dead';s.custody=0;const p=warPerson('maul');p.status='dead';delete p.destination;
+  if(s.controller==='maul')s.controller='council';
+ }else if(key==='succession-pressure'||key==='qira-pressure'){
+  const bids=c.succession?.bids||{};
+  const id=key==='qira-pressure'?'qi-ra':Object.keys(bids).sort((a,b)=>bids[b].standing-bids[a].standing)[0];
+  if(bids[id])bids[id].pressure=C(bids[id].pressure+delta,0,4);
+  if(c.portfolios[id])c.portfolios[id].reach=C(c.portfolios[id].reach-delta*8,0,100);
+ }else if(key==='vader-attack'){
+  c.protection={eta:g.r+2,level:delta};
+  s.credits=Math.max(0,s.credits-115);
+ }else return false;
+ return true;
+}
+function crisisThreatTurn(s,c,notes){
+ if(c.protection&&g.r>=c.protection.eta){
+  const level=c.protection.level;
+  c.protection=null;
+  if(!g.im.on||!characterBaseActive('vader')||!['ruling','underground'].includes(s.phase))return;
+  if(level*22+s.guard*10>=s.revenge-16){
+   s.revenge=Math.max(0,s.revenge-9);
+   crisisLog(s,['Vaders Schutz hat Mauls Angriff abgewehrt.','Vader’s protection repelled Maul’s attack.'],notes);
+  }else{
+   const p=warPerson('vader');p.status='injured';p.until=g.r+3;
+   ce('fl-2 officers-2');
+   crisisLog(s,['Vader wurde bei der Konfrontation verwundet.','Vader was injured during the confrontation.'],notes);
+  }
+ }
 }
 
 const shadowSenateType=sessionTypes.length;
@@ -15817,7 +16341,7 @@ function shadowRequestVote(){
 function shadowVoteResult(win){
  const s=shadowState();
  s.mandate=win;s.nextVote=g.r+4;
- if(win)ap('sen-5 inf-2');
+ if(win){ap('sen-5 inf-2');crisisTreaty(s,['Interventionsmandat des Senats','Senate intervention mandate']);}
  shadowRecord(s,win?['Der Senat genehmigt die Intervention auf Mandalore.','The Senate authorizes intervention on Mandalore.']:
   ['Der Senat verweigert das Interventionsmandat.','The Senate denies the intervention mandate.']);
 }
@@ -15859,6 +16383,7 @@ function shadowHoloMeeting(contact){
   let reply;
   if(i===0&&s.revenge<65){
    s.truce=g.r+4;
+   crisisTreaty(s,['Befristete Waffenruhe mit Maul','Temporary truce with Maul'],s.truce);
    reply=['Vier Runden. Danach gelten meine Interessen.','Four rounds. After that, I pursue my own interests.'];
   }else if(i===1&&s.controller==='maul'){
    s.evidence=C(s.evidence+1,0,100);s.identity=C(s.identity+3,0,100);
@@ -17171,7 +17696,8 @@ function guideFeature(title,paragraphs,links=[]){
 function registerHandbookFeatures(){
  guideChapters.push({id:'shadow-collective',title:['Shadow Collective','Shadow Collective'],sections:[
   [['Mandalore und Mauls Netzwerk','Mandalore and Maul’s network'],()=>'<p data-untranslated>'+shadowText('Im Menü Militär und Sicherheit findest du unter Shadow Collective Ermittlungen, unabhängige Bündnisse und Gegenmaßnahmen. Die Lagekarte unterscheidet Mandalores politischen Status von der tatsächlichen Herrschaft.','Under Military and security, Shadow Collective shows investigations, independent alliances, and countermeasures. The map separates Mandalore’s political status from de facto control.')+'</p>'],
-  [['Intervention und persönliche Begegnungen','Intervention and personal encounters'],()=>'<p data-untranslated>'+shadowText('Ein republikanischer Angriff setzt ein Hilfeersuchen, bestätigte Beweise und ein Mandat voraus. Danach muss die Belagerung noch ausdrücklich beauftragt werden. Persönliche Missionen brauchen Vorlauf und bieten mehrere Ausgänge.','A Republic attack requires an appeal for aid, corroborated evidence, and authorization. A siege still requires an explicit order. Personal missions take time and can have several outcomes.')+'</p>',true]
+  [['Intervention und persönliche Begegnungen','Intervention and personal encounters'],()=>'<p data-untranslated>'+shadowText('Ein republikanischer Angriff setzt ein Hilfeersuchen, bestätigte Beweise und ein Mandat voraus. Danach muss die Belagerung noch ausdrücklich beauftragt werden. Persönliche Missionen brauchen Vorlauf und bieten mehrere Ausgänge.','A Republic attack requires an appeal for aid, corroborated evidence, and authorization. A siege still requires an explicit order. Personal missions take time and can have several outcomes.')+'</p>',true],
+  [['Fronten und Nachfolge','Fronts and succession'],()=>'<p data-untranslated>'+shadowText('Lokale Fronten auf Mandalore verändern die Kontrolle einzelner Gebiete über mehrere Runden. Bezahle Hilfe oder Verwaltung nur bei Bedarf. Im Nachfolgekampf konkurrieren überlebende Organisationen um Mauls Finanzmittel und Kontakte. Dossiers zu Unterweltstandorten veralten und müssen neu bestätigt werden.','Local fronts on Mandalore change control of individual districts over several rounds. Fund aid or administration as needed. In the succession contest, surviving organizations compete for Maul’s funds and contacts. Dossiers on underworld sites expire and need fresh confirmation.')+'</p>',true]
  ]});
  const add=(id,...sections)=>guideChapters.find(chapter=>chapter.id===id).sections.push(...sections);
  add('intro',guideFeature(['Wo finde ich was?','Where do I find things?'],[
