@@ -336,6 +336,10 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .character-dynamic h5 {margin:.6rem 0}
 .character-dynamic dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.3rem}
 .character-dynamic dd {margin:0;color:#e5c984;font-weight:bold}
+.character-help {display:inline;color:#a6c1de}
+.character-help summary {display:inline-block;padding:.25rem;list-style:none;color:inherit;cursor:help}
+.character-help summary::-webkit-details-marker {display:none}
+.character-help p {max-width:24rem;margin:.25rem 0;padding:.4rem;border:1px solid #334053;border-radius:4px;background:#111827;color:#e7dfcd}
 .character-network {display:block;width:min(100%,30rem);height:auto;color:#e7dfcd;font-size:12px}
 .character-network text {fill:currentColor}
 
@@ -6178,11 +6182,12 @@ function characterRosterDetails(entry){
  const ratings=keys.filter(key=>Number.isFinite(entry[key]));
  const labels=ratings.map(key=>[key,tr(...charSortLabels[key])]);
  const missing=keys.filter(key=>!ratings.includes(key)).map(key=>tr(...charSortLabels[key]));
- const metrics=ratings.length?bars(labels,entry,'#c6a363'):'';
+ const metrics=labels.map(([key,label])=>bars([[key,label]],entry,'#c6a363')+characterHelp(label,tr(...characterMetricHelp[key]))).join('');
  const identity=[role,world].filter(Boolean).map(guideEscape).join(' · ');
  return (identity?'<p>'+identity+'</p>':'')+
   (delegate?'<p>'+tr('Delegationsziel','Delegation goal')+' · '+guideEscape(delegate[2])+' · '+
    tr('Stimmen','Votes')+' '+delegate[3]+'</p>':'')+metrics+characterInfluenceBar(entry.influence,'#c6a363',entry.estimatedInfluence)+
+  characterHelp(tr(...charSortLabels.influence),tr(...characterMetricHelp.influence))+
   (missing.length?'<p><small>'+guideEscape(missing.join(' · '))+' — '+tr('Kein Spielwert verfügbar','No gameplay value available')+'</small></p>':'');
 }
 function characterRosterProfile(entry){
@@ -9203,15 +9208,20 @@ function changeCharacter(id,{favor=0,expertise=0,pressure=0,action=false,note=nu
  }
 }
 function characterActionCost(id){return id==='thrawn'?95:70;}
-function canCharacterPlan(id){
+const characterPlanTreasury=id=>['dooku','gunray','grievous'].includes(id)?'sep':activeFaction();
+function characterPlanBlock(id){
  const profile=castProfiles[id];
- if(!characterPlayerAccess(id)||!profile||g.ov||g.sitting||g.office||g.campaign.transition||g.im.c?.audience||g.characterSystem.turn===g.r)return false;
- const effect=g.im.on?profile[9]:profile[8],treasury=id==='dooku'||id==='gunray'||id==='grievous'?'sep':activeFaction();
- return Boolean(effect&&balance(treasury)>=characterActionCost(id)&&(characterState(id)?.favor??0)>-16);
+ if(!profile||!characterPlayerAccess(id)||!(g.im.on?profile[9]:profile[8]))return tr('In dieser Rolle nicht verfügbar.','Unavailable in this role.');
+ if(g.ov||g.sitting||g.office||g.campaign.transition||g.im.c?.audience)return tr('In der aktuellen Spielsituation nicht verfügbar.','Unavailable in the current game state.');
+ if(g.characterSystem.turn===g.r)return tr('In dieser Runde wurde bereits eine allgemeine Beratung beauftragt.','A general consultation has already been commissioned this round.');
+ if(balance(characterPlanTreasury(id))<characterActionCost(id))return tr('Die zuständige Staatskasse hat zu wenige Credits.','The responsible treasury has insufficient credits.');
+ if((characterState(id)?.favor??0)<=-16)return tr('Die Zusammenarbeit ist zu gering.','Cooperation is too low.');
+ return '';
 }
+function canCharacterPlan(id){return characterPlanBlock(id)==='';}
 function runCharacterPlan(id){
  if(!canCharacterPlan(id))return;
- const profile=castProfiles[id],treasury=['dooku','gunray','grievous'].includes(id)?'sep':activeFaction();
+ const profile=castProfiles[id],treasury=characterPlanTreasury(id);
  const actionTitle=[profile[6],profile[7]];
  journalStage(actionTitle,()=>{
   const [pool,key]=pools()[treasury];postWalletEffect(pool,key,-characterActionCost(id),actionTitle);
@@ -9308,17 +9318,26 @@ function applyThrawnOutcome(id,choice){
  g.u[thrawnDeckId(id)]=g.r;
  changeCharacter('thrawn',{favor:effect==='trust'?Math.sign(Number(target)):0,expertise:effect==='rating'?3:1,action:true,note:[choice[0],choice[1]]});
 }
+const thrawnAbilities={
+  intelligence:[95,['Feindanalyse','Enemy analysis'],'intel+4 infiltration-1',
+   ['Verbessert den imperialen Geheimdienst und schwächt die Infiltration der Rebellen.','Improves Imperial intelligence and reduces Rebel infiltration.']],
+  culture:[80,['Kulturelle Analyse','Cultural analysis'],'intel+2 pub-2',
+   ['Verbessert den imperialen Geheimdienst und senkt den öffentlichen Rückhalt der Rebellen.','Improves Imperial intelligence and lowers public support for the Rebels.']],
+  staff:[110,['Flottenplan abstimmen','Coordinate fleet plan'],'officers+2',
+   ['Stärkt die Loyalität der Offiziere und verbessert vorübergehend Thrawns Flottenführung.','Increases officer loyalty and temporarily improves Thrawn’s fleet command.']]
+};
+function thrawnAbilityBlock(kind){
+ if(!Object.hasOwn(thrawnAbilities,kind)||!characterPlayerAccess('thrawn'))return tr('In dieser Rolle nicht verfügbar.','Unavailable in this role.');
+ if(g.ov||g.sitting||g.office||g.campaign.transition||g.im.c.audience)return tr('In der aktuellen Spielsituation nicht verfügbar.','Unavailable in the current game state.');
+ if(thrawnState().used===g.r)return tr('Thrawn hat in dieser Runde bereits eine Fähigkeit eingesetzt.','Thrawn has already used an ability this round.');
+ if(g.im.c.figures.thrawn.loyal<40)return tr('Thrawn benötigt mindestens 40 Loyalität.','Thrawn needs at least 40 loyalty.');
+ if(g.im.ik<thrawnAbilities[kind][0])return tr('Die imperiale Staatskasse hat zu wenige Credits.','The Imperial treasury has insufficient credits.');
+ return '';
+}
 function useThrawnAbility(kind){
- if(!characterPlayerAccess('thrawn')||g.ov||g.sitting||g.office||g.campaign.transition||g.im.c.audience)return;
+ if(thrawnAbilityBlock(kind))return;
  const s=thrawnState(),p=g.im.c.figures.thrawn;
- const options={
-  intelligence:[95,['Feindanalyse','Enemy analysis'],'intel+4 infiltration-1'],
-  culture:[80,['Kulturelle Analyse','Cultural analysis'],'intel+2 pub-2'],
-  staff:[110,['Flottenplan abstimmen','Coordinate fleet plan'],'officers+2']
- };
- if(!Object.hasOwn(options,kind)||s.used===g.r||p.loyal<40)return;
- const [cost,title,effect]=options[kind];
- if(g.im.ik<cost)return;
+ const [cost,title,effect]=thrawnAbilities[kind];
  journalStage(title,()=>{
   spendEmpire(cost);ce(effect);s.used=g.r;s.merits++;s.experience+=2;
   if(kind==='staff')s.planUntil=g.r+1;
@@ -9437,6 +9456,21 @@ function registerDynamicCast(){
 
 
 const castLinkLabels={alliance:['Bündnis','Alliance'],professional:['Zusammenarbeit','Cooperation'],personal:['Persönliche Bindung','Personal bond'],mentor:['Mentorat','Mentorship'],rivalry:['Rivalität','Rivalry'],opposition:['Gegnerschaft','Opposition']};
+const characterMetricHelp={
+ favor:['Entscheidungen und Beratungen beeinflussen die Zusammenarbeit. Bei sehr geringer Zusammenarbeit kann die Figur eine Beratung ablehnen.','Decisions and consultations affect cooperation. A character may refuse a consultation when cooperation is very low.'],
+ expertise:['Erfahrung wächst durch Beratungen und Ereignisse. Erfahrene Figuren können wirksamere Beratungen anbieten.','Experience grows through consultations and events. Experienced characters can provide more effective consultations.'],
+ pressure:['Anspannung verändert sich durch Ereignisse und Entscheidungen, die aktuelle Anliegen betreffen. Unterstützende Entscheidungen können sie senken.','Pressure changes through events and decisions affecting current priorities. Supportive decisions can reduce it.'],
+ loyal:['Loyalität zeigt, wie fest die Figur zu ihrer Seite oder Führung steht. Ereignisse und Entscheidungen können sie verändern.','Loyalty shows how firmly the character stands with their faction or leadership. Events and decisions can change it.'],
+ trust:['Vertrauen zeigt, wie die Figur ihre Beziehung zur Führung einschätzt. Gespräche und Entscheidungen können es verändern.','Trust shows how the character views their relationship with leadership. Conversations and decisions can change it.'],
+ influence:['Einfluss zeigt das Gewicht der Figur. Für Figuren ohne eigenen Einflusswert berücksichtigt das Profil Rang, Amt, Erfahrung und Ruf.','Influence shows the character’s clout. For characters without a dedicated influence score, the profile uses rank, office, experience, and reputation.']
+};
+function characterHelp(label,text){
+ return '<details class="character-help"><summary aria-label="'+safeText(tr('Informationen zu','Information about')+' '+label)+'" title="'+safeText(text)+'">ⓘ</summary>'+
+  '<p>'+safeText(text)+'</p></details>';
+}
+function characterTrait(key,label,value){
+ return '<div><dt>'+label+' '+characterHelp(label,tr(...characterMetricHelp[key]))+'</dt><dd>'+value+'</dd></div>';
+}
 function characterLinks(id){
  return castLinks.flatMap(([a,b])=>{
   const other=a===id?b:b===id?a:null;
@@ -9458,14 +9492,17 @@ function characterRelationshipNetwork(id){
  return graphic+'<ul>'+list+'</ul>';
 }
 function thrawnProfileActions(){
- const p=g.im.c.figures.thrawn,s=thrawnState();
+ const s=thrawnState();
  const advice=g.im.c.intel<40?
   tr('Die Aufklärung ist lückenhaft. Thrawn empfiehlt, die Lageberichte vor einer Flottenentscheidung zu prüfen.','Intelligence is incomplete. Thrawn recommends checking the situation reports before committing the fleet.'):
   g.im.ik<650?tr('Die Kasse ist knapp. Thrawn empfiehlt, die vorhandenen Verbände zu erhalten und teure Einsätze zu verschieben.','The treasury is low. Thrawn recommends preserving existing formations and deferring costly operations.'):
   g.im.c.rebels.stealth>=70?tr('Der Gegner handelt schwer vorhersehbar. Thrawn rät zu begrenzten Aufträgen und einer Reserve.','The opponent operates unpredictably. Thrawn advises limited assignments and keeping a reserve.'):
   tr('Die Lageberichte erlauben eine abgestimmte Flottenplanung. Thrawn empfiehlt eine koordinierte Vorbereitung.','The situation reports support coordinated fleet planning. Thrawn recommends preparing a joint plan.');
- const actions=[['intelligence',95,tr('Feindanalyse','Enemy analysis')],['culture',80,tr('Kulturelle Analyse','Cultural analysis')],['staff',110,tr('Flottenplan abstimmen','Coordinate fleet plan')]];
- const buttons=actions.map(([key,cost,label])=>'<button type="button" onclick="useThrawnAbility(\''+key+'\')" '+(g.ov||s.used===g.r||g.im.ik<cost||p.loyal<40?'disabled':'')+'>'+label+' · '+credit(cost)+'</button>').join('');
+ const buttons=Object.entries(thrawnAbilities).map(([key,[cost,title,,effect]])=>{
+  const label=tr(...title),block=thrawnAbilityBlock(key);
+  return '<button type="button" onclick="useThrawnAbility(\''+key+'\')" '+(block?'disabled':'')+'>'+label+' · '+credit(cost)+'</button> '+
+   characterHelp(label,tr(...effect)+' '+(block||tr('Verfügbar. Du kannst eine Fähigkeit von Thrawn pro Runde einsetzen.','Available. You can use one of Thrawn’s abilities per round.')));
+ }).join(' ');
  return '<h5>'+tr('Strategische Empfehlung','Strategic recommendation')+'</h5><p>'+advice+'</p><p>'+tr('Lageanalyse verbessert sein Kommando. Mit höherem Rang und ausreichender Loyalität sinken die Einsatzkosten.','Intelligence improves his command. With a higher rank and sufficient loyalty, deployment costs fall.')+
   '</p><p>'+tr('Bestätigte Leistungen','Confirmed merits')+' '+s.merits+' · '+tr('Einsatzerfahrung','Service experience')+' '+s.experience+'</p><div>'+buttons+'</div>';
 }
@@ -9474,9 +9511,10 @@ function characterConsultationActions(id){
  if(!profile||!characterPlayerAccess(id))return '';
  if(id==='thrawn')return thrawnProfileActions();
  if(!(g.im.on?profile[9]:profile[8]))return '';
- const title=tr(profile[6],profile[7]);
+ const title=tr(profile[6],profile[7]),block=characterPlanBlock(id);
  return '<p>'+tr('Pro Runde kann eine allgemeine Beratung beauftragt werden. Erfahrung verbessert spätere Beratungen.','One general consultation can be commissioned per round. Experience improves later consultations.')+'</p>'+
-  '<button type="button" onclick="runCharacterPlan(\''+id+'\')" '+(!canCharacterPlan(id)?'disabled':'')+'>'+title+' · '+credit(characterActionCost(id))+'</button>';
+  '<button type="button" onclick="runCharacterPlan(\''+id+'\')" '+(block?'disabled':'')+'>'+title+' · '+credit(characterActionCost(id))+'</button> '+
+  characterHelp(title,block||tr('Verfügbar. Der Auftrag nutzt die angegebene Staatskasse und kann die Erfahrung der Figur erhöhen.','Available. The order uses the stated treasury and can increase the character’s experience.'));
 }
 function characterProfilePanel(id){
  const profile=castProfiles[id];
@@ -9493,7 +9531,9 @@ function characterProfilePanel(id){
  const historyButton=hasStats?'<button type="button" onclick="openCharacterStatistics(\''+id+'\')">'+metricLabel+'</button>':'';
  return '<details class="character-dynamic" data-character-profile="'+id+'"><summary>'+tr('Persönlichkeit, Fähigkeiten und Beziehungen','Personality, abilities and relationships')+'</summary>'+
   '<p><strong>'+tr(...disposition)+'</strong> · '+role+' · '+tr('Bedeutung','Importance')+' '+profile[0]+'</p><p>'+tr(...biography)+'</p>'+
-  '<dl class="character-traits"><div><dt>'+tr('Zusammenarbeit','Cooperation')+'</dt><dd>'+(row?.favor||0)+'</dd></div><div><dt>'+tr('Erfahrung','Experience')+'</dt><dd>'+(row?.expertise||0)+'/100</dd></div><div><dt>'+tr('Anspannung','Pressure')+'</dt><dd>'+(row?.pressure||0)+'/100</dd></div></dl>'+
+  '<dl class="character-traits">'+characterTrait('favor',tr('Zusammenarbeit','Cooperation'),row?.favor??0)+
+  characterTrait('expertise',tr('Erfahrung','Experience'),(row?.expertise??0)+'/100')+
+  characterTrait('pressure',tr('Anspannung','Pressure'),(row?.pressure??0)+'/100')+'</dl>'+
   fiscalCharacterAdvice(id)+castCareerPanel(id)+hierarchyCharacterPanel(id,{withSources:false,includeHistorical:Boolean(g.im.on)})+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
   '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
 }
