@@ -308,7 +308,11 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .stat-legend label {border-inline-start:3px solid var(--series);padding-inline-start:.35rem}
 .stat-warnings {border:1px solid #876246;background:#241d17;border-radius:6px;padding:.5rem .75rem}
 .stat-warnings h4 {margin:.15rem 0;color:#f0c082}
-.stat-help {color:#a6c1de;cursor:help}
+.stat-help {display:inline;color:#a6c1de}
+.stat-help summary {display:inline-block;padding:.3rem;list-style:none;color:inherit}
+.stat-help summary::-webkit-details-marker {display:none}
+.stat-help p {max-width:22rem;margin:.4rem 0 0;padding:.5rem;border:1px solid #334053;border-radius:4px;background:#111827;color:#e7dfcd}
+.stat-help strong {display:block;margin-bottom:.25rem}
 .stat-customize ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));list-style:none;padding-inline-start:0;gap:.35rem}
 .stat-fullhost:fullscreen,.stat-fullscreen {overflow:auto;background:#0b111c;padding:1rem}
 .stat-fullscreen {position:fixed;inset:0;z-index:3500;margin:0}
@@ -1316,7 +1320,7 @@ function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperi
  A.innerHTML=commandShell(TB);
  upd();tabv()}
 function lage(){$('#mn').innerHTML=commandRepublicDashboard();upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
-function bd(i,v){g.b[i]=v;tabv()}
+function bd(i,v){if(![0,1].includes(i)||![0,1,2].includes(v))return;g.b[i]=v;tabv()}
 function tabv(){try{return renderCampaignPanel()}finally{commandRefresh();}}
 function renderCampaignPanel(){if(tab==='factions')return galacticFactionDesk();if(tab==='units')return expansionDesk();if(tab==='shadow')return shadowPanel();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
@@ -3055,7 +3059,7 @@ const deathProgram=[
 function deathReady(d){return d.phase>=deathProgram.length&&d.damage<80;}
 function deathBuild(){
  const c=g.im.c,d=c.death,row=deathProgram[d.phase];
- if(!row||d.task||d.damage>=100||c.research<row[4]||c.raw<row[2]||!spendEmpire(row[1]))return;
+ if(!row||d.task||d.damage>=80||c.research<row[4]||c.raw<row[2]||!spendEmpire(row[1]))return;
  c.raw-=row[2];d.task={due:c.turn+row[3],phase:d.phase};
  recordCampaign('Todesstern',row[0]+' begonnen');afterImperialChange();
 }
@@ -3097,7 +3101,8 @@ function deathPanel(){
  Q2(`<h3>Todesstern ${d.number===2?'II':'I'}</h3><p>${d.damage>=100?'Zerstört':deathReady(d)?'Einsatzbereit':'In Entwicklung'} · Schäden ${d.damage}/100 · Rohstoffe ${c.raw} · Forschung ${c.research}.</p>
  ${d.first?`<p>Erste Station: ${d.first.finished?'einsatzbereit bei Freigabe der zweiten Station':'zerstört'}.</p>`:''}
  <ol>${deathProgram.map(([n,k,o,t,level],i)=>`<li class="${i<d.phase?'up':''}">${n} · ${i<d.phase?'abgeschlossen':credit(k)+' Credits, '+o+' Rohstoffe, '+t+' Rd., Forschung '+level}</li>`).join('')}</ol>
- ${d.task?`<p>Projektphase läuft. Noch ${d.task.due-c.turn} Runden.</p>`:row&&d.damage<100?`<button onclick="deathBuild()" ${c.research<row[4]||c.raw<row[2]?'disabled':''}>${row[0]} starten (${credit(row[1])})</button>`:''}
+ ${d.task?`<p>Projektphase läuft. Noch ${d.task.due-c.turn} Runden.</p>`:row&&d.damage<100?`<button onclick="deathBuild()" ${d.damage>=80||c.research<row[4]||c.raw<row[2]?'disabled':''}>${row[0]} starten (${credit(row[1])})</button>`:''}
+ ${!d.task&&row&&d.damage>=80&&d.damage<100?'<p class="dn">'+tr('Repariere die Station, bevor du den Bau fortsetzt.','Repair the station before resuming construction.')+'</p>':''}
  <button onclick="deathRepair()" ${!d.damage||d.damage>=100?'disabled':''}>Instand setzen (440)</button>
  <button onclick="deathSecond()" ${d.number!==1||(!deathReady(d)&&d.damage<100)||imperialAge(g)<14||c.research<3?'disabled':''}>Todesstern II freigeben (1350)</button>
  <p>Zielsystem: ${PD[PS][0]}. Ziel kann im Menü „Galaktische Karte“ gewählt werden.</p>
@@ -3397,15 +3402,15 @@ function readSaveText(text,limit=statSaveLimit){
  const x=JSON.parse(text,(k,v)=>k==='__proto__'||k==='constructor'||k==='prototype'?undefined:v);
  if(!x||![0,1,2].includes(x.d)||!Number.isInteger(x.r)||x.r<1||![undefined,1,2,3,4,5].includes(x.v)||!['ev','fx','rep'].includes(x.m)||!x.R||!x.S||!x.st||
   !Number.isFinite(x.ver)||!Number.isFinite(x.fro)||!Number.isFinite(x.R.kas)||!Number.isFinite(x.S.res)||RS.some(([k])=>!Number.isFinite(x.R[k]))||SS.some(([k])=>!Number.isFinite(x.S[k]))||
-  !Array.isArray(x.b)||!Array.isArray(x.lg)||!Array.isArray(x.h)||!Array.isArray(x.p)||!x.f||!x.u||!Array.isArray(x.q)||!Number.isInteger(x.qi)||
-  x.q.some(id=>typeof id!=='string'||!EVM[id]&&!(/^g\d+$/.test(id)&&Number(id.slice(1))<GN))||
+  !Array.isArray(x.b)||x.b.length!==2||x.b.some(level=>![0,1,2].includes(level))||!Array.isArray(x.lg)||!Array.isArray(x.h)||!Array.isArray(x.p)||!x.f||!x.u||!Array.isArray(x.q)||!Number.isInteger(x.qi)||
+  x.q.some(id=>typeof id!=='string'||!Object.hasOwn(EVM,id)&&!(/^g\d+$/.test(id)&&Number(id.slice(1))<GN))||
   x.m==='ev'&&!(x.qi>=0&&x.qi<x.q.length)||
   x.pn&&(!Array.isArray(x.pn)||(x.pn.length<atlasCoreCount||x.pn.length>PD.length)||x.pn.some((p,i)=>!p||!Number.isFinite(p.t)||
    ![0,1,2,3,4,5].includes(p.s)||p.s===5&&!bankingSiteByWorld.has(i))))throw Error('Unvollständiger Spielstand');
  if(x.campaign&&(!Number.isInteger(x.campaign.epoch)||x.campaign.epoch<1||x.campaign.epoch>6||!x.campaign.archive||!Array.isArray(x.campaign.history)))throw Error('Unvollständige Kampagne');
  if(x.im?.c){
   const c=x.im.c;
-  if(!Number.isInteger(c.turn)||c.turn<0||!c.rebels||!Array.isArray(c.rebels.cells)||!Array.isArray(c.rebels.bases)||!c.figures||!c.death||!c.units||!Array.isArray(c.missions)||!Array.isArray(c.builds)||
+  if(!Number.isInteger(c.turn)||c.turn<0||![0,1,2].includes(c.tax)||![0,1,2].includes(c.defense)||!c.rebels||!Array.isArray(c.rebels.cells)||!Array.isArray(c.rebels.bases)||!c.figures||!c.death||!c.units||!Array.isArray(c.missions)||!Array.isArray(c.builds)||
     figureRoster.some(([id])=>!c.figures[id]||typeof c.figures[id].status!=='string'||!Array.isArray(c.figures[id].past))||
     [...c.rebels.cells,...c.rebels.bases].some(item=>!item||!PD[item.world])||c.missions.some(item=>!item||!missions[item.i])||
     !x.pn?.every(p=>p.imperial&&worldNames.includes(p.imperial.control)))throw Error('Unvollständiges Imperium');
@@ -5085,7 +5090,17 @@ const localizeText=(()=>{
   }
   return !result||result===text?source:(source.match(/^\s*/u)[0]+result+source.match(/\s*$/u)[0]);
  };
- return source=>gameLanguage==='en'?translate(String(source)):String(source);
+ const recent=new Map();
+ return source=>{
+  const text=String(source);
+  if(gameLanguage!=='en')return text;
+  if(text.length>180)return translate(text);
+  if(recent.has(text))return recent.get(text);
+  const result=translate(text);
+  if(recent.size>=2048)recent.delete(recent.keys().next().value);
+  recent.set(text,result);
+  return result;
+ };
 })();
 
 function confirmDeleteSaves(){
@@ -5546,6 +5561,7 @@ function menuRename(run){
 }
 function menuSetPrefs(prefs){
  cfg.menu=prefs;cf();
+ if(!prefs.sound||!prefs.soundVolume)menuReleaseAudio();
  document.documentElement.dataset.menuReduced=prefs.motion?'off':'on';
 }
 function menuSettingsMarkup(){
@@ -5587,6 +5603,13 @@ function menuHandbookMarkup(){
 }
 const menuAudio={context:null,tones:new Set()};
 function menuAudioVisible(){return !inG&&Boolean(menuRun)&&document.visibilityState==='visible';}
+function menuReleaseAudio(){
+ const context=menuAudio.context;
+ if(!context)return;
+ menuAudio.context=null;
+ menuAudio.tones.clear();
+ if(context.state!=='closed')void context.close().catch(error=>console.warn('Menu audio could not be released.',error));
+}
 function menuPrepareAudio(){
  const Audio=window.AudioContext||window.webkitAudioContext;
  if(!Audio)return null;
@@ -5606,18 +5629,30 @@ function menuCue(kind='select'){
  tone.type='sine';tone.frequency.setValueAtTime(from,now);tone.frequency.exponentialRampToValueAtTime(to,now+.11);
  level.gain.setValueAtTime(.0001,now);level.gain.exponentialRampToValueAtTime(.085*(prefs.soundVolume/100)**2+.0001,now+.018);
  level.gain.exponentialRampToValueAtTime(.0001,now+.13);tone.connect(level);level.connect(context.destination);
- menuAudio.tones.add(tone);tone.onended=()=>{menuAudio.tones.delete(tone);level.disconnect();};tone.start();tone.stop(now+.14);
+ menuAudio.tones.add(tone);
+ tone.onended=()=>{
+  menuAudio.tones.delete(tone);
+  tone.disconnect();level.disconnect();
+  if(menuAudio.context===context&&!menuAudioVisible()&&!menuAudio.tones.size)menuReleaseAudio();
+ };
+ tone.start();tone.stop(now+.14);
 }
 function menuLeave(){
  const animate=Boolean(menuRun)&&menuPreferences().motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
  menuRun=null;
- if(animate){
-  A.classList.add('menu-to-campaign');
-  A.addEventListener('animationend',()=>A.classList.remove('menu-to-campaign'),{once:true});
- }
+ if(!menuAudio.tones.size)menuReleaseAudio();
+ if(animate)A.classList.add('menu-to-campaign');
 }
 function menuInit(){
  document.documentElement.dataset.menuReduced=menuPreferences().motion?'off':'on';
+ const finishArrival=event=>{
+  if(event.target===A&&event.animationName==='menu-arrival')A.classList.remove('menu-to-campaign');
+ };
+ A.addEventListener('animationend',finishArrival);
+ A.addEventListener('animationcancel',finishArrival);
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')menuReleaseAudio();
+ });
  document.addEventListener('fullscreenchange',()=>{
   const button=A.querySelector('[data-menu-tool=fullscreen]');
   if(!button)return;
@@ -5796,8 +5831,10 @@ function journalBody(item,type){
  const description=`${item.stage?`<p><strong>${tr('Durchführung oder Nachwirkung','Resolution or follow-up')}</strong></p>`:''}${item.summary?`<p>${journalText(item.summary)}</p>`:''}${actors.length?`<p>${tr('Beteiligte Figuren','Participants')}: ${actors.map(journalText).join(', ')}</p>`:''}${item.answer?`<p>${tr('Antwort oder Ergebnis','Answer or outcome')}: ${journalText(item.answer)}</p>`:''}`;
  const questions=(Array.isArray(item.questions)?item.questions:[]).filter(Boolean).map(q=>`<li><small>${journalDate(q.time)}</small><p><strong>${safeText(q.speaker)}</strong> ${safeText(q.prompt)}</p><p>${q.timedOut?tr('Zeit abgelaufen','Time expired')+': ':''}${safeText(q.answer)}</p><ul>${journalChanges(q.changes)}${journalPostings(q.postings)}</ul></li>`).join('');
  const states=(Array.isArray(item.states)?item.states:[]).filter(Boolean).map(row=>`<li>${journalText(row.label)}: ${journalText(row.before)} → ${journalText(row.after)}</li>`).join('');
+ const grades=item.rankAction&&item.fromRank!==item.toRank&&hierarchyRanks.has(item.fromRank)&&hierarchyRanks.has(item.toRank)?
+  `<p>${tr('Damals erfasster Rangwechsel','Recorded change of grade')} · ${safeText(hierarchyLabel(item.fromRank))} → ${safeText(hierarchyLabel(item.toRank))}</p>`:'';
  const reactions=Array.isArray(item.characterReactions)&&item.characterReactions.length?'<p>'+tr('Reaktionen','Reactions')+'</p><ul>'+item.characterReactions.map(row=>'<li>'+safeText(row.name)+' · '+journalText(row.note)+'</li>').join('')+'</ul>':'';
- return description+reactions+(questions?`<ol>${questions}</ol>`:'')+(item.result?`<p>${safeText(item.result)}</p>`:'')+`<ul>${journalChanges(item.changes)}${states}${journalPostings(item.postings)}</ul>`;
+ return description+grades+reactions+(questions?`<ol>${questions}</ol>`:'')+(item.result?`<p>${safeText(item.result)}</p>`:'')+`<ul>${journalChanges(item.changes)}${states}${journalPostings(item.postings)}</ul>`;
 }
 function journalPostings(postings){
  return (Array.isArray(postings)?postings:[]).filter(p=>p&&Number.isFinite(p.delta)&&Number.isFinite(p.before)&&Number.isFinite(p.after)).map(p=>`<li>${factionText(p.faction)}: ${credit(p.before)} → ${credit(p.after)} (${credit(sg(p.delta))})</li>`).join('');
@@ -7906,15 +7943,46 @@ function statAvailable(def,view,history=true){
  const matches=!view.search||guideNormalize(statMetric(def)+' '+statText(def.category)).includes(guideNormalize(view.search));
  return matches&&(statRead(def)!==null||history&&g.analytics?.keys?.includes(def.id));
 }
-function statExplanation(def){
+const statMetricHelp={
+ 'rep.kas':['Der Saldo der republikanischen Staatskasse. Einnahmen und Transfers erhöhen den Saldo. Käufe, Kriegsausgaben und ausgehende Überweisungen belasten ihn. Ein negativer Saldo steht für Schulden.','The balance of the Republic treasury. Revenue and incoming transfers raise it. Purchases, military spending, and outgoing transfers reduce it. A negative balance indicates debt.'],
+ 'sep.res':['Der Saldo der separatistischen Staatskasse. Einnahmen und Transfers erhöhen den Saldo. Käufe, Kriegsausgaben und ausgehende Überweisungen belasten ihn. Ein negativer Saldo steht für Schulden.','The balance of the Separatist treasury. Revenue and incoming transfers raise it. Purchases, military spending, and outgoing transfers reduce it. A negative balance indicates debt.'],
+ 'rep.sen':['Zeigt den Rückhalt des Kanzlers im Senat. Entscheidungen in laufenden Ereignissen und Antworten in Senatssitzungen können diesen Wert verändern.','Measures the Chancellor’s support in the Senate. Campaign decisions and answers in Senate sessions can change this value.'],
+ 'rep.ver':['Zeigt, wie stark die Jedi den Kanzler verdächtigen. Ermittlungen und riskante Entscheidungen können den Verdacht erhöhen. Ein hoher Wert gefährdet deine geheime Identität.','Measures how strongly the Jedi suspect the Chancellor. Investigations and risky decisions can raise suspicion. High suspicion puts your secret identity at risk.']
+};
+function statFirstObserved(defs){
+ const data=g.analytics,first=new Map();
+ if(!data?.samples?.length)return first;
+ const pending=new Map(defs.map(def=>[data.keys.indexOf(def.id),def.id]).filter(([position])=>position>=0));
+ for(const [round, , , , ,changes] of data.samples){
+  if(!pending.size)break;
+  for(let i=0;i<changes.length;i+=2){
+   const id=pending.get(changes[i]);
+   if(id&&Number.isFinite(changes[i+1])){
+    first.set(id,round);
+    pending.delete(changes[i]);
+   }
+  }
+ }
+ return first;
+}
+function statExplanation(def,firstRound){
  const source=def.source==='power'?tr('Gleiche Berechnung wie im Machtbalken.','Same calculation as the power bar.'):
   def.source==='budget'?tr('Zuletzt abgeschlossene Abrechnung.','Most recently settled budget.'):
   def.source==='atlas'?tr('Gebietszuordnung der galaktischen Karte.','Territory ownership from the galactic map.'):
   def.source==='character'?tr('Sichtbarer Charakterwert aus der Kampagne.','Visible character value from the campaign.'):
    tr('Aktueller Wert aus der Kampagne.','Current value from the campaign.');
- const unit=def.unit==='credits'?tr('Maßeinheit: Credits.','Unit: credits.'):def.unit==='percent'?tr('Maßeinheit: Prozent. Vergleiche zeigen Prozentpunkte.','Unit: percent. Comparisons show percentage points.'):def.unit==='index'?tr('Maßeinheit: Spielindex, normalerweise 0 bis 100.','Unit: game index, normally zero to one hundred.'):tr('Maßeinheit: Anzahl.','Unit: count.');
- const impact=def.trend===1?tr('Ein höherer Wert verbessert diese Kennzahl strategisch.','Higher values are strategically favorable for this metric.'):def.trend===-1?tr('Ein höherer Wert verschlechtert diese Kennzahl strategisch.','Higher values are strategically unfavorable for this metric.'):'';
- return [source,unit,impact,tr('Historie ab der ersten Aufzeichnung.','History begins with the first recorded observation.')].filter(Boolean).join(' ');
+ const unit=def.unit==='credits'?tr('Maßeinheit: Credits.','Unit: credits.'):def.unit==='percent'?tr('Maßeinheit: Prozent. Vergleiche zeigen Prozentpunkte.','Unit: percent. Comparisons show percentage points.'):def.unit==='index'?tr('Maßeinheit: Spielindex, normalerweise 0 bis 100.','Unit: game index, normally zero to one hundred.'):
+  def.unit==='rank'?tr('Die Rangstufen beginnen bei 0 und gelten innerhalb der jeweiligen Laufbahn.','Rank levels start at 0 and apply within each career path.'):tr('Maßeinheit: Anzahl.','Unit: count.');
+ const impact=def.trend===1?tr('Ein höherer Wert ist in der Regel vorteilhaft.','A higher value is generally favorable.'):def.trend===-1?tr('Ein höherer Wert ist in der Regel nachteilig.','A higher value is generally unfavorable.'):tr('Die Bedeutung einer Änderung hängt vom Spielverlauf ab.','The significance of a change depends on the campaign.');
+ const detail=statMetricHelp[def.id];
+ const first=firstRound===undefined?tr('Bisher kein historischer Messpunkt.','No historical observation yet.'):
+  tr('Erster Messpunkt in Runde','First observation in round')+' '+firstRound+'.';
+ return [detail?tr(...detail):source,unit,impact,first].join(' ');
+}
+function statMetricInfo(def,firstRound){
+ const name=safeText(statMetric(def)),text=safeText(statExplanation(def,firstRound));
+ return '<details class="stat-help"><summary aria-label="'+safeText(tr('Informationen zur Kennzahl','Metric information'))+' · '+name+'" title="'+text+'">ⓘ</summary>'+
+  '<p><strong>'+name+'</strong> '+text+'</p></details>';
 }
 function statDelta(def,current,previous){
  if(!Number.isFinite(current)||!Number.isFinite(previous))return '—';
@@ -7928,11 +7996,12 @@ function statMetricTable(defs,range){
  if(!defs.length)return statMissing();
  const limited=defs.slice(statView.page*40,statView.page*40+40);
  const history=statSeries(limited.map(d=>d.id),{...range,settled:true});
+ const first=statFirstObserved(limited);
  return statTable([tr('Kennzahl','Metric'),tr('Aktuell','Current'),tr('Letzter Messpunkt','Last observation'),tr('Favorit','Favorite')],
   limited.map(def=>{
    const recorded=history[def.id].filter(p=>Number.isFinite(p.value)).at(-1);
    const current=range.phase&&range.phase!==g.campaign.epoch||g.r<range.start||g.r>range.end?null:statRead(def);
-   return [statButton('metric',safeText(statMetric(def)),def.id)+' <span class="stat-help" tabindex="0" title="'+safeText(statExplanation(def))+'" aria-label="'+safeText(statExplanation(def))+'">ⓘ</span>',
+   return [statButton('metric',safeText(statMetric(def)),def.id)+' '+statMetricInfo(def,first.get(def.id)),
     statFormat(current,def.unit),recorded?statFormat(recorded.value,def.unit)+' · '+tr('Runde','Round')+' '+recorded.round:'—',
     statButton('favorite',statView.favorites.includes(def.id)?'★':'☆',def.id)];
   }))+(defs.length>40?'<div class="stat-actions">'+statButton('previous',tr('Zurück','Previous'))+' '+(statView.page+1)+' / '+Math.ceil(defs.length/40)+' '+statButton('next',tr('Weiter','Next'),Math.ceil(defs.length/40)-1)+'</div>':'');
@@ -9889,6 +9958,10 @@ function warValidSave(save){
    o.handover!=null&&(!object(o.handover)||!warActive(o)||o.status!=='travel'||!o.lead||!counter(o.handover.until))||
    o.formerLeaders!=null&&(!Array.isArray(o.formerLeaders)||o.formerLeaders.length>20||
     o.formerLeaders.some(id=>!Object.hasOwn(castProfiles,id))||new Set(o.formerLeaders).size!==o.formerLeaders.length)||
+   o.reportRanks!=null&&(!object(o.reportRanks)||!Object.entries(o.reportRanks).every(([id,rank])=>
+    Object.hasOwn(castProfiles,id)&&hierarchyRanks.has(rank)&&
+    (warTeam(o).includes(id)||o.formerLeaders?.includes(id)||Array.isArray(o.exchange)&&o.exchange.includes(id))))||
+   o.initialDefenderRank!=null&&(!o.initial?.known||!Object.hasOwn(castProfiles,o.initial.defender)||!hierarchyRanks.has(o.initialDefenderRank))||
    o.exchange!=null&&(o.type!=='exchange'||!Array.isArray(o.exchange)||o.exchange.length!==2||(o.exchange[0]&&o.exchange[0]===o.exchange[1])||
     o.exchange.some(id=>id!==''&&!Object.hasOwn(castProfiles,id))))return false;
   ids.set(o.id,o);
@@ -10031,6 +10104,9 @@ function warReplaceLeader(o,id){
  warReleaseLeader(o);
  if(previous){
   o.formerLeaders=[...new Set([...(o.formerLeaders??[]),previous])].slice(-20);
+  const ranks=o.reportRanks??={};
+  ranks[previous]=hierarchyRank(previous).id;
+  for(const id of Object.keys(ranks))if(!o.formerLeaders.includes(id))delete ranks[id];
  }
  o.lead=id;
  if(o.formation>=0&&o.faction!=='imp')(warData().cloneCommands[o.faction]??={})[o.formation]=id;
@@ -10352,6 +10428,7 @@ function warAuthorize(draft,id=0,enemy=false){
   supply:C(100-Math.round(warRouteDistance(o)/32)+(warLogistics(o)?10:0),65,100),
   seed:(Math.random()*4294967296)>>>0,duration:warDuration(o),momentum:0,previousOwner:warOwner(o.world),
   initial:warEstimate(o),initialFleet:o.fleet,initialGround:o.ground,reserve:o.budget-contractCharge,decision:'',counted:0});
+ if(o.initial.known&&o.initial.defender)o.initialDefenderRank=hierarchyRank(o.initial.defender).id;
  const flagship=o.faction==='imp'&&o.fleet>0?warFlagship(o.formation):null;
  if(warHasShipRegistry(o.faction)&&o.fleet>0){
   if(o.formation<0)warReserveVessels(o,o.fleet);else if(o.faction==='imp')warSyncFleetShips();
@@ -10481,6 +10558,10 @@ function warFinish(o,status,result,{era=false}={}){
  }
  if(status==='won'){o.progress=100;warVictory(o);shadowConcluded(o);}
  if(visibleEnemy)o.knownLosses=visibleEnemy.map((n,index)=>Math.max(0,n-[enemy.fleet,enemy.forces][index]));
+ if(!warHostile(o)){
+  const ranks=o.reportRanks??={};
+  for(const id of [...warTeam(o),...(o.exchange??[])])if(id)ranks[id]=hierarchyRank(id).id;
+ }
  o.personnel=[];
  if(status==='partial'&&warTaking(o.type))warDevelop(o.world).contested=g.r+4;
  for(const id of warTeam(o)){
@@ -11305,9 +11386,11 @@ function warChoices(o){
 }
 function warCard(o){
  const current=warActive(o),draft=['planned','pending'].includes(o.status),own=!warHostile(o);
+ const recordedOfficer=(id,rank)=>id?guideEscape(rank?hierarchyTitle(id,g,rank):characterName(id)):warOfficer(id);
+ const officer=id=>current||draft?warOfficer(id):recordedOfficer(id,o.reportRanks?.[id]);
  const result=o.result?warText(warResults,o.result):warText(warStatus,o.status);
  const actions=own&&!warBlocked(), pivot=o.started??o.created, elapsed=Math.max(0,(o.ended??g.r)-pivot);
- const command=own?warOfficer(o.lead):warL('Unbestätigt','Unconfirmed');
+ const command=own?officer(o.lead):warL('Unbestätigt','Unconfirmed');
  let controls='';
  if(actions&&o.handover)controls=warAction(o.id,'information','Bericht anfordern','Request report')+warAction(o.id,'retreat','Rückzug','Withdraw');
  else if(actions&&current&&o.status!=='retreat'){
@@ -11337,19 +11420,19 @@ function warCard(o){
   controls+='<button type="button" onclick="warPlanner('+o.world+',\''+o.faction+'\',\''+o.type+'\')">'+warL('Fortsetzung planen','Plan a renewed offensive')+'</button>';
  const details=draft||current?warInfo(o):'<p>'+warL('Ursprüngliche Schätzung','Initial estimate')+' '+(o.initial?o.initial.low+'–'+o.initial.high+' %':'—')+
   (o.newOwner?' · '+warL('Neue Kontrolle','New control')+' '+warFactionLabel(o.newOwner):'')+(o.damage?' · '+warL('Infrastrukturschaden','Infrastructure damage')+' '+o.damage+' %':'')+'</p>'+
-  (o.initial?.defender&&o.initial.known?'<p>'+warL('Anfangs bestätigte gegnerische Leitung','Initially confirmed opposing commander')+' · '+warOfficer(o.initial.defender)+'</p>':'')+
+  (o.initial?.defender&&o.initial.known?'<p>'+warL('Anfangs bestätigte gegnerische Leitung','Initially confirmed opposing commander')+' · '+recordedOfficer(o.initial.defender,o.initialDefenderRank)+'</p>':'')+
   (o.knownLosses?'<p>'+warL('Bestätigte gegnerische Verluste, Flotte / Truppen','Confirmed enemy losses, fleet / troops')+' '+o.knownLosses.join(' / ')+'</p>':'')+
-  (o.personnel?.length?'<ul>'+o.personnel.map(p=>'<li>'+warOfficer(p.id)+' · '+warL('Erfahrung','Experience')+' '+sg(p.xp)+' · '+warL('Reputation','Reputation')+' '+sg(p.rep)+
+  (o.personnel?.length?'<ul>'+o.personnel.map(p=>'<li>'+officer(p.id)+' · '+warL('Erfahrung','Experience')+' '+sg(p.xp)+' · '+warL('Reputation','Reputation')+' '+sg(p.rep)+
    (p.favor?' · '+warL('Zusammenarbeit','Cooperation')+' '+sg(p.favor):'')+(p.pressure?' · '+warL('Anspannung','Pressure')+' '+sg(p.pressure):'')+
    (p.status==='dead'?' · '+holoLabel('dead'):p.status&&Object.hasOwn(holoLabels,p.status)?' · '+holoLabel(p.status):'')+'</li>').join('')+'</ul>':'');
  return '<article class="war-card"><header><h4>'+guideEscape(tr(...warTitle(o)))+' <small>#'+o.id+'</small></h4><b>'+guideEscape(result)+'</b></header>'+
-  '<p>'+warFactionLabel(o.faction)+' · '+command+(own?warAssistants(o).map(([id,role])=>' · '+guideEscape(warText(warRoles,role))+' '+warOfficer(id)).join(''):'')+'</p>'+
+  '<p>'+warFactionLabel(o.faction)+' · '+command+(own?warAssistants(o).map(([id,role])=>' · '+guideEscape(warText(warRoles,role))+' '+officer(id)).join(''):'')+'</p>'+
   (draft&&o.after?'<p>'+warL('Vorausgehender Auftrag','Preceding operation')+' #'+o.after+'</p>':'')+
   (own&&o.ship?'<p>'+warL('Flaggschiff','Flagship')+' · '+guideEscape(o.ship.name)+' · '+warL('Schaden','Damage')+' '+o.ship.damage+' %</p>':'')+
   (own&&o.shipDamage?.length?'<details><summary>'+warL('Schäden an einzelnen Schiffen','Individual ship damage')+'</summary><ul>'+
     o.shipDamage.map(ship=>'<li>'+guideEscape(ship.name)+' · '+(ship.damage===100?warL('Zerstört','Destroyed'):ship.damage+' %')+'</li>').join('')+'</ul></details>':'')+
-  (own&&o.formerLeaders?.length?'<p>'+warL('Frühere Einsatzleitung','Previous commanders')+' · '+o.formerLeaders.map(warOfficer).join(' · ')+'</p>':'')+
-  (own&&o.exchange?.every(Boolean)?'<p>'+warL('Austausch','Exchange')+' · '+o.exchange.map(warOfficer).join(' ↔ ')+'</p>':'')+
+  (own&&o.formerLeaders?.length?'<p>'+warL('Frühere Einsatzleitung','Previous commanders')+' · '+o.formerLeaders.map(id=>recordedOfficer(id,o.reportRanks?.[id])).join(' · ')+'</p>':'')+
+  (own&&o.exchange?.every(Boolean)?'<p>'+warL('Austausch','Exchange')+' · '+o.exchange.map(officer).join(' ↔ ')+'</p>':'')+
   (current?'<progress max="100" value="'+o.progress+'">'+o.progress+' %</progress> '+o.progress+' %':'')+
   (!draft&&own?'<div class="war-metrics"><span>'+warL('Runden','Rounds')+' <b>'+elapsed+(current?' / ~'+Math.max(1,o.duration-o.counted)+' '+warL('verbleibend','remaining'):'')+'</b></span>'+
    '<span>'+warL('Kosten','Cost')+' <b>'+credit(o.cost??0)+'</b></span><span>'+warL('Verluste','Casualties')+' <b>'+((o.lossFleet??0)+(o.lossGround??0))+'</b></span>'+
@@ -16123,9 +16206,9 @@ function hierarchyRecord(id,s=g){
   since:row?.since??s?.r??0,entered:s?.r??0,history:row?.history||[],merits:row?.merits,meritScore:row?.meritScore,decorations:row?.decorations,rewards:row?.rewards};
 }
 function hierarchyRank(id,s=g){return hierarchyRanks.get(hierarchyRecord(id,s).rank)}
-function hierarchyTitle(id,s=g){
+function hierarchyTitle(id,s=g,grade){
  if(!s||!Object.hasOwn(hierarchyPeople,id))return hierarchyDefault(id)[0];
- const e=hierarchyEntry(id,s),r=hierarchyRank(id,s);
+ const e=hierarchyEntry(id,s),r=grade?hierarchyRanks.get(grade):hierarchyRank(id,s);
  if(id==='palpatine')return tr(...r.label)+' Palpatine';
  if(!hierarchyTitled.has(id))return id==='grand'?tr(...r.label):e.name==='Jedi im Exil'?tr('Jedi im Exil','Jedi in exile'):e.name;
  if(id==='pryce'&&r.id==='governor')return tr('Gouverneurin','Governor')+' '+e.name;
@@ -16545,7 +16628,7 @@ function hierarchyValidSave(s){
 function hierarchyRegisterStatistics(){
  for(const id of castNames.keys())if(!expansionNew.has(id))for(const f of ['rep','sep','imp','reb']){
   const name=hierarchyDefault(id)[0];
-  statRegister(f+'.person.'+id+'.grade','people',f,name+' · Dienstgrad',name+' · Grade','index',s=>{
+  statRegister(f+'.person.'+id+'.grade','people',f,name+' · Rangstufe',name+' · Rank level','rank',s=>{
    const r=s.rankSystem?.people[id];return r?.faction===f?hierarchyRanks.get(r.rank)?.level:undefined;
   },0,'character');
  }
@@ -21660,6 +21743,7 @@ function commandSave(next){
  commandPrefs=next;LS.set('sc_command_ui',JSON.stringify(next));commandApply();
 }
 function commandResetContext(){
+ galacticStopAnimation();
  commandHeaderResize?.disconnect();commandObservedHeader=null;
  commandFocus=commandCinema=commandSplit=false;
  commandHistory=[];commandContext=null;commandComparison=[];
@@ -21782,6 +21866,7 @@ function commandShell(tabs){
   '<main id="mn" tabindex="-1"></main><aside id="command-secondary" data-command-split hidden></aside></div></div></div>';
 }
 function commandRefresh(){
+ if(galacticAnimation&&(tab!=='map'||timedGuideScreen()))galacticStopAnimation();
  const shell=$('.command-shell');
  if(!shell||!g||!inG)return;
  shell.dataset.commandTab=tab;
