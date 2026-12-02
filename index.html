@@ -1192,6 +1192,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.people=characterMoves.map((_,i)=>x.people?.[i]||[]);
  x.operations=(x.operations||[]).filter(o=>AC[o.k]);
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
+ bankingNormalizeTerritory(x);
  if(x.im.on)restorePlanets(x);
  campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyRestoreRoster(x);hierarchyMigrate(x);migrateShadow(x);return x}
 function opp(){const o=g.o,R=g.R;
@@ -1636,7 +1637,7 @@ const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.
 function o6x(){launchOrder();}
 function legacyFoundEmpire(o){holoResetDial();warTransfer();const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+(g.testMode?S.res:0)),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
  g.h.push({r:g.r,e:'Machtübernahme',c:'Order 66 · '+g.campaign.order});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
- fiscalTransition();bankingTransfer();imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);hierarchySync();holoRevalidate();statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
+ fiscalTransition();imperialReserve();restorePlanets(g);g.sitting=g.office=null;g.fx='';setEpoch(3,'Der Imperiale Senat und die Sektorverwaltung übernehmen.');initImperiumCampaign(g);bankingTransfer();hierarchySync();holoRevalidate();statsSnapshot('era');g.guideTraining.imperial=tutorialEntry('offered');g.m='rep';g.rep='<h3>Das Galaktische Imperium</h3><p>Du herrschst nun über die Galaxis. Der Imperiale Senat besteht zunächst fort. Ehemalige Verbündete der Republik sammeln sich im Untergrund'+(o?'.':' und die Jedi leben noch.')+' Regiere vom Thronsaal aus und sichere zuerst die Versorgung und Sektorverwaltung.</p>';VH='';tab='throne';auto();go()}
 XT.imp=()=>{const m=g.im;if(!m.on)return Q2('<h3>Imperium</h3><p>Das Imperium existiert noch nicht. Es beginnt nach der von dir ausgelösten Order 66. Unter „Klonarmee / Order 66“ stehen alle Voraussetzungen. Danach verwaltest du Flotte, Wirtschaft und Gouverneure und musst die Rebellion niederhalten.</p>');
  Q2(`<h3>Galaktisches Imperium</h3><div class="st"><span>Staatskasse</span><b>${credit(m.ik)}</b></div>${bars([['iw','Wirtschaft'],['fl','Flottenstärke'],['ss','Sturmtruppen'],['pl','Planetenloyalität'],['gv','Kontrolle über Gouverneure'],['st','Imperiale Stabilität'],['pk','Politische Kontrolle'],['rb','Rebellion und Widerstand (hoch ist gefährlich)']],m,'#c9a24a')}<p>Letzte Runde: Einnahmen ${credit(m.i1)}, Ausgaben ${credit(m.i2)}</p><button onclick="tab='map';go()">Imperiale Planeten verwalten</button>${acl('im')}${g.m=='rep'?NB:''}`)};
 function iEnd(){imperialEnd();}
@@ -1968,8 +1969,8 @@ function startOperation(k){
 
 const planetPolitics=['Senat und Verwaltung','Kontrolle über die Klonarmee','Friedensfraktion','Handelsbündnisse','Separatistenrat','Rohstoffkonzerne','Regionalverwaltung','Versorgung der Front','Neutrale Clans','Werftarbeiter und Widerstand'];
 function imperialPlanet(p,i,m){
- const ownerPenalty=[0,18,10,10,10][p.s];
- return {control:p.s===0?'Imperium':p.s===1?(i<atlasCoreCount?'Widerstand':'umkämpft'):p.s===3?'Huttenkartell':p.s===4?'unabhängig':'autonom',loyalty:C(m.pl-ownerPenalty,0,100),uprising:C(Math.round(m.rb/2)+ownerPenalty,0,100),governor:p.s===0?['Tarkin','Pryce','Yularen'][i%3]:'',last:-1};
+ const ownerPenalty=[0,18,10,10,10,10][p.s];
+ return {control:p.s===0?'Imperium':p.s===1?(i<atlasCoreCount?'Widerstand':'umkämpft'):p.s===3?'Huttenkartell':p.s===4?'unabhängig':p.s===5?'Bankenclan':'autonom',loyalty:C(m.pl-ownerPenalty,0,100),uprising:C(Math.round(m.rb/2)+ownerPenalty,0,100),governor:p.s===0?['Tarkin','Pryce','Yularen'][i%3]:'',last:-1};
 }
 function restorePlanets(game){
   if(game.im.on)game.pn.forEach((p,i)=>{
@@ -2293,7 +2294,7 @@ const unitPlans=[
 ];
 const commandOfficers=[['tarkin','Tarkin'],['thrawn','Thrawn'],['piett','Admiral Piett'],['ozzel','Admiral Ozzel'],['vader','Darth Vader']];
 const capitalIndexes=[0,1,4,5,6,9];
-const worldNames=['Imperium','Rebellenallianz','autonom','unabhängig','umkämpft','Huttenkartell'];
+const worldNames=['Imperium','Rebellenallianz','autonom','unabhängig','umkämpft','Huttenkartell','Bankenclan'];
 const worldColors={'Imperium':'#d5898e','Rebellenallianz':'#e3a756','autonom':'#8491a7','unabhängig':'#68a89c','umkämpft':'#ac86ba'};
 function initImperiumCampaign(x){
  if(x.im.c)return;
@@ -3235,7 +3236,8 @@ function readSaveText(text,limit=statSaveLimit){
   !Array.isArray(x.b)||!Array.isArray(x.lg)||!Array.isArray(x.h)||!Array.isArray(x.p)||!x.f||!x.u||!Array.isArray(x.q)||!Number.isInteger(x.qi)||
   x.q.some(id=>typeof id!=='string'||!EVM[id]&&!(/^g\d+$/.test(id)&&Number(id.slice(1))<GN))||
   x.m==='ev'&&!(x.qi>=0&&x.qi<x.q.length)||
-  x.pn&&(!Array.isArray(x.pn)||(x.pn.length<atlasCoreCount||x.pn.length>PD.length)||x.pn.some(p=>!p||!Number.isFinite(p.t)||![0,1,2,3,4].includes(p.s))))throw Error('Unvollständiger Spielstand');
+  x.pn&&(!Array.isArray(x.pn)||(x.pn.length<atlasCoreCount||x.pn.length>PD.length)||x.pn.some((p,i)=>!p||!Number.isFinite(p.t)||
+   ![0,1,2,3,4,5].includes(p.s)||p.s===5&&!bankingSiteByWorld.has(i))))throw Error('Unvollständiger Spielstand');
  if(x.campaign&&(!Number.isInteger(x.campaign.epoch)||x.campaign.epoch<1||x.campaign.epoch>6||!x.campaign.archive||!Array.isArray(x.campaign.history)))throw Error('Unvollständige Kampagne');
  if(x.im?.c){
   const c=x.im.c;
@@ -4135,8 +4137,8 @@ function buildAtlas(){
 }
 const atlasCatalog=buildAtlas();
 
-const atlasRepublicOwners=['Republik','Separatisten','Neutral','Huttenkartell','Eigenständig'];
-const atlasColors={Republik:'#70cafa',Separatisten:'#ff9869',Neutral:'#b7bdd3',Huttenkartell:'#eb79b4',Eigenständig:'#78e0b2',Imperium:'#f4cb75',Rebellenallianz:'#ff8183',umkämpft:'#cd9cf5',autonom:'#a7bacd',unabhängig:'#78e0b2'};
+const atlasRepublicOwners=['Republik','Separatisten','Neutral','Huttenkartell','Eigenständig','Bankenclan'];
+const atlasColors={Republik:'#70cafa',Separatisten:'#ff9869',Neutral:'#b7bdd3',Huttenkartell:'#eb79b4',Eigenständig:'#78e0b2',Imperium:'#f4cb75',Rebellenallianz:'#ff8183',umkämpft:'#cd9cf5',autonom:'#a7bacd',unabhängig:'#78e0b2',Bankenclan:'#226144'};
 const atlasImperialNames={autonom:'Autonom',unabhängig:'Eigenständig',umkämpft:'Umkämpft'};
 const atlasUI={x:0,y:0,zoom:1,filter:'',query:'',routes:true,focus:-1,operations:false};
 const atlasW=980,atlasH=990;
@@ -4175,7 +4177,7 @@ function atlasOwner(i){
  const p=g.pn[i];
  return g.im.on?p.imperial.control:atlasRepublicOwners[p.s];
 }
-function atlasOwnerLabel(owner){return atlasImperialNames[owner]||owner;}
+function atlasOwnerLabel(owner){return owner==='Bankenclan'?tr(...bankingTitle):atlasImperialNames[owner]||owner;}
 function atlasPlanetWeight(p,i){
  if(i<atlasCoreCount)return 1;
  return (p.atlasManaged||p.route>0) ? .16 : 0;
@@ -4258,7 +4260,7 @@ function atlasGraphic(){
   <circle cx="${x}" cy="${y}" r="${spot+5}" fill="transparent"/>
   ${war?`<circle cx="${x}" cy="${y}" r="${spot+5}" fill="none" stroke="#f2a85c" stroke-dasharray="2 2"/>`:''}
   ${selected?`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#f8e7c5" stroke-width="1.5"/>`:''}
-  <circle cx="${x}" cy="${y}" r="${spot}" fill="${atlasColors[owner]||'#b7bdd3'}" stroke="#131926" stroke-width="1"/>
+  <circle cx="${x}" cy="${y}" r="${spot}" fill="${atlasColors[owner]||'#b7bdd3'}" stroke="${owner==='Bankenclan'?'#86b59d':'#131926'}" stroke-width="1"/>
   <text x="${x+7}" y="${y-6}" class="atlas-system-label">${guideEscape(name)}</text></g>`;
  }).join('')}</svg>`;
 }
@@ -6351,7 +6353,7 @@ const statCategories={
 };
 const statEpochs=epochs.map((de,i)=>[de,['The Supreme Chancellor','Order 66 and the Fall of the Republic','Early Empire','Rise of the Rebellion','Galactic Civil War','Absolute Rule'][i]]);
 const statDefinitions=new Map();
-const statTerritoryOwners=['Republik','Separatisten','Imperium','Rebellenallianz','Neutral','Huttenkartell','Eigenständig','autonom','unabhängig','umkämpft'];
+const statTerritoryOwners=['Republik','Separatisten','Imperium','Rebellenallianz','Neutral','Huttenkartell','Eigenständig','autonom','unabhängig','umkämpft','Bankenclan'];
 function statRecordTerritory(data){
  const codes=g.pn.map((_,i)=>String.fromCharCode(65+statTerritoryOwners.indexOf(atlasOwner(i)))).join('');
  const previous=data.territory,imperial=Boolean(g.im.on);
@@ -8720,9 +8722,9 @@ const warLogistics=o=>warAssistants(o).some(([,role])=>role==='supply');
 const warActive=o=>!warTerminal.has(o.status)&&!['planned','pending'].includes(o.status);
 const warTaking=t=>t==='capture'||t==='retake';
 const warText=(table,id)=>tr(...table[id].slice(0,2));
-const warFaction=f=>f==='reb'?tr('Rebellenallianz','Rebel Alliance'):factionText(f);
+const warFaction=f=>f==='reb'?tr('Rebellenallianz','Rebel Alliance'):f==='bank'?tr(...bankingTitle):factionText(f);
 const warSides=()=>g.im.on?['imp']:['rep','sep'];
-const warOwner=i=>g.im.on?({Imperium:'imp',Rebellenallianz:'reb',Widerstand:'reb'})[g.pn[i].imperial.control]||'other':['rep','sep','other','other','other'][g.pn[i].s]||'other';
+const warOwner=i=>g.im.on?({Imperium:'imp',Rebellenallianz:'reb',Widerstand:'reb',Bankenclan:'bank'})[g.pn[i].imperial.control]||'other':['rep','sep','other','other','other','bank'][g.pn[i].s]||'other';
 const warTitle=o=>{
  const unit=o.unit&&expansionTeams.get(o.unit);
  return warTypes[o.type].slice(0,2).map((text,i)=>(unit?unit.name[i]+' · ':'')+text+' · '+PD[o.world][0]);
@@ -8862,7 +8864,7 @@ function warDefenseLead(o){
  if(current?.lead)return current.lead;
  const stationed=w?.governor;
  if(stationed&&characterActive(stationed)&&warAllegiance(stationed)===owner)return stationed;
- if(owner===o.faction||owner==='other')return '';
+ if(owner===o.faction||owner==='other'||owner==='bank')return '';
  return warRoster(owner,'defense').find(id=>{
   const location=warData().people[id]?.world;
   if(location!=null)return location===o.world;
@@ -9056,6 +9058,7 @@ function warLoss(o,fleet,ground){
 }
 function warCapture(o){
  const p=g.pn[o.world],w=warDevelop(o.world);
+ if(bankingSiteByWorld.has(o.world))bankingState().sites[bankingSiteByWorld.get(o.world)].threatened=true;
  if(!g.im.on)flip(o.world,o.faction==='rep'?0:1);
  else{
   p.imperial.control=o.faction==='imp'?'Imperium':'Rebellenallianz';
@@ -12025,6 +12028,41 @@ function bankingImperialAdviser(b){
  return g.im.on&&b.controller==='imp'&&b.adviser&&characterActive(b.adviser)?b.adviser:null;
 }
 const bankingSitesIndex=new Map(bankingSites.map(row=>[row[0],atlasSystemIds.get(atlasNameKey(row[1]))]));
+const bankingSiteByWorld=new Map([...bankingSitesIndex].map(([id,index])=>[index,id]));
+function bankingNormalizeTerritory(save){
+ const imperial=Boolean(save.im?.on);
+ for(const [id,index] of bankingSitesIndex){
+  const p=save.pn[index];
+  if(!p||p.bankingTerritory===1)continue;
+  p.bankingTerritory=1;
+  if(p.s!==PD[index][2]||p.atlasManaged||save.warfare?.worlds?.[index]?.history?.length||
+     save.warfare?.operations?.some(o=>o.world===index&&warActive(o)))continue;
+  if(imperial&&p.imperial&&p.imperial.control!==imperialPlanet(p,index,save.im).control)continue;
+  const guards=bankingSites.find(row=>row[0]===id)[6];
+  p.s=5;p.t=guards;
+  if(imperial&&p.imperial){
+   const integrated=save.banking?.controller==='imp';
+   p.imperial.control=integrated?'Imperium':'Bankenclan';
+   p.imperial.governor='';p.imperial.presence=integrated?Math.max(35,guards):guards;
+   if(integrated)p.atlasManaged=true;
+  }
+ }
+ if(imperial&&save.banking&&!save.banking.controller&&save.banking.people?.nix?.status==='archived'){
+  save.banking.people.nix.status='active';
+  save.banking.chair='nix';
+ }
+}
+function bankingIntegrateTerritory(b){
+ for(const [id,index] of bankingSitesIndex){
+  const p=g.pn[index];
+  if(p?.imperial?.control!=='Bankenclan')continue;
+  p.imperial.control='Imperium';
+  p.imperial.presence=Math.max(35,p.imperial.presence||0);
+  p.atlasManaged=true;
+  b.sites[id].owner='Imperium';
+ }
+ for(const p of Object.values(b.people))if(p.status==='active')p.status='archived';
+}
 const bankingInitial=()=>({
  cash:3600,reserve:1400,liabilities:0,losses:0,security:30,pressure:0,stress:0,evidence:0,legitimacy:68,trust:55,
  influence:{rep:29,sep:25},prior:{rep:29,sep:25},privateInfl:0,reasons:{rep:'opening',sep:'opening'},
@@ -12118,10 +12156,11 @@ function bankingDelinquency(f,d,shortfall){
  if(!d.pastDue)bankingAdjustRelation(b,f,-3);
 }
 function bankingGuardBonus(i){
- const site=[...bankingSitesIndex].find(([,index])=>index===i);
- if(!site)return 0;
- const record=bankingRead().sites[site[0]];
- return record.open?Math.min(11,record.guards*.38+bankingFleetShield(bankingRead(),site[0])):0;
+ const id=bankingSiteByWorld.get(i);
+ if(!id)return 0;
+ const b=bankingRead(),record=b.sites[id],owner=warOwner(i);
+ if(owner!=='bank'&&owner!==b.controller)return 0;
+ return record.open?Math.min(11,record.guards*.38+bankingFleetShield(b,id)):0;
 }
 function bankingTransfer(){
  const b=bankingState();
@@ -12134,10 +12173,10 @@ function bankingTransfer(){
  if(b.relations)b.relations.imp=b.relations.rep;
  if(b.takeover)bankingRecord('applicationClosed','Übernahmeantrag beim Epochenwechsel geschlossen','Takeover application closed at the transition',{side:b.takeover.f,secret:b.takeover.route==='covert'});
  b.hearing=null;b.takeover=null;b.mandates={};
- if(b.controller)b.controller='imp';
+ if(b.controller){b.controller='imp';bankingIntegrateTerritory(b);}
  if(b.supervisor)b.supervisor='imp';
- if(b.chair==='clovis')b.chair='nix';
- for(const id of ['hill','clovis','nix'])if(b.people[id].status==='active')b.people[id].status='archived';
+ if(b.people.nix.status==='active')b.chair='nix';
+ for(const id of ['hill','clovis'])if(b.people[id].status==='active')b.people[id].status='archived';
  bankingRecord('transition','Finanzverwaltung nach der Reichsgründung','Financial administration after the founding of the Empire',{side:'imp'});
 }
 function bankingRound(notes){
@@ -12155,6 +12194,7 @@ function bankingRound(notes){
   const site=b.sites[id],p=bankingWorld(id);
   if(!p)continue;
   const i=bankingSitesIndex.get(id);
+  if(warOwner(i)==='bank')p.t=site.guards;
   const hostile=p.b>0||g.warfare?.operations.some(o=>o.world===i&&warActive(o)&&['capture','blockade','retake'].includes(o.type));
   const owner=atlasOwner(i);
   if(site.owner&&site.owner!==owner&&(hostile||site.threatened)){
@@ -12231,7 +12271,7 @@ function bankingProgress(f,route){
  const b=bankingRead(),scipio=b.sites.scipio;
  const influence=f==='imp'?Math.round(b.trust*.7):b.influence[f]+(f==='sep'?b.privateInfl:0);
  const backing=f==='rep'?g.R.sen:f==='sep'?g.S.doo:g.im.c?.authority||0;
- const connected=scipio.owner&&(f==='imp'?scipio.owner==='Imperium':f==='rep'?scipio.owner==='Republik':scipio.owner==='Separatisten');
+ const connected=warOwner(bankingSitesIndex.get('scipio'))===f;
  const safeguards=connected?22:Math.round(scipio.integrity*.08)+Math.min(8,scipio.guards);
  const checks={
   political:[influence>=42,backing>=55,b.evidence>=30],
@@ -12248,10 +12288,14 @@ function bankingResolve(){
  const b=bankingState(),t=b.takeover;
  const estimate=bankingProgress(t.f,t.route);
  const eligible=b.status!=='liquidation'&&estimate.eligible&&t.mandate!=='pending';
- const successful=eligible&&t.mandate!=='oversight'&&t.route!=='security'&&t.roll<C(estimate.strength,24,90);
+ const authorized=t.route==='security'?t.mandate==='approved':t.mandate!=='oversight';
+ const successful=eligible&&authorized&&t.roll<C(estimate.strength,24,90);
  const supervision=!successful&&eligible&&t.roll<estimate.strength+18;
  b.takeover=null;
- if(successful){b.status='controlled';b.controller=t.f;b.supervisor=null;b.legitimacy=C(b.legitimacy-8,0,100);}
+ if(successful){
+  b.status='controlled';b.controller=t.f;b.supervisor=null;b.legitimacy=C(b.legitimacy-8,0,100);
+  if(t.f==='imp')bankingIntegrateTerritory(b);
+ }
  else if(supervision){b.status='supervision';b.controller=null;b.supervisor=t.f;}
  else {b.legitimacy=C(b.legitimacy-6,0,100);b.trust=C(b.trust-4,0,100);}
  bankingRecord(successful?'takeover':supervision?'supervision':'takeoverFailed',
@@ -12383,13 +12427,14 @@ function bankingRemember(actor,title){
  p.notes.unshift({round:g.r,title});if(p.notes.length>10)p.notes.pop();
  changeCharacter('bank-'+actor,{expertise:1,note:title});
 }
+const bankingTakeoverNeedsMandate=(f,route)=>f!=='sep'&&['political','security'].includes(route);
 function bankingTakeoverQuote(f,route){
  const b=bankingRead();
  if(!fiscalActive().includes(f)||!Object.hasOwn(bankingRoutes,route)||!['independent','supervision'].includes(b.status)||
   b.controller||b.takeover||g.ov||b.used[f+':takeover']>=g.r-4)return null;
  const progress=bankingProgress(f,route),cost={political:190,economic:260,covert:160,security:215}[route];
  if(!progress.eligible||balance(f)<cost)return null;
- return{cost,chance:route==='security'?Math.min(100,progress.strength+18):C(progress.strength,24,90)};
+ return{cost,chance:route==='security'&&f==='sep'?Math.min(100,progress.strength+18):C(progress.strength,24,90)};
 }
 function bankingTakeover(f,route){
  const q=bankingTakeoverQuote(f,route);
@@ -12397,7 +12442,7 @@ function bankingTakeover(f,route){
  const b=bankingState(),[pool,key]=pools()[f];
  postWalletEffect(pool,key,-q.cost,bankingRoutes[route]);
  if(route==='economic')b.cash+=q.cost;
- const needsVote=route==='political'&&f!=='sep';
+ const needsVote=bankingTakeoverNeedsMandate(f,route);
  b.takeover={f,route,due:g.r+(needsVote?18:2),roll:RI(100),mandate:needsVote?'pending':null};
  if(needsVote)delete g.u[(f==='rep'?'senate:':'hearing:')+bankMandateId];
  b.used[f+':takeover']=g.r;
@@ -12557,7 +12602,7 @@ function bankingBriefAnswer(index){
 
 
 let bankingSide='rep';
-const bankingLabel=()=>g.im.on?tr('Finanzverwaltung','Financial Administration'):tr(...bankingTitle);
+const bankingLabel=()=>g.im.on&&bankingRead().controller==='imp'?tr('Finanzverwaltung','Financial Administration'):tr(...bankingTitle);
 function bankingBox(de,en,content){return '<details class="pan" open><summary>'+tr(de,en)+'</summary>'+content+'</details>'}
 function bankingValues(entries){
  return '<dl class="fiscal-values">'+entries.map(([de,en,value])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
@@ -12646,8 +12691,9 @@ function bankingPartnerPanel(b,f){
 }
 function bankingDirectory(b,f){
  const archival=Object.entries(bankingLeaders).map(([id,[name,position,description]])=>{
-  const p=b.people[id],active=p.status==='active'&&!g.im.on,contact=active&&bankingContact('bank-'+id);
-  return '<article class="bank-site"><h4>'+name+(b.chair===id&&active?' · '+tr('Vorsitz','Chair'):'')+'</h4><p>'+tr(...position)+'</p><p>'+tr(...description)+'</p>'+
+  const p=b.people[id],active=bankingCharacter('bank-'+id).active,contact=active&&bankingContact('bank-'+id,f);
+  const rank=active?hierarchyLabel(hierarchyRank('bank-'+id).id):tr(...position);
+  return '<article class="bank-site"><h4>'+name+(b.chair===id&&active?' · '+tr('Vorsitz','Chair'):'')+'</h4><p>'+rank+'</p><p>'+tr(...description)+'</p>'+
    '<p>'+tr('Standort','Location')+' · '+bankingActorPlace(id,b)+' · '+
    (active?tr('Aktiv','Active'):p.status==='detained'?tr('In Gewahrsam','In custody'):p.status==='dead'?tr('Verstorben','Deceased'):tr('Archiv','Archive'))+' · '+tr('Vertrauen','Trust')+' '+p.trust+'/100</p>'+
    (contact?'<button data-brief="'+id+'">'+tr('Finanzbriefing öffnen','Open finance briefing')+'</button>':'')+
@@ -12675,8 +12721,10 @@ function bankingTakeoverPanel(b,f){
    political:['42 Einfluss, 55 Rückhalt und 30 Beweispunkte','42 leverage, 55 backing and 30 evidence'],
    economic:['55 Vertrauen, 24 Sanierungsfortschritt und 350 Bankliquidität','55 trust, 24 stabilization progress and 350 bank liquidity'],
    covert:['15 geheimer Einfluss und 20 Beweispunkte','15 covert leverage and 20 evidence'],
-   security:['Aufsicht möglich. Erfordert eine aktive Krise, eigene planetare Kontrolle und 15 Sicherheitskräfte.',
-    'Can grant oversight. Requires an active crisis, own planetary control, and 15 security forces.']
+   security:[f==='sep'?'Aufsicht nach Sicherung von Scipio. Erfordert eine aktive Krise und 15 Sicherheitskräfte.':
+    'Sichere Scipio in einer aktiven Krise, stelle 15 Sicherheitskräfte bereit und beantrage ein öffentliches Mandat.',
+    f==='sep'?'Oversight after securing Scipio. Requires an active crisis and 15 security forces.':
+    'Secure Scipio during an active crisis, provide 15 security forces and request a public mandate.']
   };
   return '<article class="bank-route"><h4>'+tr(...label)+'</h4><progress value="'+p.strength+'" max="100"></progress> '+p.strength+'/100<p>'+
    tr(...conditions[route])+'</p><button type="button" data-bank-route="'+route+'" '+(q?'':'disabled')+'>'+tr('Antrag prüfen','Review application')+'</button></article>';
@@ -12714,8 +12762,10 @@ function bankingDesk(){
  const channels=fiscalActive();
  if(!channels.includes(bankingSide))bankingSide=channels[0];
  const f=bankingSide,b=bankingRead();
+ const territory=[...bankingSitesIndex.values()].filter(i=>warOwner(i)==='bank').length;
  const html='<section class="bank-desk" data-untranslated><header><span class="bank-icon" aria-hidden="true">▥</span><h2>'+bankingLabel()+'</h2></header>'+
  '<p>'+tr(...bankingStatuses[b.status])+(b.controller||b.supervisor?' · '+factionText(b.controller||b.supervisor):'')+'</p>'+
+ '<p>'+tr('Systeme unter eigener Kontrolle','Systems under own control')+' · '+territory+'</p>'+
  '<div class="bank-tabs">'+channels.map(side=>'<button type="button" data-bank-side="'+side+'" aria-pressed="'+(side===f)+'">'+
   (side==='sep'?tr('Vertraulich · Separatisten','Classified · Separatists'):factionText(side))+'</button>').join('')+'</div>'+
  bankingBox('Übersicht und Staatsfinanzen','Overview and finances',bankingFinance(b,f))+
@@ -12766,7 +12816,7 @@ function bankingDeskClick(event){
   if(quote)bankingConfirm(tr(...bankingActions[d.bankAction]),quote.cost,null,()=>bankingAction(f,d.bankAction,d.target),f,quote.management);
  }else if(d.bankRoute){
   const quote=bankingTakeoverQuote(f,d.bankRoute);
-  const approval=d.bankRoute==='political'&&f!=='sep';
+  const approval=bankingTakeoverNeedsMandate(f,d.bankRoute);
   const timing=approval?tr('Die Abschlussprüfung beginnt erst nach dem öffentlichen Mandat.','Final review begins after the public mandate.'):
    tr('Entscheidung nach zwei Runden.','Decision after two rounds.');
   if(quote)bankingConfirm(tr(...bankingRoutes[d.bankRoute]),quote.cost,quote.chance,()=>bankingTakeover(f,d.bankRoute),f,false,timing);
@@ -12804,6 +12854,8 @@ function bankingHandbook(reading){
  reading.innerHTML='<h3>'+tr(...bankingTitle)+'</h3><p>'+
   tr('Der Bankenclan führt eine eigene Kasse. Seine Kredite und die Schulden der Fraktionen bleiben auch nach einer Übernahme bestehen.',
    'The Banking Clan keeps its own treasury. Its loans and each faction’s debts remain in force after a takeover.')+'</p><p>'+
+  tr('Scipio, Muunilinst und Mygeeto starten unter der Kontrolle des Bankenclans und sind dunkelgrün markiert. Verbleibende Bankensysteme gehen bei der Eingliederung in die imperiale Verwaltung über.',
+   'Scipio, Muunilinst and Mygeeto start under Banking Clan control and appear in dark green. Remaining Banking Clan systems pass to Imperial administration upon integration.')+'</p><p>'+
   tr('Untersuche Unregelmäßigkeiten, verhandle mit dem Rat oder stabilisiere seine Finanzen. Ein Übernahmeantrag braucht zusätzliche Voraussetzungen und kann scheitern.',
    'Investigate irregularities, negotiate with the board or stabilize its finances. A takeover application has additional requirements and may fail.')+'</p><p>'+
   tr('Eine öffentliche politische Übernahme braucht ein Mandat im Senat oder in der Audienz. Du kannst volle Kontrolle beantragen, den Antrag auf Aufsicht begrenzen oder ihn zurückziehen. Nach der Entscheidung folgt die abschließende Prüfung.',
@@ -13119,8 +13171,8 @@ const bankHearingId='igbc-oversight-hearing';
 const bankMandateId='igbc-control-mandate';
 const bankMandateItem={
  title:['Mandat zur Kontrolle des Bankenclans','Mandate to control the Banking Clan'],
- prompt:['Der Antrag auf politische Übernahme liegt vor. Welches Mandat soll zur abschließenden Prüfung gehen?',
-  'The political takeover application is before you. Which mandate should go to final review?'],
+ prompt:['Der Antrag auf Übernahme des Bankenclans liegt vor. Welches Mandat soll zur abschließenden Prüfung gehen?',
+  'The Banking Clan takeover application is before you. Which mandate should go to final review?'],
  options:[['Eine vollständige Übernahme beantragen','Request full control'],
   ['Den Antrag auf Aufsicht begrenzen','Limit the application to oversight'],
   ['Eine Nachprüfung verlangen','Request a further review'],
@@ -13201,7 +13253,10 @@ const bankingPlaces={hill:'Muunilinst',clovis:'Scipio',nix:'Coruscant'};
 const bankingActorPlace=(id,b=bankingRead())=>b.people[id].location||bankingPlaces[id];
 function bankingCharacter(id,s=g){
  const key=String(id).startsWith('bank-')?id.slice(5):'';
- return Object.hasOwn(bankingLeaders,key)?{key,active:!!s&&!s.im.on&&bankingRead(s).people[key].status==='active'}:null;
+ if(!Object.hasOwn(bankingLeaders,key))return null;
+ if(!s)return {key,active:false};
+ const b=bankingRead(s);
+ return {key,active:b.people[key].status==='active'&&(!s.im.on||key==='nix'&&!b.controller)};
 }
 function bankingRegisterCast(){
  for(const [id,[name,position,description]] of Object.entries(bankingLeaders)){
@@ -13218,7 +13273,7 @@ function bankingWorldForCharacter(id){
 }
 function bankingContact(id,f=bankingSide){
  const roster=bankingCharacter(id),site=bankingWorldForCharacter(id),location=g.pn[site];
- if(!roster?.active||!fiscalActive().includes(f)||f==='imp'||location?.b>0)return null;
+ if(!roster?.active||!fiscalActive().includes(f)||location?.b>0)return null;
  const person=bankingRead().people[roster.key];
  if(person.status!=='active')return null;
  return {id,f,world:site,security:f==='sep',personal:f==='rep'&&site===holoSeat(),remote:true,connection:'ready'};
