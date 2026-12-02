@@ -1213,7 +1213,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
  bankingNormalizeTerritory(x);
  if(x.im.on)restorePlanets(x);
- campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyRestoreRoster(x);hierarchyMigrate(x);migrateShadow(x);return x}
+ campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyRestoreRoster(x);hierarchyMigrate(x);migrateShadow(x);galacticMigrateTerritoryLedger(x);return x}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -6589,6 +6589,7 @@ function statsSaveTimestamp(){
 }
 function statsInit(){
  registerCampaignStats();
+ galacticRegisterTerritoryStatistics();
  const activity=()=>statsActivity(Date.now(),true);
  for(const event of ['pointerdown','keydown','focus','blur','visibilitychange'])window.addEventListener(event,activity,{capture:true,passive:true});
 }
@@ -6902,6 +6903,7 @@ function statRange(view,chart=false){
  return {phase,start:left,end:right};
 }
 function statAvailable(def,view,history=true){
+ if(def.source==='territory-classified'&&view.faction!=='sep')return false;
  const epoch=Number(view.epoch),imperial=Boolean(g.im.on);
  if(!imperial&&['imp','reb'].includes(def.faction))return false;
  if(view.faction!=='all'&&def.faction!=='all'&&view.faction!==def.faction)return false;
@@ -7703,15 +7705,35 @@ function statChronicleFilter(){
 }
 
 function statTerritoryTable(range){
- const history=statFactionTerritoryHistory(range);
+ const history=statFactionTerritoryHistory(range)+statTerritoryCauseTable(range);
  if(range.phase&&range.phase!==g.campaign.epoch||range.end<g.r)return history;
  const owners={rep:'Republik',sep:'Separatisten',imp:'Imperium',reb:'Rebellenallianz'};
- const rows=g.pn.map((planet,i)=>({name:PD[i][0],owner:atlasOwner(i),economic:PD[i][3],strategic:PD[i][4],garrison:planet.t,loyalty:planet.imperial?.loyalty}))
+ const rows=g.pn.map((planet,i)=>({name:PD[i][0],owner:atlasOwner(i),economic:PD[i][3],strategic:PD[i][4],garrison:planet.t,loyalty:planet.imperial?.loyalty,
+  tenure:galacticControlTenure(i)}))
   .filter(row=>statView.faction==='all'||row.owner===owners[statView.faction])
   .sort((a,b)=>b.strategic-a.strategic||b.economic-a.economic||a.name.localeCompare(b.name,gameLanguage));
  return history+'<h4>'+tr('Strategisch wichtigste Systeme','Top strategic systems')+'</h4>'+
-  statTable([tr('System','System'),tr('Kontrolle','Control'),tr('Strategischer Wert','Strategic value'),tr('Wirtschaft','Economy'),tr('Garnison','Garrison'),tr('Loyalität','Loyalty')],
-   rows.slice(0,20).map(row=>[safeText(row.name),safeText(localizeText(atlasOwnerLabel(row.owner))),row.strategic+'/10',row.economic+'/10',statFormat(row.garrison,'count'),statFormat(row.loyalty,'index')]));
+  statTable([tr('System','System'),tr('Kontrolle','Control'),tr('Kontrolldauer in Runden','Rounds held'),
+   tr('Strategischer Wert','Strategic value'),tr('Wirtschaft','Economy'),tr('Garnison','Garrison'),tr('Loyalität','Loyalty')],
+   rows.slice(0,20).map(row=>[safeText(row.name),safeText(localizeText(atlasOwnerLabel(row.owner))),
+    galacticTenureText(row.tenure),row.strategic+'/10',row.economic+'/10',statFormat(row.garrison,'count'),statFormat(row.loyalty,'index')]));
+}
+function galacticTenureText(tenure){
+ return tenure?(tenure.exact?'':'≥ ')+tenure.elapsed:'—';
+}
+function statTerritoryCauses(range){
+ const faction=statView.faction;
+ return (g.galactic?.transitions||[]).filter(row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
+  (!row.secret||row.side===faction)&&
+  (faction==='all'||faction===row.side||faction===row.other));
+}
+function statTerritoryCauseTable(range){
+ const rows=statTerritoryCauses(range);
+ if(!rows.length)return '';
+ const summary=Object.entries(galacticTerritoryCauses).map(([id,label])=>[tr(...label),rows.filter(row=>row.cause===id).length]);
+ return '<h4>'+tr('Ursachen territorialer Wechsel','Causes of territorial change')+'</h4>'+statGrid(summary)+
+  statTable([tr('Runde','Round'),tr('System','System'),tr('Ursache','Cause'),tr('Fraktion','Faction')],
+   rows.slice(-20).reverse().map(row=>[row.round,safeText(PD[row.world][0]),tr(...galacticTerritoryCauses[row.cause]),safeText(galacticName(row.side))]));
 }
 function statFactionTerritoryHistory(range){
  const frames=statFactionTerritoryFrames(range);
@@ -7754,10 +7776,21 @@ function statFactionTerritoryFrames(range){
   .map(frame=>({frame,counts:ownerCounts(frame)}));
 }
 function statFactionTerritoryExport(range){
- return statFactionTerritoryFrames(range).flatMap(({frame,counts})=>[...counts]
+ const records=statFactionTerritoryFrames(range).flatMap(({frame,counts})=>[...counts]
   .filter(([id])=>statView.faction==='all'||statView.faction===id)
   .map(([id,value])=>({id:'territory.recorded.'+id,category:'territory',faction:id,unit:'count',
    round:frame.round,epoch:frame.epoch,time:null,year:frame.date,kind:'territory',value})));
+ for(const row of statTerritoryCauses(range))records.push({id:'territory.'+row.cause+'.'+row.world,category:'territory',
+  faction:row.side,to:row.other,unit:'count',round:row.round,epoch:row.era,time:null,kind:row.cause,value:1,title:PD[row.world][0]});
+ if(g.r>=range.start&&g.r<=range.end&&(!range.phase||range.phase===g.campaign.epoch)){
+  for(const world of atlasAlphabetic){
+   const owner=galacticPublicOwner(world),tenure=galacticControlTenure(world);
+   if(!tenure||statView.faction!=='all'&&statView.faction!==owner)continue;
+   records.push({id:'territory.tenure.'+world,category:'territory',faction:owner,unit:'turns',round:g.r,epoch:g.campaign.epoch,time:null,
+    title:PD[world][0],kind:tenure.exact?'tenure':'tenure-minimum',value:tenure.elapsed});
+  }
+ }
+ return records;
 }
 
 
@@ -8854,6 +8887,7 @@ function warRolesFor(id){
  return [...new Set([...(warDomains[castProfiles[id]?.[1]]||[]),...Object.keys(warSpecial[id]||{})])];
 }
 function warAllegiance(id){
+ if(galacticCouncilOffice(id))return 'other';
  if(expansionNew.has(id))return expansionSide(id);
  if(id==='rex'&&g.im.on)return 'reb';
  if(bankingCharacter(id))return 'bank';
@@ -8915,7 +8949,9 @@ function warStrategic(i){
  if(name==='Mandalore')return ['Regionale Verwaltung und Sicherheitsmandate','Regional administration and security mandates','politics'];
  if(name==='Scarif'&&g.im.on&&g.campaign.epoch>=4)return ['Imperiale Logistik und Infrastruktur','Imperial logistics and infrastructure','supply'];
  if(['Kuat','Mon Cala','Corellia','Lothal','Fondor','Bilbringi'].includes(name))return ['Werften und Industrie','Shipyards and industry','fleet'];
- if(name==='Kamino'&&!g.im.on||['Geonosis','Mustafar','Utapau'].includes(name))return ['Militärproduktion','Military production','ground'];
+ if(name==='Kamino'&&!g.im.on)return ['Klonproduktion','Clone production','ground'];
+ if(name==='Geonosis'&&!g.im.on)return ['Droidenproduktion','Droid production','ground'];
+ if(['Geonosis','Mustafar','Utapau'].includes(name))return ['Militärproduktion','Military production','ground'];
  if(name==='Coruscant'||name==='Raxus'&&!g.im.on)return ['Politisches und administratives Zentrum','Political and administrative center','politics'];
  if(['Alderaan','Chandrila','Naboo','Raxus'].includes(name))return ['Politik und Verwaltung','Politics and administration','politics'];
  if(PD[i][3]>=5)return ['Handel und Rohstoffe','Trade and resources','trade'];
@@ -9154,6 +9190,7 @@ function warCapture(o){
  if(o.faction==='imp'&&o.rules==='force')ce('pub+3 morale+1');
  if(o.faction==='rep'&&o.rules==='force')ap('vol-2');
  galacticRecordOccupation(o.world,former);galacticRaiseCrisis(o.faction,former,'occupation',35);galacticCaptureHistory();
+ galacticRecordTerritoryCause('conquest',o.world,o.faction,former);
 }
 function warVictory(o){
  const p=g.pn[o.world],w=warDevelop(o.world), intel=g.im.c?.rebels;
@@ -9193,6 +9230,7 @@ function warFinish(o,status,result,{era=false}={}){
  const before=ledgerStats(),enemy=g.im.c?.rebels;
  const visibleEnemy=o.faction==='imp'&&['fleet','base'].includes(o.type)?[enemy.fleet,enemy.forces]:null;
  o.status=status;o.result=result;o.ended=g.r;o.decision='';
+ if(status==='lost'&&warTaking(o.type))galacticRecordTerritoryCause('failed',o.world,o.faction,galacticPublicOwner(o.world),o.faction==='sep');
  if(o.reserve>0&&!era)warPay(o.faction,-o.reserve,warTitle(o),o.id);
  if(era)o.cost+=o.reserve;
  o.reserve=0;
@@ -19267,10 +19305,14 @@ const galacticFactions={
  'death-watch':['Death Watch','Death Watch','Death Watch','⬟','#929dd0','Mandalore',''],
  'black-sun':['Black Sun','Black Sun','Black Sun','☉','#c07862','Mustafar',''],
  pykes:['Pyke-Syndikat','Pyke-Syndikat','Pyke Syndicate','△','#b597cf','Oba Diah',''],
- 'mandalorian-resistance':['Mandalorianischer Widerstand','Mandalorianischer Widerstand','Mandalorian resistance','⟐','#64bdb3','Mandalore','']
+ 'mandalorian-resistance':['Mandalorianischer Widerstand','Mandalorianischer Widerstand','Mandalorian resistance','⟐','#64bdb3','Mandalore',''],
+ nightsisters:['Nachtschwestern','Nachtschwestern','Nightsisters','✶','#c77ba8','Dathomir',''],
+ chiss:['Chiss-Aszendenz','Chiss-Aszendenz','Chiss Ascendancy','◇','#649cab','Csilla',''],
+ kamino:['Kaminoanische Regierung','Kaminoanische Regierung','Kaminoan government','◉','#99c2d5','Kamino','']
 };
 const galacticKinds={rep:'state',sep:'state',imp:'state',reb:'resistance',bank:'finance',shadow:'syndicate',dawn:'syndicate',hutt:'syndicate',mandalore:'state',
- 'death-watch':'resistance','black-sun':'syndicate',pykes:'syndicate','mandalorian-resistance':'resistance'};
+ 'death-watch':'resistance','black-sun':'syndicate',pykes:'syndicate','mandalorian-resistance':'resistance',
+ nightsisters:'resistance',chiss:'state',kamino:'state'};
 const galacticKindLabels={state:['Staat','State'],resistance:['Widerstand','Resistance'],finance:['Finanzfraktion','Financial faction'],
  syndicate:['Syndikat','Syndicate'],regional:['Regionale Verwaltungen','Regional administrations']};
 const galacticOwnerIds=Object.fromEntries(Object.entries(galacticFactions).map(([id,f])=>[f[0],id]));
@@ -19292,7 +19334,7 @@ function galacticOwnerId(i,s=g){
 }
 function galacticKnown(id,s=g){
  if(galacticPolity(id,s))return galacticPolity(id,s).status!=='dissolved';
- if(['death-watch','black-sun','pykes','mandalorian-resistance'].includes(id)){
+ if(Object.hasOwn(galacticOrganisationPolicies,id)){
   const organisation=expansionOrgRows.find(row=>row[0]===id);
   if(s.shadow?.successor===id&&s.shadow?.knowledge>=45)return true;
   return expansionOrganisationPresent(organisation,s);
@@ -19343,6 +19385,7 @@ function galacticRecordOccupation(i,before){
 }
 function galacticCaptureHistory(){
  const s=galacticState(),codes=g.pn.map((_,i)=>galacticCode(galacticPublicOwner(i))).join('');
+ galacticObserveTenures(s,codes);
  const last=s.history.at(-1),epoch=g.campaign.epoch;
  const presence=galacticPresence();
  const row={round:g.r,epoch,codes,date:campaignDate(),seats:Object.fromEntries(galacticFactionIds()
@@ -19482,6 +19525,29 @@ function galacticCanCedeAll(owner,except){
  return Boolean(polity&&galacticPolityWorlds(polity).every(world=>world===except||galacticPolityOwner(world)!==owner||
   !galacticWorldEngaged(world)&&!g.galactic?.charters?.[world]));
 }
+function galacticMajorCessionAllowed(side,owner,world){
+ if(!['rep','sep','reb'].includes(owner)||world<atlasCoreCount||bankingSiteByWorld.has(world)||world===shadowWorld())return false;
+ const held=galacticPresence()[owner];
+ if(held.length<3||galacticSeat(owner,held)===world||PD[world][4]>=8)return false;
+ if(owner==='reb'&&g.im.c?.rebels?.bases?.some(base=>base.world===world&&base.known))return false;
+ const w=warWorld(world);
+ return Boolean(w&&w.unrest>=70&&w.stability<=38&&galacticPacts(side,owner).some(p=>['peace','ceasefire'].includes(p.kind)));
+}
+function galacticRebelSurrenderWorlds(side,owner,except){
+ const forces=g.im.c?.rebels;
+ if(side!=='imp'||owner!=='reb'||!forces?.organized||!forces.commandNeutral||forces.command>5||forces.fleet>6||
+    forces.forces>7||forces.cells.length||forces.bases.length||g.warfare?.operations.some(o=>o.faction==='reb'&&warActive(o))||
+    !galacticPacts(side,owner).some(p=>['ceasefire','peace'].includes(p.kind)))return null;
+ const held=galacticPresence().reb;
+ if(!held.includes(except)||held.some(i=>i===shadowWorld()||bankingSiteByWorld.has(i)||galacticWorldEngaged(i)||
+    i!==except&&g.galactic?.charters?.[i]))return null;
+ return held;
+}
+function galacticDemobilizeWorld(world){
+ const p=g.pn[world];
+ p.t=Math.min(p.t,10);
+ if(g.im.on)p.imperial.presence=Math.min(p.imperial.presence,10);
+}
 function galacticWorldQuote(side,world,kind){
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!Object.hasOwn(galacticWorldOrders,kind)||
     !expansionCampaignWorld(world)||world===shadowWorld())return null;
@@ -19495,8 +19561,9 @@ function galacticWorldQuote(side,world,kind){
  }else if(owner===side)return null;
  if(['surrender','partialSurrender'].includes(kind)){
   const c=galacticPolity(owner),needed=kind==='surrender'?65:52;
-  if(fighting||!c||(warWorld(world)?.unrest??0)<needed||kind==='surrender'&&(c.cash>=20||!galacticCanCedeAll(owner,world))||
-    kind==='partialSurrender'&&galacticPolityWorlds(c).filter(i=>galacticPolityOwner(i)===owner).length<2||
+  const major=!c&&(kind==='partialSurrender'?galacticMajorCessionAllowed(side,owner,world):galacticRebelSurrenderWorlds(side,owner,world));
+  if(fighting||!c&&!major||c&&((warWorld(world)?.unrest??0)<needed||kind==='surrender'&&(c.cash>=20||!galacticCanCedeAll(owner,world)))||
+    kind==='partialSurrender'&&c&&galacticPolityWorlds(c).filter(i=>galacticPolityOwner(i)===owner).length<2||
     !galacticPacts(side,owner).some(p=>['pact','ceasefire','peace','protection'].includes(p.kind)))return null;
  }
  const claim=s?.claims?.[side+':'+world];
@@ -19517,21 +19584,27 @@ function galacticOrderWorld(side,world,kind){
  statsSnapshot('action');auto();return true;
 }
 function galacticAccession(world,side){
- const p=g.pn[world];
+ const p=g.pn[world],w=warDevelop(world),old=warOwner(world);
+ if(w.governor){
+  const person=warPerson(w.governor);
+  person.until=Math.max(person.until,g.r+2);
+  delete person.destination;
+ }
+ w.governor='';w.station=0;
  if(g.im.on){
   p.imperial.control='Imperium';p.imperial.presence=26;p.imperial.governor='';
  }else p.s=side==='rep'?0:1;
  p.atlasManaged=true;p.t=Math.min(p.t,30);delete p.atlasTrade;
  if(g.galactic?.vacua)delete g.galactic.vacua[world];
- const w=warDevelop(world);
  w.stability=Math.max(w.stability,56);
- w.history.push({round:g.r,old:'other',owner:side,operation:0});
+ w.history.push({round:g.r,old,owner:side,operation:0});
 }
 function galacticTradeFactor(i){
  const owner=galacticOwnerId(i);
  const pacts=Object.values(g.galactic?.pacts||{}).filter(p=>p.b===owner&&p.until>=g.r);
  const sanctions=pacts.some(p=>p.kind==='sanctions');
- return (sanctions?.85:1)*galacticGovernmentTrade(i);
+ const commerce=PD[i][0]==='Ryloth'||PD[i][0]==='Eriadu';
+ return (sanctions?.85:1)*galacticGovernmentTrade(i)*(commerce&&galacticStrategicReady(i)?1.05:1);
 }
 function galacticSeat(id,worlds,classified=true){
  const current=id!=='sep'||classified?g.galactic?.seats?.[id]:undefined,name=galacticFactions[id]?.[5];
@@ -19617,10 +19690,12 @@ function galacticRound(){
  for(const [key,c] of Object.entries(s.claims))if(c.until<g.r)delete s.claims[key];
  for(const [key,c] of Object.entries(s.charters)){
   const world=Number(key),p=g.pn[world],kind=c.kind||'accession';
+  const rebelCession=kind==='surrender'&&c.owner==='reb'?galacticRebelSurrenderWorlds(c.side,c.owner,world):null;
   const interrupted=!fiscalActive().includes(c.side)||galacticOwnerId(world)!==(kind==='restoration'?c.side:c.owner)||galacticWorldEngaged(world)||
    kind==='accession'&&galacticRelation(c.side,c.owner)<62||
    kind==='restoration'&&galacticPolity(c.owner)?.status!=='exile'||
-   kind==='surrender'&&!galacticCanCedeAll(c.owner,world)||
+   kind==='surrender'&&!rebelCession&&!galacticCanCedeAll(c.owner,world)||
+   kind==='partialSurrender'&&!galacticPolity(c.owner)&&!galacticMajorCessionAllowed(c.side,c.owner,world)||
    (kind==='surrender'||kind==='partialSurrender')&&!galacticPacts(c.side,c.owner).some(p=>['pact','ceasefire','peace','protection'].includes(p.kind));
   if(!interrupted&&c.due>g.r)continue;
   delete s.charters[key];
@@ -19634,7 +19709,18 @@ function galacticRound(){
    w.station=0;w.governor='';
    if(s.vacua)delete s.vacua[world];
   }else if(!interrupted){
-   if(kind==='surrender'||kind==='partialSurrender'){
+   if(rebelCession){
+    const wallet=fiscalRebelWallet(),amount=Math.max(0,Math.floor(wallet.cash));
+    wallet.cash-=amount;g.im.ik+=amount;
+    g.im.c.rebels.funds=0;g.im.c.rebels.fleet=0;g.im.c.rebels.forces=0;
+    for(const i of rebelCession)if(i!==world){
+     galacticAccession(i,c.side);galacticDemobilizeWorld(i);galacticRecordTerritoryCause('surrender',i,c.side,c.owner);
+    }
+    for(const [pactId,pact] of Object.entries(s.pacts))if(pact.a===c.owner||pact.b===c.owner){
+     galacticReleaseFreeze(pact);delete s.pacts[pactId];
+    }
+   }
+   if((kind==='surrender'||kind==='partialSurrender')&&galacticPolity(c.owner)){
     const polity=galacticPolity(c.owner),[pool,key]=pools()[c.side];
     const remaining=galacticPolityWorlds(polity).filter(i=>i!==world&&galacticPolityOwner(i)===c.owner);
     if(kind==='surrender')for(const [pactId,pact] of Object.entries(s.pacts)){
@@ -19645,19 +19731,24 @@ function galacticRound(){
     pool[key]+=assets;polity.cash-=assets;
     if(kind==='surrender'){
      polity.status='dissolved';polity.exile=g.r;
-     for(const i of remaining)galacticAccession(i,c.side);
+     for(const i of remaining){
+      galacticAccession(i,c.side);galacticRecordTerritoryCause('surrender',i,c.side,c.owner);
+     }
     }
    }
    galacticAccession(world,c.side);
+   if(rebelCession||kind==='partialSurrender'&&!galacticPolity(c.owner))galacticDemobilizeWorld(world);
   }
   const resolved={accession:['Freiwilliger Beitritt abgeschlossen','Voluntary accession completed'],
    restoration:['Exilregierung wieder eingesetzt','Government restored from exile'],surrender:['Kapitulation vollzogen','Surrender completed'],
    partialSurrender:['Teilkapitulation vollzogen','Partial surrender completed']};
+  if(!interrupted)galacticRecordTerritoryCause(
+   kind==='partialSurrender'?'surrender':kind,world,c.side,c.owner);
   galacticNews(interrupted?['Territoriale Verhandlungen abgebrochen','Territorial negotiations interrupted']:resolved[kind],
    c.side,c.owner,{world,secret:interrupted&&c.side==='sep'});
  }
  galacticPolityRound(s);
- galacticCrisisTick(s);galacticAdvisorTick(s);galacticSectorTick(s);
+ galacticCrisisTick(s);galacticAdvisorTick(s);galacticSectorTick(s);galacticGovernmentsTick();
  galacticMovementTick(s);galacticSuccessionTick(s);galacticLeadershipTick(s);galacticRegionalStrategy();galacticVacuumTick(s);galacticReviewTick(s);galacticThreatEscalation(s);
  for(const [key,a] of Object.entries(s.affiliation||{})){
   const i=Number(key),w=warWorld(i);
@@ -19670,6 +19761,7 @@ function galacticValidSave(save){
  const id=x=>galacticHasFaction(x,save),round=x=>Number.isSafeInteger(x)&&x>=0&&x<=save.r;
  const map=x=>x&&typeof x==='object'&&!Array.isArray(x);
  return state&&state.version===1&&galacticPolitiesValid(save,round)&&galacticDiplomacySaveValid(save)&&galacticEvolutionSaveValid(save)&&galacticReviewsValid(save)&&
+  galacticTerritoryLedgerValid(save)&&
   (state.last===-1||round(state.last))&&Array.isArray(state.history)&&state.history.length<=85&&
   (state.offer===undefined||state.offer&&galacticEventIndex.has(state.offer.id)&&['rep','sep','imp'].includes(state.offer.side)&&
    id(state.offer.target)&&Number.isInteger(state.offer.world)&&state.offer.world>=0&&state.offer.world<PD.length&&
@@ -19700,13 +19792,89 @@ function galacticValidSave(save){
  map(state.charters)&&Object.keys(state.charters).length<=50&&Object.entries(state.charters).every(([key,c])=>
   String(Number(key))===key&&Number.isInteger(Number(key))&&Number(key)>=0&&Number(key)<PD.length&&c&&
   ['rep','sep','imp'].includes(c.side)&&[undefined,'accession','restoration','partialSurrender','surrender'].includes(c.kind)&&
-  (['neutral','autonomous','independent'].includes(c.owner)||galacticPolity(c.owner,save))&&
+  (['neutral','autonomous','independent'].includes(c.owner)||galacticPolity(c.owner,save)||
+   c.kind==='partialSurrender'&&['rep','sep','reb'].includes(c.owner)&&c.owner!==c.side||
+   c.kind==='surrender'&&c.owner==='reb'&&c.side==='imp')&&
   Number.isInteger(c.due)&&c.due>=0&&c.due<=save.r+3)&&Array.isArray(state.news)&&state.news.length<=75&&state.news.every(row=>
    round(row?.round)&&id(row.side)&&id(row.other)&&(row.world===undefined||Number.isInteger(row.world)&&row.world>=0&&row.world<PD.length)&&
    (row.names===undefined||Array.isArray(row.names)&&row.names.length===2&&row.names.every(pair=>Array.isArray(pair)&&pair.length===2&&
     pair.every(text=>typeof text==='string'&&text.length<=160)))&&Array.isArray(row.label)&&row.label.length===2&&row.label.every(text=>typeof text==='string'));
 }
 
+
+const galacticTerritoryCauses={
+ accession:['Freiwilliger Beitritt','Voluntary accession'],secession:['Abspaltung','Secession'],
+ conquest:['Erfolgreiche Eroberung','Successful conquest'],failed:['Gescheiterte Eroberung','Failed conquest'],
+ surrender:['Kapitulation','Surrender'],restoration:['Wiedereinsetzung','Restoration']
+};
+function galacticObserveTenures(state,codes,save=g){
+ const current=state.tenures;
+ if(!current){
+  const first=state.history[0];
+  const starts=save.pn.map(()=>first?.round??save.r);
+  const exact=save.pn.map(()=>Number((first?.round??save.r)<=1));
+  let previous=first?.codes??codes;
+  for(const frame of [...state.history.slice(1),{round:save.r,codes}]){
+   for(let i=0;i<codes.length;i++)if(previous[i]!==frame.codes[i]){
+    starts[i]=frame.round;exact[i]=0;
+   }
+   previous=frame.codes;
+  }
+  state.tenures={codes,starts,exact};
+  return;
+ }
+ if(current.codes===codes)return;
+ for(let i=0;i<codes.length;i++)if(current.codes[i]!==codes[i]){
+  current.starts[i]=save.r;current.exact[i]=1;
+ }
+ current.codes=codes;
+}
+function galacticMigrateTerritoryLedger(save){
+ if(save.galactic?.tenures||!save.galactic?.history?.length)return;
+ const codes=save.pn.map((_,i)=>galacticCode(galacticPublicOwner(i,save),save)).join('');
+ galacticObserveTenures(save.galactic,codes,save);
+}
+function galacticControlTenure(world){
+ const data=g.galactic?.tenures;
+ if(!data||galacticDecode(data.codes.charCodeAt(world))!==galacticPublicOwner(world))return null;
+ const since=data.starts[world];
+ return {since,elapsed:g.r-since,exact:Boolean(data.exact[world])};
+}
+function galacticRecordTerritoryCause(cause,world,side,other,secret=false){
+ const state=galacticState(),entries=state.transitions??=[];
+ entries.push({cause,world,side,other,round:g.r,era:g.campaign.epoch,secret});
+ if(entries.length>640)entries.shift();
+ const totals=state.transitionTotals??={};
+ for(const faction of secret?[side]:['all',side]){
+  const counts=totals[faction]??={};
+  counts[cause]=(counts[cause]||0)+1;
+ }
+}
+function galacticRegisterTerritoryStatistics(){
+ for(const faction of ['all','rep','sep','imp','reb']){
+  for(const [cause,[de,en]] of Object.entries(galacticTerritoryCauses)){
+   statRegister('territory.cause.'+faction+'.'+cause,'territory',faction,de,en,'count',
+    save=>save.galactic?.transitionTotals?save.galactic.transitionTotals[faction]?.[cause]??0:null,0,
+    faction==='sep'?'territory-classified':'atlas');
+  }
+ }
+}
+function galacticTerritoryLedgerValid(save){
+ const {tenures,transitions,transitionTotals}=save.galactic,round=n=>Number.isSafeInteger(n)&&n>=0&&n<=save.r;
+ const length=save.pn?.length;
+ return (tenures===undefined||tenures&&typeof tenures.codes==='string'&&tenures.codes.length===length&&
+  [...tenures.codes].every(c=>galacticDecode(c.charCodeAt(0),save))&&
+  Array.isArray(tenures.starts)&&tenures.starts.length===length&&tenures.starts.every(round)&&
+  Array.isArray(tenures.exact)&&tenures.exact.length===length&&tenures.exact.every(n=>n===0||n===1))&&
+  (transitionTotals===undefined||transitionTotals&&typeof transitionTotals==='object'&&!Array.isArray(transitionTotals)&&
+   Object.keys(transitionTotals).length<=40&&Object.entries(transitionTotals).every(([f,counts])=>
+    (f==='all'||galacticHasFaction(f,save))&&counts&&typeof counts==='object'&&!Array.isArray(counts)&&
+    Object.entries(counts).every(([cause,count])=>Object.hasOwn(galacticTerritoryCauses,cause)&&Number.isSafeInteger(count)&&count>=0)))&&
+  (transitions===undefined||Array.isArray(transitions)&&transitions.length<=640&&transitions.every((row,i)=>
+   row&&Object.hasOwn(galacticTerritoryCauses,row.cause)&&Number.isInteger(row.world)&&row.world>=0&&row.world<length&&
+   galacticHasFaction(row.side,save)&&galacticHasFaction(row.other,save)&&round(row.round)&&row.round>=(transitions[i-1]?.round??0)&&
+   Number.isInteger(row.era)&&row.era>=1&&row.era<=6&&typeof row.secret==='boolean'));
+}
 
 
 const galacticCorridors=atlasRoutes.map(([name,color,points])=>({name,color,worlds:[...new Set(points.map(p=>atlasSystemIds.get(atlasNameKey(p))).filter(Number.isInteger))]}));
@@ -19802,11 +19970,13 @@ function galacticTerritoryBudget(side){
  for(const [id,record] of Object.entries(g.warfare?.worlds||{})){
   const i=Number(id);if(galacticOwnerId(i)!==side)continue;
   if(g.pn[i].atlasManaged&&i>=atlasCoreCount&&g.galactic?.autonomies?.[i]?.side!==side)administrative+=2;
-  if(galacticCivilianOwner(i)!==side)occupation+=3;
+  if(galacticCivilianOwner(i)!==side||galacticGovernmentKind(i,side)==='military')occupation+=3;
   if(g.pn[i].b&&(record.station||g.pn[i].atlasManaged))supply+=2;
  }
- return {administrative,occupation,supply,divisions:divisions*6,
-  total:administrative+occupation+supply+divisions*6};
+ const hub=side==='sep'?'Raxus':'Coruscant',i=atlasSystemIds.get(atlasNameKey(hub));
+ const coordination=Number.isInteger(i)&&galacticOwnerId(i)===side&&galacticStrategicReady(i)?Math.min(3,administrative+divisions*6):0;
+ return {administrative,occupation,supply,divisions:divisions*6,coordination,
+  total:administrative+occupation+supply+divisions*6-coordination};
 }
 function galacticSectorSaveValid(save){
  const state=save.galactic,entries=state.sectorOffices;
@@ -20098,7 +20268,8 @@ const galacticGovernmentForms={
  'imperial-sector':['Imperiale Sektorverwaltung','Imperial sector administration'],
  imp:['Zentralisierte imperiale Verwaltung','Centralized Imperial administration'],
  bank:['Bankenrat','Banking Council'],hutt:['Kartellherrschaft','Cartel rule'],syndicate:['Syndikatsherrschaft','Syndicate rule'],
- mandalore:['Mandalorianischer Rat','Mandalorian council'],independent:['Eigenständige Verwaltung','Independent administration']
+ mandalore:['Mandalorianischer Rat','Mandalorian council'],independent:['Eigenständige Verwaltung','Independent administration'],
+ monarchy:['Planetare Monarchie','Planetary monarchy'],military:['Militärverwaltung','Military administration']
 };
 function galacticGovernmentKind(i,side=galacticOwnerId(i)){
  const s=g.galactic;
@@ -20108,6 +20279,8 @@ function galacticGovernmentKind(i,side=galacticOwnerId(i)){
  const treaty=Object.values(s?.pacts||{}).find(p=>p.b===side&&p.world===i&&p.until>=g.r&&!p.secret&&['protection','vassal'].includes(p.kind));
  if(treaty)return treaty.kind;
  if(galacticPolity(side))return 'council';
+ if(side==='rep'&&['Naboo','Alderaan'].includes(PD[i][0]))return 'monarchy';
+ if(side==='imp'&&warWorld(i)?.station>=15&&warWorld(i)?.unrest>=45)return 'military';
  if(side==='imp'&&g.im.c?.senate)return 'imperial-sector';
  if(side==='shadow'||side==='dawn')return 'syndicate';
  return Object.hasOwn(galacticGovernmentForms,side)?side:'independent';
@@ -20119,15 +20292,27 @@ function galacticGovernment(i){
 function galacticGovernmentTrade(i){
  if(!warWorld(i))return 1;
  const form=galacticGovernmentKind(i);
- return ({interim:.85,occupation:.88,autonomy:.88,syndicate:.92,council:.96})[form]??1;
+ return ({interim:.85,occupation:.88,autonomy:.88,syndicate:.92,council:.96,military:.94,vassal:.96,protection:.98})[form]??1;
+}
+function galacticGovernmentsTick(){
+ if(g.r%4!==0)return;
+ for(const [key,w] of Object.entries(g.warfare?.worlds||{})){
+  const i=Number(key),owner=galacticOwnerId(i);
+  if(g.pn[i].b||galacticWorldEngaged(i))continue;
+  const form=galacticGovernmentKind(i,owner);
+  if(form==='military'&&w.unrest>=45){w.unrest=Math.max(0,w.unrest-1);w.political=Math.max(0,(w.political??55)-1);}
+  if(['monarchy','autonomy','protection'].includes(form)&&w.loyalty>=50&&w.stability<66)w.stability++;
+ }
 }
 const galacticLeadershipCandidates={
  rep:['palpatine'],sep:['dooku','grievous','gunray'],imp:['palpatine'],reb:['mon','bail','ackbar','leia'],
  mandalore:['satine-kryze','bo-katan-kryze'],'death-watch':['pre-vizsla','bo-katan-kryze','rook-kast'],
  'black-sun':['ziton-moj','fife','prince-xizor'],pykes:['marg-krim'],
- 'mandalorian-resistance':['bo-katan-kryze','fenn-rau','ursa-wren','sabine-wren']
+ 'mandalorian-resistance':['bo-katan-kryze','fenn-rau','ursa-wren','sabine-wren'],
+ nightsisters:['mother-talzin','merrin'],kamino:['lama-su','nala-se','taun-we','halle-burtoni'],
+ hutt:['jabba-der-hutte','gardulla-die-huttin','bib-fortuna']
 };
-const galacticSuccessionFactions=['reb','mandalore','death-watch','black-sun','pykes','mandalorian-resistance'];
+const galacticSuccessionFactions=['reb','mandalore','death-watch','black-sun','pykes','mandalorian-resistance','nightsisters','kamino','hutt'];
 function galacticEligibleLeaders(id){
  const candidates=galacticLeadershipCandidates[id]||[];
  return candidates.filter(key=>castNames.has(key)&&characterActive(key)&&
@@ -20136,7 +20321,12 @@ function galacticEligibleLeaders(id){
 }
 function galacticLeadership(id){
  const legacy=galacticChair(id);
- if(id==='bank'||id==='shadow'||id==='dawn'||id==='hutt'||galacticPolity(id))return legacy;
+ const council=galacticPolity(id);
+ if(council){
+  const member=council.officers?.find(key=>characterActive(key)&&!['captured','dead','missing','injured'].includes(g.warfare?.people?.[key]?.status));
+  return member?castNames.get(member):legacy;
+ }
+ if(id==='bank'||id==='shadow'||id==='dawn')return legacy;
  const office=g.galactic?.succession?.[id];
  if(office){
   if(office.incumbent&&galacticEligibleLeaders(id).includes(office.incumbent))return castNames.get(office.incumbent);
@@ -20172,6 +20362,11 @@ function galacticLeadershipTick(s){
   leaders[id]=leader;
  }
 }
+const galacticOrganisationPolicies={
+ 'death-watch':['Mandalore','liaison','survive'], 'mandalorian-resistance':['Mandalore','relief','survive'],
+ 'black-sun':['Mustafar','markets','survive'],pykes:['Oba Diah','routes','markets'],
+ nightsisters:['Dathomir','sanctuary','survive'],chiss:['Csilla','borders','survive'],kamino:['Kamino','research','evacuate']
+};
 function galacticRegionalStrategy(){
  if(g.r%5!==0)return;
  const opts=[['hutt','hutt',30],['mandalore',bankingPartnerRegion('mandalore'),22]];
@@ -20199,22 +20394,23 @@ function galacticRegionalStrategy(){
   galacticNews(side==='neutral'?['Neutrale Räte sichern Versorgung','Neutral councils safeguard supplies']:
    ['Eigenständige Systeme finanzieren Wiederaufbau','Independent systems fund rebuilding'],side,side,{world:i});
  }
- for(const [id,worldName,peace,pressure] of [
-  ['death-watch','Mandalore','liaison','survive'],['mandalorian-resistance','Mandalore','relief','survive'],
-  ['black-sun','Mustafar','markets','survive'],['pykes','Oba Diah','routes','markets']
- ]){
+ for(const [id,[worldName,peace,pressure]] of Object.entries(galacticOrganisationPolicies)){
   if(!galacticKnown(id))continue;
   const record=expansionOrgState(id),world=atlasSystemIds.get(atlasNameKey(worldName));
   if(!Number.isInteger(world)||record.controller||record.closed)continue;
   const old=g.galactic.regionalPriorities?.[id],owner=galacticOwnerId(world);
-  const strained=Boolean(g.pn[world].b||(warWorld(world)?.unrest??0)>65||owner==='imp'&&owner!==old?.owner);
-  const goal=strained?pressure:record.influence<25?'liaison':peace;
+  const strained=Boolean(g.pn[world].b||(warWorld(world)?.unrest??0)>65||owner==='imp'&&owner!==old?.owner||
+   g.galactic?.succession?.[id]?.opened!=null);
+  const goal=strained?pressure:record.influence<25&&['markets','routes'].includes(peace)?'liaison':peace;
   (g.galactic.regionalPriorities??={})[id]={goal,owner,round:g.r};
   const local=warWorld(world);
-  if(record.influence>=35&&!record.project&&local&&!fiscalActive().includes(owner)&&
-    (goal==='relief'&&local.unrest>=25||goal==='routes'&&!g.pn[world].b&&local.infrastructure<75)){
+  if(record.influence>=35&&!record.project&&local&&!fiscalActive().includes(owner)&&!g.pn[world].b&&
+    (['relief','sanctuary','evacuate'].includes(goal)&&local.unrest>=25||
+     ['routes','research','markets'].includes(goal)&&local.infrastructure<75||
+     ['borders','survive'].includes(goal)&&local.stability<55)){
    expansionOrgEnsure(id).influence-=3;
-   if(goal==='relief')local.unrest=Math.max(0,local.unrest-2);
+   if(['relief','sanctuary','evacuate'].includes(goal))local.unrest=Math.max(0,local.unrest-2);
+   else if(['borders','survive'].includes(goal))local.stability=Math.min(100,local.stability+1);
    else local.infrastructure=Math.min(100,local.infrastructure+2);
   }
   if(old?.goal===goal)continue;
@@ -20226,7 +20422,11 @@ const galacticOrgGoals={
  liaison:['Regionale Kontakte ausbauen','Expand regional contacts'],survive:['Netzwerk unter Druck erhalten','Preserve the network under pressure'],
  relief:['Mandalorianische Gemeinden unterstützen','Support Mandalorian communities'],
  markets:['Eigenen wirtschaftlichen Einfluss sichern','Maintain economic influence'],
- routes:['Handelsverbindungen schützen','Protect trade connections']
+ routes:['Handelsverbindungen schützen','Protect trade connections'],
+ sanctuary:['Zufluchtsorte auf Dathomir erhalten','Maintain sanctuaries on Dathomir'],
+ borders:['Grenzsysteme überwachen','Monitor the border systems'],
+ research:['Forschungseinrichtungen schützen','Protect research facilities'],
+ evacuate:['Ziviles Personal in Sicherheit bringen','Protect civilian personnel']
 };
 function galacticFactionThreat(side,target,worlds,operations=warMapIndex()){
  const active=[];
@@ -20272,7 +20472,7 @@ function galacticEvolutionSaveValid(save){
   map(state.succession,galacticSuccessionFactions.length,([key,v])=>galacticSuccessionFactions.includes(key)&&v&&
    (v.incumbent===''||galacticLeadershipCandidates[key].includes(v.incumbent))&&
    (v.opened===null||time(v.opened)&&v.incumbent===''))&&
-  map(state.regionalPriorities,4,([key,v])=>['death-watch','mandalorian-resistance','black-sun','pykes'].includes(key)&&v&&
+  map(state.regionalPriorities,Object.keys(galacticOrganisationPolicies).length,([key,v])=>Object.hasOwn(galacticOrganisationPolicies,key)&&v&&
    Object.hasOwn(galacticOrgGoals,v.goal)&&galacticHasFaction(v.owner,save)&&time(v.round))&&
   map(state.threatWarnings,100,([key,v])=>{
    const [a,b,...rest]=key.split(':');
@@ -20310,6 +20510,14 @@ function galacticPolityOwner(world,s=g){
  return Object.entries(s.galactic?.polities||{}).find(([,p])=>p.status==='active'&&p.worlds?.includes(world))?.[0]||'';
 }
 const galacticPolityWorlds=(p)=>p.worlds||[p.world];
+function galacticCouncilOffice(id,s=g){
+ return Object.entries(s.galactic?.polities||{}).find(([,p])=>p.status!=='dissolved'&&p.officers?.includes(id))?.[0]||'';
+}
+function galacticCanDefectToCouncil(id){
+ if(!id||!expansionNew.has(id)||!characterActive(id)||galacticCouncilOffice(id))return false;
+ return ['civilian','administration','politics'].includes(expansionPeople.get(id)?.group)&&
+  (characterState(id)?.favor??0)<=-20&&!['dead','captured','missing','injured'].includes(g.warfare?.people?.[id]?.status);
+}
 function galacticFoundPolity(world,side){
  const s=galacticState(),polities=s.polities??={},id=galacticPolityId(world),p=g.pn[world],w=warWorld(world);
  if(polities[id]||Object.keys(polities).length>=galacticPolityColor.length||world===0||world===shadowWorld()||bankingSiteByWorld.has(world)||
@@ -20326,17 +20534,24 @@ function galacticFoundPolity(world,side){
  const worlds=[world,...detached],share=worlds.reduce((sum,i)=>sum+PD[i][3]*14,0);
  const [pool,field]=pools()[side],cash=Math.max(0,Math.min(Math.floor(pool[field]),share));
  pool[field]-=cash;
- polities[id]={world,worlds,slot:Object.keys(polities).length,cash,since:g.r,status:'active',exile:null};
+ const officers=[];
+ polities[id]={world,worlds,officers,slot:Object.keys(polities).length,cash,since:g.r,status:'active',exile:null};
  for(const i of worlds){
   const planet=g.pn[i],record=warDevelop(i);
   if(record.governor){
    const officer=warPerson(record.governor);officer.until=Math.max(officer.until,g.r+2);
    delete officer.destination;
+   if(galacticCanDefectToCouncil(record.governor)){
+    officers.push(record.governor);
+    galacticNews(['Örtliche Führung schließt sich dem neuen Rat an','Local leadership joins the new council'],id,side,
+     {world:i,answer:[castNames.get(record.governor),castNames.get(record.governor)]});
+   }
   }
   if(g.im.on){
    planet.imperial.control='unabhängig';planet.imperial.presence=0;planet.imperial.governor='';
   }else planet.s=4;
   planet.t=Math.min(planet.t,24);record.governor='';record.station=0;delete planet.atlasTrade;
+  galacticRecordTerritoryCause('secession',i,id,side);
  }
  galacticNews(['Ein lokaler Rat erklärt die Unabhängigkeit','A local council declares independence'],side,id,{world});
  return true;
@@ -20381,11 +20596,13 @@ function galacticPolitiesValid(s,round){
    Number.isInteger(i)&&i!==0&&i!==shadowWorld()&&!bankingSiteByWorld.has(i)&&expansionCampaignWorld(i)))&&
   Number.isInteger(p.slot)&&p.slot>=0&&p.slot<galacticPolityColor.length&&Number.isSafeInteger(p.cash)&&p.cash>=0&&p.cash<=1800&&
   round(p.since)&&['active','exile','dissolved'].includes(p.status)&&(p.status==='active'?p.exile===null:round(p.exile)&&p.exile>=p.since)&&
+  (p.officers===undefined||Array.isArray(p.officers)&&p.officers.length<=3&&p.officers.every(id=>expansionNew.has(id)&&castNames.has(id)))&&
   (p.intel===undefined||p.intel&&galacticPolityWorlds(p).includes(p.intel.world)&&round(p.intel.round)&&
    Number.isFinite(p.intel.defense)&&p.intel.defense>=0&&p.intel.defense<=120));
  if(!valid)return false;
  const polities=Object.values(records),worlds=polities.flatMap(galacticPolityWorlds);
- return new Set(polities.map(p=>p.slot)).size===polities.length&&new Set(worlds).size===worlds.length;
+ const officers=polities.filter(p=>p.status!=='dissolved').flatMap(p=>p.officers||[]);
+ return new Set(polities.map(p=>p.slot)).size===polities.length&&new Set(worlds).size===worlds.length&&new Set(officers).size===officers.length;
 }
 
 
@@ -20479,17 +20696,22 @@ function galacticAtlasDetail(i){
   '<div><dt>'+tr('Geografischer Sektor','Geographic sector')+'</dt><dd>'+galacticSectorLabel(galacticSectorKey(i))+'</dd></div>'+
   '<div><dt>'+tr('Politische Zugehörigkeit','Political affiliation')+'</dt><dd>'+galacticName(galacticCivilianOwner(i))+'</dd></div>'+
   '<div><dt>'+tr('Militärische Kontrolle','Military control')+'</dt><dd>'+galacticName(id)+'</dd></div>'+
+  '<div><dt>'+tr('Kontrolldauer in Runden','Rounds held')+'</dt><dd>'+galacticTenureText(galacticControlTenure(i))+'</dd></div>'+
   '<div><dt>'+tr('Stabilität','Stability')+'</dt><dd>'+(x.stability??'—')+'</dd></div>'+
   '<div><dt>'+tr('Versorgung','Supply')+'</dt><dd>'+(x.supply??'—')+'</dd></div></dl>'+
   (agreements.length?'<p data-untranslated>'+agreements.map(p=>tr(...galacticPactLabels[p.kind])).join(' · ')+'</p>':'')+
   (claim?'<p data-untranslated>'+tr('Territorialer Anspruch bis Runde','Claim through round')+' '+claim.until+'</p>':'')+
-  (accession?.side===side?'<p data-untranslated>'+tr('Beitrittsangebot in Prüfung bis Runde','Accession offer under review until round')+' '+accession.due+'</p>':'')+
+  (accession?.side===side?'<p data-untranslated>'+tr(...galacticWorldOrders[accession.kind||'accession'])+' · '+
+   tr('In Prüfung bis Runde','Under review through round')+' '+accession.due+'</p>':'')+
   galacticMovementPanel(i,side)+galacticVacuumPanel(i,side)+'<div class="bank-tabs" data-untranslated>'+Object.entries(galacticWorldOrders).map(([key,l])=>galacticWorldQuote(side,i,key)?
    '<button type="button" onclick="galacticConfirmWorld('+i+',\''+key+'\')">'+tr(...l)+'</button>':'').join('')+'</div>';
 }
 function galacticConfirmWorld(world,kind){
  const side=galacticPerspective(),q=galacticWorldQuote(side,world,kind);
- if(q)bankingConfirm(tr(...galacticWorldOrders[kind]),q.cost,null,()=>galacticOrderWorld(side,world,kind),side);
+ if(q)bankingConfirm(tr(...galacticWorldOrders[kind]),q.cost,null,()=>galacticOrderWorld(side,world,kind),side,false,
+  kind==='surrender'&&q.owner==='reb'?tr(
+   'Die Rebellenallianz übergibt nach drei Runden ihre verbliebenen Gebiete und verfügbaren Credits. Die Siegbedingungen gelten weiter.',
+   'After three rounds, the Rebel Alliance hands over its remaining territories and available credits. The existing victory conditions still apply.'):'');
 }
 function galacticAtlasProfile(i){
  const id=galacticPublicOwner(i);
@@ -20696,7 +20918,9 @@ function galacticHandbook(reading){
   tr('Anhaltende Unruhen können eine Unabhängigkeitsbewegung auslösen. Autonomie kann den Druck senken. Ein erschöpfter lokaler Rat kann ein System als Teilkapitulation abtreten oder seine verbliebenen Gebiete ganz übergeben. Die Verhandlung benötigt mehrere Runden. Prüfe danach den tatsächlichen Besitz in der politischen Karte.',
    'Persistent unrest can lead to an independence movement. Autonomy can relieve pressure. An exhausted local council can cede one system in a partial surrender or give up all remaining territory. Negotiations take several turns. Check the political map for the resulting ownership.')+'</p><p>'+
   tr('Nach einer Entscheidung in der galaktischen Lage erscheint einige Runden später ein Nachbericht im Protokoll und in der Machtgeschichte. Der Bedrohungsindex kann bei 100 eine diplomatische Krise auslösen. Du kannst im Fraktionsbereich vermitteln.',
-   'A galactic affairs decision produces a follow-up report in the log and power history a few rounds later. A threat rating of 100 can open a diplomatic crisis. Use the Factions panel to mediate.')+'</p>';
+   'A galactic affairs decision produces a follow-up report in the log and power history a few rounds later. A threat rating of 100 can open a diplomatic crisis. Use the Factions panel to mediate.')+'</p><p>'+
+  tr('Auf der Karte steht die bisherige Kontrolldauer jedes Systems. Das Zeichen ≥ markiert einen Mindestwert aus älteren Spielständen. Im Statistikzentrum kannst du Ursachen der Besitzwechsel und die erfassten Zeitstände exportieren.',
+   'The map shows how long each system has been held. A ≥ sign marks a minimum based on older saves. In the Statistics Center you can export causes of ownership changes and recorded snapshots.')+'</p>';
 }
 
 
