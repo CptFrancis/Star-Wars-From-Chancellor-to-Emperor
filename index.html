@@ -696,6 +696,9 @@ html:not([data-command-profile=classic]) :is([data-command-filtered],[data-comma
 .command-table-tools label{font-size:.87em}
 .stat-table-wrap:has([data-command-table]){max-height:34rem}
 .command-timed{background:var(--cc-panel);padding:.35rem .5rem}
+.campaign-scene.senate-question-scene{display:block;height:clamp(3.5rem,11dvh,6rem);margin-block-end:.5rem}
+.senate-question-panel>p{margin-block:.45rem}
+body:has(.command-timed) .senate-question-panel>.ch{margin-block:.32rem;padding-block:.48rem}
 .command-stage-controls{display:flex;gap:.32rem;flex-wrap:wrap}
 .command-stage-controls button{margin:0;min-height:32px;padding:.2rem .55rem}
 html[data-command-focus] #app:has(.command-stage-controls)>.campaign-tools{display:none}
@@ -1240,7 +1243,7 @@ function senatePod(x,y,scale,accent='#9b7197',active=false){
   <g fill="${accent}"><circle cx="-13" cy="12" r="1"/><circle cy="13" r="1"/><circle cx="13" cy="12" r="1"/></g>
  </g>`;
 }
-function chamber(speaker){
+function chamber(speaker,compact=false){
  const opposition=Math.round(56*g.o.sup/100);
  const tiers=senateTiers.map(({y,depth,count,scale,opacity},row)=>{
   const pods=Array.from({length:count},(_,i)=>{
@@ -1262,7 +1265,7 @@ function chamber(speaker){
  const nearPods=[70,144,218,292,366,450,534,608,682,756,830].map((x,i)=>
   senatePod(x,Math.round(359-Math.pow(Math.abs(x-450)/380,1.58)*62),1.31,i%4===0?'#ab7998':'#827da9')
  ).join('');
- return `<svg class="campaign-scene" viewBox="0 0 900 388" role="img" aria-label="Runder Galaktischer Senat auf Coruscant mit der Kanzlerplattform auf einer Säule in der Mitte">
+ return `<svg class="campaign-scene${compact?' senate-question-scene':''}" viewBox="0 0 900 388"${compact?' preserveAspectRatio="xMidYMid slice"':''} role="img" aria-label="Runder Galaktischer Senat auf Coruscant mit der Kanzlerplattform auf einer Säule in der Mitte">
  <defs>
   <radialGradient id="senateWall" cx=".49" cy=".35" r=".75"><stop stop-color="#49405c"/><stop offset=".58" stop-color="#2a253a"/><stop offset="1" stop-color="#111220"/></radialGradient>
   <radialGradient id="senateWell" cx=".5" cy=".7" r=".75"><stop stop-color="#242b49"/><stop offset=".62" stop-color="#16182a"/><stop offset="1" stop-color="#141624" stop-opacity="0"/></radialGradient>
@@ -1375,14 +1378,14 @@ function deb(){
  }
  const q=senateQuestion(s.question);
  if(s.stage==='answer'){
-  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+s.step+' von 4')+chamber(q.w)+`<div class="pan">${answerOutcomeView(s.result,{answer:true})}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`;
+  A.innerHTML=heading('Frage '+s.step+' von 4')+chamber(q.w,true)+`<div class="pan">${answerOutcomeView(s.result,{answer:true})}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`+campaignToolBar()+campaignProgress();
   return;
  }
  if(s.stage==='vote'){
   A.innerHTML=campaignToolBar()+campaignProgress()+heading('Abstimmung')+chamber('')+`<div class="pan">${answerOutcomeView(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
   return;
  }
- A.innerHTML=campaignToolBar()+campaignProgress()+heading('Frage '+(s.step+1)+' von 4')+chamber(q.w)+`<div class="pan"><div class="cat">${hierarchyStoryText(q.w)}</div><p>„${hierarchyStoryText(q.t)}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})"><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(q.a[index][0])}</button>`).join('')}</div>`;
+ A.innerHTML=heading('Frage '+(s.step+1)+' von 4')+chamber(q.w,true)+`<div class="pan senate-question-panel"><div class="cat">${hierarchyStoryText(q.w)}</div><p>„${hierarchyStoryText(q.t)}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})"><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(q.a[index][0])}</button>`).join('')}</div>`+campaignToolBar()+campaignProgress();
  runCountdown(s.deadline,questionTime(),()=>dans(-1));
 }
 function countdownMarkup(seconds){
@@ -1422,7 +1425,7 @@ function dq(){
  s.startedAt=Date.now();s.deadline=s.startedAt+questionTime()*1000;
  s.order=[0,1,2,3];
  for(let i=s.order.length-1;i>0;i--){const j=RI(i+1);[s.order[i],s.order[j]]=[s.order[j],s.order[i]];}
- auto();deb();
+ auto();deb();window.scrollTo(0,0);
 }
 function dans(i){
  const s=g.sitting;
@@ -1449,7 +1452,7 @@ function dans(i){
  journalQuestion(s,sessionTypes[s.type][0],sessionTypes[s.type][3],hierarchyStoryText(q.w),hierarchyStoryText(q.t),i<0?'Keine Antwort vor Ablauf der Frist':hierarchyStoryText(q.a[s.order[i]][0]),i<0,before);
  s.step++;s.result+=dif(before);
  if(chkEnd())return;
- auto();deb();
+ auto();deb();window.scrollTo(0,0);
 }
 function vote(){
  const s=g.sitting;
