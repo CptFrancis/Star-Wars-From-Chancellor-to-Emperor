@@ -2453,7 +2453,6 @@ const throneScene=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" 
 const unitPlans=[
  ['storm','Sturmtruppen',170,4,3,8,1,0,0],['garrison','Imperiale Garnisonen',215,2,4,9,1,0,0],['tie','TIE-Jäger',240,3,5,7,1,1,0],['interceptor','TIE-Abfangjäger',330,2,7,9,2,2,1],['bomber','TIE-Bomber',370,2,8,10,2,2,1],['destroyer','Sternenzerstörer',700,1,12,24,2,2,3],['super','Supersternzerstörer',1450,1,24,48,3,4,5],['atat','AT-AT',390,2,9,13,2,1,2],['atst','AT-ST',250,3,6,10,1,1,1],['shipyard','Schiffswerften',620,1,10,17,2,0,0],['base','Militärbasen',350,1,8,10,1,0,0]
 ];
-const commandOfficers=[['tarkin','Tarkin'],['thrawn','Thrawn'],['piett','Admiral Piett'],['ozzel','Admiral Ozzel'],['vader','Darth Vader']];
 const capitalIndexes=[0,1,4,5,6,9];
 const worldNames=['Imperium','Rebellenallianz','autonom','unabhängig','umkämpft','Huttenkartell','Bankenclan'];
 const worldColors={'Imperium':'#d5898e','Rebellenallianz':'#e3a756','autonom':'#8491a7','unabhängig':'#68a89c','umkämpft':'#ac86ba'};
@@ -2608,16 +2607,17 @@ function productionTurn(L){
   L.push(name+': Produktion abgeschlossen.');return false;
  });
 }
-function assignFleet(i,formation){
- const c=g.im.c, [id,name]=commandOfficers[i]||[],p=c.figures[id];
- if(warBusy(id)||warFormationBusy(formation))return;
- if(!id||!characterActive(id)||!hierarchyCanCommand(id,'fleet')||p.faction!=='Imperium'||!Number.isInteger(formation)||formation<0||formation>2||Object.entries(c.flotillas).some(([k,v])=>Number(k)!==formation&&v===id))return;
- takeImperialAction('command'+formation,80,()=>{c.flotillas[formation]=id;},characterTitle(id)+' führt nun Flotte '+(formation+1));
+function assignFleet(id,formation){
+ const current=warFleetCommander('imp',formation);
+ if(!g.im.on||warBlocked()||id===current||warFormationBusy(formation)||!warCanAppointFleet('imp',formation,id))return;
+ takeImperialAction('command'+formation,80,()=>{g.im.c.flotillas[formation]=id;},
+  tr(characterTitle(id)+' führt nun Flotte '+(formation+1),characterTitle(id)+' now commands Fleet '+(formation+1)));
 }
 function fleetPower(formation){
- const c=g.im.c, officer=c.figures[c.flotillas[formation]];
+ const c=g.im.c,id=warFleetCommander('imp',formation),officer=c.figures[id];
  const assets=fleetUnits.reduce((s,k)=>s+Math.min(c.units[k],c.fleetLoadouts[formation]?.[k]||0)*unitPlans.find(d=>d[0]===k)[5],0);
- return Math.round(g.im.fl*.4+Math.min(46,assets/2.5)+(figureActive(officer)?officer.power/4:0)+thrawnFleetModifier(formation));
+ const command=!id||!characterActive(id)||warAllegiance(id)!=='imp'?0:officer?officer.power/4:Math.max(0,warSkill(id,'fleet','strategic'))*1.5;
+ return Math.round(g.im.fl*.4+Math.min(46,assets/2.5)+command+thrawnFleetModifier(formation));
 }
 const fleetUnits=['tie','interceptor','bomber','destroyer','super'];
 function reserveCount(key){
@@ -2637,8 +2637,7 @@ function imperialFleetPanel(){
  const c=g.im.c;
  const select=`<label>Zielsystem <select onchange="selectPlanet(+this.value)">${PD.map((d,i)=>`<option value="${i}" ${i===PS?'selected':''}>${d[0]}</option>`).join('')}</select></label>`;
  Q2(warMilitaryNavigation()+`<h3>Imperiale Flotte</h3><p>Flottenstärke ${g.im.fl} · Rebellenflotte ${c.rebels.fleet}.</p>${select}
- ${[0,1,2].map(i=>`<div class="pan"><h4>Flotte ${i+1} · ${c.figures[c.flotillas[i]]?.name||'Reserve'}</h4><p>Einsatzstärke ${fleetPower(i)} · Gefechte hängen auch von Aufklärung und Rückhalt vor Ort ab.</p>
- <select aria-label="Kommandant für Flotte ${i+1}" onchange="assignFleet(+this.value,${i});this.selectedIndex=0" data-command-cost="80"><option value="-1">Kommandant wählen</option>${commandOfficers.map(([id],k)=>characterActive(id)&&hierarchyCanCommand(id,'fleet')&&c.figures[id].faction==='Imperium'?`<option value="${k}">${guideEscape(characterTitle(id))}</option>`:'').join('')}</select>
+ ${[0,1,2].map(i=>`<div class="pan">${warImperialFleetHeader(i)}<p>Einsatzstärke ${fleetPower(i)} · Gefechte hängen auch von Aufklärung und Rückhalt vor Ort ab.</p>
  <ul>${fleetUnits.map((key,k)=>`<li>${unitPlans.find(plan=>plan[0]===key)[1]} · zugeteilt ${c.fleetLoadouts[i]?.[key]||0} · Reserve ${reserveCount(key)}
  <button aria-label="Einheit zuteilen" onclick="allocateFleet(${i},${k},1)" ${!reserveCount(key)?'disabled':''}>+</button>
  <button aria-label="Einheit in die Reserve versetzen" onclick="allocateFleet(${i},${k},-1)" ${!c.fleetLoadouts[i]?.[key]?'disabled':''}>−</button></li>`).join('')}</ul>
@@ -6274,6 +6273,9 @@ const encyclopediaSourceRecords={
  "Sly Moore":{"status":"identity","url":"https://www.starwars.com/databank/sly-moore"},
  "Finis Valorum":{"status":"identity","url":"https://www.starwars.com/databank/supreme-chancellor-valorum"},
  "Wullf Yularen":{"status":"detail","url":"https://www.starwars.com/databank/wullf-yularen"},
+ "Admiral Coburn":{"status":"detail","url":"https://www.starwars.com/databank/admiral-coburn"},
+ "Admiral Kilian":{"status":"detail","url":"https://www.starwars.com/databank/admiral-kilian"},
+ "Nils Tenant":{"status":"detail","url":"https://www.starwars.com/databank/nils-tenant"},
  "Wilhuff Tarkin":{"status":"detail","url":"https://www.starwars.com/databank/grand-moff-tarkin"},
  "Ask Aak":{"status":"identity","url":"https://www.starwars.com/databank/ask-aak"},
  "Giddean Danu":{"status":"unconfirmed","url":null},
@@ -6424,11 +6426,11 @@ const encyclopediaSourceRecords={
  "Poggle der Geringere":{"status":"identity","url":"https://www.starwars.com/databank/poggle-the-lesser"},
  "Shu Mai":{"status":"identity","url":"https://www.starwars.com/databank/shu-mai"},
  "Passel Argente":{"status":"identity","url":"https://www.starwars.com/databank/passel-argente"},
- "Admiral Trench":{"status":"identity","url":"https://www.starwars.com/databank/admiral-trench"},
- "Kalani":{"status":"identity","url":"https://www.starwars.com/databank/general-kalani"},
+ "Admiral Trench":{"status":"detail","url":"https://www.starwars.com/databank/admiral-trench"},
+ "Kalani":{"status":"detail","url":"https://www.starwars.com/databank/general-kalani"},
  "Riff Tamson":{"status":"identity","url":"https://www.starwars.com/databank/riff-tamson"},
  "Lok Durd":{"status":"identity","url":"https://www.starwars.com/databank/lok-durd"},
- "Mar Tuuk":{"status":"identity","url":"https://www.starwars.com/databank/mar-tuuk"},
+ "Mar Tuuk":{"status":"detail","url":"https://www.starwars.com/databank/mar-tuuk"},
  "Osi Sobeck":{"status":"identity","url":"https://www.starwars.com/databank/osi-sobeck"},
  "R3-S6":{"status":"identity","url":"https://www.starwars.com/databank/r3-s6"},
  "Whorm Loathsom":{"status":"unconfirmed","url":null},
@@ -6477,8 +6479,8 @@ const encyclopediaSourceRecords={
  "Rae Sloane":{"status":"identity","url":"https://www.starwars.com/databank/rae-sloane"},
  "Gilad Pellaeon":{"status":"unconfirmed","url":null},
  "Balanhai Savit":{"status":"unconfirmed","url":null},
- "Rampart":{"status":"identity","url":"https://www.starwars.com/databank/vice-admiral-rampart"},
- "Kassius Konstantine":{"status":"identity","url":"https://www.starwars.com/databank/admiral-kassius-konstantine"},
+ "Rampart":{"status":"detail","url":"https://www.starwars.com/databank/vice-admiral-rampart"},
+ "Kassius Konstantine":{"status":"detail","url":"https://www.starwars.com/databank/admiral-kassius-konstantine"},
  "Brom Titus":{"status":"identity","url":"https://www.starwars.com/databank/brom-titus"},
  "Terrinald Screed":{"status":"unconfirmed","url":null},
  "Admiral Sarn":{"status":"unconfirmed","url":null},
@@ -6493,7 +6495,7 @@ const encyclopediaSourceRecords={
  "Chiraneau":{"status":"unconfirmed","url":null},
  "Admiral Gorin":{"status":"unconfirmed","url":null},
  "Admiral Montferrat":{"status":"unconfirmed","url":null},
- "Captain Brunson":{"status":"identity","url":"https://www.starwars.com/databank/captain-brunson"},
+ "Captain Brunson":{"status":"detail","url":"https://www.starwars.com/databank/captain-brunson"},
  "Commander Igar":{"status":"unconfirmed","url":null},
  "Maximilian Veers":{"status":"detail","url":"https://www.starwars.com/databank/general-veers"},
  "Backstabber":{"status":"detail","url":"https://www.atomicmassgames.com/transmission/battle-of-yavin-imperial-overview-pt-1/"},
@@ -6942,7 +6944,7 @@ deathStrike=trackAction(deathStrike,()=>({title:'Bekannten Stützpunkt angreifen
 legacyOrderResolution=trackAction(legacyOrderResolution,()=>({title:'Verbliebene Klonkommandos'}));
 dissolveSenate=trackAction(dissolveSenate,()=>({title:'Imperialen Senat auflösen'}));
 bd=trackAction(bd,(i,value)=>({title:['Militärbudget anpassen','Adjust military budget'],answer:BN[value],faction:i===1?'sep':'rep',observe:()=>g.b[i]}));
-assignFleet=trackAction(assignFleet,(officer,formation)=>({title:['Flottenkommando zuweisen','Assign fleet command'],actor:commandOfficers[officer]?characterTitle(commandOfficers[officer][0]):undefined,observe:()=>g.im.c.flotillas[formation]}));
+assignFleet=trackAction(assignFleet,(id,formation)=>({title:['Flottenkommando zuweisen','Assign fleet command'],actor:castNames.has(id)?characterTitle(id):undefined,observe:()=>warFleetCommander('imp',formation)}));
 allocateFleet=trackAction(allocateFleet,(formation,index,delta)=>({title:delta>0?['Einheit zuteilen','Allocate unit']:['Einheit in die Reserve versetzen','Move unit to reserve'],observe:()=>g.im.c.fleetLoadouts[formation]?.[fleetUnits[index]]}));
 const previousDebate=deb,previousOffice=office,previousAudience=renderAudience,previousOrder=orderPanel;
 deb=function(){const result=previousDebate();refreshCredits();return result;};
@@ -9811,9 +9813,10 @@ const warResults={
 };
 const warDomains={fleet:['command','fleet','strategy','defense'],force:['ground','command','defense'],intel:['intel','strategy'],
  politics:['diplomacy','government','strategy'],civic:['diplomacy','government','supply'],finance:['supply','government','occupation']};
-const warSpecial={obi:{command:7,defense:10,diplomacy:7},dooku:{command:6,diplomacy:12},grievous:{command:8,ground:12,fleet:8},
- gunray:{supply:9,diplomacy:5},anakin:{ground:9,command:7},rex:{ground:8,defense:8},thrawn:{command:11,strategy:11,fleet:12,intel:6},
- tarkin:{command:7,occupation:12,government:9},vader:{ground:13,command:9},ackbar:{fleet:12,defense:10},dodonna:{defense:9},
+const warSpecial={obi:{command:7,defense:10,diplomacy:7,fleet:5},dooku:{command:6,diplomacy:12,fleet:5},grievous:{command:8,ground:12,fleet:8},
+ gunray:{supply:9,diplomacy:5},anakin:{ground:9,command:7,fleet:9},rex:{ground:8,defense:8},thrawn:{command:11,strategy:11,fleet:12,intel:6},
+ tarkin:{command:7,occupation:12,government:9,fleet:8},vader:{ground:13,command:9,fleet:10},ackbar:{fleet:12,defense:10},dodonna:{defense:9},
+ 'plo-koon':{fleet:8,defense:8},'admiral-trench':{fleet:11,strategy:10},'mar-tuuk':{fleet:9,strategy:8},kalani:{fleet:6,strategy:9},
  yularen:{fleet:7,intel:9},pryce:{government:8,occupation:7},amedda:{government:9},kallus:{intel:8},windu:{command:5,ground:8}};
 const warDoctrine={rep:{defend:5,strategic:3},sep:{frontal:5,capture:2},imp:{blockade:6,overwhelming:4,unrest:3},reb:{surprise:6,recon:4,capture:3},
  hutt:{raid:4,blockade:3},shadow:{raid:4,surprise:5},dawn:{raid:3,surprise:6}};
@@ -10891,6 +10894,15 @@ function warCloneFlagship(faction,slot){
 function warFleetCommander(faction,slot){
  return faction==='imp'?g.im.c?.flotillas?.[slot]:g.warfare?.cloneCommands?.[faction]?.[slot];
 }
+function warCanAppointFleet(faction,slot,id){
+ return [0,1,2].includes(slot)&&warSides().includes(faction)&&warAvailable(id,faction,'fleet')&&
+  ![0,1,2].some(other=>other!==slot&&warFleetCommander(faction,other)===id);
+}
+function warFleetCandidates(faction,slot){
+ const current=warFleetCommander(faction,slot);
+ const ids=[...castNames.keys()].filter(id=>id===current||warCanAppointFleet(faction,slot,id));
+ return ids.sort((a,b)=>a===current?-1:b===current?1:characterTitle(a).localeCompare(characterTitle(b),gameLanguage));
+}
 function warCloneFormationPower(faction,slot,damaged){
  return Math.floor(warFleetShips(slot,faction).reduce((total,ship)=>{
   if(ship.repairAt>g.r&&!ship.damage||ship.damage&&!damaged)return total;
@@ -10899,10 +10911,9 @@ function warCloneFormationPower(faction,slot,damaged){
 }
 function warAssignCloneCommander(faction,slot,id){
  if(g.im.on||!Object.hasOwn(warCloneFleets,faction)||![0,1,2].includes(slot)||warBlocked()||warFormationBusy(slot,faction))return false;
- const current=warFleetCommander(faction,slot),assigned=g.warfare?.cloneCommands?.[faction];
+ const current=warFleetCommander(faction,slot);
  if(id===current||(!id&&!current))return false;
- if(id&&(!warAvailable(id,faction,'fleet')||Object.entries(assigned??{}).some(([number,officer])=>+number!==slot&&officer===id)||
-  warFunds(faction)<80))return false;
+ if(id&&(!warCanAppointFleet(faction,slot,id)||warFunds(faction)<80))return false;
  if(!warConfirm(id?'Flottenkommando für 80 Credits bestätigen?':'Flottenkommando aufheben?',
   id?'Confirm fleet command for 80 credits?':'Remove this fleet command?'))return false;
  const tables=warData().cloneCommands??={},fleet=tables[faction]??={};
@@ -11583,6 +11594,13 @@ function warCloneFleetDesk(faction){
  if(!warMilitaryFleetView()||warBlocked()||!warSides().includes(faction)||g.im.on)return;
  warSide=faction;tabv();
 }
+function warImperialFleetHeader(slot){
+ const lead=warFleetCommander('imp',slot),locked=warBlocked()||warFormationBusy(slot);
+ const options=[['',warL('Kommandant wählen','Choose a commander')],...warFleetCandidates('imp',slot).map(id=>[id,warOfficer(id)])];
+ return '<h4 data-untranslated>'+warL('Flotte','Fleet')+' '+(slot+1)+' · '+(lead?warOfficer(lead):warL('Reserve','Reserve'))+'</h4>'+
+  warSelect('imperial-commander',options,lead||'').replace('<select ','<select data-untranslated data-command-cost="80" aria-label="'+
+   warL('Kommandant für Flotte','Commander for Fleet')+' '+(slot+1)+'" onchange="assignFleet(this.value,'+slot+');tabv()" '+(locked?'disabled ':''));
+}
 function warCloneFleetPanel(){
  const faction=warSide==='sep'?'sep':'rep';
  if(!warBlocked()&&!warData().cloneFleetOpened?.[faction]){warOpenCloneFleet(faction);auto();}
@@ -11603,8 +11621,7 @@ function warCloneFleetPanel(){
  [0,1,2].map(slot=>{
   const command="\'"+faction+"\',"+slot;
   const busy=warFormationBusy(slot,faction),lead=warFleetCommander(faction,slot),flag=warCloneFlagship(faction,slot);
-  const officers=warRoster(faction,'fleet').filter(id=>id===lead||![0,1,2].some(other=>warFleetCommander(faction,other)===id));
-  if(lead&&!officers.includes(lead))officers.unshift(lead);
+  const officers=warFleetCandidates(faction,slot);
   const ships=warFleetShips(slot,faction),power=warCloneFormationPower(faction,slot,false);
   const active=warData().operations.find(o=>o.faction===faction&&o.formation===slot&&warActive(o));
   return '<article class="war-card" data-clone-formation="'+slot+'"><h4>'+warL('Flotte','Fleet')+' '+(slot+1)+'</h4>'+
@@ -15917,7 +15934,7 @@ const hierarchyOrganizations={
  republicArmy:['Republikanische Armee','Republic Army'],imperialArmy:['Imperiale Armee','Imperial Army'],
  jediApprentices:['Jedi-Ausbildung','Jedi training'],
  jedi:['Jedi-Orden','Jedi Order'],clone:['Klonarmee','Clone Army'],republicFleet:['Republikanische Flotte','Republic Navy'],
- confederacy:['Separatistische Streitkräfte','Separatist military'],trade:['Handelsföderation','Trade Federation'],
+ confederacy:['Separatistische Streitkräfte','Separatist military'],separatistFleet:['Separatistische Flotte','Separatist fleet'],trade:['Handelsföderation','Trade Federation'],
  sith:['Sith-Orden','Sith Order'],bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],
  imperialFleet:['Imperiale Flotte','Imperial Navy'],science:['Imperiale Forschung','Imperial research'],
  isb:['Imperiales Sicherheitsbüro','Imperial Security Bureau'],inquisitors:['Inquisitorius','Inquisitorius'],
@@ -15936,6 +15953,7 @@ const hierarchyRungs={
  imperialArmy:[['impArmyOfficer','Offizier','Officer'],['impArmyGeneral','General','General']],
  republicFleet:[['repCaptain','Captain','Captain'],['repAdmiral','Admiral','Admiral']],
  confederacy:[['cisOfficer','Offizier','Officer'],['cisGeneral','General','General']],
+ separatistFleet:[['cisFleetCaptain','Captain','Captain'],['cisAdmiral','Admiral','Admiral']],
  trade:[['viceroy','Vizekönig','Viceroy']],
  sith:[['apprentice','Sith-Schüler','Sith apprentice'],['sithLord','Sith-Lord','Sith Lord']],
  bank:[['bankRepresentative','Vertretung des Bankenrats','Banking Council representative'],['bankChair','Vorsitz des Bankenrats','Chair of the Banking Council']],
@@ -15962,6 +15980,7 @@ const hierarchyPermissions={
  clone:{command:1,ground:0,strategy:0,intel:0,supply:0,defense:0},
  republicFleet:{command:0,fleet:0,strategy:0,intel:0,supply:0,defense:0},
  confederacy:{command:1,fleet:1,ground:0,strategy:0,intel:0,supply:0,occupation:1,defense:0},
+ separatistFleet:{command:0,fleet:0,strategy:0,intel:0,supply:0,defense:0},
  trade:{strategy:0,supply:0,diplomacy:0,occupation:0,government:0},
  sith:{command:0,fleet:0,ground:0,strategy:0,intel:0,supply:0,diplomacy:0,occupation:0,government:0,defense:0},
  bank:{strategy:0,supply:0,diplomacy:0,government:1},
@@ -16055,7 +16074,7 @@ const hierarchyStoryTitles={
 };
 const hierarchyTitled=new Set(['tarkin','thrawn','piett','ozzel','motti','rex','yularen','ackbar','dodonna','grievous','krennic','kallus','pryce']);
 const hierarchyOffices={
- fleet:['Flottenoberkommando','Fleet high command',['impAdmiral','impGrandAdmiral','repAdmiral','rebelAdmiral'],5],
+ fleet:['Flottenoberkommando','Fleet high command',['impAdmiral','impGrandAdmiral','repAdmiral','cisAdmiral','rebelAdmiral'],5],
  sector:['Sektoraufsicht','Sector administration',['moff','grandMoff','governor'],4],
  security:['Leitung der Sicherheitsauswertung','Security assessment chief',['agent','isbSupervisor','colonel'],3],
  procurement:['Leitung der Beschaffung','Procurement chief',['director','researchLead','viceChancellor','vizier'],3],
@@ -16098,7 +16117,8 @@ function hierarchyEntry(id,s=g){
 function hierarchyRecord(id,s=g){
  const e=hierarchyEntry(id,s),row=s?.rankSystem?.people[id];
  if(row?.org===e.org&&row.faction===e.faction)return row;
- return {rank:e.start,start:e.start,highest:e.start,org:e.org,faction:e.faction,service:'active',office:null,
+ const service=row?.faction===e.faction&&e.org==='separatistFleet'&&row?.org==='confederacy'?row.service:'active';
+ return {rank:e.start,start:e.start,highest:e.start,org:e.org,faction:e.faction,service,office:null,
   since:row?.since??s?.r??0,entered:s?.r??0,history:row?.history||[],merits:row?.merits,meritScore:row?.meritScore,decorations:row?.decorations,rewards:row?.rewards};
 }
 function hierarchyRank(id,s=g){return hierarchyRanks.get(hierarchyRecord(id,s).rank)}
@@ -16342,13 +16362,14 @@ function hierarchyExecute(id,kind,office,persist=true){
  return true;
 }
 function hierarchyCanCommand(id,role){
- return hierarchyRank(id).permissions.includes(role);
+ const rank=hierarchyRank(id);
+ return rank.permissions.includes(role)||role==='fleet'&&rank.org==='jedi'&&warRolesFor(id).includes('fleet')&&rank.permissions.includes('command');
 }
 function hierarchyForceLimits(id,role){
  if(!id||!['command','fleet','ground','defense'].includes(role))return [Infinity,Infinity];
  const r=hierarchyRank(id);
  const level=r.level;
- const fleet=['republicFleet','imperialFleet','rebelFleet'].includes(r.org);
+ const fleet=['republicFleet','separatistFleet','imperialFleet','rebelFleet'].includes(r.org);
  const ground=['clone','republicArmy','imperialArmy','rebelArmy','confederacy'].includes(r.org);
  return [18+level*8+(fleet?8:0),22+level*7+(ground?7:0)];
 }
@@ -16718,7 +16739,7 @@ function hierarchyGuide(reading){
  const known=g&&inG?[...castNames.keys()].filter(id=>hierarchyVisible(id)&&characterBaseActive(id)):[];
  const imperial=Boolean(g?.im.on);
  const relevant=imperial?['executive','imperialFleet','imperialArmy','imperialAdmin','isb','inquisitors','science','sith','bank']:
-  ['executive','senate','republicFleet','republicArmy','clone','jedi','confederacy','sith','trade','bank'];
+  ['executive','senate','republicFleet','republicArmy','clone','jedi','confederacy','separatistFleet','sith','trade','bank'];
  if(imperial&&g.im.c?.rebels.organized)relevant.push('resistance','rebelFleet','rebelArmy');
  const epoch=g&&inG?g.campaign.epoch:1;
  const order=g&&inG?g.campaign.transition:null;
@@ -16901,6 +16922,9 @@ const expansionRoster=[
  ["sly-moore","Sly Moore","politics","canon",false],
  ["finis-valorum","Finis Valorum","politics","canon",false],
  ["yularen","Wullf Yularen","politics","canon",false],
+ ["admiral-coburn","Admiral Coburn","republicNavy","canon",false],
+ ["admiral-kilian","Admiral Kilian","republicNavy","canon",false],
+ ["nils-tenant","Nils Tenant","republicNavy","canon",false],
  ["tarkin","Wilhuff Tarkin","politics","canon",false],
  ["ask","Ask Aak","politics","canon",false],
  ["giddean","Giddean Danu","politics","canon",false],
@@ -17351,6 +17375,7 @@ const expansionGroups={
  fleet:['imp','fleet','impCommander','Coruscant','Imperiale Flotte','Imperial Navy'],
  army:['imp','force','impArmyOfficer','Coruscant','Imperiale Armee','Imperial Army'],
  armyRepublic:['rep','force','repArmyOfficer','Coruscant','Republikanische Armee','Republic Army'],
+ republicNavy:['rep','fleet','repAdmiral','Coruscant','Republikanische Flotte','Republic Navy'],
  pilot:['imp','fleet','impLieutenant','Coruscant','Imperiale Jagdverbände','Imperial fighter units'],
  security:['imp','intel','agent','Coruscant','Imperiale Sicherheitsdienste','Imperial security services'],
  research:['imp','finance','researchLead','Coruscant','Forschung','Research'],
@@ -17366,6 +17391,25 @@ const expansionGroups={
  finance:['bank','finance','bankRepresentative','Scipio','Bankenrat','Banking Council']
 };
 const expansionSpecial={
+ 'admiral-coburn':{source:'admiral-coburn',
+  de:'Republikanischer Flottenoffizier, der mit Jedi-General Plo Koon an der Zitadellen-Mission beteiligt war.',
+  en:'Republic fleet officer who served alongside Jedi General Plo Koon during the Citadel mission.'},
+ 'admiral-kilian':{source:'admiral-kilian',
+  de:'Kommandiert den republikanischen Kreuzer Endurance und setzt auf strenge Disziplin.',
+  en:'Commands the Republic cruiser Endurance and runs a disciplined crew.'},
+ 'nils-tenant':{source:'nils-tenant',later:'imp',imperialStart:0,imperialRank:'impAdmiral',
+  de:'Dient in der Flotte der Republik und setzt seine Laufbahn nach der Gründung des Imperiums fort.',
+  en:'Serves in the Republic Navy and continues his career after the Empire is founded.'},
+ 'admiral-trench':{rank:'cisAdmiral',source:'admiral-trench',world:'Christophsis',
+  de:'Führt separatistische Blockaden und setzt auf vorausschauende Flottenführung.',
+  en:'Leads Separatist blockades and anticipates opposing fleet movements.'},
+ 'mar-tuuk':{rank:'cisFleetCaptain',source:'mar-tuuk',world:'Cato Neimoidia',
+  de:'Kommandiert ein Droidenkontrollschiff und führt die Blockade von Ryloth.',
+  en:'Commands a droid control ship and oversees the blockade of Ryloth.'},
+ kalani:{rank:'cisGeneral',source:'general-kalani',start:4,legacyLow:'cisOfficer'},
+ rampart:{rank:'impAdmiral',imperialStart:0,legacyLow:'impCommander',source:'vice-admiral-rampart',world:'Kamino'},
+ 'kassius-konstantine':{rank:'impAdmiral',source:'admiral-kassius-konstantine',start:13,legacyLow:'impCommander'},
+ 'captain-brunson':{rank:'impCaptain',source:'captain-brunson',start:14,legacyLow:'impCommander'},
  tarkin:{role:'fleet',rank:'repCaptain',source:'grand-moff-tarkin',
   de:'Wilhuff Tarkin verfolgt eine militärische und politische Laufbahn, in der er Abschreckung und zentrale Aufsicht in den Vordergrund stellt.',
   en:'Wilhuff Tarkin pursues a military and political career focused on deterrence and central oversight.'},
@@ -17492,7 +17536,7 @@ const expansionSpecial={
   de:'Gideon Hask wächst auf Kuat auf und setzt seine früh begonnene Kampfausbildung im imperialen Dienst ein.',
   en:'Gideon Hask grows up on Kuat and puts his early combat training to work in Imperial service.'},
  'seyn-marana':{start:20,requiresInferno:true},
- 'garrick-versio':{source:'admiral-garrick-versio',world:'Vardos',
+ 'garrick-versio':{source:'admiral-garrick-versio',world:'Vardos',imperialStart:1,
   de:'Garrick Versio dient der imperialen Flotte und ist der Vater von Iden Versio.',
   en:'Garrick Versio serves in the Imperial Navy and is Iden Versio’s father.'},
  'dedra-meero':{start:14,rank:'isbSupervisor',source:'dedra-meero',
