@@ -21254,8 +21254,8 @@ function crisisMarkup(s,expanded=[]){
  let sectionIndex=0;
  const section=(de,en,body)=>'<details class="pan shadow-crisis-section"'+(expanded[sectionIndex++]?' open':'')+'><summary>'+shadowText(de,en)+'</summary>'+body+'</details>';
  const item=(text)=>'<li>'+text+'</li>';
- const fronts=Object.entries(c.fronts).map(([id,f])=>item(shadowText(...crisisDistricts[id])+' · '+shadowText(...crisisSides[f.holder])+
-  (f.challenger?' · '+shadowText(...crisisSides[f.challenger])+' '+f.progress+' %':'')+' · '+shadowText('Verluste','Losses')+' '+f.losses)).join('');
+ const fronts=known?Object.entries(c.fronts).map(([id,f])=>item(shadowText(...crisisDistricts[id])+' · '+shadowText(...crisisSides[f.holder])+
+  (f.challenger?' · '+shadowText(...crisisSides[f.challenger])+' '+f.progress+' %':'')+' · '+shadowText('Verluste','Losses')+' '+f.losses)).join(''):'';
  const rivals=known&&race?Object.entries(race.bids).map(([id])=>item(guideEscape(crisisLabel(id))+
   (race.winner===id?' · '+shadowText('Führung übernommen','Assumed leadership'):!race.winner?' '+crisisButton('rival',id):''))).join(''):'';
  const networks=Object.entries(crisisSites).filter(([id])=>c.sites[id]&&known).map(([id,name])=>{
@@ -21273,7 +21273,8 @@ function crisisMarkup(s,expanded=[]){
   shadowText('Die ausgewerteten Beweise gelten als glaubwürdig.','The assessed evidence is considered credible.'):
   shadowText('Die ausgewerteten Hinweise bleiben umstritten.','The assessed evidence remains disputed.')):'';
  const treaties=c.treaties.slice(-10).reverse().map(t=>item(t.round+' · '+shadowText(...t.label)+(t.until!=null?' · '+shadowText('Bis Runde','Through round')+' '+t.until:''))).join('');
- return section('Bürgerkrieg und Verwaltung','Civil war and administration','<ul>'+fronts+'</ul>'+
+ return section('Bürgerkrieg und Verwaltung','Civil war and administration',
+  (fronts?'<ul>'+fronts+'</ul>':'<p>'+shadowText('Keine bestätigten Berichte zu den Fronten.','No confirmed reports from the fronts.')+'</p>')+
   (c.aid?'<p>'+shadowText('Hilfslieferung in Runde','Aid shipment due on round')+' '+c.aid.eta+'</p>':'')+
   '<p>'+shadowText('Bewilligtes Verwaltungsbudget','Authorized administration budget')+' · '+fiscalCredits(c.adminBudget)+'</p>'+
   '<div class="war-actions">'+['aid','covert-aid','admin'].map(id=>crisisButton(id)).join('')+'</div>'+crisisPersonnelMarkup(s,c))+
