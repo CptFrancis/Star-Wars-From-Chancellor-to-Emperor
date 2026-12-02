@@ -1004,7 +1004,7 @@ const scaledDifficultyEffect=(value,d)=>Math.round(value*d.m);
 const debtDifficultyBase=d=>Math.round(3*d.ec);
 const PL=['Geonosis','Kamino','Ryloth','Christophsis','Umbara','Felucia','Kashyyyk','Mon Calamari','Saleucami','Mygeeto'];
 const BN=['niedrig','mittel','hoch'],BM=[.6,1,1.4];
-const TB=[['lage','Lage'],['wirt','Wirtschaft'],['mil','Militär'],['fleet','Flottenverwaltung'],['bez','Beziehungen'],['comms','Kommunikation'],['log','Protokoll'],['stat','Statistik']];
+const TB=[['lage','Lage'],['wirt','Wirtschaft'],['mil','Militär'],['bez','Beziehungen'],['comms','Kommunikation'],['log','Protokoll'],['stat','Statistik']];
 const NB='<button class="ch" onclick="round()">Nächste Runde</button>';
 const EN={abs:['Abgesetzt','Der Senat entzieht Kanzler Palpatine das Vertrauen. Sidious bleibt unentdeckt – doch sein Spiel ist vorbei.'],dok:['Verrat im Schatten','Dooku sieht in Sidious nur noch ein Hindernis. Der Meister fällt durch die Hand seines Schülers.'],jed:['Entlarvt','Die Jedi stellen Palpatine als Darth Sidious. Der Kanzlerthron fällt, die Maske ist gefallen.'],rep:['Die Republik siegt','Die Separatisten sind geschlagen. Mit ihnen endet deine Doppelstrategie – der Krieg, dein Werkzeug, ist vorbei.'],sep:['Die Separatisten siegen','Die Republik zerbricht, doch Dooku und die Konzerne triumphieren. Du hast die Kontrolle über den Krieg verloren.'],kri:['Doppelte Krise','Beide Machtblöcke versinken in Chaos und Schulden. Es gibt nichts mehr zu beherrschen.'],eco:['Wirtschaftlicher Kollaps','Eine Seite bricht wirtschaftlich zusammen, das Gleichgewicht des Krieges zerbricht und mit ihm dein Plan.'],imp:['Der Imperator','Das Galaktische Imperium wird ausgerufen. Beide Seiten gehorchen einem Herrn. Die Galaxis gehört dir.']};
 
@@ -1320,7 +1320,7 @@ function bd(i,v){g.b[i]=v;tabv()}
 function tabv(){try{return renderCampaignPanel()}finally{commandRefresh();}}
 function renderCampaignPanel(){if(tab==='factions')return galacticFactionDesk();if(tab==='units')return expansionDesk();if(tab==='shadow')return shadowPanel();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
- else if(tab=='fleet')Q(warCloneFleetPanel());else if(tab=='mil')Q(warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
+ else if(tab=='mil'&&warMilitaryFleetView())Q(warMilitaryNavigation()+warCloneFleetPanel());else if(tab=='mil')Q(warMilitaryNavigation()+warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
  else if(tab=='opp')Q(`<h3>Opposition: Padmé &amp; Bail</h3>${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${senateVotes().against} von 56 · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`);else if(tab=='log')journalPanel();
  else if(tab==='stat')statisticsPanel();}
@@ -2403,7 +2403,7 @@ function campaignEnding(){
 }
 
 const imperialTabs=[
- ['throne','Imperiale Hauptübersicht'],['gov','Imperiale Regierung'],['economy','Wirtschaft'],['army','Militär'],['fleet','Imperiale Flotte'],['map','Galaktische Karte'],['governors','Gouverneure'],['people','Charaktere'],['rebels','Rebellenallianz'],['isb','ISB'],['intel','Imperialer Geheimdienst'],['inq','Inquisitorius'],['vader','Darth Vader'],['sky','Skywalker-Familie'],['death','Todesstern'],['aud','Kommunikation'],['goals','Kampagnenziele'],['archive','Historisches Archiv'],['log','Protokoll'],['stat','Statistik']
+ ['throne','Imperiale Hauptübersicht'],['gov','Imperiale Regierung'],['economy','Wirtschaft'],['army','Militär'],['map','Galaktische Karte'],['governors','Gouverneure'],['people','Charaktere'],['rebels','Rebellenallianz'],['isb','ISB'],['intel','Imperialer Geheimdienst'],['inq','Inquisitorius'],['vader','Darth Vader'],['sky','Skywalker-Familie'],['death','Todesstern'],['aud','Kommunikation'],['goals','Kampagnenziele'],['archive','Historisches Archiv'],['log','Protokoll'],['stat','Statistik']
 ];
 const deathStarViewport=Array.from({length:10},(_,i)=>
  `<path d="M383 22v31m0 63v15" transform="rotate(${i*36} 383 130)" stroke="#485568" stroke-width="7"/>`
@@ -2586,7 +2586,8 @@ function buildUnit(i){
 }
 function militaryPanel(){
  const c=g.im.c;
- Q2(warDesk()+`<h3>Imperiales Militär und Werften</h3><p>Rohstoffe: ${c.raw}. Forschung: ${c.research}. Produktionsplätze: ${c.builds.length}/4.</p><p>Verbliebene Klonkohorten: ${c.cloneCohorts}. Die alternden Kohorten werden nach und nach durch Sturmtruppen ersetzt.</p>
+ if(warMilitaryFleetView())return imperialFleetPanel();
+ Q2(warMilitaryNavigation()+warDesk()+`<h3>Imperiales Militär und Werften</h3><p>Rohstoffe: ${c.raw}. Forschung: ${c.research}. Produktionsplätze: ${c.builds.length}/4.</p><p>Verbliebene Klonkohorten: ${c.cloneCohorts}. Die alternden Kohorten werden nach und nach durch Sturmtruppen ersetzt.</p>
  <button onclick="retireClones()" ${!c.cloneCohorts||c.used.clones===g.r?'disabled':''}>Klonkohorte ablösen und Rekruten versorgen (240)</button>
  <ul>${c.builds.map(order=>`<li>${unitPlans.find(d=>d[0]===order.k)[1]} · fertig in ${order.due-c.turn} Runden</li>`).join('')}</ul>
  ${unitPlans.map(([k,n,cost,q,ore,,turns,level,yards],i)=>`<button class="ch" onclick="buildUnit(${i})" ${c.used.production===g.r||c.raw<ore||g.im.ik<cost||c.research<level||c.units.shipyard<yards||c.builds.length>=4||c.units[k]>=45?'disabled':''}>${n} · Bestand ${c.units[k]} · +${q} in ${turns} Rd. für ${credit(cost)} Credits / ${ore} Rohstoffe${level||yards?' · Forschung '+level+', Werften '+yards:''}</button>`).join('')}`);
@@ -2635,7 +2636,7 @@ function allocateFleet(formation,index,delta,vesselId){
 function imperialFleetPanel(){
  const c=g.im.c;
  const select=`<label>Zielsystem <select onchange="selectPlanet(+this.value)">${PD.map((d,i)=>`<option value="${i}" ${i===PS?'selected':''}>${d[0]}</option>`).join('')}</select></label>`;
- Q2(`<h3>Imperiale Flotte</h3><p>Flottenstärke ${g.im.fl} · Rebellenflotte ${c.rebels.fleet}.</p>${select}
+ Q2(warMilitaryNavigation()+`<h3>Imperiale Flotte</h3><p>Flottenstärke ${g.im.fl} · Rebellenflotte ${c.rebels.fleet}.</p>${select}
  ${[0,1,2].map(i=>`<div class="pan"><h4>Flotte ${i+1} · ${c.figures[c.flotillas[i]]?.name||'Reserve'}</h4><p>Einsatzstärke ${fleetPower(i)} · Gefechte hängen auch von Aufklärung und Rückhalt vor Ort ab.</p>
  <select aria-label="Kommandant für Flotte ${i+1}" onchange="assignFleet(+this.value,${i});this.selectedIndex=0" data-command-cost="80"><option value="-1">Kommandant wählen</option>${commandOfficers.map(([id],k)=>characterActive(id)&&hierarchyCanCommand(id,'fleet')&&c.figures[id].faction==='Imperium'?`<option value="${k}">${guideEscape(characterTitle(id))}</option>`:'').join('')}</select>
  <ul>${fleetUnits.map((key,k)=>`<li>${unitPlans.find(plan=>plan[0]===key)[1]} · zugeteilt ${c.fleetLoadouts[i]?.[key]||0} · Reserve ${reserveCount(key)}
@@ -3337,7 +3338,7 @@ function empirePick(i,e){
 }
 EVM.caudience={id:'caudience',im:1,special:true};
 const campaignPanels={factions:galacticFactionDesk,shadow:shadowPanel,units:expansionDesk,personnel:hierarchyDesk,bank:bankingDesk,
- throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,fleet:imperialFleetPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
+ throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
  rebels:rebelPanel,isb:()=>agencyPanel('isb'),intel:()=>agencyPanel('intel'),inq:()=>agencyPanel('inq'),vader:vaderPanel,sky:familyPanel,death:deathPanel,aud:audiencePanel,
  stat:statisticsPanel,goals:()=>Q2('<h3>Ziele der Kampagne</h3>'+goalList()+(g.campaign.legacyImperium?`<p>Der alte Spielstand weist keinen erfolgreichen Abschluss von Order 66 nach. Nötig sind Aufklärung 55, höchstens zwei Jedi-Netze und 450 Credits.</p><button onclick="legacyOrderResolution()">Verbliebene Klonkommandos einsetzen (${credit(450)})</button>`:'')),archive:archivePanel,
  log:journalPanel
@@ -3971,7 +3972,7 @@ function guideContextButton(data){
 }
 function decorateGuideHelp(){
  if(!inG||!g||g.ov)return;
- const main=A.querySelector('#mn'),menus=g.im.on?guideEmpireMenus:guideRepublicMenus,active=menus[tab];
+ const main=A.querySelector('#mn'),menus=g.im.on?guideEmpireMenus:guideRepublicMenus,active=(tab==='mil'||tab==='army')&&warMilitaryFleetView()?warFleetGuide():menus[tab];
  const title=main?.querySelector('h3');
  if(title&&active&&!title.querySelector('.guide-help-icon'))title.append(guideContextButton(active));
  A.querySelectorAll('.st > span').forEach(label=>{
@@ -11047,11 +11048,12 @@ const warOptions=table=>Object.keys(table).map(key=>[key,guideEscape(warText(tab
 const warSelect=(name,rows,value)=>'<select name="'+name+'">'+rows.map(([key,label])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+label+'</option>').join('')+'</select>';
 const warNum=(n,min,max,value)=>'<input type="number" name="'+n+'" min="'+min+'" max="'+max+'" required value="'+value+'">';
 let warSide='',warView='active',warSearch='',warSort='risk',warHistoryPage=0;
+const warFleetViews=new WeakMap();
 function warPractice(){warPlanner(0,'rep','defend',0,-1,true);}
 function warAlert(de,en){window.alert(tr(de,en));}
 function warConfirm(de='Befehl bestätigen?',en='Confirm this order?'){return !warBlocked()&&window.confirm(tr(de,en));}
 function warOpenMap(i){if(PD[i]){PS=i;tab='map';go();}}
-function warOpenDesk(f){if(warSides().includes(f)&&warSide!==f){warSide=f;warHistoryPage=0;}tab=g.im.on?'army':'mil';go();}
+function warOpenDesk(f){if(warSides().includes(f)&&warSide!==f){warSide=f;warHistoryPage=0;}warFleetViews.delete(g);tab=g.im.on?'army':'mil';go();}
 function warInfo(o){
  if(o.type==='redeploy'){
   const rounds=o.prep+2+Math.min(3,Math.floor(warRouteDistance(o)/260));
@@ -11527,10 +11529,9 @@ function warDesk(){
  return '<section class="war-desk" data-untranslated><h3>'+title+'</h3>'+fiscalMilitary(f,rows)+
   (f==='sep'?'<p>'+warL('Geheimer Befehlskanal von Darth Sidious','Darth Sidious’s classified command channel')+'</p>':'')+
   '<div class="war-actions">'+warSides().map(side=>'<button type="button" '+(side===f?'aria-pressed="true"':'')+' onclick="warOpenDesk(\''+side+'\')">'+warFactionLabel(side)+'</button>').join('')+'</div>'+
-  (!g.im.on?'<button type="button" onclick="warCloneFleetDesk(\''+f+'\')">'+warL('Flottenverwaltung','Fleet Command')+'</button> '+
-   '<button type="button" data-clone-ship-register onclick="warShipRegister(-1,\''+f+'\')">'+warL('Schiffsregister','Ship register')+'</button>':
+  (g.im.on?
    ['rep','sep'].filter(side=>warData().cloneFleetOpened?.[side]).map(side=>'<button type="button" onclick="warShipRegister(-1,\''+side+'\')">'+
-    warFactionLabel(side)+' · '+warL('Schiffsarchiv','Ship archive')+'</button>').join(''))+
+    warFactionLabel(side)+' · '+warL('Schiffsarchiv','Ship archive')+'</button>').join(''):'')+
   '<p>'+warL('Verfügbare Militärmittel','Available funding')+' '+credit(warFunds(f))+' · '+warL('Freie Flotte / Bodentruppen','Available fleet / ground forces')+' '+cap.free.join(' / ')+'</p>'+
   '<div class="war-actions">'+Object.entries(pages).map(([key,label])=>'<button type="button" aria-pressed="'+(key===warView)+'" onclick="warView=\''+key+'\';tabv()">'+guideEscape(tr(...label))+'</button>').join('')+'</div>'+
   '<form class="war-actions" onsubmit="warSearch=this.elements.search.value.trim();warHistoryPage=0;tabv();return false"><label>'+warL('System suchen','Find a system')+' <input type="search" name="search" maxlength="80" value="'+guideEscape(warSearch)+'"></label> <button>'+warL('Suchen','Search')+'</button></form>'+
@@ -11553,10 +11554,27 @@ function warFleetOrders(division){
   warL('Flaggschiff bestimmen','Designate flagship')+'</button>'+[['Rebellenflotte angreifen','Engage rebel fleet'],['Stützpunkt angreifen','Strike at a base'],['Blockade planen','Plan blockade']].map(
   ([de,en],i)=>'<button type="button" onclick="fleetAction('+division+','+i+')">'+warL(de,en)+'</button>').join('')+'</div></div>';
 }
+function warMilitaryFleetView(){return warFleetViews.get(g)===(g.im.on?'army':'mil');}
+function warFleetGuide(){
+ return ['military-command',tr('Flottenverwaltung','Fleet Command'),
+  tr('Ernenne einen Kommandanten, teile Reserveschiffe zu und wähle ein Zielsystem. Für Stützpunktangriffe brauchst du Aufklärung.',
+   'Appoint a commander, assign reserve ships and select a target system. Base strikes require intelligence.')];
+}
+function warMilitaryNavigation(){
+ const fleet=warMilitaryFleetView();
+ return '<div class="war-actions" data-untranslated>'+
+  '<button type="button" aria-pressed="'+!fleet+'" onclick="warSelectMilitaryView(false)">'+warL('Militärübersicht','Military overview')+'</button>'+
+  '<button type="button" aria-pressed="'+fleet+'" onclick="warSelectMilitaryView(true)">'+warL('Flottenverwaltung','Fleet Command')+'</button></div>';
+}
+function warSelectMilitaryView(fleet){
+ if(warBlocked())return;
+ if(fleet)warFleetViews.set(g,g.im.on?'army':'mil');
+ else warFleetViews.delete(g);
+ tabv();
+}
 function warCloneFleetDesk(faction){
- if(warBlocked()||!warSides().includes(faction)||g.im.on)return;
- warSide=faction;
- tab='fleet';go();
+ if(!warMilitaryFleetView()||warBlocked()||!warSides().includes(faction)||g.im.on)return;
+ warSide=faction;tabv();
 }
 function warCloneFleetPanel(){
  const faction=warSide==='sep'?'sep':'rep';
@@ -11569,7 +11587,7 @@ function warCloneFleetPanel(){
  const ready=ship=>!ship.damage&&ship.repairAt<=g.r&&!committed.has(ship.id);
  return '<section class="war-desk" data-untranslated><h3>'+fleetName+'</h3><div class="war-actions">'+
  ['rep','sep'].map(side=>'<button type="button" aria-pressed="'+(side===faction)+'" onclick="warCloneFleetDesk(\''+side+'\')">'+warFactionLabel(side)+'</button>').join('')+
- '<button type="button" onclick="warShipRegister(-1,\''+faction+'\')">'+warL('Reserve und Schiffsbau','Reserve and shipbuilding')+' · '+reserve.filter(ready).length+'</button></div>'+
+ '<button type="button" data-clone-ship-register onclick="warShipRegister(-1,\''+faction+'\')">'+warL('Reserve und Schiffsbau','Reserve and shipbuilding')+' · '+reserve.filter(ready).length+'</button></div>'+
  '<p>'+warL('Flottenstärke','Fleet strength')+' · '+warMetrics(faction)[0]+' / '+warFactionLabel(opponent)+' '+warMetrics(opponent)[0]+
  ' · '+warL('Verfügbare Credits','Available credits')+' '+credit(warFunds(faction))+'</p>'+
  '<p>'+warL('Ernenne einen Kommandanten und teile Schiffe aus der Reserve zu. Für einen Flottenbefehl brauchst du mindestens 8 Punkte einsatzbereite Flottenstärke. Ein Stützpunkt muss durch aktuelle Aufklärung bestätigt sein.','Appoint a commander and assign ships from the reserve. Naval orders require at least 8 points of operational fleet strength. A base must be confirmed by current intelligence.')+'</p>'+
@@ -11803,7 +11821,7 @@ function warHandbook(root){
   ['Vorbereitung und Kriegsnebel','Preparation and fog of war','Wähle Leitung, Unterstützung, Strategie, Einsatzregeln und Budget. Aufklärung präzisiert die Schätzung zeitweise. Erfolgsbereiche berücksichtigen die bekannten Faktoren.','Select a commander, support, strategy, rules of engagement and a budget. Reconnaissance narrows estimates temporarily. Success ranges reflect the known factors.'],
   ['Runden und Freigaben','Rounds and authorizations','Nur reguläre Runden bringen den Einsatz voran. Eroberungen dauern mindestens vier Runden. Versorgungs- und Budgetengpässe können den Einsatz anhalten. Verstärkungen, Rückzug und Kapitulation entscheidest du.','Only regular rounds advance the operation. Conquests take at least four rounds. Supply or budget shortages can halt the mission. You decide on reinforcements, withdrawal and surrender offers.'],
   ['Besatzung und Erholung','Occupation and recovery','Überwache Loyalität, Infrastruktur und Aufstandsrisiko. Gouverneure reisen an und unterstützen die Verwaltung. Kosten, Verluste und Einsätze stehen in der Operationshistorie. Überlebende Streitkräfte brauchen Zeit zur Erholung.','Monitor loyalty, infrastructure and unrest. Governors travel to their assigned planet and support its administration. Costs, losses and missions are recorded in the operation history. Surviving forces require time to recover.'],
-  ['Patt, Gefangene und Flaggschiffe','Stalemates, prisoners and flagships','Bei einem Patt kannst du über denselben Auftrag weiterkämpfen, verhandeln, abschließen oder den Rückzug anordnen. Treffen beide Seiten einen Gefangenenaustausch, wählen und genehmigen sie die Übergabe. In der imperialen Flottenverwaltung kannst du ein vorhandenes Großkampfschiff zum Flaggschiff bestimmen. Gefechtsschäden bleiben bis zur Reparatur bestehen.','At a stalemate you can continue the same operation, negotiate, close the mission or order withdrawal. An exchange pairs eligible prisoners and needs authorization. In the Imperial fleet panel you can designate an assigned capital ship as the flagship. Combat damage persists until repaired.'],
+  ['Patt, Gefangene und Flaggschiffe','Stalemates, prisoners and flagships','Bei einem Patt kannst du über denselben Auftrag weiterkämpfen, verhandeln, abschließen oder den Rückzug anordnen. Treffen beide Seiten einen Gefangenenaustausch, wählen und genehmigen sie die Übergabe. Unter Militär → Flottenverwaltung kannst du ein vorhandenes Großkampfschiff zum Flaggschiff bestimmen. Gefechtsschäden bleiben bis zur Reparatur bestehen.','At a stalemate you can continue the same operation, negotiate, close the mission or order withdrawal. An exchange pairs eligible prisoners and needs authorization. Under Military → Fleet Command you can designate an assigned capital ship as the flagship. Combat damage persists until repaired.'],
   ['Flottenverwaltung der Klonkriege','Clone Wars Fleet Command','Öffne die Flottenverwaltung und wähle Republik oder Separatisten. Beide Seiten haben drei Formationen mit eigenen Kommandanten und Reserven. Teile Schiffe im Schiffsregister einzeln oder über die Plus- und Minustasten zu. Ein zugeteiltes Großkampfschiff kann zum Flaggschiff werden. Wähle ein gegnerisches Zielsystem für ein Flottengefecht oder eine Blockade. Für einen Stützpunktangriff ist aktuelle Aufklärung nötig. Einsatzberichte zeigen Schäden und Verluste. Neubauten bezahlt die jeweilige Fraktion. Sie dauern drei Runden. Nach der Gründung des Imperiums bleiben beide Bestände im Schiffsarchiv einsehbar.','Open Fleet Command and choose the Republic or the Separatists. Each side has three formations with its own commanders and reserves. Assign individual ships in the ship register or use the plus and minus controls. An assigned capital ship can become the flagship. Select an opposing system for a fleet engagement or blockade. A base strike requires current intelligence. Operation reports list damage and losses. Each side funds its own shipbuilding, which takes three rounds. Both inventories remain in the ship archive after the Empire is founded.']
  ];
  root.innerHTML='<h3 tabindex="-1">'+warL('Militärisches Oberkommando','Military High Command')+'</h3>'+lines.map(([de,en,d,e])=>'<section data-untranslated><h4>'+warL(de,en)+'</h4><p>'+warL(d,e)+'</p></section>').join('');
@@ -21535,7 +21553,7 @@ const commandHeaderResize=typeof ResizeObserver==='function'?new ResizeObserver(
 const commandGroups=[
  ['⌂','Kommandozentrale','Command center',['lage','throne','map','factions','goals']],
  ['◇','Staatsführung','Government',['wirt','economy','bank','bez','opp','sen','gov','governors','cha','people','personnel']],
- ['✦','Militär und Sicherheit','Military and security',['mil','army','fleet','units','ops','ivs','o66','isb','intel','inq','vader','sky','rebels','death','shadow']],
+ ['✦','Militär und Sicherheit','Military and security',['mil','army','units','ops','ivs','o66','isb','intel','inq','vader','sky','rebels','death','shadow']],
  ['◉','Kommunikation','Communications',['comms','aud']],
  ['▥','Analyse und Verwaltung','Analysis and administration',['stat','log','archive']]
 ];
@@ -21641,7 +21659,7 @@ function commandBindSettings(root){
 function commandTabs(tabs=g.im.on?imperialTabs:TB){
  return [...tabs,...[['bank',''],['factions',tr('Fraktionen','Factions')],['personnel',''],['units',''],['shadow','Shadow Collective']].filter(([key])=>!tabs.some(row=>row[0]===key))]
   .map(([key,label])=>({key,label:key==='comms'||key==='aud'?tr(...holoHeading):key==='bank'?bankingLabel():
-   key==='personnel'?tr(...hierarchyHeading):key==='units'?tr(...expansionTitle):key==='fleet'&&!g.im.on?tr('Flottenverwaltung','Fleet Command'):localizeText(label)}));
+   key==='personnel'?tr(...hierarchyHeading):key==='units'?tr(...expansionTitle):localizeText(label)}));
 }
 function commandNavButton(item,icon){
  const current=tab===item.key,count=(item.key==='comms'||item.key==='aud')?holoCount():0;
