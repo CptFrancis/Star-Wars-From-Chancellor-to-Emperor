@@ -1004,7 +1004,7 @@ const scaledDifficultyEffect=(value,d)=>Math.round(value*d.m);
 const debtDifficultyBase=d=>Math.round(3*d.ec);
 const PL=['Geonosis','Kamino','Ryloth','Christophsis','Umbara','Felucia','Kashyyyk','Mon Calamari','Saleucami','Mygeeto'];
 const BN=['niedrig','mittel','hoch'],BM=[.6,1,1.4];
-const TB=[['lage','Lage'],['wirt','Wirtschaft'],['mil','Militär'],['bez','Beziehungen'],['comms','Kommunikation'],['log','Protokoll'],['stat','Statistik']];
+const TB=[['lage','Lage'],['wirt','Wirtschaft'],['mil','Militär'],['fleet','Flottenverwaltung'],['bez','Beziehungen'],['comms','Kommunikation'],['log','Protokoll'],['stat','Statistik']];
 const NB='<button class="ch" onclick="round()">Nächste Runde</button>';
 const EN={abs:['Abgesetzt','Der Senat entzieht Kanzler Palpatine das Vertrauen. Sidious bleibt unentdeckt – doch sein Spiel ist vorbei.'],dok:['Verrat im Schatten','Dooku sieht in Sidious nur noch ein Hindernis. Der Meister fällt durch die Hand seines Schülers.'],jed:['Entlarvt','Die Jedi stellen Palpatine als Darth Sidious. Der Kanzlerthron fällt, die Maske ist gefallen.'],rep:['Die Republik siegt','Die Separatisten sind geschlagen. Mit ihnen endet deine Doppelstrategie – der Krieg, dein Werkzeug, ist vorbei.'],sep:['Die Separatisten siegen','Die Republik zerbricht, doch Dooku und die Konzerne triumphieren. Du hast die Kontrolle über den Krieg verloren.'],kri:['Doppelte Krise','Beide Machtblöcke versinken in Chaos und Schulden. Es gibt nichts mehr zu beherrschen.'],eco:['Wirtschaftlicher Kollaps','Eine Seite bricht wirtschaftlich zusammen, das Gleichgewicht des Krieges zerbricht und mit ihm dein Plan.'],imp:['Der Imperator','Das Galaktische Imperium wird ausgerufen. Beide Seiten gehorchen einem Herrn. Die Galaxis gehört dir.']};
 
@@ -1320,7 +1320,7 @@ function bd(i,v){g.b[i]=v;tabv()}
 function tabv(){try{return renderCampaignPanel()}finally{commandRefresh();}}
 function renderCampaignPanel(){if(tab==='factions')return galacticFactionDesk();if(tab==='units')return expansionDesk();if(tab==='shadow')return shadowPanel();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
- else if(tab=='mil')Q(warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
+ else if(tab=='fleet')Q(warCloneFleetPanel());else if(tab=='mil')Q(warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
  else if(tab=='opp')Q(`<h3>Opposition: Padmé &amp; Bail</h3>${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${senateVotes().against} von 56 · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`);else if(tab=='log')journalPanel();
  else if(tab==='stat')statisticsPanel();}
@@ -9803,7 +9803,7 @@ const warResults={
 };
 const warDomains={fleet:['command','fleet','strategy','defense'],force:['ground','command','defense'],intel:['intel','strategy'],
  politics:['diplomacy','government','strategy'],civic:['diplomacy','government','supply'],finance:['supply','government','occupation']};
-const warSpecial={obi:{command:7,defense:10,diplomacy:7},dooku:{command:6,diplomacy:12},grievous:{command:8,ground:12},
+const warSpecial={obi:{command:7,defense:10,diplomacy:7},dooku:{command:6,diplomacy:12},grievous:{command:8,ground:12,fleet:8},
  gunray:{supply:9,diplomacy:5},anakin:{ground:9,command:7},rex:{ground:8,defense:8},thrawn:{command:11,strategy:11,fleet:12,intel:6},
  tarkin:{command:7,occupation:12,government:9},vader:{ground:13,command:9},ackbar:{fleet:12,defense:10},dodonna:{defense:9},
  yularen:{fleet:7,intel:9},pryce:{government:8,occupation:7},amedda:{government:9},kallus:{intel:8},windu:{command:5,ground:8}};
@@ -9912,7 +9912,7 @@ function warValidSave(save){
     !counter(ship.damage)||ship.damage>=100||!counter(ship.repairAt))return false;
    vessels.add(ship.id);
    if(faction!=='imp'){
-    if(ship.formation!==-1||!w.cloneFleetOpened?.[faction]||++cloneCounts[faction]>60)return false;
+    if(!w.cloneFleetOpened?.[faction]||++cloneCounts[faction]>60)return false;
     continue;
    }
    if(!imperial)return false;
@@ -9933,12 +9933,23 @@ function warValidSave(save){
    if((counts.get('-1.'+kind)??0)+allocated>(imperial.units[kind]??0))return false;
   }
  }
+ for(const [key,flagship] of [['cloneCommands',false],['cloneFlagships',true]])if(w[key]!=null){
+  if(!object(w[key]))return false;
+  for(const [side,formations] of Object.entries(w[key])){
+   if(!Object.hasOwn(warCloneFleets,side)||!object(formations)||new Set(Object.values(formations)).size!==Object.keys(formations).length)return false;
+   for(const [slot,id] of Object.entries(formations)){
+    if(!['0','1','2'].includes(slot))return false;
+    if(flagship?!w.fleetShips?.some(ship=>ship.id===id&&warShipSide(ship)===side&&ship.formation===+slot&&warCloneCapital(ship)):
+     !Object.hasOwn(castProfiles,id))return false;
+   }
+  }
+ }
  const bound=new Set(),units=new Set(),formations=new Set(),prisoners=new Set(),deployedShips=new Set();
  const reserveShips=new Map((w.fleetShips??[]).filter(ship=>ship.formation===-1).map(ship=>[ship.id,warShipSide(ship)]));
  for(const o of w.operations)if(warActive(o)){
   if(o.unit&&units.has(o.unit))return false;
   if(o.unit)units.add(o.unit);
-  if(o.formation>=0){if(formations.has(o.formation)||o.faction!=='imp'||o.formation>2)return false;formations.add(o.formation);}
+  if(o.formation>=0){const key=o.faction+'.'+o.formation;if(formations.has(key)||!warHasShipRegistry(o.faction)||o.formation>2)return false;formations.add(key);}
   if(o.type==='exchange'&&(!o.exchange||o.exchange.some(id=>!id)))return false;
   if(o.type==='exchange')for(const id of o.exchange??[]){if(!id||prisoners.has(id))return false;prisoners.add(id);}
   for(const id of o.reserveShips??[]){if(reserveShips.get(id)!==o.faction||deployedShips.has(id))return false;deployedShips.add(id);}
@@ -9991,6 +10002,7 @@ function warReplacementRole(o){return o.plan==='diplomacy'&&warTaking(o.type)?'d
 function warReplacementAllowed(o,id){
  const role=warReplacementRole(o);
  if(!warActive(o)||o.status==='retreat'||o.handover||o.type==='redeploy'||!warAvailable(id,o.faction,role))return false;
+ if(o.formation>=0&&o.faction!=='imp'&&[0,1,2].some(slot=>slot!==o.formation&&warFleetCommander(o.faction,slot)===id))return false;
  const [fleet,ground]=hierarchyForceLimits(id,role);
  return o.fleet<=fleet&&o.ground<=ground;
 }
@@ -10009,6 +10021,7 @@ function warReplaceLeader(o,id){
   o.formerLeaders=[...new Set([...(o.formerLeaders??[]),previous])].slice(-20);
  }
  o.lead=id;
+ if(o.formation>=0&&o.faction!=='imp')(warData().cloneCommands[o.faction]??={})[o.formation]=id;
  o.handover={until:g.r+Math.max(1,Math.ceil(warBetween(warOrigin(id,o.faction),o.world)/220))};
  o.decision='';warPhase(o,'travel');
  warLog(o,[characterName(id)+' übernimmt den Oberbefehl und reist zum Einsatzort.',characterName(id)+' assumes command and travels to the operation.']);
@@ -10240,15 +10253,18 @@ function warValidate(o,{enemy=false,ignoring=0}={}){
  if(warTaking(o.type)&&(warWorld(o.world)?.treaties?.[o.faction]??-1)>=g.r)return warReason('Ein Waffenstillstand schützt dieses System.','A ceasefire protects this system.');
  if(own&&owner!==o.faction&&!galacticProtectedDefense(o)||warTaking(o.type)&&owner===o.faction||
   o.type==='rescue'&&!Object.values(warData().people).some(p=>p.world===o.world&&p.status==='captured')||
-  o.faction!=='imp'&&['jedi','fleet','base'].includes(o.type)||o.type==='jedi'&&g.im.c.jedi===0||
-  o.type==='base'&&!g.im.c.rebels.bases.some(b=>b.world===o.world&&b.known))
+  o.faction!=='imp'&&o.type==='jedi'||o.type==='jedi'&&g.im.c.jedi===0||
+  (['base','fleet'].includes(o.type)||o.type==='blockade'&&o.faction!=='imp'&&o.formation>=0)&&!warNavalTarget(o))
   return warReason('Der Zielstatus erlaubt diesen Auftrag nicht.','The target status prevents this mission.');
  if(o.plan==='diplomacy'&&!['capture','retake','diplomacy','aid'].includes(o.type)||
   o.plan==='overwhelming'&&o.fleet+o.ground<26||o.plan==='blockade'&&o.fleet<8||
   ['blockade','base','fleet'].includes(o.type)&&o.fleet<8||
   warTaking(o.type)&&o.plan!=='diplomacy'&&(o.fleet<4||o.ground<5))
   return warReason('Strategie und Streitkräfte passen nicht zum Auftrag.','Strategy and force allocation do not fit this mission.');
- if(![-1,0,1,2].includes(o.formation)||o.formation>=0&&o.faction!=='imp')return warReason('Flottenverband ungültig.','Invalid fleet formation.');
+ if(![-1,0,1,2].includes(o.formation)||o.formation>=0&&!warHasShipRegistry(o.faction))return warReason('Flottenverband ungültig.','Invalid fleet formation.');
+ if(o.formation>=0&&warFormationBusy(o.formation,o.faction))return warReason('Die Flotte ist bereits im Einsatz.','The fleet is already deployed.');
+ if(o.formation>=0&&o.faction!=='imp'&&(!o.lead||o.lead!==warFleetCommander(o.faction,o.formation)||o.fleet>warCloneFormationPower(o.faction,o.formation,false)))
+  return warReason('Die Flotte benötigt einen Kommandanten und genügend zugeteilte Schiffe.','The fleet needs a commander and enough assigned ships.');
  const assistants=warAssistants(o),team=warTeam(o);
  if(o.lead&&!warAvailable(o.lead,o.faction,role)||assistants.length&&!o.lead||new Set(team).size!==team.length||
   new Set(assistants.map(([,duty])=>duty)).size!==assistants.length||assistants.some(([id,duty])=>duty==='command'||!warAvailable(id,o.faction,duty)))
@@ -10272,6 +10288,11 @@ function warDraft(world,faction,type,lead='',options={}){
  const o={world,faction,type,lead,support:'',role:'supply',support2:'',role2:'ground',support3:'',role3:'occupation',plan:type==='blockade'?'blockade':'strategic',rules:'balanced',prep:1,
   fleet:hard?Math.min(face[0],['fleet','base','blockade'].includes(type)?14:10):0,ground:hard?Math.min(face[1],14):type==='redeploy'?0:3,
   priority:2,formation:-1,...options};
+ if(o.formation>=0&&faction!=='imp'){
+  const [fleet,ground]=hierarchyForceLimits(lead,role);
+  o.fleet=Math.min(o.fleet,fleet,warCloneFormationPower(faction,o.formation,false));
+  o.ground=Math.min(o.ground,ground);
+ }
  o.from=type==='raid'?warRaidOrigin(faction):warOrigin(o.lead,faction);
  o.supportFrom=warOrigin(o.support,faction);o.supportFrom2=warOrigin(o.support2,faction);o.supportFrom3=warOrigin(o.support3,faction);
  o.budget=warPrice(o);
@@ -10305,7 +10326,6 @@ function warAuthorize(draft,id=0,enemy=false){
  if(id&&(!row||row.faction!==draft?.faction||row.type!==draft.type||row.world!==draft.world))return null;
  const error=warValidate(draft,{enemy,ignoring:id});
  if(error){if(!enemy)warAlert(...error);return null;}
- if(draft.formation>=0&&warData().operations.some(o=>warActive(o)&&o.faction==='imp'&&o.formation===draft.formation))return null;
  const order={};
  for(const field of ['world','faction','type','lead','support','role','support2','role2','support3','role3','formation','plan','rules','prep','fleet','ground','priority','budget','after'])order[field]=draft[field];
  if(draft.unit){order.unit=draft.unit;order.roster=draft.roster.slice();}
@@ -10322,7 +10342,7 @@ function warAuthorize(draft,id=0,enemy=false){
   initial:warEstimate(o),initialFleet:o.fleet,initialGround:o.ground,reserve:o.budget-contractCharge,decision:'',counted:0});
  const flagship=o.faction==='imp'&&o.fleet>0?warFlagship(o.formation):null;
  if(warHasShipRegistry(o.faction)&&o.fleet>0){
-  if(o.formation<0)warReserveVessels(o,o.fleet);else warSyncFleetShips();
+  if(o.formation<0)warReserveVessels(o,o.fleet);else if(o.faction==='imp')warSyncFleetShips();
  }
  if(flagship)o.ship={name:flagship.name,kind:flagship.kind,damage:flagship.damage};
  warPay(o.faction,o.budget,warTitle(o),o.id);
@@ -10376,7 +10396,8 @@ function warVictory(o){
  if(warTaking(o.type)&&warOwner(o.world)!==o.faction)warCapture(o);
  if(o.type==='recon'){
   const data=warData().intel[o.faction]??={};
-  data[o.world]={round:g.r,defense:warDefense(o.world),defender:warDefenseLead(o),rating:warSkill(warDefenseLead(o),'defense','strategic')*.72};
+  data[o.world]={round:g.r,defense:warDefense(o.world),defender:warDefenseLead(o),rating:warSkill(warDefenseLead(o),'defense','strategic')*.72,
+   outpost:PD[o.world][4]>=8||w.fort>=8};
  }
  if(o.type==='defend'){p.t=C(p.t+12,0,100);w.fort=C(w.fort+6,0,24);w.unrest=C(w.unrest-8,0,100);
   const hostile=warData().operations.find(n=>n.world===o.world&&n.faction!==o.faction&&(warTaking(n.type)||n.type==='raid')&&warActive(n));
@@ -10405,8 +10426,18 @@ function warVictory(o){
  if(o.type==='unrest'){w.unrest=C(w.unrest-24,0,100);if(p.imperial)adjustImperialWorld(p,-3,-23);}
  if(o.type==='covert'){if(intel)ce('intel+5 supply-3');else ap(o.faction==='sep'?'einf+3 ver+1':'inf+3 ij-2');}
  if(o.type==='jedi')ce('jedi-1 intel+3');
- if(o.type==='fleet'){ce('rf-22 forces-8 morale-10');g.im.c.patrol=3;}
- if(o.type==='base'){intel.bases=intel.bases.filter(b=>b.world!==o.world||!b.known);ce('forces-10 morale-12 supply-13');}
+ if(o.type==='fleet'){
+  if(o.faction==='imp'){ce('rf-22 forces-8 morale-10');g.im.c.patrol=3;}
+  else{
+   const hostile=warData().operations.find(order=>warActive(order)&&order.faction===o.previousOwner&&order.world===o.world&&order.fleet>0);
+   if(hostile){warLoss(hostile,Math.min(4,hostile.fleet),0);hostile.supply=Math.max(0,hostile.supply-12);}
+   else if(o.previousOwner==='sep')ap('mils-4');else if(o.previousOwner==='rep')ap('mil-4');
+  }
+ }
+ if(o.type==='base'){
+  if(o.faction==='imp'){intel.bases=intel.bases.filter(b=>b.world!==o.world||!b.known);ce('forces-10 morale-12 supply-13');}
+  else{w.fort=Math.max(0,w.fort-8);p.t=Math.max(0,p.t-10);o.damage=Math.min(8,w.infrastructure);w.infrastructure-=o.damage;}
+ }
  if(o.type==='repair'){
   for(const r of warData().recovery)if(r.faction===o.faction&&r.damaged&&r.until>g.r)r.until=Math.max(g.r+1,r.until-2);
   const vessels=(warData().fleetShips??[]).filter(ship=>warShipSide(ship)===o.faction);
@@ -10515,6 +10546,7 @@ function warAdvance(o){
  if(o.status==='choice'||o.status==='pause')return;
  if(o.status==='retreat'){if(g.r>=o.returnAt)warFinish(o,'canceled','recall');return;}
  if((warTaking(o.type)||o.type==='exchange')&&warOwner(o.world)!==o.previousOwner||
+  o.faction!=='imp'&&['fleet','base','blockade'].includes(o.type)&&o.formation>=0&&warOwner(o.world)!==o.previousOwner||
   ['aid','repair','defend','unrest','redeploy','outreach'].includes(o.type)&&warOwner(o.world)!==o.faction&&!galacticProtectedDefense(o)||
   o.type==='exchange'&&!warExchangeValid(o)){warFinish(o,'canceled','displaced');return;}
  const unitCost=warPrice(o);
@@ -10716,7 +10748,7 @@ function warRound(notes){
  if(w.fleetShips?.some(ship=>ship.damage>0&&ship.repairAt<=g.r)){
   const committed=warCommittedVessels();
   for(const ship of w.fleetShips)if(warSides().includes(warShipSide(ship))&&ship.damage>0&&ship.repairAt<=g.r&&
-   (ship.formation<0?!committed.has(ship.id):!warFormationBusy(ship.formation)))ship.damage=0;
+   (ship.formation<0?!committed.has(ship.id):!warFormationBusy(ship.formation,warShipSide(ship))))ship.damage=0;
  }
  w.recovery=w.recovery.filter(r=>r.until>g.r);
  for(const p of Object.values(w.people))if(p.until<=g.r){
@@ -10762,7 +10794,7 @@ function warGrandOrder(world,faction,type,preferred){
  const notice=['Der vorgeschlagene Auftrag wartet im Oberkommando auf Genehmigung.','The proposed operation awaits authorization in High Command.'];
  warLog(row,notice);g.nt.push(tr(...notice));return row;
 }
-const warFormationBusy=division=>warData().operations.some(o=>o.faction==='imp'&&o.formation===division&&warActive(o));
+const warFormationBusy=(division,faction='imp')=>warData().operations.some(o=>o.faction===faction&&o.formation===division&&warActive(o));
 
 function warMapIndex(){
  const active=new Map();
@@ -10797,7 +10829,10 @@ function galacticStrategicReady(i){
 
 function warFormationBonus(o,actual){
  if(o.formation<0)return o.reserveShips?.length?-Math.min(8,warOperationShips(o).reduce((sum,ship)=>sum+ship.damage/100,0)):0;
- if(o.faction!=='imp')return 0;
+ if(o.faction!=='imp'){
+  const capacity=warCloneFormationPower(o.faction,o.formation,true),flag=warCloneFlagship(o.faction,o.formation);
+  return Math.min(9,capacity/3)+(flag?2*(1-flag.damage/100):0);
+ }
  const c=g.im.c,units=c.fleetLoadouts[o.formation]||{};
  const assets=fleetUnits.reduce((total,key)=>total+Math.min(c.units[key],units[key]||0)*unitPlans.find(d=>d[0]===key)[5],0);
  const equipmentDamage=warFleetShips(o.formation).reduce((sum,ship)=>sum+ship.damage/100*unitPlans.find(d=>d[0]===ship.kind)[5],0);
@@ -10834,8 +10869,61 @@ function warReserveVessels(o,count){
  const available=warFleetShips(-1,o.faction).filter(ship=>ship.damage===0&&ship.repairAt<=g.r&&!committed.has(ship.id));
  (o.reserveShips??=[]).push(...available.slice(0,count).map(ship=>ship.id));
 }
+function warNavalTarget(o){
+ if(o.faction==='imp')return o.type==='fleet'||Boolean(g.im.c?.rebels.bases.some(b=>b.world===o.world&&b.known));
+ if(!Object.hasOwn(warCloneFleets,o.faction)||warOwner(o.world)!==(o.faction==='rep'?'sep':'rep'))return false;
+ if(o.type!=='base')return true;
+ return warIntel(o).fresh&&Boolean(warData().intel[o.faction]?.[o.world]?.outpost??PD[o.world][4]>=8);
+}
+const warCloneCapital=ship=>!['v19','vulture'].includes(ship.kind);
+function warCloneFlagship(faction,slot){
+ const id=g.warfare?.cloneFlagships?.[faction]?.[slot];
+ return id?warFleetShips(slot,faction).find(ship=>ship.id===id):null;
+}
+function warFleetCommander(faction,slot){
+ return faction==='imp'?g.im.c?.flotillas?.[slot]:g.warfare?.cloneCommands?.[faction]?.[slot];
+}
+function warCloneFormationPower(faction,slot,damaged){
+ return Math.floor(warFleetShips(slot,faction).reduce((total,ship)=>{
+  if(ship.repairAt>g.r&&!ship.damage||ship.damage&&!damaged)return total;
+  return total+(warCloneCapital(ship)?4:2)*(1-ship.damage/100);
+ },0));
+}
+function warAssignCloneCommander(faction,slot,id){
+ if(g.im.on||!Object.hasOwn(warCloneFleets,faction)||![0,1,2].includes(slot)||warBlocked()||warFormationBusy(slot,faction))return false;
+ const current=warFleetCommander(faction,slot),assigned=g.warfare?.cloneCommands?.[faction];
+ if(id===current||(!id&&!current))return false;
+ if(id&&(!warAvailable(id,faction,'fleet')||Object.entries(assigned??{}).some(([number,officer])=>+number!==slot&&officer===id)||
+  warFunds(faction)<80))return false;
+ if(!warConfirm(id?'Flottenkommando für 80 Credits bestätigen?':'Flottenkommando aufheben?',
+  id?'Confirm fleet command for 80 credits?':'Remove this fleet command?'))return false;
+ const tables=warData().cloneCommands??={},fleet=tables[faction]??={};
+ if(id){fleet[slot]=id;warPay(faction,80,['Flottenkommando','Fleet command']);}
+ else delete fleet[slot];
+ journalEntry('decisions',{title:id?['Flottenkommandant ernannt','Fleet commander appointed']:['Flottenkommandant abberufen','Fleet commander relieved'],
+  actors:[characterName(id||current)]},faction);
+ auto();return true;
+}
+function warMoveCloneShip(faction,slot,id,assign){
+ if(g.im.on||!Object.hasOwn(warCloneFleets,faction)||![0,1,2].includes(slot)||warBlocked()||warFormationBusy(slot,faction)||warVesselBusy(id))return false;
+ const ship=warFleetShips(assign?-1:slot,faction).find(item=>item.id===id);
+ if(!ship||ship.damage||ship.repairAt>g.r)return false;
+ if(!assign&&warCloneFlagship(faction,slot)===ship)delete warData().cloneFlagships[faction][slot];
+ ship.formation=assign?slot:-1;
+ auto();return true;
+}
+function warDesignateCloneFlagship(faction,slot,id){
+ if(g.im.on||!Object.hasOwn(warCloneFleets,faction)||![0,1,2].includes(slot)||warBlocked()||warFormationBusy(slot,faction))return false;
+ const ship=warFleetShips(slot,faction).find(item=>item.id===id);
+ if(!ship||!warCloneCapital(ship)||ship.damage||ship.repairAt>g.r)return false;
+ const table=warData().cloneFlagships??={};(table[faction]??={})[slot]=id;
+ auto();return true;
+}
 function warOperationShips(o){
- if(o.formation>=0)return warFleetShips(o.formation);
+ if(o.formation>=0){
+  const ships=warFleetShips(o.formation,o.faction),flag=warCloneFlagship(o.faction,o.formation);
+  return flag?[flag,...ships.filter(ship=>ship!==flag)]:ships;
+ }
  if(!o.reserveShips?.length)return [];
  const committed=new Set(o.reserveShips);
  return warFleetShips(-1,o.faction).filter(ship=>committed.has(ship.id));
@@ -10863,7 +10951,7 @@ function warBuildCloneVessel(faction,kind){
  const type=warCloneFleets[faction]?.[kind];
  if(!type||!warVesselKind(faction,kind)||!warSides().includes(faction)||warBlocked()||warFunds(faction)<type[3])return false;
  warOpenCloneFleet(faction);
- const ships=warFleetShips(-1,faction);
+ const ships=(warData().fleetShips??[]).filter(ship=>warShipSide(ship)===faction&&ship.damage<100);
  if(ships.length>=60||ships.some(ship=>ship.repairAt>g.r&&!ship.damage)||!warConfirm(
   'Schiff für '+type[3]+' Credits in Auftrag geben?','Order a ship for '+type[3]+' credits?'))return false;
  warPay(faction,type[3],type.slice(0,2));
@@ -10943,6 +11031,7 @@ function warDamageFleetShip(o,losses){
    if(o.formation>=0)g.im.c.fleetLoadouts[o.formation][ship.kind]--;
   }
   if(o.formation<0)o.reserveShips=o.reserveShips.filter(id=>id!==ship.id);
+  if(warCloneFlagship(o.faction,o.formation)?.id===ship.id)delete warData().cloneFlagships[o.faction][o.formation];
   warData().fleetShips=warData().fleetShips.filter(row=>row!==ship);
  }
  warLog(o,[ship.name+(ship.damage===100?' wurde zerstört.':' wurde beschädigt.'),ship.name+(ship.damage===100?' was destroyed.':' was damaged.')],
@@ -10984,8 +11073,11 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,pref
  if(practice&&(training?.state.status!=='active'||!training.steps[training.state.step].warPractice))return;
  const existing=planId&&warData().operations.find(o=>o.id===planId&&o.faction===faction&&['planned','pending'].includes(o.status));
  if(planId&&!existing)return;
- const d=existing||warDraft(world,faction,type,formation>=0?g.im.c.flotillas[formation]||'':preferred,{formation});
+ const d=existing||warDraft(world,faction,type,formation>=0?warFleetCommander(faction,formation)||'':preferred,{formation});
+ const fixedCommander=d.formation>=0&&faction!=='imp';
+ if(fixedCommander)d.lead=warFleetCommander(faction,d.formation)||'';
  const role=warTypes[type][2],cap=warCapacity(faction).free;
+ const fleetLimit=fixedCommander?Math.min(cap[0],warCloneFormationPower(faction,d.formation,false)):Math.max(d.fleet,cap[0]);
  const prerequisites=warData().operations.filter(o=>o.faction===faction&&o.id!==planId&&(o.status==='won'||!warTerminal.has(o.status)));
  const plans=warOptions(warPlans).filter(([id])=>id!=='diplomacy'||['capture','retake','diplomacy','aid'].includes(type));
  const modal=makeGuideDialog(tr(...warTitle(d)),'guide-choice war-dialog');
@@ -10996,14 +11088,14 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,pref
   '<p>'+warFactionLabel(faction)+' · '+guideEscape(localizeText(atlasOwnerLabel(atlasOwner(world))))+'</p><div class="war-fields">'+
   '<label>'+warL('Strategie','Strategy')+warSelect('plan',plans,d.plan)+'</label>'+
   '<label>'+warL('Einsatzregeln','Rules of engagement')+warSelect('rules',warOptions(warRules),d.rules)+'</label>'+
-  '<label>'+warL('Oberbefehl','Commander')+'<select name="lead"></select></label>'+
+  '<label>'+warL('Oberbefehl','Commander')+'<select name="lead" '+(fixedCommander?'disabled':'')+'></select></label>'+
   (type==='exchange'?warExchangeOptions(world,faction).map((ids,index)=>'<label>'+warL(...(index?
    ['Gefangener zur Übergabe','Prisoner to hand over']:['Gefangenes eigenes Personal','Own prisoner to bring home']))+
    warSelect('prisoner'+index,[['','—'],...ids.map(id=>[id,warOfficer(id)])],d.exchange?.[index]??'')+'</label>').join(''):'')+
   '<label>'+warL('Unterstützungsrolle','Support role')+warSelect('role',warOptions(warRoles).filter(([id])=>id!=='command'),d.role)+'</label>'+
   '<label>'+warL('Weitere Person','Supporting officer')+'<select name="support"></select></label>'+
   [2,3].map(n=>'<label>'+warL('Rolle im Stab','Staff role')+' '+n+warSelect('role'+n,warOptions(warRoles).filter(([id])=>id!=='command'),d['role'+n]||(n===2?'ground':'occupation'))+'</label><label>'+warL('Stabsoffizier','Staff officer')+' '+n+'<select name="support'+n+'"></select></label>').join('')+
-  '<label>'+warL('Flottenstärke','Fleet strength')+warNum('fleet',0,type==='redeploy'?0:Math.max(d.fleet,cap[0]),d.fleet)+'</label>'+
+  '<label>'+warL('Flottenstärke','Fleet strength')+warNum('fleet',0,type==='redeploy'?0:fleetLimit,d.fleet)+'</label>'+
   '<label>'+warL('Bodentruppen','Ground forces')+warNum('ground',0,type==='redeploy'?0:Math.max(d.ground,cap[1]),d.ground)+'</label>'+
   '<label>'+warL('Vorbereitungsrunden','Preparation rounds')+warNum('prep',1,3,d.prep)+'</label>'+
   '<label>'+warL('Budget in Credits','Budget in credits')+warNum('budget',0,999999,d.budget)+'</label>'+
@@ -11135,7 +11227,8 @@ function warEdit(id,action,argument){
  if(action==='reinforce'){
   const role=o.plan==='diplomacy'&&warTaking(o.type)?'diplomacy':warTypes[o.type][2];
   const [fleet,ground]=hierarchyForceLimits(o.lead,role);
-  amount=Math.min(5,...warCapacity(o.faction).free,fleet-o.fleet,ground-o.ground);cost=100+amount*16;
+  const assigned=o.formation>=0&&o.faction!=='imp'?warCloneFormationPower(o.faction,o.formation,false):Infinity;
+  amount=Math.min(5,...warCapacity(o.faction).free,Math.min(fleet,assigned)-o.fleet,ground-o.ground);cost=100+amount*16;
   if(amount<1)return warAlert('Keine freien Kräfte für Verstärkung.','No available forces for reinforcements.');
  }
  if(action==='budget')cost=200;
@@ -11434,7 +11527,8 @@ function warDesk(){
  return '<section class="war-desk" data-untranslated><h3>'+title+'</h3>'+fiscalMilitary(f,rows)+
   (f==='sep'?'<p>'+warL('Geheimer Befehlskanal von Darth Sidious','Darth Sidious’s classified command channel')+'</p>':'')+
   '<div class="war-actions">'+warSides().map(side=>'<button type="button" '+(side===f?'aria-pressed="true"':'')+' onclick="warOpenDesk(\''+side+'\')">'+warFactionLabel(side)+'</button>').join('')+'</div>'+
-  (!g.im.on?'<button type="button" data-clone-ship-register onclick="warShipRegister(-1,\''+f+'\')">'+warL('Schiffsregister','Ship register')+'</button>':
+  (!g.im.on?'<button type="button" onclick="warCloneFleetDesk(\''+f+'\')">'+warL('Flottenverwaltung','Fleet Command')+'</button> '+
+   '<button type="button" data-clone-ship-register onclick="warShipRegister(-1,\''+f+'\')">'+warL('Schiffsregister','Ship register')+'</button>':
    ['rep','sep'].filter(side=>warData().cloneFleetOpened?.[side]).map(side=>'<button type="button" onclick="warShipRegister(-1,\''+side+'\')">'+
     warFactionLabel(side)+' · '+warL('Schiffsarchiv','Ship archive')+'</button>').join(''))+
   '<p>'+warL('Verfügbare Militärmittel','Available funding')+' '+credit(warFunds(f))+' · '+warL('Freie Flotte / Bodentruppen','Available fleet / ground forces')+' '+cap.free.join(' / ')+'</p>'+
@@ -11459,27 +11553,78 @@ function warFleetOrders(division){
   warL('Flaggschiff bestimmen','Designate flagship')+'</button>'+[['Rebellenflotte angreifen','Engage rebel fleet'],['Stützpunkt angreifen','Strike at a base'],['Blockade planen','Plan blockade']].map(
   ([de,en],i)=>'<button type="button" onclick="fleetAction('+division+','+i+')">'+warL(de,en)+'</button>').join('')+'</div></div>';
 }
+function warCloneFleetDesk(faction){
+ if(warBlocked()||!warSides().includes(faction)||g.im.on)return;
+ warSide=faction;
+ tab='fleet';go();
+}
+function warCloneFleetPanel(){
+ const faction=warSide==='sep'?'sep':'rep';
+ if(!warBlocked()&&!warData().cloneFleetOpened?.[faction]){warOpenCloneFleet(faction);auto();}
+ const fleetName=faction==='rep'?warL('Flotte der Republik','Republic fleet'):warL('Separatistische Flotte','Separatist fleet');
+ const enemies=PD.map((_,world)=>world).filter(world=>expansionCampaignWorld(world)&&warNavalTarget({world,faction,type:'fleet'}));
+ const target=enemies.includes(PS)?PS:enemies[0];
+ const opponent=faction==='rep'?'sep':'rep';
+ const committed=warCommittedVessels(),reserve=warFleetShips(-1,faction);
+ const ready=ship=>!ship.damage&&ship.repairAt<=g.r&&!committed.has(ship.id);
+ return '<section class="war-desk" data-untranslated><h3>'+fleetName+'</h3><div class="war-actions">'+
+ ['rep','sep'].map(side=>'<button type="button" aria-pressed="'+(side===faction)+'" onclick="warCloneFleetDesk(\''+side+'\')">'+warFactionLabel(side)+'</button>').join('')+
+ '<button type="button" onclick="warShipRegister(-1,\''+faction+'\')">'+warL('Reserve und Schiffsbau','Reserve and shipbuilding')+' · '+reserve.filter(ready).length+'</button></div>'+
+ '<p>'+warL('Flottenstärke','Fleet strength')+' · '+warMetrics(faction)[0]+' / '+warFactionLabel(opponent)+' '+warMetrics(opponent)[0]+
+ ' · '+warL('Verfügbare Credits','Available credits')+' '+credit(warFunds(faction))+'</p>'+
+ '<p>'+warL('Ernenne einen Kommandanten und teile Schiffe aus der Reserve zu. Für einen Flottenbefehl brauchst du mindestens 8 Punkte einsatzbereite Flottenstärke. Ein Stützpunkt muss durch aktuelle Aufklärung bestätigt sein.','Appoint a commander and assign ships from the reserve. Naval orders require at least 8 points of operational fleet strength. A base must be confirmed by current intelligence.')+'</p>'+
+ (enemies.length?'<label>'+warL('Zielsystem','Target system')+' '+warSelect('naval-target',enemies.map(world=>[world,warName(world)]),target).replace('<select ','<select onchange="PS=Number(this.value);tabv()" ')+'</label>':
+ '<p>'+warL('Kein gegnerisches Zielsystem verfügbar.','No opposing target system is available.')+'</p>')+
+ [0,1,2].map(slot=>{
+  const command="\'"+faction+"\',"+slot;
+  const busy=warFormationBusy(slot,faction),lead=warFleetCommander(faction,slot),flag=warCloneFlagship(faction,slot);
+  const officers=warRoster(faction,'fleet').filter(id=>id===lead||![0,1,2].some(other=>warFleetCommander(faction,other)===id));
+  if(lead&&!officers.includes(lead))officers.unshift(lead);
+  const ships=warFleetShips(slot,faction),power=warCloneFormationPower(faction,slot,false);
+  const active=warData().operations.find(o=>o.faction===faction&&o.formation===slot&&warActive(o));
+  return '<article class="war-card" data-clone-formation="'+slot+'"><h4>'+warL('Flotte','Fleet')+' '+(slot+1)+'</h4>'+
+   '<label>'+warL('Kommandant','Commander')+' '+warSelect('clone-commander',[['',warL('Kein Kommandant','No commander')],...officers.map(id=>[id,warOfficer(id)])],lead||'')
+   .replace('<select ','<select '+(busy||warBlocked()?'disabled ':'')+'onchange="warAssignCloneCommander('+command+',this.value);tabv()" ')+'</label>'+
+   '<p>'+warL('Einsatzbereite Flottenstärke','Operational fleet strength')+' · '+power+' · '+warL('Flaggschiff','Flagship')+' · '+(flag?guideEscape(flag.name):'—')+'</p>'+
+   '<ul>'+Object.entries(warCloneFleets[faction]).map(([kind,type])=>{
+    const assigned=ships.filter(ship=>ship.kind===kind),free=reserve.filter(ship=>ship.kind===kind&&ready(ship));
+    const release=assigned.find(ship=>ship!==flag&&ready(ship))??assigned.find(ready);
+    const button=(ship,add)=>'<button type="button" aria-label="'+(add?warL('Zuteilen','Assign'):warL('In die Reserve','Move to reserve'))+' · '+warL(...type.slice(0,2))+'" '+
+     (!ship||busy||warBlocked()?'disabled':'onclick="warMoveCloneShip('+command+','+ship.id+','+add+');tabv()"')+'>'+(add?'+':'−')+'</button>';
+    return '<li>'+warL(...type.slice(0,2))+' · '+assigned.length+' '+warL('zugeteilt','assigned')+' · '+free.length+' '+warL('in Reserve','in reserve')+' '+button(release,false)+' '+button(free[0],true)+'</li>';
+   }).join('')+'</ul>'+
+   '<div class="war-actions"><button type="button" onclick="warShipRegister('+slot+',\''+faction+'\')">'+warL('Schiffsregister und Flaggschiff','Ship register and flagship')+'</button>'+
+   [['fleet','Gegnerische Flotte angreifen','Engage opposing fleet'],['base','Stützpunkt angreifen','Strike a base'],['blockade','Blockade planen','Plan blockade']].map(([type,de,en])=>
+    '<button type="button" '+(busy||warBlocked()||!lead||power<8||target==null||!warNavalTarget({world:target,faction,type})?'disabled':
+     'onclick="warPlanner('+target+',\''+faction+'\',\''+type+'\',0,'+slot+')"')+'>'+warL(de,en)+'</button>').join('')+'</div>'+
+   (active?warCard(active):'')+'</article>';
+ }).join('')+'</section>';
+}
 function warShipRegister(division,faction='imp'){
  const clone=Object.hasOwn(warCloneFleets,faction),archive=clone&&g.im.on;
- if(warBlocked()||(clone?division!==-1||archive&&!warData().cloneFleetOpened?.[faction]:faction!=='imp'||!g.im.on||![0,1,2].includes(division)))return;
+ if(warBlocked()||(clone?![-1,0,1,2].includes(division)||archive&&(division!==-1||!warData().cloneFleetOpened?.[faction]):faction!=='imp'||!g.im.on||![0,1,2].includes(division)))return;
  const save=g,modal=makeGuideDialog(tr('Schiffsregister','Ship register'),'guide-choice war-dialog');
  if(!modal)return;
  if(clone){if(!archive)warOpenCloneFleet(faction);}else warSyncFleetShips();
  const ui=modal.dialog;ui.dataset.untranslated='';
- let reserve=clone;
+ let reserve=division===-1;
  const draw=()=>{
-  const rows=warFleetShips(reserve?-1:division,faction),bound=!clone&&warFormationBusy(division);
-  const flag=clone?null:warFlagship(division);
+  const inventory=clone?(warData().fleetShips??[]).filter(ship=>warShipSide(ship)===faction&&ship.damage<100):[];
+  const rows=archive?inventory:warFleetShips(reserve?-1:division,faction);
+  const bound=division>=0&&warFormationBusy(division,faction);
+  const flag=clone?warCloneFlagship(faction,division):warFlagship(division);
   const committed=reserve?warCommittedVessels():new Set();
-  const title=clone?faction==='rep'?warL('Große Armee der Republik','Grand Army of the Republic'):warL('Separatistische Flotte','Separatist fleet'):warL('Flotte','Fleet')+' '+(division+1);
-  const building=rows.some(ship=>ship.repairAt>g.r&&!ship.damage);
+  const divisionTitle=warL('Flotte','Fleet')+' '+(division+1);
+  const title=clone?(faction==='rep'?warL('Große Armee der Republik','Grand Army of the Republic'):warL('Separatistische Flotte','Separatist fleet'))+
+   (division>=0?' · '+divisionTitle:''):divisionTitle;
+  const building=inventory.some(ship=>ship.repairAt>g.r&&!ship.damage);
   ui.innerHTML='<header><h2>'+warL('Schiffsregister','Ship register')+' · '+title+'</h2><button type="button" data-close>×</button></header>'+
    (clone?archive?'<p>'+warL('Historischer Bestand zum Ende der Klonkriege','Historical inventory at the end of the Clone Wars')+'</p>':
     '<div class="war-actions"><label>'+warL('Schiffsklasse','Ship class')+' '+warSelect('new-vessel',Object.entries(warCloneFleets[faction]).map(([kind,type])=>
      [kind,warL(...type.slice(0,2))+' · '+type[3]+' '+warL('Credits','credits')]),'')+'</label>'+
-     '<button type="button" data-build-vessel '+(building||rows.length>=60?'disabled':'')+'>'+warL('Schiff bauen · 3 Runden','Build ship · 3 rounds')+'</button></div>':
-    '<div class="war-actions"><button type="button" data-fleet aria-pressed="'+!reserve+'">'+warL('Einheiten der Formation','Assigned ships')+'</button>'+
-    '<button type="button" data-reserve aria-pressed="'+reserve+'">'+warL('Reserve','Reserve')+'</button></div>')+
+     '<button type="button" data-build-vessel '+(building||inventory.length>=60?'disabled':'')+'>'+warL('Schiff bauen · 3 Runden','Build ship · 3 rounds')+'</button></div>':'')+
+   (division>=0?'<div class="war-actions"><button type="button" data-fleet aria-pressed="'+!reserve+'">'+warL('Einheiten der Formation','Assigned ships')+'</button>'+
+    '<button type="button" data-reserve aria-pressed="'+reserve+'">'+warL('Reserve','Reserve')+'</button></div>':'')+
    (!reserve&&flag?'<p>'+warL('Flaggschiff','Flagship')+' · '+guideEscape(flag.name)+' · '+(flag.damage?flag.damage+' % '+warL('Schaden','damage'):warL('Einsatzbereit','Operational'))+'</p>':'')+
    (bound?'<p>'+warL('Die Formation ist im Einsatz. Zuteilungen können danach geändert werden.','The formation is deployed. Assignments can be changed after the operation.')+'</p>':'')+
    '<p role="status" data-vessel-note></p><div class="war-ship-register">'+rows.map(ship=>{
@@ -11493,18 +11638,19 @@ function warShipRegister(division,faction='imp'){
      !ship.damage?deployed?warL('Im Einsatz','Deployed'):warL('Einsatzbereit','Operational'):warL('Schaden','Damage')+' '+ship.damage+' % · '+(deployed?
      warL('Reparatur nach Einsatz','Repairs after deployment'):warL('Reparatur bis Runde','Repairs through round')+' '+ship.repairAt))+'</p>'+
     (archive?'':'<div class="war-actions"><button type="button" data-name '+(deployed?'disabled':'')+'>'+warL('Namen speichern','Save name')+'</button>'+
-     (clone?'':'<button type="button" data-move '+(deployed||ship.damage?'disabled':'')+'>'+(reserve?warL('Flotte zuteilen','Assign to fleet'):warL('In die Reserve','Move to reserve'))+'</button>')+'</div>')+'</div>';
+     (division<0?'':'<button type="button" data-move '+(deployed||ship.damage||queued?'disabled':'')+'>'+(reserve?warL('Flotte zuteilen','Assign to fleet'):warL('In die Reserve','Move to reserve'))+'</button>')+
+     (clone&&!reserve&&warCloneCapital(ship)?'<button type="button" data-flagship '+(deployed||ship.damage||queued||flag===ship?'disabled':'')+'>'+warL('Als Flaggschiff setzen','Set as flagship')+'</button>':'')+'</div>')+'</div>';
    }).join('')+'</div>'+
     (!rows.length?'<p>'+warL('Keine Schiffe in dieser Liste.','There are no ships in this list.')+'</p>':'');
   ui.querySelector('[data-close]').onclick=modal.close;
-  if(!clone){
+  if(division>=0){
    ui.querySelector('[data-fleet]').onclick=()=>{reserve=false;draw();};
    ui.querySelector('[data-reserve]').onclick=()=>{reserve=true;draw();};
   }
  };
  ui.onclick=event=>{
   const button=event.target.closest('button'),row=button?.closest('[data-vessel]');
-  if(g!==save||archive||warBlocked()||(!clone&&warFormationBusy(division)))return;
+  if(g!==save||archive||warBlocked()||division>=0&&warFormationBusy(division,faction))return;
   if(button?.hasAttribute('data-build-vessel')){
    if(warBuildCloneVessel(faction,ui.querySelector('[name=new-vessel]').value))draw();
    else ui.querySelector('[data-vessel-note]').textContent=tr('Der Bauauftrag ist derzeit nicht verfügbar.','The construction order is unavailable.');
@@ -11514,9 +11660,11 @@ function warShipRegister(division,faction='imp'){
   const ship=warFleetShips(reserve?-1:division,faction).find(item=>item.id===Number(row.dataset.vessel));
   if(!ship||warVesselBusy(ship.id))return;
   if(button.hasAttribute('data-move')){
-   allocateFleet(division,fleetUnits.indexOf(ship.kind),reserve?1:-1,ship.id);
+   if(clone){warMoveCloneShip(faction,division,ship.id,reserve);tabv();}
+   else allocateFleet(division,fleetUnits.indexOf(ship.kind),reserve?1:-1,ship.id);
    draw();return;
   }
+  if(button.hasAttribute('data-flagship')){warDesignateCloneFlagship(faction,division,ship.id);tabv();draw();return;}
   if(!button.hasAttribute('data-name'))return;
   const name=row.querySelector('input').value.trim(),used=[...(warData().fleetShips??[]),...Object.values(warData().flagships??{})];
   if(!name||name.length>48||used.some(item=>warShipSide(item)===faction&&item!==ship&&item.damage<100&&item.name.toLowerCase()===name.toLowerCase())){
@@ -11656,7 +11804,7 @@ function warHandbook(root){
   ['Runden und Freigaben','Rounds and authorizations','Nur reguläre Runden bringen den Einsatz voran. Eroberungen dauern mindestens vier Runden. Versorgungs- und Budgetengpässe können den Einsatz anhalten. Verstärkungen, Rückzug und Kapitulation entscheidest du.','Only regular rounds advance the operation. Conquests take at least four rounds. Supply or budget shortages can halt the mission. You decide on reinforcements, withdrawal and surrender offers.'],
   ['Besatzung und Erholung','Occupation and recovery','Überwache Loyalität, Infrastruktur und Aufstandsrisiko. Gouverneure reisen an und unterstützen die Verwaltung. Kosten, Verluste und Einsätze stehen in der Operationshistorie. Überlebende Streitkräfte brauchen Zeit zur Erholung.','Monitor loyalty, infrastructure and unrest. Governors travel to their assigned planet and support its administration. Costs, losses and missions are recorded in the operation history. Surviving forces require time to recover.'],
   ['Patt, Gefangene und Flaggschiffe','Stalemates, prisoners and flagships','Bei einem Patt kannst du über denselben Auftrag weiterkämpfen, verhandeln, abschließen oder den Rückzug anordnen. Treffen beide Seiten einen Gefangenenaustausch, wählen und genehmigen sie die Übergabe. In der imperialen Flottenverwaltung kannst du ein vorhandenes Großkampfschiff zum Flaggschiff bestimmen. Gefechtsschäden bleiben bis zur Reparatur bestehen.','At a stalemate you can continue the same operation, negotiate, close the mission or order withdrawal. An exchange pairs eligible prisoners and needs authorization. In the Imperial fleet panel you can designate an assigned capital ship as the flagship. Combat damage persists until repaired.'],
-  ['Schiffsregister der Klonkriege','Clone Wars ship registers','Öffne das Militärische Oberkommando im republikanischen oder separatistischen Kanal. Einsatzbereite Schiffe aus dem jeweiligen Register werden für Flottenaufträge gebunden. Individualschäden und Verluste stehen im Einsatzbericht. Neubauten kosten Credits der gewählten Fraktion und dauern drei Runden. Nach der Gründung des Imperiums bleiben beide Bestände im Schiffsarchiv einsehbar.','Open the Republic or Separatist channel in Military High Command. Fleet operations commit available ships from that side’s register. The operation report lists individual damage and losses. New ships are paid for by that faction and take three rounds to build. Both fleets remain in the ship archive after the Empire is founded.']
+  ['Flottenverwaltung der Klonkriege','Clone Wars Fleet Command','Öffne die Flottenverwaltung und wähle Republik oder Separatisten. Beide Seiten haben drei Formationen mit eigenen Kommandanten und Reserven. Teile Schiffe im Schiffsregister einzeln oder über die Plus- und Minustasten zu. Ein zugeteiltes Großkampfschiff kann zum Flaggschiff werden. Wähle ein gegnerisches Zielsystem für ein Flottengefecht oder eine Blockade. Für einen Stützpunktangriff ist aktuelle Aufklärung nötig. Einsatzberichte zeigen Schäden und Verluste. Neubauten bezahlt die jeweilige Fraktion. Sie dauern drei Runden. Nach der Gründung des Imperiums bleiben beide Bestände im Schiffsarchiv einsehbar.','Open Fleet Command and choose the Republic or the Separatists. Each side has three formations with its own commanders and reserves. Assign individual ships in the ship register or use the plus and minus controls. An assigned capital ship can become the flagship. Select an opposing system for a fleet engagement or blockade. A base strike requires current intelligence. Operation reports list damage and losses. Each side funds its own shipbuilding, which takes three rounds. Both inventories remain in the ship archive after the Empire is founded.']
  ];
  root.innerHTML='<h3 tabindex="-1">'+warL('Militärisches Oberkommando','Military High Command')+'</h3>'+lines.map(([de,en,d,e])=>'<section data-untranslated><h4>'+warL(de,en)+'</h4><p>'+warL(d,e)+'</p></section>').join('');
 }
@@ -16183,7 +16331,7 @@ function hierarchyCommandLine(id,faction,formation=-1,role='command'){
  const fleetSide=formation>=0||role==='fleet'||role==='command'&&hierarchyCanCommand(id,'fleet')&&warRolesFor(id).includes('fleet');
  const office=fleetSide?'fleet':{command:'operations',ground:'operations',defense:'operations',intel:'security',government:'sector',supply:'procurement'}[role];
  const supervisor=office&&(hierarchyActing(faction,office)||hierarchyPositionHolder(faction,office));
- const fleetLeader=formation>=0?g.im.c?.flotillas?.[formation]:null;
+ const fleetLeader=formation>=0?warFleetCommander(faction,formation):null;
  const top=warSides().includes(faction)?faction==='sep'?'Darth Sidious':hierarchyTitle('palpatine'):hierarchySideLabel(faction);
  return [guideEscape(top),...[...new Set([supervisor,fleetLeader,id])].filter(Boolean).map(person=>guideEscape(hierarchyTitle(person)))];
 }
@@ -21493,7 +21641,7 @@ function commandBindSettings(root){
 function commandTabs(tabs=g.im.on?imperialTabs:TB){
  return [...tabs,...[['bank',''],['factions',tr('Fraktionen','Factions')],['personnel',''],['units',''],['shadow','Shadow Collective']].filter(([key])=>!tabs.some(row=>row[0]===key))]
   .map(([key,label])=>({key,label:key==='comms'||key==='aud'?tr(...holoHeading):key==='bank'?bankingLabel():
-   key==='personnel'?tr(...hierarchyHeading):key==='units'?tr(...expansionTitle):localizeText(label)}));
+   key==='personnel'?tr(...hierarchyHeading):key==='units'?tr(...expansionTitle):key==='fleet'&&!g.im.on?tr('Flottenverwaltung','Fleet Command'):localizeText(label)}));
 }
 function commandNavButton(item,icon){
  const current=tab===item.key,count=(item.key==='comms'||item.key==='aud')?holoCount():0;
@@ -22950,9 +23098,10 @@ function galacticProtectedDefense(o){
 }
 function galacticWarRestriction(o){
  const owner=galacticOwnerId(o.world);
- if(['capture','retake','blockade','covert','base','defend','unrest'].includes(o.type)&&galacticDMZ(o.faction,o.world))
+ const offensive=['capture','retake','blockade','covert','base'].includes(o.type)||o.type==='fleet'&&o.faction!=='imp';
+ if((offensive||['defend','unrest'].includes(o.type))&&galacticDMZ(o.faction,o.world))
   return tr('Die entmilitarisierte Zone untersagt diesen Einsatz.','The demilitarized zone prohibits this operation.');
- if(!['capture','retake','blockade','covert','base'].includes(o.type)||owner===o.faction)return '';
+ if(!offensive||owner===o.faction)return '';
  const blocked=galacticPacts(o.faction,owner).some(p=>['pact','ceasefire','peace','secret'].includes(p.kind)||p.world===o.world&&['protection','vassal','dmz'].includes(p.kind));
  return blocked?tr('Ein galaktischer Vertrag schützt dieses System.','A galactic agreement protects this system.'):'';
 }
