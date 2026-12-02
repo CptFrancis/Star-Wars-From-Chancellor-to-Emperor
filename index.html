@@ -439,6 +439,47 @@ button.save-danger-confirm:hover {background:#b33147;color:#fff}
 .df-filter{margin:.65rem 0}
 @media(max-width:480px){.df-picker{padding:.45rem}.df-options>div{flex:1 1 4.5rem}.df-info{min-height:44px}}
 
+.guide-choice.new-campaign-dialog {
+ width:min(45rem,calc(100% - 1.5rem));
+ max-height:calc(100dvh - 1.5rem);
+ box-sizing:border-box;
+ padding:clamp(1rem,3.8vw,2rem);
+ text-align:start;
+}
+.new-campaign-heading{display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+.new-campaign-heading h2{margin:0}
+.new-campaign-heading button{flex:none;min-width:44px;min-height:44px;margin:0;padding:0;font-size:1.35rem;line-height:1;text-align:center}
+.new-campaign-intro{max-width:58ch;line-height:1.55;margin:.65rem 0 1.5rem}
+.new-campaign-dialog .df-picker {
+ min-inline-size:0;
+ margin:0;
+ padding:.8rem clamp(.7rem,2.4vw,1.15rem) 1rem;
+ border:1px solid var(--cc-border,#43536b);
+ border-radius:.55rem;
+}
+.new-campaign-dialog .df-picker legend{padding-inline:.4rem;font-weight:650}
+.new-campaign-dialog .df-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.25rem 0 .85rem}
+.new-campaign-dialog .df-options>div{display:block;padding:0;border-color:var(--cc-border,#43536b);border-radius:.45rem}
+.new-campaign-dialog .df-options>div:has(input:checked){border-color:#e6c981;background:#292638}
+.new-campaign-dialog .df-options label{min-height:3.1rem;padding:0 .55rem;justify-content:center;gap:.4rem}
+.new-campaign-dialog .df-options input{margin:0;accent-color:#e6c981}
+.new-campaign-dialog .df-picker>button{margin:0;min-height:44px;max-width:100%;text-align:start}
+.new-campaign-actions{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+ gap:.6rem;
+ border-top:1px solid var(--cc-border,#43536b);
+ margin-top:1.35rem;
+ padding-top:1rem;
+}
+.new-campaign-actions button{margin:0;min-height:48px}
+html .new-campaign-actions button[data-training=yes]{border-color:#b08c54;background:#392f25;color:#ffe0a6}
+html .new-campaign-actions button[data-training=yes]:hover{background:#49392a}
+@media(max-width:350px){
+ .new-campaign-dialog .df-options{grid-template-columns:1fr}
+ .new-campaign-dialog .df-options label{justify-content:flex-start}
+}
+
 
 .fiscal-panel{max-width:96rem;margin:1rem auto}
 .fiscal-panel article{margin:.75rem 0}
@@ -3736,14 +3777,13 @@ function migrateGuideTraining(x){
 function chooseGameTutorial(){
  const firstCampaign=!scSlots.some(saveData);
  let training;
- const modal=makeGuideDialog('Neue Kampagne','guide-choice',false,()=>{
+ const modal=makeGuideDialog('Neue Kampagne','guide-choice new-campaign-dialog',false,()=>{
   if(firstCampaign){openHandbook('intro',null,()=>neu(training===true));return;}
   if(training!==undefined)neu(training);
  });
  if(!modal)return;
  const {dialog}=modal;
- dialog.innerHTML=`<h2>Neue Kampagne</h2><p>Im Tutorial lernst du die wichtigsten Menüs durch kurze Aufgaben kennen. Du kannst jeden Schritt überspringen oder jederzeit aufhören.</p>
- ${difficultyPicker()}<div class="guide-choices"><button type="button" data-training="yes">Mit Tutorial starten</button><button type="button" data-training="no">Ohne Tutorial starten</button><button type="button" data-training="cancel">${firstCampaign?'Schließen':'Zurück'}</button></div>`;
+ dialog.innerHTML=`<header class="new-campaign-heading" data-untranslated><h2>${tr('Neue Kampagne','New campaign')}</h2><button type="button" data-training="cancel" aria-label="${firstCampaign?tr('Schließen','Close'):tr('Zurück','Back')}">×</button></header><p class="new-campaign-intro" data-untranslated>${tr('Das Tutorial führt dich mit kurzen Aufgaben durch die wichtigsten Menüs. Du kannst Schritte überspringen oder das Tutorial jederzeit beenden.','The tutorial guides you through the main menus with short tasks. You can skip steps or end it at any time.')}</p>${difficultyPicker(false)}<footer class="new-campaign-actions" data-untranslated><button type="button" data-training="yes">${tr('Mit Tutorial starten','Start with tutorial')}</button><button type="button" data-training="no">${tr('Ohne Tutorial starten','Start without tutorial')}</button></footer>`;
  dialog.querySelector('[data-training="yes"]').onclick=()=>{training=true;modal.close();};
  dialog.querySelector('[data-training="no"]').onclick=()=>{training=false;modal.close();};
  dialog.querySelector('[data-training="cancel"]').onclick=modal.close;
@@ -10821,10 +10861,10 @@ function difficultyIndicator(index){
 }
 function difficultyHeader(){return '<span class="campaign-header-difficulty">'+difficultyIndicator(g.d)+'</span>';}
 function difficultySet(index){if(DF[index]){cfg.d=index;cf();}}
-function difficultyPicker(){
+function difficultyPicker(withInfo=true){
  return '<fieldset class="df-picker" data-untranslated><legend>'+tr('Schwierigkeit für die neue Kampagne','Difficulty for the new campaign')+'</legend>'+
-  '<div class="df-options">'+DF.map((_,index)=>'<div><label data-df-preview="'+index+'"><input type="radio" name="campaign-difficulty" value="'+index+'" '+
-   (cfg.d===index?'checked':'')+' onchange="difficultySet(+this.value)"> '+guideEscape(difficultyName(index))+'</label>'+difficultyInfo(index)+'</div>').join('')+'</div>'+
+  '<div class="df-options">'+DF.map((_,index)=>'<div><label'+(withInfo?' data-df-preview="'+index+'"':'')+'><input type="radio" name="campaign-difficulty" value="'+index+'" '+
+   (cfg.d===index?'checked':'')+' onchange="difficultySet(+this.value)"> '+guideEscape(difficultyName(index))+'</label>'+(withInfo?difficultyInfo(index):'')+'</div>').join('')+'</div>'+
   '<button type="button" onclick="difficultyCompare(cfg.d)">'+diffText(difficultyTitle)+'</button></fieldset>';
 }
 function difficultySettings(){
