@@ -633,6 +633,13 @@ html:not([data-command-profile=classic]) .command-content>.campaign-progress .ca
 [data-command-collapsed] .command-navigation .campaign-tools button{padding-inline:.15rem;font-size:.65em}
 .command-dashboard{grid-template-columns:minmax(0,1fr) var(--cc-status);gap:var(--cc-gap);align-items:start}
 .command-center,.command-status-rail{display:grid;align-content:start;gap:var(--cc-gap);min-width:0}
+.shadow-board>.pan,.shadow-mandalore{border-color:var(--cc-border,#3e4d60)}
+.shadow-board h2{color:var(--cc-gold,#e6c981)}
+.shadow-board dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.5rem;margin:.5rem 0 0}
+.shadow-board dl>div{background:var(--cc-panel,#121a28);border:1px solid var(--cc-border,#3e4d60);border-radius:.35rem;padding:.5rem .65rem}
+.shadow-board dt{color:var(--cc-muted,#b0bed0);font-size:.9em}
+.shadow-board dd{margin:.22rem 0 0;font-weight:650;overflow-wrap:anywhere}
+.shadow-mandalore{border-inline-start:.2rem solid #905f62}
 .command-dashboard .command-republic{border-color:#3e6090}
 .command-dashboard .command-separatists{border-color:#6e5233;background:#211b18}
 .command-dashboard .command-threat{border-color:#73424b;background:#211922}
@@ -1036,7 +1043,7 @@ const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
 function neu(withTutorial=false){holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
- hierarchyRound();expansionProgramsRound(g.nt);warRound(g.nt);holoRound();
+ hierarchyRound();expansionProgramsRound(g.nt);shadowRound(g.nt);warRound(g.nt);holoRound();
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=hierarchyStoryText(x.l||'Alte Entscheidungen holen dich ein.');journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  const available=EV.filter(e=>!e.im&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
@@ -1143,7 +1150,7 @@ function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperi
 function lage(){$('#mn').innerHTML=commandRepublicDashboard();upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
 function bd(i,v){g.b[i]=v;tabv()}
 function tabv(){try{return renderCampaignPanel()}finally{commandRefresh();}}
-function renderCampaignPanel(){if(tab==='units')return expansionDesk();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
+function renderCampaignPanel(){if(tab==='units')return expansionDesk();if(tab==='shadow')return shadowPanel();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil')Q(warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
  else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>Count Dooku:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
@@ -1176,7 +1183,7 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  x.operations=(x.operations||[]).filter(o=>AC[o.k]);
  x.operationWins=x.operationWins||0;x.operationLosses=x.operationLosses||0;
  if(x.im.on)restorePlanets(x);
- campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyRestoreRoster(x);hierarchyMigrate(x);return x}
+ campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyRestoreRoster(x);hierarchyMigrate(x);migrateShadow(x);return x}
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
@@ -1392,7 +1399,8 @@ function deb(){
   journalSession(g.sitting,sessionTypes[type][0],sessionTypes[type][3]);
   auto();
  }
- const s=g.sitting, [title,,,motion]=sessionTypes[s.type];
+ const s=g.sitting, session=sessionTypes[s.type];
+ const title=s.shadow?tr(...shadowSenateTitle):session[0],motion=s.shadow?tr(...shadowSenateMotion):session[3];
  const heading=stage=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${title}</b><div class="campaign-header-meta"><span>${stage}</span>${difficultyHeader()}${commandStageControls()}</div></div>`;
  if(s.stage==='intro'){
   A.innerHTML=campaignToolBar()+campaignProgress()+heading('Beginn')+chamber('','intro')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
@@ -1430,14 +1438,14 @@ function dq(){
  const s=g.sitting;
  if(!s||!['intro','answer'].includes(s.stage)||s.step>=4)return;
  const [ ,first,third]=sessionTypes[s.type];
- const original=[first,s.hard?'b1':'b2',third,'m1'][s.step];
- const card=Object.hasOwn(g.u,'senate:'+original)?selectBriefing(0,g.q):null;
+ const original=s.shadow?'shadow-senate-'+s.step:[first,s.hard?'b1':'b2',third,'m1'][s.step];
+ const card=!s.shadow&&Object.hasOwn(g.u,'senate:'+original)?selectBriefing(0,g.q):null;
  if(s.step===0&&fiscalHearingDue('rep')){
   s.question=fiscalSenateId;fiscalLedger('rep').hearingRound=g.r;
  }else if(card){
   s.question=card.id;
   seeBriefing(card);
- }else if(!Object.hasOwn(g.u,'senate:'+original)){
+ }else if(s.shadow||!Object.hasOwn(g.u,'senate:'+original)){
   s.question=original;
   g.u['senate:'+original]=g.r;
  }else{
@@ -1481,6 +1489,7 @@ function vote(){
  if(!s||s.stage!=='answer'||s.step!==4)return;
  const before=snap(),seats=senateVotes(s),win=seats.loyal>seats.against;
  const silent=s.unanswered>0&&s.answered===0;
+ if(s.shadow)shadowVoteResult(win&&!silent);
  if(win&&!silent)ap('sen+5 inf+4 sup-8 cr-4 oi-3 al-3 vol+2 cm+4 cc+3');
  else if(!win)ap('sen-7 inf-8 sup+7 al+6 cr+4 ver+2 cm-5 cc-4');
  if(s.type===2){g.f.nots=win?1:0;if(!win)ap('inf-5');}
@@ -1508,7 +1517,9 @@ function vote(){
 }
 function dend(){
  if(g.sitting?.stage!=='vote')return;
+ const shadow=g.sitting.shadow;
  g.sitting=null;
+ if(shadow){auto();go();return;}
  nextEvent();
 }
 
@@ -1522,7 +1533,7 @@ const Q2=h=>{$('#mn').innerHTML='<div class="pan">'+(MS&&MT==tab?`<div class="pa
 /* Planeten: Name, Beschreibung, Seite (0 Republik, 1 Separatisten, 2 neutral), Wirtschaft, Strategie, Truppen, x, y */
 const PD=[['Coruscant','Hauptstadt der Republik und Sitz des Senats',0,10,10,60,.5,.5],['Kamino','Klonfabriken am Rand der Galaxis',0,7,9,55,.8,.82],['Naboo','Friedliche Heimat Palpatines und Padmés',0,5,5,40,.3,.3],['Christophsis','Handelswelt mit Kristallstädten',0,6,6,45,.68,.25],['Geonosis','Droidenfabriken der Separatisten',1,8,8,55,.85,.5],['Mustafar','Lavawelt mit den Rohstoffen der Separatisten',1,7,7,50,.15,.85],['Utapau','Verstecktes Hauptquartier der Droidenflotte',1,6,7,50,.2,.62],['Saleucami','Agrarwelt am Äußeren Rand',1,4,4,40,.88,.15],['Ryloth','Gewürzhandel und Twi’lek-Clans',2,5,5,30,.12,.35],['Kashyyyk','Heimat der Wookiees und Werftwelt',2,6,6,30,.55,.12]];
 const pbal=()=>g.pn.reduce((a,p,i)=>a+atlasPlanetWeight(p,i)*(p.s==0?PD[i][4]:p.s==1?-PD[i][4]:0),0),mapb=()=>C(pbal()/200,-.1,.1),evb=()=>(['ea','eb','ec','ed','ee','ef','eg'].reduce((a,k)=>a+g.o[k],0)/7+g.o.ij)/300;
-function flip(i,to){const p=g.pn[i],e=i<atlasCoreCount?Math.ceil(PD[i][3]/3):1,v=i<atlasCoreCount?Math.ceil(PD[i][4]/2):1,f=p.s;p.s=to;p.t=30;delete p.atlasTrade;if(i>=atlasCoreCount)p.atlasManaged=true;
+function flip(i,to){if(shadowMandaloreReason(i,to===0?'rep':to===1?'sep':'other','capture'))return;const p=g.pn[i],e=i<atlasCoreCount?Math.ceil(PD[i][3]/3):1,v=i<atlasCoreCount?Math.ceil(PD[i][4]/2):1,f=p.s;p.s=to;p.t=30;delete p.atlasTrade;if(i>=atlasCoreCount)p.atlasManaged=true;
  if(to==0)ap('wir+'+e+' mil+2');if(to==1)ap('wirs+'+e+' mils+2');if(f==0)ap('wir-'+e+' vol-2');if(f==1)ap('wirs-'+e+' sys-2');
  ap('fro'+sg(to==0?v:-v));if(i==0&&to==1)g.fro=0;log(PD[i][0]+' fällt an die '+SN[to]+'.')}
 function mapr(L){g.pn.forEach(p=>{if(p.route>0)p.route--;if(p.b>0)p.b--;p.t=C(p.t+1,0,100)});
@@ -2051,7 +2062,7 @@ function campaignDate(x=g){
  return year>0?year+' VSY':year===0?'Schlachtjahr von Yavin':Math.abs(year)+' NSY';
 }
 const imperialAge=x=>Math.floor((x.im.c?.turn||0)/3);
-const alive=p=>!!p&&p.status!=='Verstorben';
+const alive=p=>!!p&&!['Verstorben','Nicht geboren'].includes(p.status);
 const settled=p=>p.status==='Verstorben'||p.status==='Vollständig bekehrt';
 const honorBound=v=>v.status==='Dauerhaft gebunden'&&v.loyal>=78&&v.dark>=78&&v.oath>=4;
 function rebellionBroken(x){
@@ -2072,11 +2083,16 @@ function campaignGoals(x=g){
   ['vollständig','teilweise'].includes(x.campaign.order),
   x.campaign.founded&&!!x.im.on,
   rebellionBroken(x),
-  !!f&&settled(f.luke),
-  !!f&&settled(f.leia),
+  !!f&&(x.shadow?.anakinLost&&f.luke.status==='Nicht geboren'||settled(f.luke)),
+  !!f&&(x.shadow?.anakinLost&&f.leia.status==='Nicht geboren'||settled(f.leia)),
   !!f&&(f.vader.status==='Verstorben'||honorBound(f.vader))
  ];
- return CAMPAIGN_GOAL_LABELS.map((label,i)=>[label,results[i]]);
+ const alternate=x.shadow?.anakinLost?[
+  tr('Luke Skywalker wurde in dieser Zeitlinie nicht geboren','Luke Skywalker was never born in this timeline'),
+  tr('Leia Organa wurde in dieser Zeitlinie nicht geboren','Leia Organa was never born in this timeline'),
+  tr('Darth Vader entstand in dieser Zeitlinie nicht','Darth Vader did not emerge in this timeline')
+ ]:null;
+ return CAMPAIGN_GOAL_LABELS.map((label,i)=>[alternate?.[i-3]||label,results[i]]);
 }
 function ultimateVictory(x=g){return campaignGoals(x).every(([,ok])=>ok);}
 let campaignGoalsExpanded=false;
@@ -2118,6 +2134,20 @@ const orderStages=[
   ['Die neue Ordnung mit Sondervollmachten begründen.',1,'inf+8 vol-5 sup+4','edict'],
   ['Den Senat offen unter militärische Aufsicht stellen.',0,'sen-8 klo+5 sup+7','occupation']]]
 ];
+function orderStageAt(step){
+ const stage=orderStages[step];
+ if(!g.shadow?.anakinLost||!stage)return stage;
+ if(step===0)return [
+  tr('Eine veränderte Befehlslage','A changed chain of command'),
+  tr('Anakin ist tot. Der Kanzler muss die verbleibenden Befehlshaber ohne ihn koordinieren.','Anakin is dead. The Chancellor must coordinate the remaining commanders without him.'),
+  [[tr('Die Einsatzpläne getrennt überprüfen.','Review deployment plans separately.'),1,'klo+3 kas-120',''],
+   [tr('Die Aufträge auf wenige geprüfte Verbände beschränken.','Limit orders to vetted units.'),1,'mil-3 ver-2',''],
+   [tr('Auf eine zusätzliche Prüfung verzichten.','Skip an additional review.'),0,'ver+4','']]
+ ];
+ if(step!==2)return stage;
+ const [title,message,choices]=stage;
+ return [title,message,[choices[0],[tr('Militärische Reserven zur Absicherung einsetzen.','Deploy military reserves for support.'),1,'mil-4 jed-2',''],choices[2]]];
+}
 function orderEligibility(x=g){return ORDER_GUIDE_RULES.map(([label,test])=>[label,Boolean(test(x))]);}
 function launchOrder(){
  if(g.im.on||g.campaign.transition||g.sitting||g.office||!orderEligibility().every(([,ok])=>ok))return;
@@ -2127,13 +2157,14 @@ function launchOrder(){
 }
 function orderPanel(){
  const state=g.campaign.transition;
- const [title,message,choices]=orderStages[state.step];
+ const [title,message,choices]=orderStageAt(state.step);
  A.innerHTML=campaignToolBar()+campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong>${difficultyHeader()}${commandStageControls()}</div><nav class="nav" aria-label="Spielbereiche"><button type="button" onclick="holoMain()" data-untranslated>${tr(...holoHeading)}${holoCount()?' ('+holoCount()+')':''}</button></nav><section class="pan">${commandScene(SC,false,true)}<h3>${title}</h3><p>${message}</p><p><button type="button" onclick="openHandbook('hierarchy')" data-untranslated>${tr('Rangpyramiden öffnen','Open rank pyramids')}</button></p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
 }
 function orderDecision(choice,step){
  const t=g.campaign.transition;
- if(!t||t.step!==step||!orderStages[step]?.[2][choice])return;
- const [title,,choices]=orderStages[step],[label,weight,effect,flag]=choices[choice];
+ const stage=orderStageAt(step);
+ if(!t||t.step!==step||!stage?.[2][choice])return;
+ const [title,,choices]=stage,[label,weight,effect,flag]=choices[choice];
  t.step++;t.score+=weight;t.answers.push(label);
  if(flag)t.flags[flag]=true;
  ap(effect);recordCampaign(title,label);
@@ -2153,7 +2184,8 @@ function orderDecision(choice,step){
  g.campaign.founded=true;
  g.campaign.legacyImperium=false;
  const archive=g.campaign.archive;
- archive.padme=['Padmé Amidala','Verstorben','Starb während des Zusammenbruchs der Republik. Ihre Kinder wurden in Sicherheit gebracht.'];
+ archive.padme=g.shadow?.anakinLost?['Padmé Amidala','Ausgeschieden','Zog sich nach Anakins Tod aus der Politik zurück.']:
+  ['Padmé Amidala','Verstorben','Starb während des Zusammenbruchs der Republik. Ihre Kinder wurden in Sicherheit gebracht.'];
  archive.dooku=['Count Dooku',t.flags.leaders?'Verstorben':t.flags.prison?'Gefangen':'Untergetaucht','Die Separatistenführung zerfiel mit dem Ende der Klonkriege.'];
  archive.grievous=['General Grievous',t.flags.leaders?'Verstorben':t.flags.prison?'Gefangen':'Untergetaucht','Die Droidenflotte verlor den Oberbefehl.'];
  archive.gunray=['Nute Gunray',t.flags.leaders?'Verstorben':'Ausgeschieden','Der Separatistenrat wurde entmachtet.'];
@@ -2273,7 +2305,8 @@ function initImperiumCampaign(x){
   w.industry=capitalIndexes.includes(i)?2:1;
  }
  for(const [id,name,status,note] of [
-  ['padme','Padmé Amidala','Verstorben','Die Kanzlerschaft endete. Ihre Kinder wuchsen getrennt auf.'],
+  (x.shadow?.anakinLost?['padme','Padmé Amidala','Ausgeschieden','Zog sich nach Anakins Tod aus der Politik zurück.']:
+   ['padme','Padmé Amidala','Verstorben','Die Kanzlerschaft endete. Ihre Kinder wuchsen getrennt auf.']),
   ['dooku','Count Dooku','Ausgeschieden','Die Separatisten führten nach den Klonkriegen keine gemeinsame Regierung mehr.'],
   ['grievous','General Grievous','Ausgeschieden','Der Oberbefehl der Droiden ging unter.'],
   ['gunray','Nute Gunray','Ausgeschieden','Der Separatistenrat verlor seine Macht.'],
@@ -2572,6 +2605,10 @@ function createFigures(x,flags){
  }
  Object.assign(f.vader,{loyal:C(flags.anakin??x.cv.ca,35,88),trust:flags.vader?66:52,dark:flags.vader?68:56,ambition:48,fear:48,hate:51,bond:44,relations:{luke:25,leia:25},oath:0,exposure:0});
  for(const id of ['luke','leia'])Object.assign(f[id],{status:'Unbekannt',discovery:0,conversion:0,trust:10,light:82,dark:7,loyal:6,bond:42,relations:{vader:25,[id==='luke'?'leia':'luke']:30},exposure:0});
+ if(x.shadow?.anakinLost){
+  f.vader.status='Verstorben';f.vader.where='Unbekannt';f.vader.power=0;
+  for(const id of ['luke','leia']){f[id].status='Nicht geboren';f[id].power=0;}
+ }
  return f;
 }
 function figureActive(f){return alive(f)&&!['Noch nicht aktiv','Unbekannt','Gefangen','Vermisst','Zurückgetreten'].includes(f.status);}
@@ -3041,7 +3078,7 @@ function campaignCheck(atRound=false,L=[]){
 function imperialRound(){
  const c=g.im.c;
  rememberPowerShare();g.r++;c.turn++;g.m='ev';g.qi=0;g.nt=[];g.fx='';VH='';g.pl='';tab='throne';
- productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);hierarchyRound();expansionProgramsRound(g.nt);warRound(g.nt);holoRound();
+ productionTurn(g.nt);missionsTurn(g.nt);deathTurn(g.nt);hierarchyRound();expansionProgramsRound(g.nt);shadowRound(g.nt);warRound(g.nt);holoRound();
  if(g.operations.length)resolveOperations();
  g.p=g.p.filter(job=>{
   if(job.t>g.r)return true;
@@ -3119,7 +3156,7 @@ function empirePick(i,e){
  if(!campaignCheck()){auto();campaignThrone();}
 }
 EVM.caudience={id:'caudience',im:1,special:true};
-const campaignPanels={units:expansionDesk,personnel:hierarchyDesk,bank:bankingDesk,
+const campaignPanels={shadow:shadowPanel,units:expansionDesk,personnel:hierarchyDesk,bank:bankingDesk,
  throne:campaignThrone,gov:governmentPanel,economy:economyPanel,army:militaryPanel,fleet:imperialFleetPanel,map:campaignMap,governors:()=>campaignMap(true),people:characterCampaignPanel,
  rebels:rebelPanel,isb:()=>agencyPanel('isb'),intel:()=>agencyPanel('intel'),inq:()=>agencyPanel('inq'),vader:vaderPanel,sky:familyPanel,death:deathPanel,aud:audiencePanel,
  stat:statisticsPanel,goals:()=>Q2('<h3>Ziele der Kampagne</h3>'+goalList()+(g.campaign.legacyImperium?`<p>Der alte Spielstand weist keinen erfolgreichen Abschluss von Order 66 nach. Nötig sind Aufklärung 55, höchstens zwei Jedi-Netze und 450 Credits.</p><button onclick="legacyOrderResolution()">Verbliebene Klonkommandos einsetzen (${credit(450)})</button>`:'')),archive:archivePanel,
@@ -3194,6 +3231,7 @@ function readSaveText(text,limit=statSaveLimit){
   if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
  if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
+ if(!shadowValid(x))throw Error(tr('Ungültige Shadow-Collective-Daten','Invalid Shadow Collective data'));
  if(!expansionValid(x))throw Error(tr('Ungültige Verbandsdaten','Invalid unit data'));
  if(!hierarchyValidSave(x))throw Error(tr('Ungültige Laufbahndaten','Invalid career data'));
  if(!bankingValidSave(x)||!fiscalRegionsValid(x)||!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
@@ -4246,6 +4284,7 @@ function atlasSystemPanel(i,owner){
  <p class="atlas-affiliation"><i></i>${atlasOwnerLabel(owner)}</p><p>${guideEscape(d[1])}</p>
  <dl><div><dt>Wirtschaft</dt><dd>${d[3]}/10</dd></div><div><dt>Strategie</dt><dd>${d[4]}/10</dd></div><div><dt>Garnison</dt><dd>${warSides().includes(warOwner(i))?p.t:'—'}</dd></div><div><dt>Lage</dt><dd>${marked}</dd></div></dl>
  ${g.im.on?atlasImperialPanel(p,i):atlasRepublicPanel(p,i)}
+ ${i===shadowWorld()?shadowStatusMarkup():''}
  ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${bankingMap(i)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
 }
 function atlasGridLabel({x,y,grid}){
@@ -4564,6 +4603,8 @@ function renderQuietTurn(){
 }
 function senateQuestion(id){
  if(id===fiscalSenateId)return fiscalRepublicQuestion();
+ const shadow=shadowSenateQuestion(id);
+ if(shadow)return shadow;
  if(DQ[id])return DQ[id];
  const card=EVM[id];
  if(!card||card.im||card.motif==null)return null;
@@ -4743,6 +4784,7 @@ englishGameText.push(
 );
 englishGameText.push(['Zurückgetreten','Resigned']);
 englishGameText.push(['Eine republikanische Garnison zur Prüfung vorschlagen.','Propose a Republic garrison for consideration.'],['Einen geheimen separatistischen Einsatz zur Prüfung vorschlagen.','Propose a covert Separatist operation for consideration.'],['Dooku empfiehlt neue Handelsgespräche.','Dooku recommends new trade talks.'],['Grievous beantragt die Verlegung der Flotte.','Grievous requests permission to redeploy the fleet.'],['Anakin bittet um Verstärkung für bedrängte Klone.','Anakin asks for reinforcements for clone troops under pressure.'],['Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.','Grievous mutinies and launches a campaign under his own command.'],['Tarkin empfiehlt strengere Kontrollen.','Tarkin recommends tighter controls.'],['Pryce fordert mehr Rohstoffe für ihren Sektor.','Pryce requests more raw materials for her sector.']);
+englishGameText.push(['Nicht geboren','Never born'],['Palpatine im Duell gefallen','Palpatine fell in the duel'],['Maul überlebt die Konfrontation. Palpatines Kampagne endet.','Maul survives the encounter. Palpatine’s campaign ends.']);
 const localizeText=(()=>{
  const exact=new Map(),templates=new Map();
  const marker='⟦~⟧',escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -5368,7 +5410,7 @@ function buttonEffect(button){
  const index=Number(call.match(/\((\d+)/)?.[1]);
  if(!Number.isInteger(index))return [];
  if(call.startsWith('pick('))return quoteEffect(ev(g.q[g.qi])?.ch?.[index]?.e);
- if(call.startsWith('orderDecision('))return quoteEffect(orderStages[g.campaign.transition?.step]?.[2][index]?.[2]);
+ if(call.startsWith('orderDecision('))return quoteEffect(orderStageAt(g.campaign.transition?.step)?.[2][index]?.[2]);
  if(call.startsWith('dans(')&&g.sitting)return quoteEffect(senateQuestion(g.sitting.question)?.a[g.sitting.order?.[index]]?.[1]);
  if(call.startsWith('audienceAnswer(')&&g.im.c?.audience){
   const a=g.im.c.audience,row=hearingById(a.step===1?(a.followUp||a.id):a.id);
@@ -5831,7 +5873,7 @@ pick=trackAction(pick,i=>{
  return {title,summary,answer:answerText,actor,display,characterId:e.characterId,actors:peopleForText(title,summary,answer),faction,session:e.seconds?g.office:null,timedOut:timeout};
 });
 orderDecision=trackAction(orderDecision,(choice,step)=>{
- const row=orderStages[step],answer=row?.[2][choice]?.[0];
+ const row=orderStageAt(step),answer=row?.[2][choice]?.[0];
  return answer?{title:row[0],summary:row[1],answer,actors:peopleForText(row[0],row[1],answer),faction:'rep'}:null;
 });
 startOperation=trackAction(startOperation,k=>{const action=AC[k];return action?{title:action.n,summary:action.t,operationId:'covert.'+k,faction:g.im.on?'imp':(chosenFunding|| (action.cs?'sep':'rep'))}:null;});
@@ -7913,6 +7955,7 @@ function characterState(id,create=false){
 function characterActive(id,save=g){return characterBaseActive(id,save)&&hierarchyOnDuty(id,save)}
 function characterBaseActive(id,save=g){
  if(!save)return false;
+ if(save.shadow?.anakinLost&&['anakin','vader','luke','leia'].includes(id))return false;
  if(id==='palpatine')return true;
  if(expansionNew.has(id))return expansionMemberAvailable(id,save);
  if(id==='rex'&&save.im.on)return save.warfare?.people?.rex?.status!=='dead';
@@ -7928,7 +7971,7 @@ function characterBaseActive(id,save=g){
 function characterVisible(id){
  const p=g?.im.c?.figures[id];
  if(characterBaseActive(id))return true;
- return Boolean(g?.im.on&&p&&p.since<=imperialAge(g)&&!['Unbekannt','Noch nicht aktiv'].includes(p.status));
+ return Boolean(g?.im.on&&p&&p.since<=imperialAge(g)&&!['Unbekannt','Noch nicht aktiv','Nicht geboren'].includes(p.status));
 }
 function characterPlayerAccess(id,includeOffDuty=false){
  if(!(includeOffDuty?characterBaseActive(id):characterActive(id))||id==='palpatine')return false;
@@ -8724,7 +8767,7 @@ function warAllegiance(id){
 }
 function warBusy(id){
  const w=warData();
- return Boolean(holoLegacy(id))||w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
+ return Boolean(g.shadow?.contract?.id===id&&g.shadow.contract.until>g.r)||Boolean(holoLegacy(id))||w.operations.some(o=>warActive(o)&&warTeam(o).includes(id))||Object.values(w.worlds).some(p=>p.governor===id);
 }
 function warAvailable(id,faction,role){
  const p=warData().people[id];
@@ -8782,7 +8825,7 @@ function warDefense(i){
  const local=Math.max(15,(w?.stability??60));
  const support=owner==='reb'?(p.imperial?.uprising??40)*.12:(w?.loyalty??p.imperial?.loyalty??55)*.1;
  const campaign=Math.max(0,g.campaign.epoch-1);
- return C(Math.round(p.t*.41+space*.15+installations+shield+(w?.fort??0)+(w?.shield??0)*.75+(w?.station??0)*.62+local*.09+support+campaign*1.1+bankingGuardBonus(i)-(p.b?8:0)),12,120);
+ return C(Math.round(p.t*.41+space*.15+installations+shield+(w?.fort??0)+(w?.shield??0)*.75+(w?.station??0)*.62+local*.09+support+campaign*1.1+bankingGuardBonus(i)+(i===shadowWorld()&&g.shadow?.controller==='maul'?g.shadow.force*.65:0)-(p.b?8:0)),12,120);
 }
 function warIntel(o){
  const found=warData().intel[o.faction]?.[o.world];
@@ -8874,6 +8917,8 @@ function warValidate(o,{enemy=false,ignoring=0}={}){
  if(!o||!expansionCampaignWorld(o.world)||!Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
   !['fleet','ground','prep','budget'].every(k=>Number.isSafeInteger(o[k]))||o.prep<1||o.prep>3||o.fleet<0||o.ground<0||o.budget<0||
   !(enemy?g.im.on&&o.faction==='reb':warSides().includes(o.faction)&&!warBlocked()))return warReason('Befehl derzeit nicht verfügbar.','Order unavailable at this time.');
+ const restriction=shadowMandaloreReason(o.world,o.faction,o.type);
+ if(restriction)return restriction;
  const dependency=warDependency(o,ignoring,true);
  if(dependency)return dependency;
  const rosterError=expansionRosterReason(o);
@@ -9036,6 +9081,7 @@ function warVictory(o){
 }
 function warFinish(o,status,result,{era=false}={}){
  if(!warActive(o))return false;
+ if(status==='won'&&shadowMandaloreReason(o.world,o.faction,o.type))return false;
  if(status==='won'&&warTaking(o.type)&&(g.r<o.started+4||o.counted<4||o.progress<100||warOwner(o.world)!==o.previousOwner))return false;
  const before=ledgerStats(),enemy=g.im.c?.rebels;
  const visibleEnemy=o.faction==='imp'&&['fleet','base'].includes(o.type)?[enemy.fleet,enemy.forces]:null;
@@ -9050,7 +9096,7 @@ function warFinish(o,status,result,{era=false}={}){
   if(fleet+ground)w.recovery.push({faction:o.faction,fleet,ground,damaged:true,until:g.r+(status==='lost'?6:4)});
   if(o.fleet+o.ground>fleet+ground)w.recovery.push({faction:o.faction,fleet:o.fleet-fleet,ground:o.ground-ground,until:g.r+(status==='lost'?4:2)});
  }
- if(status==='won'){o.progress=100;warVictory(o);}
+ if(status==='won'){o.progress=100;warVictory(o);shadowConcluded(o);}
  if(visibleEnemy)o.knownLosses=visibleEnemy.map((n,index)=>Math.max(0,n-[enemy.fleet,enemy.forces][index]));
  o.personnel=[];
  if(status==='partial'&&warTaking(o.type))warDevelop(o.world).contested=g.r+4;
@@ -9089,6 +9135,7 @@ function warDecision(o,kind){
 function warAdvance(o){
  if(!warActive(o)||o.started>=g.r||o.last>=g.r)return;
  o.last=g.r;
+ if(shadowMandaloreReason(o.world,o.faction,o.type)){warFinish(o,'canceled','displaced');return;}
  if(!['retreat','choice','pause'].includes(o.status)&&o.faction!=='reb'&&warTeam(o).some(id=>(!characterActive(id)||(id===o.contract?warAllegiance(id)!=='other':warAllegiance(id)!==o.faction)))){
   warDecision(o,'officer');return;
  }
@@ -10245,6 +10292,8 @@ function holoKnownDestination(c){
  return !holoLocationPrivate(c)&&PD[c.target]?c.target:null;
 }
 function holoIdentity(c){
+ if(c.id==='maul'&&c.reason==='secret')
+  return '<p>'+holoSafe('Unabhängiger Kontakt · Standort unbestätigt','Independent contact · Location unconfirmed')+'</p>';
  const record=hierarchyRecord(c.id),org=hierarchyOrganizations[record.org];
  return '<p>'+factionText(c.f)+' · '+guideEscape(hierarchyLabel(record.rank))+
   (org?' · '+guideEscape(tr(...org)):'')+'</p>'+holoDescription(c,true);
@@ -13327,7 +13376,7 @@ function hierarchyGuide(reading){
  const activeOrgs=epoch===6?relevant.filter(org=>!['rebelArmy','rebelFleet','resistance'].includes(org)||activeKnown.has(org)):relevant;
  const knownOrgs=new Set([...activeOrgs,...activeKnown].filter(org=>org!=='bank'||bankExists));
  const transition=order?'<section class="pan"><h4>Order 66 · '+tr('Schritt','Step')+' '+(order.step+1)+' / '+orderStages.length+'</h4><p>'+
-  guideEscape(localizeText(orderStages[order.step][0]))+'</p><p>'+tr('Die Republik behält ihre geltenden Dienstgrade bis zur Ausrufung des Imperiums.',
+  guideEscape(localizeText(orderStageAt(order.step)[0]))+'</p><p>'+tr('Die Republik behält ihre geltenden Dienstgrade bis zur Ausrufung des Imperiums.',
    'Republic grades remain in force until the Empire is proclaimed.')+'</p><p>'+
   [order.flags.vader?tr('Anakin hat sich Sidious angeschlossen.','Anakin has joined Sidious.'):null,
    order.flags.leaders?tr('Der Separatistenrat soll entwaffnet werden.','The Separatist Council is to be disarmed.'):
@@ -13934,6 +13983,7 @@ const expansionGroups={
  finance:['bank','finance','bankRepresentative','Scipio','Bankenrat','Banking Council']
 };
 const expansionSpecial={
+ maul:{start:7,imperialStart:4,world:'Mandalore',role:'force'},
  'ahsoka-tano':{side:'rep',later:'reb',start:2,world:'Coruscant',rank:'padawan',role:'force',source:'ahsoka-tano',de:'Anakins Padawan untersucht den Tempelanschlag und sucht später eine eigene Rolle im Widerstand.',en:'Anakin’s Padawan investigates the temple bombing and later seeks an independent role in the resistance.'},
  'cal-kestis':{side:'rep',later:'other',rank:'padawan',world:'Bracca',source:'cal-kestis',de:'Jaro Tapals ehemaliger Padawan sucht nach dem Umbruch Schutz und Verbündete.',en:'Jaro Tapal’s former Padawan seeks shelter and allies after the transition.'},
  kanan:{side:'rep',later:'reb',rank:'padawan',world:'Lothal',source:'kanan-jarrus',de:'Caleb Dume überlebt Order 66 und arbeitet später unter dem Namen Kanan Jarrus.',en:'Caleb Dume survives Order 66 and later operates as Kanan Jarrus.'},
@@ -15135,6 +15185,695 @@ function expansionGuide(root){
    'Organizations can carry out authorized research, production and relief programs over several turns. The treasury is charged on approval.')+'</p>';
 }
 
+const shadowWorld=()=>atlasSystemIds.get(atlasNameKey('Mandalore'));
+const shadowText=(de,en)=>guideEscape(tr(de,en));
+const shadowAllianceIds=['death-watch','black-sun','pykes','hutts'];
+const shadowAllianceName=id=>expansionTeams.get(id)?.name||expansionOrgRows.find(row=>row[0]===id)?.slice(1,3)||[id,id];
+const shadowSide=()=>g.im.on?'imp':'rep';
+const shadowTreasury=()=>warFunds(shadowSide());
+const shadowAge=()=>g.im.c?.turn||0;
+function migrateShadow(save){
+ if(save.shadow?.version===1&&shadowValid(save))return save.shadow;
+ const dead=save.warfare?.people?.maul?.status==='dead';
+ const captured=save.warfare?.people?.maul?.status==='captured';
+ const world=shadowWorld(),planet=save.pn?.[world];
+ const controller=save.im.on&&planet?.imperial?.control==='Imperium'?'imperial':!save.im.on&&planet?.s===0?'occupation':'council';
+ return save.shadow={version:1,last:save.r,next:save.r,phase:dead?'dead':captured?'captured':save.im.on?'underground':'dormant',
+  controller,credits:0,force:0,network:0,legitimacy:65,resistance:5,knowledge:0,evidence:0,identity:0,revenge:0,guard:0,
+  contacts:0,request:false,mandate:false,shadowCollective:false,dawn:false,allies:{},pressure:{},history:[],seen:{},mission:null,custody:0};
+}
+const shadowState=()=>g.shadow||migrateShadow(g);
+function shadowValid(save){
+ const s=save.shadow;
+ if(s==null)return true;
+ return s.version===1&&['dormant','rising','ruling','underground','captured','dead'].includes(s.phase)&&
+  ['council','maul','occupation','imperial'].includes(s.controller)&&
+  Number.isSafeInteger(s.last)&&s.last>=0&&Number.isSafeInteger(s.next)&&s.next>=0&&
+  ['credits','force','network','legitimacy','resistance','knowledge','evidence','identity','revenge','guard','contacts','custody']
+   .every(key=>Number.isFinite(s[key])&&s[key]>=0)&&
+  s.allies&&typeof s.allies==='object'&&s.seen&&typeof s.seen==='object'&&
+  Array.isArray(s.history)&&s.history.length<=60&&s.history.every(row=>
+   Number.isSafeInteger(row?.round)&&Array.isArray(row.title)&&row.title.length===2&&row.title.every(line=>typeof line==='string'));
+}
+function shadowRecord(s,title,notes){
+ s.history.push({round:g.r,title});
+ if(s.history.length>60)s.history.shift();
+ if(notes)notes.push(tr(...title));
+ journalEntry('decisions',{title,actors:['Maul'],planetId:shadowWorld()},shadowSide());
+}
+function shadowMandaloreReason(world,faction,type){
+ if(world!==shadowWorld()||g.im.on||!['capture','retake','blockade'].includes(type))return null;
+ if(faction==='sep')return warReason('Sidious hat separatistische Angriffe auf Mandalore untersagt.','Sidious forbids Separatist attacks on Mandalore.');
+ if(faction==='rep'&&!shadowState().mandate)return warReason('Mandalore ist neutral. Die Republik benötigt ein Hilfeersuchen und ein Interventionsmandat.','Mandalore is neutral. The Republic needs an appeal for aid and an intervention mandate.');
+ return null;
+}
+function shadowConcluded(o){
+ if(o.world!==shadowWorld()||!warTaking(o.type))return;
+ const s=shadowState();
+ s.controller=g.im.on?(o.faction==='imp'?'imperial':'council'):'occupation';
+ s.mandate=false;s.legitimacy=C(s.legitimacy-14,0,100);
+ s.resistance=C(s.resistance+12,0,100);
+ if(s.phase==='ruling'){
+  s.credits=Math.floor(s.credits*.66);s.force=Math.floor(s.force*.48);
+  if(warRandom(o)<.55)shadowCaptureMaul(s,o.world);
+  else{s.phase='underground';const maul=warPerson('maul');maul.world=o.world;shadowMaulLeaves();}
+ }
+ shadowRecord(s,['Die militärische Kontrolle über Mandalore hat sich geändert.','Military control of Mandalore has changed.']);
+}
+function shadowAnakinTurn(s,notes){
+ if(g.im.on||s.anakinLost||s.anakinResolved||g.campaign.transition)return;
+ if(!s.anakinWarning){
+  if(g.r<9||g.r>15||s.network<30||s.revenge<7||!characterBaseActive('anakin'))return;
+  s.anakinWarning=g.r;
+  shadowRecord(s,['Geheimdienstwarnung: Anakin ist in Gefahr.','Intelligence warning: Anakin is in danger.'],notes);
+  return;
+ }
+ if(g.r<s.anakinWarning+3||s.credits<140)return;
+ s.anakinResolved=true;s.credits-=140;
+ const risk=C(28+g.d*10+(s.force-8)*.6-s.guard*27,0,66);
+ if(Math.random()*100>=risk){
+  shadowRecord(s,['Anakin übersteht die Bedrohung.','Anakin survives the threat.'],notes);
+  return;
+ }
+ s.anakinLost=true;
+ warPerson('anakin').status='dead';g.cv.ca=0;delete g.f.anakin;
+ const note=['Anakin fällt vor der Geburt seiner Kinder.','Anakin dies before his children are born.'];
+ g.campaign.archive.anakin=['Anakin Skywalker','Verstorben',note[0]];
+ ap('jed-6 klo-4 sup+4 ver+4');
+ shadowRecord(s,note,notes);
+}
+function shadowSuccession(s,notes){
+ s.endedAt??=g.r;
+ if(s.successor||g.r<s.endedAt+3||s.network<28)return;
+ const successor=g.im.on&&s.dawn?['qi-ra','dryden-vos'].find(id=>characterBaseActive(id)):
+  ['black-sun','pykes'].find(id=>s.allies[id]>=45);
+ if(!successor)return;
+ s.successor=successor;s.shadowCollective=false;
+ if(shadowKnown(s))shadowRecord(s,['Ein Teil des Netzwerks besteht unter neuer Führung fort.','Parts of the network persist under new leadership.'],notes);
+}
+function shadowRaidTurn(s,notes){
+ if(s.raid&&g.r>=s.raid.eta){
+  const raid=s.raid;
+  s.raid=null;
+  const site=g.pn[raid.world];
+  if(warOwner(raid.world)!==shadowSide())return;
+  const defense=warDefense(raid.world)+raid.guard*14;
+  const strength=30+raid.force*4+Math.floor(s.network/4)+(s.contract?8:0);
+  if(defense>=strength){
+   s.force=Math.max(0,s.force-Math.ceil(raid.force/2));s.network=Math.max(0,s.network-6);
+   shadowRecord(s,['Ein Angriff auf die Logistik wurde abgewehrt.','An attack on logistics was repelled.'],notes);
+  }else{
+   site.route=Math.max(0,(site.route||0)-3);
+   const damage=warDevelop(raid.world);
+   damage.infrastructure=Math.max(20,damage.infrastructure-13);
+   if(g.im.on)ce('raw-4 infiltration+2');else ap('wir-2 vol-2');
+   s.force=Math.max(0,s.force-1);
+   shadowRecord(s,['Ein Angriff hat die Versorgung beeinträchtigt.','An attack disrupted supplies.'],notes);
+  }
+  return;
+ }
+ if(s.raid||s.force<12||s.network<32||s.credits<235||s.revenge<26||g.r%7!==0||g.r<=(s.truce||0))return;
+ const targets=['Corellia','Kuat','Eriadu','Coruscant'].map(name=>atlasSystemIds.get(atlasNameKey(name)))
+  .filter(id=>id!=null&&warOwner(id)===shadowSide());
+ const world=targets.sort((a,b)=>warDefense(a)-warDefense(b))[0];
+ if(world==null)return;
+ s.credits-=165;
+ s.raid={world,eta:g.r+3,force:Math.min(8,Math.floor(s.force/3)),guard:0};
+ if(shadowKnown(s))shadowRecord(s,['Geheimdienstwarnung vor einem Angriff auf die Logistik.','Intelligence warns of an attack on logistics.'],notes);
+}
+function shadowMaulLeaves(){
+ const p=warPerson('maul');
+ const target=atlasSystemIds.get(atlasNameKey('Savareen'));
+ p.status='';
+ if(target!=null&&target!==p.world){
+  p.destination=target;p.until=g.r+Math.max(2,Math.ceil(warBetween(p.world,target)/160));
+ }
+}
+function shadowCaptureMaul(s,world){
+ s.phase='captured';s.custody=54;s.mission=null;s.interrogated=false;
+ const p=warPerson('maul');p.status='captured';p.world=world;p.until=0;delete p.destination;
+}
+function shadowRound(notes){
+ const s=shadowState();
+ if(s.last>=g.r)return;
+ s.last=g.r;
+ const status=g.warfare?.people?.maul?.status;
+ if(status==='dead'){s.phase='dead';s.mission=null;}
+ else if(status==='captured'&&s.phase!=='captured')shadowCaptureMaul(s,g.warfare.people.maul.world);
+ else if(s.phase==='captured'&&status!=='captured'){s.phase='underground';s.custody=0;}
+ if(g.im.on&&s.controller==='maul'&&warOwner(shadowWorld())==='imp'){
+  s.controller='imperial';
+  if(s.phase==='ruling')s.phase='underground';
+ }
+ if(s.phase==='dormant'&&!g.im.on&&g.r>=7&&expansionMemberAvailable('maul')){
+  s.phase='rising';s.credits=320;s.force=5;s.network=12;s.knowledge=12;
+  shadowRecord(s,['Unbestätigte Berichte über Mauls Rückkehr','Unconfirmed reports of Maul’s return'],notes);
+ }
+ if(['occupation','imperial'].includes(s.controller)&&s.resistance>=64&&g.r%4===0){
+  const local=warDevelop(shadowWorld());local.unrest=C(local.unrest+12,0,100);local.stability=C(local.stability-5,0,100);
+  shadowRecord(s,['Mandalorianische Proteste gefährden die Verwaltung.','Mandalorian protests threaten the administration.'],notes);
+ }
+ if(s.phase==='captured'){
+  s.custody=C(s.custody-Math.floor(s.network/24),0,100);
+  if(s.custody<=25&&s.credits>=160&&g.r>=s.next){
+   s.credits-=160;s.phase='underground';s.next=g.r+5;
+   shadowMaulLeaves();
+   shadowRecord(s,['Maul ist aus der Gefangenschaft entkommen.','Maul has escaped custody.'],notes);
+  }
+  return;
+ }
+ if(s.phase==='dead'){
+  shadowSuccession(s,notes);
+  return;
+ }
+ if(!['rising','ruling','underground'].includes(s.phase))return;
+ if(g.im.on&&s.phase==='rising')s.phase='underground';
+ if(g.im.on&&!s.network&&shadowAge()>=4&&expansionMemberAvailable('maul')){
+  s.network=8;s.credits=160;s.force=4;
+ }
+ if(g.im.on&&!s.network)return;
+ shadowRaidTurn(s,notes);
+ shadowAnakinTurn(s,notes);
+ const allies=Object.values(s.allies).filter(value=>value>=45).length;
+ const income=18+allies*13+Math.floor(s.network/5)+(s.controller==='maul'?36:0);
+ const upkeep=Math.ceil(s.force*1.6)+allies*6;
+ s.credits=C(s.credits+income-upkeep,0,6000);
+ if(!s.credits)s.force=Math.max(0,s.force-2);
+ if(s.mission&&!s.mission.ready&&s.mission.arrival<=g.r){
+  s.mission.ready=true;warPerson('palpatine').world=s.mission.target;
+ }
+ if(g.r<s.next)return;
+ s.next=g.r+3;
+ const alliance=shadowAllianceIds.find(id=>!(id in s.allies)&&s.credits>=(id==='hutts'?470:190));
+ if(s.controller==='maul'&&s.resistance>=53&&s.credits>=190){
+  s.credits-=110;
+  s.resistance-=8;
+  s.legitimacy=C(s.legitimacy+2,0,100);
+ }else if(alliance){
+  s.credits-=alliance==='hutts'?210:105;
+  s.allies[alliance]=alliance==='hutts'?31:55;
+  s.network=C(s.network+7,0,100);
+ }else if(s.credits>=150&&s.force<44){
+  s.credits-=95;s.force+=3;
+ }else if(s.network<95&&s.credits>=105){
+  s.credits-=55;s.network+=5;
+ }
+ if(!g.im.on&&s.controller==='council'&&warOwner(shadowWorld())==='other'&&s.force>=8&&s.network>=25&&allies>=2&&s.legitimacy<82){
+  s.controller='maul';s.phase='ruling';s.shadowCollective=true;s.resistance=25;s.legitimacy-=10;
+  s.allies['death-watch']=Math.max(0,(s.allies['death-watch']||0)-9);
+  s.supercommandos=Math.min(5,s.force);
+  shadowRecord(s,['Maul übt die tatsächliche Herrschaft auf dem neutralen Mandalore aus.','Maul exercises de facto control over neutral Mandalore.'],notes);
+ }
+ if(s.controller==='maul'){
+  s.resistance=C(s.resistance+Math.floor((100-s.legitimacy)/15),0,100);
+  if(s.resistance>=55&&s.force>3){s.force-=2;s.legitimacy=Math.max(25,s.legitimacy-2);}
+ }
+ if(s.supercommandos>s.force)s.supercommandos=s.force;
+ if(s.resistance>=70&&s.allies['death-watch']>=45)s.allies['death-watch']-=4;
+ if(g.im.on&&!s.dawn&&shadowAge()>=8&&s.network>=35&&s.credits>=550){
+  s.dawn=true;s.credits-=260;s.shadowCollective=false;
+  shadowRecord(s,['Geheimdienstberichte weisen auf die Gründung von Crimson Dawn hin.','Intelligence points to the formation of Crimson Dawn.'],notes);
+ }
+ const difficulty=[1,2,3][g.d]||2;
+ s.revenge=C(s.revenge+difficulty+Math.floor(s.network/18),0,100);
+ if(s.truce>=g.r&&s.revenge>=60&&s.network>=42&&s.credits>=160){
+  s.truce=g.r-1;
+  if(shadowKnown(s))shadowRecord(s,['Hinweise deuten auf einen Bruch der Waffenruhe hin.','Evidence points to a breach of the truce.'],notes);
+ }
+ if(s.contract&&s.contract.until<=g.r)s.contract=null;
+ if(!s.contract&&s.revenge>=38&&s.credits>=400){
+  const contractor=['boba-fett','fennec-shand','cad-bane'].find(id=>characterBaseActive(id)&&!warBusy(id));
+  if(contractor){s.credits-=115;s.contract={id:contractor,until:g.r+5};}
+ }
+ s.identity=C(s.identity+Number(s.network>=24)*difficulty,0,100);
+ if(s.identity>=66&&!s.exposed&&s.credits>=140){
+  s.exposed=g.r;s.credits-=140;
+  if(g.im.on)ce('auth-6 infiltration+4');else ap('sen-5 ver+8 inv+4');
+  shadowRecord(s,['Bestätigte Hinweise lösen eine politische Krise aus.','Corroborated evidence triggers a political crisis.'],notes);
+ }
+ if(s.revenge>=30&&g.r%2===0&&s.credits>=70&&g.r>(s.truce||0)){
+  s.credits-=70;s.revenge=Math.max(0,s.revenge-8);
+  if(g.im.on)ce('intel-2 infiltration+2');else ap('inf-2 inv+2');
+  shadowRecord(s,['Verdächtige Störungen in der Verwaltung','Suspicious disruptions in the administration'],notes);
+ }
+}
+const shadowNames={
+ dormant:['Unbestätigt','Unconfirmed'],rising:['Netzwerk im Aufbau','Building a network'],ruling:['Herrschaft auf Mandalore','Ruling Mandalore'],
+ underground:['Untergetaucht','In hiding'],captured:['Gefangen','In custody'],dead:['Verstorben','Deceased'],
+ council:['Mandalorianische Regierung','Mandalorian government'],maul:['Maul','Maul'],occupation:['Republikanische Übergangsverwaltung','Republic transitional administration'],
+ imperial:['Imperiale Verwaltung','Imperial administration']
+};
+const shadowKnown=s=>s.knowledge>=30;
+function shadowNeedsMandate(s){
+ return !g.im.on&&s.controller==='maul'&&s.evidence>=2&&s.request&&s.contacts>=2&&g.R.sen>=60&&!s.mandate&&g.r>=(s.nextVote||0);
+}
+function shadowActions(s){
+ const canAct=!warBlocked();
+ const actions=[
+  ['investigate',80,canAct&&s.phase!=='dead'&&s.knowledge<100,['Ermittlungen anordnen','Order intelligence work']],
+  ['contact',75,canAct&&!g.im.on&&s.knowledge>=20&&s.contacts<3,['Mit Bo-Katan verhandeln','Negotiate with Bo-Katan']],
+  ['request',0,canAct&&!g.im.on&&s.controller==='maul'&&s.contacts>=2&&!s.request,['Hilfeersuchen entgegennehmen','Accept an appeal for aid']],
+  ['mandate',0,canAct&&shadowNeedsMandate(s),['Senatsdebatte beantragen','Request a Senate debate']],
+  ['intercept',140,canAct&&shadowKnown(s)&&s.raid&&s.raid.guard<2,['Bedrohte Versorgung absichern','Secure threatened supplies']],
+  ['protect',100,canAct&&s.guard<3&&(s.revenge>=10||s.anakinWarning),['Vertraulichen Personenschutz verstärken','Increase discreet protection']],
+  ['freeze',130,canAct&&s.evidence>=2&&s.credits>=100,['Netzwerkeinnahmen unterbinden','Disrupt network revenue']],
+  ['travel',140,canAct&&s.knowledge>=45&&['ruling','rising','underground'].includes(s.phase)&&!s.mission,
+   ['Persönliche Begegnung vorbereiten','Prepare a personal encounter']],
+  ['confront',0,canAct&&s.mission?.ready&&['ruling','rising','underground'].includes(s.phase),['Persönliche Konfrontation','Personal confrontation']],
+  ['custody',100,canAct&&s.phase==='captured'&&s.custody<90,['Gefangenschaft absichern','Secure detention']],
+  ['interrogate',0,canAct&&s.phase==='captured'&&!s.interrogated,['Maul befragen','Question Maul']],
+  ['release',0,canAct&&s.phase==='captured',['Maul freilassen','Release Maul']],
+  ['restore',90,canAct&&s.controller==='occupation'&&!g.im.on,['Mandalores Autonomie wiederherstellen','Restore Mandalore’s autonomy']],
+  ['transition',160,canAct&&s.controller==='occupation'&&!g.im.on&&s.legitimacy<80,['Zivile Übergangsverwaltung finanzieren','Fund civilian transitional government']],
+  ['occupy',140,canAct&&['occupation','imperial'].includes(s.controller)&&s.resistance<88,['Militärische Präsenz verstärken','Increase military presence']],
+  ['local',110,canAct&&['occupation','imperial'].includes(s.controller)&&s.resistance>=25,['Mandalorianischen Rat einbinden','Bring in the Mandalorian council']]
+ ];
+ return actions.map(([key,cost,eligible,label])=>({key,cost,eligible:eligible&&shadowTreasury()>=cost,label}));
+}
+function shadowAct(key){
+ const s=shadowState(),action=shadowActions(s).find(row=>row.key===key);
+ if(!action?.eligible||!warConfirm(...action.label))return false;
+ if(action.cost)warPay(shadowSide(),action.cost,action.label);
+ switch(key){
+  case 'investigate':s.knowledge=C(s.knowledge+15,0,100);s.evidence+=Number(s.knowledge>=30);break;
+  case 'contact':s.contacts++;s.resistance=C(s.resistance+4,0,100);break;
+  case 'request':s.request=true;break;
+  case 'mandate':shadowRequestVote();return true;
+  case 'intercept':s.raid.guard++;break;
+  case 'protect':s.guard++;break;
+  case 'freeze':s.credits=Math.max(0,s.credits-150);s.network=Math.max(0,s.network-8);break;
+  case 'travel':{
+   const target=s.controller==='maul'?shadowWorld():g.warfare.people.maul?.world??shadowWorld();
+   const origin=g.warfare.people.palpatine?.world??holoSeat();
+   const days=Math.max(2,Math.ceil(warBetween(origin,target)/160));
+   s.mission={origin,target,arrival:g.r+days,ready:false};break;
+  }
+  case 'confront':shadowConfront(s);break;
+  case 'custody':s.custody=C(s.custody+22,0,100);break;
+  case 'interrogate':s.interrogated=true;s.knowledge=C(s.knowledge+20,0,100);s.evidence+=2;break;
+  case 'release':s.phase='underground';s.custody=0;shadowMaulLeaves();s.next=g.r+5;break;
+  case 'restore':flip(shadowWorld(),2);s.controller='council';s.legitimacy=C(s.legitimacy+15,0,100);s.resistance=Math.max(0,s.resistance-12);break;
+  case 'transition':s.legitimacy=C(s.legitimacy+13,0,100);s.resistance=C(s.resistance-12,0,100);ap('sen+2');break;
+  case 'occupy':warDevelop(shadowWorld()).fort=C(warDevelop(shadowWorld()).fort+4,0,24);
+   s.legitimacy=C(s.legitimacy-6,0,100);s.resistance=C(s.resistance+10,0,100);break;
+  case 'local':s.legitimacy=C(s.legitimacy+8,0,100);s.resistance=C(s.resistance-16,0,100);break;
+ }
+ shadowRecord(s,action.label);
+ if(g.ov)over();else{statsSnapshot('action');auto();shadowPanel();}
+ return true;
+}
+function shadowConfront(s){
+ const mission=s.mission;s.mission=null;
+ const traveler=warPerson('palpatine');
+ traveler.destination=mission.origin;traveler.until=g.r+Math.max(2,Math.ceil(warBetween(traveler.world,mission.origin)/160));
+ const target=s.controller==='maul'?shadowWorld():g.warfare.people.maul?.world??shadowWorld();
+ if(target!==mission.target)return shadowRecord(s,['Maul war bereits abgereist.','Maul had already left.']);
+ const chance=C(44+s.knowledge*.31+s.guard*8-s.force*.55-g.d*8,15,85);
+ const roll=Math.random()*100;
+ if(roll<chance*.32){
+  s.phase='dead';warPerson('maul').status='dead';s.next=g.r;
+  if(s.controller==='maul')s.controller='council';
+  shadowRecord(s,['Maul ist in der Konfrontation gefallen.','Maul died in the confrontation.']);
+ }else if(roll<chance)shadowCaptureMaul(s,target);
+ else if(s.revenge>=65&&s.guard===0&&roll>=97){
+  g.ov='shadow-defeat';
+ }else{
+  s.guard=Math.max(0,s.guard-1);
+  if(!g.im.on)ap('ver+5');else ce('infiltration+3');
+  shadowRecord(s,['Die Begegnung endet ohne Entscheidung.','The encounter ended without a resolution.']);
+ }
+}
+function shadowStatusMarkup(){
+ const s=shadowState(),p=g.pn[shadowWorld()];
+ if(!p)return '';
+ const known=shadowKnown(s);
+ const reason=(f)=>shadowMandaloreReason(shadowWorld(),f,'capture');
+ const mandate=g.im.on||s.mandate;
+ return '<section class="pan shadow-mandalore" data-untranslated><h3>Mandalore</h3><p>'+
+  shadowText('Politischer Status','Political status')+' · '+(g.im.on?shadowText('Imperialer Zuständigkeitsbereich','Imperial jurisdiction'):shadowText('Neutralitätsabkommen','Neutrality agreement'))+'</p><p>'+
+  shadowText('Tatsächliche Kontrolle','De facto control')+' · '+(s.controller==='maul'&&!known?shadowText('Umstritten','Disputed'):shadowText(...shadowNames[s.controller]))+'</p>'+
+  (!g.im.on?'<ul>'+(mandate?'<li>'+shadowText('Republikanische Intervention genehmigt','Republic intervention authorized')+'</li>':'<li>'+shadowText(...reason('rep'))+'</li>')+'<li>'+shadowText(...reason('sep'))+'</li></ul>':'')+
+  '<p>'+shadowText('Politische Legitimität','Political legitimacy')+' · '+s.legitimacy+' % · '+shadowText('Lokaler Widerstand','Local resistance')+' · '+s.resistance+' %</p></section>';
+}
+function registerShadowStatistics(){
+ for(const side of ['rep','imp']){
+  const available=()=>g.shadow&&(g.im.on?'imp':'rep')===side&&g.shadow.knowledge>=30;
+  statRegister(side+'.shadow.evidence','military',side,'Beweise gegen Maul','Evidence against Maul','count',()=>available()?g.shadow.evidence:null,0,'operation');
+  statRegister(side+'.shadow.estimate','military',side,'Mauls Streitkräfte, untere Schätzung','Maul’s forces, lower estimate','count',
+   ()=>available()?Math.floor(g.shadow.force/10)*10:null,0,'operation');
+ }
+}
+function shadowPanel(){
+ const s=shadowState(),known=shadowKnown(s),alliances=shadowAllianceIds.filter(id=>s.allies[id]>=45);
+ const card=shadowEvent();
+ const metric=(de,en,value)=>'<div><dt>'+shadowText(de,en)+'</dt><dd>'+value+'</dd></div>';
+ const range=n=>Math.floor(n/10)*10+'–'+(Math.floor(n/10)*10+9);
+ const unknown=shadowText('Unbekannt','Unknown');
+ Q2('<article class="shadow-board" data-untranslated><h2>Shadow Collective</h2><p>'+
+  shadowText('Berichte über Maul, Mandalore und verbündete Syndikate. Angaben beruhen auf verfügbaren Erkenntnissen.','Reports on Maul, Mandalore, and allied syndicates. Figures are based on available intelligence.')+'</p>'+
+  '<section class="pan"><h3>'+shadowText('Geheimdienstlage','Intelligence assessment')+'</h3><dl>'+
+  metric('Mauls Status','Maul’s status',known||['dead','captured','dormant'].includes(s.phase)?shadowText(...shadowNames[s.phase]):unknown)+
+  metric('Geldreserven, geschätzt','Reserves, estimated',known?fiscalCredits(Math.floor(s.credits/100)*100)+' – '+fiscalCredits(Math.floor(s.credits/100)*100+99):unknown)+
+  metric('Streitkräfte, geschätzt','Forces, estimated',known?range(s.force):unknown)+
+  (s.supercommandos&&known?metric('Mauls Superkommandos (Teil der Streitmacht)','Maul’s Super Commandos (part of his forces)',range(s.supercommandos)):'')+
+  metric('Ermittlungsstand','Intelligence coverage',s.knowledge+' %')+
+  metric('Gesicherte Beweise','Corroborated evidence',s.evidence)+
+  (s.anakinWarning&&!s.anakinResolved?metric('Anakin unter Bedrohung','Anakin under threat',shadowText('Schutz möglich','Protection available')):'')+
+  metric('Bekannte Bündnisse','Known alliances',known?alliances.map(id=>shadowText(...shadowAllianceName(id))).join(' · ')||'—':unknown)+
+  (s.raid&&known?metric('Gefährdete Versorgung','Threatened supplies',warName(s.raid.world)+' · '+shadowText('Runde','Round')+' '+s.raid.eta):'')+
+  (s.phase==='captured'?metric('Haftsicherheit','Detention security',s.custody+' %'):'')+
+  (s.dawn&&known?metric('Nachfolgeorganisation','Successor organization','Crimson Dawn'):'')+
+  (s.successor&&known?metric('Bekannte Nachfolge','Known successor',guideEscape(expansionPeople.get(s.successor)?.name||tr(...shadowAllianceName(s.successor)))):'')+
+  (s.contract&&known?metric('Unterweltvertrag','Underworld contract',guideEscape(expansionPeople.get(s.contract.id)?.name||unknown)):'')+
+  '</dl></section>'+shadowStatusMarkup()+
+  (!g.im.on?'<section class="pan"><h3>'+shadowText('Interventionsvoraussetzungen','Intervention requirements')+'</h3><ul><li>'+
+   shadowText('Beweise','Evidence')+' '+Math.min(s.evidence,2)+'/2</li><li>'+shadowText('Gespräche mit Bo-Katan','Talks with Bo-Katan')+' '+Math.min(s.contacts,2)+'/2</li><li>'+
+   shadowText('Offizielles Hilfeersuchen','Official appeal for aid')+' · '+(s.request?'✓':'—')+'</li><li>'+shadowText('Senatsvertrauen mindestens 60','Senate confidence of at least 60')+' · '+g.R.sen+'</li></ul></section>':'')+
+  '<section class="pan"><h3>'+shadowText('Gegenmaßnahmen','Countermeasures')+'</h3>'+
+  (s.mission?'<p>'+shadowText('Persönliche Mission, Ankunft in Runde','Personal mission, arrival on round')+' '+s.mission.arrival+'</p>':'')+
+  '<div class="war-actions">'+shadowActions(s).map(({key,cost,label,eligible})=>'<button type="button" data-shadow-action="'+key+'" onclick="shadowAct(\''+key+'\')"'+(eligible?'':' disabled')+'>'+shadowText(...label)+(cost?' · '+fiscalCredits(cost):'')+'</button>').join('')+
+  (shadowContact()?'<button type="button" data-shadow-dial onclick="shadowDial()">'+shadowText('Maul verschlüsselt anrufen','Call Maul on a secure channel')+'</button>':'')+
+  (s.mandate&&!g.im.on?'<button type="button" onclick="warPlanner(shadowWorld(),\'rep\',\'capture\')">'+shadowText('Belagerung planen','Plan the siege')+'</button>':'')+'</div></section>'+
+  (card?shadowDecisionMarkup(card):'')+'<section class="pan"><h3>'+shadowText('Chronik','Chronicle')+'</h3><ol>'+s.history.slice(-12).reverse().map(row=>'<li>'+row.round+' · '+shadowText(...row.title)+'</li>').join('')+'</ol></section></article>');
+}
+
+// Visible briefings are driven by the current campaign rather than preassigned outcomes.
+const shadowReports=[
+ [1,['Gerüchte über Mauls Überleben','Rumors of Maul’s survival'],['Zwei Berichte widersprechen sich. Eine unabhängige Prüfung könnte Klarheit schaffen.','Two accounts conflict. An independent review might clarify the reports.'],
+  s=>s.phase==='rising',[
+   ['Zeugen getrennt befragen','Interview witnesses separately','knowledge',10],
+   ['Den Jedi die Meldung überlassen','Refer the report to the Jedi','credit',0,'jed+2',''],
+   ['Den Bericht vertraulich einstufen','Classify the report','identity',-2],
+   ['Auf neue Hinweise warten','Wait for further leads','revenge',2]]],
+ [3,['Kontakt zur Death Watch','Contact with Death Watch'],['Vizslas Bewegung sucht Partner. Sie verhandelt im eigenen Interesse.','Vizsla’s movement seeks partners and negotiates in its own interests.'],
+  s=>s.allies['death-watch']>=45,[
+   ['Die Verbindung beobachten','Monitor the connection','knowledge',8],
+   ['Mandalorianische Vermittler schützen','Protect Mandalorian mediators','resistance',7],
+   ['Auf die Eigenständigkeit der Gruppe hinweisen','Stress the group’s independence','death-watch',-8],
+   ['Abwarten','Wait','death-watch',3]]],
+ [5,['Black Sun sucht einen Partner','Black Sun seeks a partner'],['Ein Syndikat hat Unterstützung zugesagt. Sein Einfluss lässt sich über legale Handelsangebote begrenzen.','A syndicate pledged support. Legitimate trade offers can limit its influence.'],
+  s=>s.allies['black-sun']>=45,[
+   ['Den Kontakt dokumentieren','Document the contact','evidence',1],
+   ['Legale Händler unterstützen','Support legitimate traders','credit',-140,'wir+1','iw+1',100],
+   ['Mit Black Sun verhandeln','Negotiate with Black Sun','black-sun',-13],
+   ['Mauls Verbindung bestehen lassen','Leave Maul’s connection in place','network',4]]],
+ [6,['Die Pykes verhandeln','The Pykes negotiate'],['Der Einfluss des Syndikats beruht auf seinen Verbindungen und Einkünften.','The syndicate relies on its connections and income.'],
+  s=>s.allies.pykes>=45,[
+   ['Finanzbelege auswerten','Assess the financial records','knowledge',9],
+   ['Eine vertrauliche Warnung übermitteln','Send a discreet warning','pykes',-10],
+   ['Legale Ausweichrouten finanzieren','Fund legitimate alternative routes','credit',-110,'vol+2','pl+2',85],
+   ['Den Kontakt ruhen lassen','Leave the contact alone','pykes',4]]],
+ [7,['Unabhängige Hutten','Independent Hutts'],['Das Kartell sucht Vorteile und entscheidet selbst über seine Beziehungen.','The cartel seeks advantages and makes its own decisions about alliances.'],
+  s=>s.allies.hutts!==undefined&&s.knowledge>=30,[
+   ['Neutralität aushandeln','Negotiate neutrality','hutts',-10],
+   ['Einen zivilen Handelsweg anbieten','Offer a civilian trade route','hutts',-17,'wir+1','iw+1',105],
+   ['Den Vermittler beobachten','Observe the intermediary','knowledge',7],
+   ['Das Angebot ablehnen','Decline the offer','hutts',6]]],
+ [9,['Wachsende Streitkräfte','Growing forces'],['Berichte deuten auf zusätzliche Schiffe und Söldner hin.','Reports point to additional ships and mercenaries.'],
+  s=>s.force>=11&&s.knowledge>=30,[
+   ['Die Stärke genauer schätzen','Refine the force estimate','knowledge',12],
+   ['Auf zivile Beschaffung ausweichen','Shift to civilian procurement','force',-2,'wir-1','iw-1',60],
+   ['Mandalorianische Vermittlung fördern','Encourage Mandalorian mediation','resistance',6],
+   ['Die Flotte in Bereitschaft halten','Keep the fleet on standby','revenge',-4,'mil-1','fl-1']]],
+ [13,['Mandalores Machtwechsel','Mandalore’s change of power'],['Die formelle Neutralität bleibt bestehen. Wer die Entscheidungen vor Ort trifft, ist umstritten.','Formal neutrality remains in force. Who makes decisions on the ground is disputed.'],
+  s=>s.controller==='maul',[
+   ['Zeitzeugen befragen','Interview local witnesses','evidence',1],
+   ['Den Rat öffentlich anerkennen','Recognize the council publicly','legitimacy',7,'sen+1',''],
+   ['Zivile Hilfe finanzieren','Fund civilian relief','resistance',-10,'vol+1','',120],
+   ['Die Lage weiter beobachten','Continue monitoring','knowledge',5]]],
+ [15,['Satines Anhänger','Satine’s supporters'],['Vertreter der früheren Regierung bitten um Schutz für ihre zivile Arbeit.','Representatives of the former government ask for protection for their civilian work.'],
+  s=>!g.im.on&&s.controller==='maul'&&s.resistance>=24,[
+   ['Ziviles Geleit finanzieren','Fund civilian escorts','legitimacy',9,'vol+2','',90],
+   ['Mit der Opposition sprechen','Speak with the opposition','contacts',1],
+   ['Unabhängige Zeugen anhören','Hear independent witnesses','evidence',1],
+   ['Mandalores Rat entscheiden lassen','Leave the decision to Mandalore’s council','legitimacy',-3]]],
+ [17,['Bo-Katans Widerstand','Bo-Katan’s resistance'],['Bo-Katan fordert politische Eigenständigkeit und Bedingungen für eine Zusammenarbeit.','Bo-Katan demands political independence and terms for cooperation.'],
+  s=>!g.im.on&&s.controller==='maul'&&s.contacts>=1,[
+   ['Politische Eigenständigkeit zusichern','Guarantee political independence','contacts',1,'sen+1',''],
+   ['Nur zivilen Nachschub zusagen','Pledge civilian supplies only','resistance',-11,'vol+1','',110],
+   ['Weitere Auskunft zum Mandat verlangen','Request more information on a mandate','knowledge',9],
+   ['Eine feste Zusage ablehnen','Decline a firm commitment','contacts',-1]]],
+ [19,['Zivile Versorgung auf Mandalore','Civilian supplies on Mandalore'],['Die anhaltende Krise belastet die Versorgung der Bevölkerung.','The ongoing crisis is disrupting civilian supplies.'],
+  s=>s.resistance>=39,[
+   ['Zivile Lieferungen finanzieren','Fund civilian deliveries','resistance',-16,'vol+1','pl+1',170],
+   ['Die Verteilung überwachen','Monitor distribution','evidence',1],
+   ['Den örtlichen Rat einbinden','Involve the local council','legitimacy',8],
+   ['Die Kosten zunächst prüfen','Review the costs first','resistance',3]]],
+ [21,['Indizien zu Sidious','Clues about Sidious'],['Mehrere Beobachtungen stützen Mauls Behauptung. Der Grad ihrer Glaubwürdigkeit ist unklar.','Several observations support Maul’s claim. Their credibility is uncertain.'],
+  s=>s.identity>=16&&s.knowledge>=30,[
+   ['Eine Gegenprüfung veranlassen','Commission an independent review','identity',-7,'ij-1','intel+1',80],
+   ['Sicherheitsstellen informieren','Inform security offices','guard',1],
+   ['Die Beweiskette prüfen','Review the chain of evidence','evidence',1],
+   ['Nicht öffentlich reagieren','Avoid a public response','identity',3]]],
+ [24,['Anakin im Fokus','Anakin under scrutiny'],['Ein Bericht deutet darauf hin, dass Maul Anakins Rolle untersucht.','A report indicates that Maul is investigating Anakin’s role.'],
+  s=>!g.im.on&&s.revenge>=30&&s.knowledge>=30,[
+   ['Begleitschutz genehmigen','Authorize an escort','guard',2,'jed-1','',120],
+   ['Die Jedi allgemein warnen','Give the Jedi a general warning','guard',1,'jed+1',''],
+   ['Mauls Interesse weiter untersuchen','Investigate Maul’s interest','knowledge',10],
+   ['Den Schutz unverändert lassen','Keep protection as it is','revenge',6]]],
+ [29,['Die Sith-Identität gerät unter Druck','The Sith identity comes under pressure'],['Die politische Wirkung hängt davon ab, ob unabhängige Stellen die Hinweise bestätigen.','The political impact depends on whether independent parties corroborate the clues.'],
+  s=>s.identity>=38&&s.knowledge>=30,[
+   ['Einen Vermittler einschalten','Bring in a mediator','identity',-14,'inf-2','pk-2'],
+   ['Den Sicherheitsdienst beauftragen','Assign a security review','identity',-8,'ver+4','isb+2',90],
+   ['Die Echtheit überprüfen lassen','Commission an authenticity check','evidence',2,'sen-1','auth-1'],
+   ['Keine Stellungnahme abgeben','Issue no statement','identity',5,'ver+5','infiltration+3']]],
+ [31,['Beweismaterial zu Mandalore','Evidence from Mandalore'],['Zeugenaussagen könnten die Grundlage für einen Beschluss schaffen.','Witness testimony could provide grounds for a decision.'],
+  s=>!g.im.on&&s.controller==='maul'&&s.evidence>=1,[
+   ['Die Aussagen protokollieren','Record the testimony','evidence',1],
+   ['Die Zeugen absichern','Protect the witnesses','guard',1,'vol+1','',70],
+   ['Den Senat vorab informieren','Brief the Senate first','legitimacy',4,'sen+2',''],
+   ['Weitere Quellen abwarten','Wait for further sources','knowledge',4]]],
+ [34,['Padmés Einwände','Padmé’s objections'],['Padmé verlangt, dass Mandalores zivile Selbstverwaltung erhalten bleibt.','Padmé insists that Mandalore retain civilian self-government.'],
+  s=>!g.im.on&&s.request&&!s.mandate,[
+   ['Die Selbstverwaltung schriftlich zusichern','Guarantee self-government in writing','legitimacy',10,'sen+3',''],
+   ['Eine zivile Kontrolle vorschlagen','Propose civilian oversight','resistance',-6,'vol+2',''],
+   ['Das Hilfeersuchen unabhängig prüfen','Review the appeal independently','evidence',1,'inf-1',''],
+   ['Die Aussprache vertagen','Adjourn the discussion','legitimacy',-4,'sen-2','']]],
+ [39,['Separatistischer Vorschlag','Separatist proposal'],['Die Separatisten bitten um Handlungsspielraum. Sidious hält an der Invasionssperre fest.','The Separatists request latitude. Sidious keeps the invasion ban in force.'],
+  s=>!g.im.on&&s.controller==='maul'&&s.force>=10,[
+   ['Dooku vertraulich anweisen','Instruct Dooku privately','identity',-3,'doo+1',''],
+   ['Nur Informationsaustausch zulassen','Allow intelligence sharing only','knowledge',8,'doo-1',''],
+   ['Das Neutralitätsabkommen bekräftigen','Reaffirm the neutrality agreement','legitimacy',5,'sen+1',''],
+   ['Den Antrag zurückweisen','Reject the request','revenge',-2,'doo-2','']]],
+ [40,['Vorbereitung der Belagerung','Siege preparations'],['Das politische Mandat liegt vor. Streitkräfte brauchen weiterhin einen ausdrücklichen Operationsbefehl.','Political authorization is in place. Forces still require an explicit operation order.'],
+  s=>!g.im.on&&s.mandate,[
+   ['Evakuierungspläne finanzieren','Fund evacuation planning','resistance',-11,'vol+2','',100],
+   ['Die Verteidigung einschätzen','Assess the defenses','knowledge',10],
+   ['Zivile Aufsicht vereinbaren','Arrange civilian oversight','legitimacy',8],
+   ['Keinen weiteren Beschluss fassen','Make no further decision','revenge',1]]],
+ [46,['Maul in Gewahrsam','Maul in custody'],['Die Bewacher melden, dass seine Verbündeten nach Möglichkeiten für eine Freilassung suchen.','The guards report that his allies are seeking a way to secure his release.'],
+  s=>s.phase==='captured',[
+   ['Zusätzliche Bewachung finanzieren','Fund additional guards','custody',23,'','',100],
+   ['Ein unabhängiges Protokoll anlegen','Create an independent record','evidence',1],
+   ['Hinweise auf Mitwisser sammeln','Collect leads on accomplices','knowledge',12],
+   ['Die bisherige Bewachung beibehalten','Maintain the existing guard','custody',-4]]],
+ [50,['Mandalores Zukunft','Mandalore’s future'],['Sicherheitsrat und Zivilverwaltung sind über das Übergangsmandat uneinig.','Security and civilian officials disagree about the transitional mandate.'],
+  s=>!g.im.on&&s.controller==='occupation',[
+   ['Die Übergangsverwaltung finanzieren','Fund the transitional administration','legitimacy',12,'sen+1','',160],
+   ['Zivile Vermittlung fördern','Support civilian mediation','resistance',-16,'vol+2','',85],
+   ['Unabhängige Aufsicht zulassen','Allow independent oversight','legitimacy',8,'inf-2',''],
+   ['Die Besatzung verlängern','Extend the occupation','resistance',12,'mil-2','']]],
+ [54,['Crimson Dawn','Crimson Dawn'],['Nachrichten über ein neu organisiertes Netzwerk verdichten sich.','Reports of a reorganized network are gaining credibility.'],
+  s=>g.im.on&&s.dawn&&s.knowledge>=30,[
+   ['Kontakte auswerten','Assess the contacts','knowledge',12,'','intel+1',75],
+   ['Legale Alternativen finanzieren','Fund legitimate alternatives','credit',-185,'','iw+1',130],
+   ['Überläufer vertraulich anhören','Hear defectors confidentially','evidence',2],
+   ['Die Informationen archivieren','Archive the information','network',3]]],
+ [59,['Widerstand gegen das Imperium','Resistance against the Empire'],['Mandalorianische Vertreter warnen vor weiterer Eskalation.','Mandalorian representatives warn of further escalation.'],
+  s=>g.im.on&&s.controller==='imperial'&&s.resistance>=27,[
+   ['Vermittler unterstützen','Support mediators','legitimacy',10,'','pl+1',110],
+   ['Zivile Dienste finanzieren','Fund civilian services','resistance',-17,'','iw+1',155],
+   ['Die Führung der Verwaltung überprüfen','Review the administration','knowledge',8,'','gv-1'],
+   ['Den Kurs beibehalten','Maintain the current policy','resistance',6,'','pl-2']]]
+];
+shadowReports.push(
+ [2,['Savage Opress','Savage Opress'],['Mauls Verbündeter stützt den Aufbau des Netzwerks.','Maul’s ally supports the growth of the network.'],s=>!g.im.on&&s.phase==='rising'&&s.knowledge>=20&&characterBaseActive('savage-opress'),[
+ ['Seine Verbindungen auswerten','Assess his connections','knowledge',9],['Örtliche Gegner schützen','Protect local opponents','resistance',7],['Sicherheitsdienste warnen','Warn security services','guard',1],['Auf Vermittler verzichten','Dispense with intermediaries','revenge',5]]],
+ [4,['Kriminelle Kontakte','Underworld contacts'],['Illegale Kredite schaffen Abhängigkeiten in mehreren Systemen.','Illicit loans are creating dependencies in several systems.'],s=>s.network>=16&&s.knowledge>=20,[
+ ['Zahlungsbelege sichern','Secure payment records','evidence',1],['Rechtmäßige Kredite absichern','Back legitimate credit','credit',-95,'wir+1','iw+1',85],['Kreditgeber befragen','Question lenders','knowledge',10],['Beziehungen still beobachten','Observe the contacts discreetly','network',2]]],
+ [8,['Ein Zusammenschluss von Syndikaten','A syndicate coalition'],['Mehrere Gruppen verhandeln über einen gemeinsamen Fonds.','Several groups are negotiating a shared fund.'],s=>s.shadowCollective&&shadowKnown(s),[
+ ['Den Fonds untersuchen','Investigate the fund','evidence',1],['Black Sun ein eigenes Angebot machen','Make Black Sun a separate offer','black-sun',-12,'','',90],['Die Pykes zur Neutralität bewegen','Urge the Pykes to stay neutral','pykes',-9],['Keine Gegenzusage machen','Make no counteroffer','network',4]]],
+ [10,['Warnung aus dem Sicherheitsrat','Security Council warning'],['Der Rat verlangt eine Priorität für den Schutz kritischer Einrichtungen.','The council requests a priority for protecting key institutions.'],s=>s.revenge>=13&&shadowKnown(s),[
+ ['Die persönliche Sicherheit verstärken','Increase personal security','guard',1,'','',85],['Mandalores Rat diskret warnen','Warn Mandalore’s council discreetly','legitimacy',5],['Die Quelle bewerten','Assess the source','knowledge',7],['Die Warnstufe unverändert lassen','Keep the current alert level','revenge',3]]],
+ [11,['Mandalores Institutionen geraten unter Druck','Mandalore’s institutions are under pressure'],['Lokale Beamte melden Druck auf die zivile Verwaltung.','Local officials report pressure on the civilian administration.'],s=>!g.im.on&&s.controller==='maul'&&s.knowledge>=20,[
+ ['Den Beamten Zugang zum Senat geben','Give officials access to the Senate','contacts',1],['Unabhängige Beobachter bezahlen','Fund independent observers','evidence',1,'sen+1','',65],['Das Ratsmandat bekräftigen','Reaffirm the council’s mandate','legitimacy',6],['Eine öffentliche Erklärung vertagen','Defer a public statement','legitimacy',-3]]],
+ [12,['Vizslas Machtanspruch','Vizsla’s claim to power'],['Vizslas Lager stellt politische Bedingungen für die Zusammenarbeit mit Maul.','Vizsla’s camp is setting political conditions for cooperation with Maul.'],s=>!g.im.on&&s.allies['death-watch']>=45&&shadowKnown(s),[
+ ['Vizslas Forderungen dokumentieren','Document Vizsla’s demands','evidence',1],['Eine zivile Alternative stärken','Strengthen a civilian alternative','legitimacy',8,'vol+1','',70],['Den Anspruch ablehnen','Reject the claim','death-watch',-7],['Das Ergebnis der Verhandlungen abwarten','Wait for the negotiations to conclude','death-watch',2]]],
+ [14,['Spaltung der Death Watch','Death Watch splits'],['Ein Teil der Bewegung geht eigene Wege. Mauls loyale Kämpfer bleiben ein eigener Machtfaktor.','Part of the movement is pursuing its own course. Maul’s loyal fighters remain a separate power.'],s=>s.controller==='maul'&&s.resistance>=32&&shadowKnown(s),[
+ ['Abtrünnige Gruppen getrennt anhören','Hear the breakaway groups separately','contacts',1],['Vermittler schützen','Protect mediators','resistance',-8,'','',90],['Ausrüstungslieferungen überprüfen','Review equipment shipments','force',-2],['Den Streit aussitzen','Wait out the dispute','resistance',5]]],
+ [16,['Obi-Wans Antrag auf Vermittlung','Obi-Wan requests mediation'],['Obi-Wan hält eine zivile Vermittlung für dringlich.','Obi-Wan considers civilian mediation urgent.'],s=>!g.im.on&&s.controller==='maul'&&s.resistance>=28&&characterBaseActive('obi'),[
+ ['Den Rat als Vermittler einladen','Invite the Council to mediate','legitimacy',6,'jed+2',''],['Eine sichere zivile Anhörung finanzieren','Fund a secure civilian hearing','evidence',1,'','',65],['Den Kontakt vertraulich halten','Keep the contact private','identity',-3,'ver+1',''],['Den Antrag ablehnen','Decline the request','resistance',4,'jed-2','']]],
+ [18,['Offene Kämpfe auf Mandalore','Open fighting on Mandalore'],['Rivalisierende Gruppen behindern einander und zivile Hilfswege.','Rival factions are obstructing each other and civilian relief routes.'],s=>s.controller==='maul'&&s.resistance>=49,[
+ ['Eine zivile Versorgungspause aushandeln','Negotiate a humanitarian pause','resistance',-9],['Die Verluste dokumentieren','Document the losses','evidence',1],['Den Rat politisch stützen','Give the council political support','legitimacy',8,'sen+1','auth-1'],['Das Risiko vorläufig hinnehmen','Accept the immediate risk','resistance',7]]],
+ [20,['Neutralität auf dem Prüfstand','Neutrality under scrutiny'],['Abgeordnete fragen, welche Maßnahmen das Abkommen erlaubt.','Representatives want to know which measures the agreement permits.'],s=>!g.im.on&&s.contacts>=1&&s.evidence>=1,[
+ ['Die Vertragsgrenzen schriftlich bestätigen','Confirm the treaty limits in writing','legitimacy',7,'sen+2',''],['Unabhängige Rechtsprüfung beauftragen','Commission an independent legal review','knowledge',9,'','',50],['Das Hilfeersuchen genauer prüfen','Review the appeal more closely','evidence',1],['Die Prüfung vertagen','Defer the review','legitimacy',-4,'inf+1','']]],
+ [22,['Hinweise erreichen die Jedi','Clues reach the Jedi'],['Der Rat prüft die Glaubwürdigkeit einer neuen Quelle.','The Council is assessing a new source’s credibility.'],s=>!g.im.on&&s.identity>=22&&shadowKnown(s),[
+ ['Zur unabhängigen Prüfung einladen','Invite independent review','identity',-5,'jed+2',''],['Eine Akte zum Kontext übergeben','Submit a contextual dossier','knowledge',7,'ver-2',''],['Vorsichtigen Abstand halten','Keep a careful distance','guard',1,'inf-2',''],['Die Ermittlungen laufen lassen','Allow the investigation to proceed','identity',4,'ij+3','']]],
+ [23,['Gerüchte im Senat','Rumors in the Senate'],['Mehrere Delegationen fordern Aufklärung. Der Senat reagiert auf die Glaubwürdigkeit der Quellen.','Several delegations demand clarity. The Senate’s response depends on the credibility of the sources.'],s=>!g.im.on&&s.identity>=25&&shadowKnown(s),[
+ ['Die Delegationen getrennt anhören','Hear the delegations separately','identity',-5,'sen+2',''],['Ein Quellenregister anlegen','Establish a source register','evidence',1,'inv+2',''],['Eine Erklärung vorbereiten','Prepare a statement','legitimacy',4,'vol+1',''],['Den Vorwurf vorläufig ignorieren','Ignore the allegation for now','identity',5,'sen-1','']]],
+ [26,['Eine persönliche Drohung','A personal threat'],['Eine vertrauliche Meldung richtet sich direkt an Palpatine.','A confidential message is addressed directly to Palpatine.'],s=>s.revenge>=40&&shadowKnown(s),[
+ ['Den Begleitschutz verstärken','Increase the security detail','guard',1,'','',100],['Die Verbindung auswerten','Analyze the transmission','knowledge',10],['Über Vermittler antworten','Respond through intermediaries','revenge',-7,'inf-1','pk-1'],['Die Meldung ignorieren','Ignore the message','revenge',6]]],
+ [27,['Eine wichtige Operation wird gestört','A key operation is disrupted'],['Unregelmäßigkeiten erschweren die Arbeit der Einsatzleitung.','Irregularities are hindering operational command.'],s=>s.revenge>=32&&shadowKnown(s)&&g.warfare.operations.some(warActive),[
+ ['Für Reserven aufkommen','Fund replacement reserves','revenge',-8,'mil+1','fl+1',120],['Die Lage neu bewerten','Reassess the situation','knowledge',10],['Verbindungen des Netzwerks einschränken','Disrupt the network’s contacts','network',-6,'','',80],['Mit bestehenden Mitteln fortfahren','Continue with existing resources','revenge',4]]],
+ [28,['Maul sucht Kontakt zu Dooku','Maul approaches Dooku'],['Dooku fordert eine vertrauliche Einschätzung.','Dooku requests a private assessment.'],s=>!g.im.on&&s.network>=38&&s.identity>=16&&characterBaseActive('dooku')&&shadowKnown(s),[
+ ['Dooku über das Risiko informieren','Inform Dooku of the risk','identity',-6,'doo+1',''],['Nur Absenderdaten auswerten','Review sender metadata only','knowledge',8],['Dooku um eine unabhängige Prüfung bitten','Ask Dooku for an independent review','evidence',1,'mis+2',''],['Dooku das Gespräch überlassen','Leave the discussion to Dooku','identity',4,'doo-2','']]],
+ [30,['Der große Plan gerät unter Druck','The grand plan comes under pressure'],['Der politische und militärische Handlungsspielraum schrumpft.','Room for political and military maneuver is shrinking.'],s=>s.revenge>=57&&shadowKnown(s),[
+ ['Schutzprioritäten neu setzen','Reset protection priorities','guard',1,'inf-1','auth-1',85],['Einen bekannten Mittelsmann isolieren','Isolate a known intermediary','network',-7],['Die politischen Stützen absichern','Reassure political supporters','identity',-6,'sen+1','pk+1',110],['Das bestehende Risiko tragen','Carry the existing risk','revenge',7]]],
+ [32,['Ein Hilfeersuchen wird beraten','An appeal for aid is under discussion'],['Mandalorianische Vertreter wollen Bedingungen für ihr Hilfeersuchen festlegen.','Mandalorian representatives want to set terms for their request.'],s=>!g.im.on&&s.controller==='maul'&&s.contacts>=2&&!s.request,[
+ ['Das zivile Mandat anerkennen','Recognize the civilian mandate','legitimacy',6],['Schutz für die Delegation bezahlen','Pay for the delegation’s protection','guard',1,'','',70],['Ein vollständiges Protokoll anfordern','Request a full transcript','evidence',1],['Die Zusage zurückstellen','Defer any commitment','contacts',-1]]],
+ [33,['Das Neutralitätsabkommen','The neutrality agreement'],['Rechtsberater legen unterschiedliche Auslegungen des Abkommens vor.','Legal advisers offer different interpretations of the agreement.'],s=>!g.im.on&&s.request,[
+ ['Mandalores Souveränität ausdrücklich anerkennen','Explicitly recognize Mandalore’s sovereignty','legitimacy',7,'sen+2',''],['Den zuständigen Ausschuss anhören','Hear the responsible committee','evidence',1],['Einen begrenzten Zeitrahmen vorschlagen','Propose a limited timeframe','resistance',-5],['Die Angelegenheit zurückstellen','Set the matter aside','legitimacy',-3]]],
+ [35,['Bails Auflagen','Bail’s conditions'],['Bail fordert Einsicht in die zivile Aufsicht und die Ausgaben.','Bail demands access to civilian oversight and expenditure records.'],s=>!g.im.on&&s.request&&s.evidence>=2,[
+ ['Eine unabhängige Kontrolle zulassen','Allow independent oversight','legitimacy',8,'sen+3',''],['Eine Haushaltsprüfung finanzieren','Fund an expenditure audit','evidence',1,'inv+1','',60],['Die Zusagen auf die zivile Versorgung begrenzen','Limit commitments to civilian relief','resistance',-7],['Bails Forderungen zurückweisen','Reject Bail’s conditions','legitimacy',-5,'al+2','']]],
+ [36,['Finanzierung der Intervention','Financing intervention'],['Die Finanzkommission warnt vor ungedeckten Ausgaben.','The finance committee warns of uncovered expenditure.'],s=>!g.im.on&&s.request&&s.evidence>=2&&shadowTreasury()>=100,[
+ ['Eine zivile Rücklage bewilligen','Authorize a civilian reserve','resistance',-7,'vol+2','',100],['Die Kommission um Gegenrechnung bitten','Request an independent cost estimate','knowledge',6],['Mandalores Markt offenhalten','Keep Mandalore’s market open','legitimacy',4,'wir+1',''],['Neue Ausgaben ablehnen','Reject new expenditure','resistance',4]]],
+ [38,['Ein Mandat mit zivilen Grenzen','A mandate with civilian limits'],['Nach der Abstimmung wollen die Delegationen wissen, wie die Auflagen umgesetzt werden.','After the vote, delegates want to know how the conditions will be implemented.'],s=>!g.im.on&&s.mandate&&s.nextVote>0,[
+ ['Aufsicht in den Einsatz einbinden','Include oversight in the mission','legitimacy',7],['Die Evakuierung zuerst finanzieren','Fund evacuation first','resistance',-9,'vol+1','',110],['Verteidigungsdaten bestätigen','Verify defensive information','knowledge',8],['Die Auflagen vorerst offenlassen','Leave the conditions open for now','legitimacy',-5]]],
+ [41,['Ahsokas Rolle','Ahsoka’s role'],['Ahsoka will helfen, verlangt aber klare Zuständigkeiten und Grenzen.','Ahsoka wants to help but asks for clear authority and limits.'],s=>!g.im.on&&s.mandate&&characterBaseActive('ahsoka-tano'),[
+ ['Ihre zivile Vermittlung stützen','Support her civilian mediation','contacts',1],['Ihre Erkenntnisse entgegennehmen','Accept her findings','knowledge',10],['Die zivile Versorgung absichern','Secure civilian supplies','resistance',-8,'','',90],['Sie aus dem Auftrag heraushalten','Keep her outside the operation','legitimacy',-2]]],
+ [42,['Widerstand während der Belagerung','Resistance during the siege'],['Die eingesetzten Kräfte melden unerwarteten lokalen Widerstand.','The deployed forces report unexpected local resistance.'],s=>g.warfare.operations.some(o=>o.world===shadowWorld()&&warTaking(o.type)&&warActive(o)&&o.counted>=2),[
+ ['Zivile Korridore finanzieren','Fund civilian corridors','resistance',-10,'','',115],['Den Rückhalt des Rats prüfen','Check the council’s support','knowledge',8],['Mandalorianische Zeugen anhören','Hear Mandalorian witnesses','evidence',1],['Die Warnung vorerst hinnehmen','Accept the warning for now','resistance',8]]],
+ [45,['Savages Rückhalt','Savage’s backing'],['Mauls Verbündeter versucht, seine Stellung im Bündnis zu sichern.','Maul’s ally is trying to secure his place in the coalition.'],s=>!g.im.on&&s.controller==='maul'&&characterBaseActive('savage-opress')&&s.force>=10&&shadowKnown(s),[
+ ['Die Verbindungen offenlegen','Expose the connections','evidence',1],['Das Bündnis politisch spalten','Drive a political wedge into the alliance','death-watch',-10],['Die Lage privat beurteilen','Assess the situation privately','knowledge',9],['Den Einflusszuwachs hinnehmen','Accept the growth in influence','force',2]]],
+ [47,['Ein Bericht aus der Haft','A report from detention'],['Maul deutet an, dass mehrere Mittelsleute seine Kontakte kennen.','Maul hints that several intermediaries know his contacts.'],s=>s.phase==='captured'&&s.interrogated,[
+ ['Die Aussagen unabhängig überprüfen','Check the testimony independently','evidence',2,'','',60],['Den Kreis der Informierten einschränken','Limit access to the information','identity',-7],['Kontakte getrennt auswerten','Assess contacts separately','knowledge',12],['Die Aussage zurückstellen','Set aside the testimony','custody',-4]]],
+ [48,['Eine gefährdete Haftanstalt','Detention under pressure'],['Die Sicherheitskräfte beantragen eine Entscheidung über die weitere Bewachung.','Security forces ask for a decision on continued guarding.'],s=>s.phase==='captured'&&s.custody<=45,[
+ ['Bewachung aus eigenen Mitteln verstärken','Strengthen the guard from your treasury','custody',24,'','',100],['Geheimdienstberichte auswerten','Assess intelligence reports','knowledge',7],['Verbündete Netzwerke unter Druck setzen','Put pressure on allied networks','network',-9,'','',85],['Die Risiken der bestehenden Bewachung tragen','Accept the risks of the existing guard','custody',-6]]],
+ [52,['Die Koalition zerfällt','The coalition fractures'],['Mehrere Organisationen streiten um die verbliebenen Verbindungen.','Several organizations are contesting the remaining contacts.'],s=>g.im.on&&(s.dawn||s.phase==='dead')&&s.network>=25&&shadowKnown(s),[
+ ['Die verbliebenen Geldflüsse untersuchen','Investigate remaining funding','evidence',1],['Ein handelspolitisches Gegenangebot machen','Offer a trade alternative','pykes',-12,'','iw+1',110],['Black Suns Eigenständigkeit fördern','Encourage Black Sun’s independence','black-sun',-8],['Den Streit laufen lassen','Let the dispute run','network',4]]],
+ [55,['Ein Zeichen aus dem Untergrund','A sign from the underground'],['Die Berichte handeln von einem reorganisierten Kreis um Maul.','Reports describe a reorganized circle around Maul.'],s=>g.im.on&&s.phase==='underground'&&s.dawn&&shadowKnown(s),[
+ ['Die Meldungen abgleichen','Cross-check the reports','knowledge',11],['Den zivilen Vermittlern Geleit geben','Give civilian mediators an escort','guard',1,'','',90],['Eine bekannte Geldquelle unterbinden','Disrupt a known source of funding','credit',-160,'','',125],['Keine öffentliche Reaktion auslösen','Avoid a public reaction','revenge',3]]],
+ [56,['Drydens Verbindungen','Dryden’s connections'],['Dryden Vos versucht, Handelskontakte von Crimson Dawn zu festigen.','Dryden Vos is trying to consolidate Crimson Dawn’s trade contacts.'],s=>g.im.on&&s.dawn&&characterBaseActive('dryden-vos')&&shadowKnown(s),[
+ ['Die Handelskanäle kartieren','Map the trade channels','knowledge',12],['Legale Handelspartner absichern','Protect legitimate partners','credit',-140,'','iw+1',115],['Zivile Mittelsleute befragen','Interview civilian intermediaries','evidence',1],['Die Kontakte weiter beobachten','Keep watching the contacts','network',4]]]
+);
+function shadowEvent(){
+ const s=shadowState();
+ if(warBlocked()||s.answered===g.r)return null;
+ return shadowReports.find(([id,,,gate])=>!s.seen[id]&&gate(s))||null;
+}
+function shadowDecisionMarkup(card){
+ const [id,title,prompt,,choices]=card;
+ return '<section class="pan"><h3>'+shadowText(...title)+'</h3><p>'+shadowText(...prompt)+'</p><div class="war-actions">'+
+  choices.map(([de,en,,,,,cost],i)=>'<button type="button" data-shadow-choice="'+i+'" onclick="shadowAnswer('+id+','+i+')"'+
+   (cost>shadowTreasury()?' disabled':'')+'>'+'ABCD'[i]+' · '+shadowText(de,en)+(cost?' · '+fiscalCredits(cost):'')+'</button>').join('')+'</div></section>';
+}
+function shadowAnswer(id,index){
+ const s=shadowState(),report=shadowEvent();
+ if(!report||report[0]!==id||!Number.isInteger(index)||!report[4][index])return false;
+ const [de,en,key,change,rep,imp,cost=0]=report[4][index];
+ if(cost>shadowTreasury()||!warConfirm(de,en))return false;
+ if(cost)warPay(shadowSide(),cost,[de,en]);
+ s.seen[id]=index+1;s.answered=g.r;
+ if(shadowAllianceIds.includes(key))s.allies[key]=C((s.allies[key]||0)+change,0,100);
+ else if(key==='credit')s.credits=C(s.credits+change,0,6000);
+ else if(key==='contacts'||key==='guard')s[key]=C(s[key]+change,0,3);
+ else s[key]=C(s[key]+change,0,100);
+ const effect=g.im.on?imp:rep;
+ if(effect){if(g.im.on)ce(effect);else ap(effect);}
+ shadowRecord(s,[report[1][0]+' – '+de,report[1][1]+' – '+en]);statsSnapshot('action');auto();shadowPanel();
+ return true;
+}
+function registerShadowEnding(){
+ EN['shadow-defeat']=['Palpatine im Duell gefallen','Maul überlebt die Konfrontation. Palpatines Kampagne endet.'];
+}
+
+const shadowSenateType=sessionTypes.length;
+const shadowSenateTitle=['Intervention auf Mandalore','Intervention on Mandalore'];
+const shadowSenateMotion=['Der Senat prüft das mandalorianische Hilfeersuchen und entscheidet über ein begrenztes Interventionsmandat.','The Senate considers Mandalore’s request for aid and votes on a limited intervention mandate.'];
+const shadowSenateItems=[
+ ['Padmé Amidala',['Welche Befugnisse bleiben bei Mandalores ziviler Regierung?','Which powers remain with Mandalore’s civilian government?'],[
+  ['Alle zivilen Ämter bleiben in mandalorianischer Hand.','Mandalore retains all civilian offices.','sen+5 vol+2','s'],
+  ['Der Senat kontrolliert nur Versorgung und Zugang.','The Senate oversees supply and access only.','sen+3 inv+2','s'],
+  ['Die Flotte übernimmt die Verwaltung.','The fleet takes over administration.','sen-4 sup+2','h'],
+  ['Die Zuständigkeiten werden später geklärt.','Jurisdiction will be settled later.','sen-3 inf+1','h']]],
+ ['Bail Organa',['Wie lässt sich das Hilfeersuchen unabhängig überprüfen?','How can the request for aid be verified independently?'],[
+  ['Der Ausschuss erhält Zeugenaussagen aus beiden Lagern.','The committee will hear witnesses from both sides.','sen+5 al-2','s'],
+  ['Mandalorianische Vertreter bestätigen das Gesuch öffentlich.','Mandalorian representatives will confirm the request publicly.','sen+3 vol+2','s'],
+  ['Der militärische Bericht genügt.','The military report is sufficient.','sen-4 inf+2','h'],
+  ['Nur mein Büro darf die Beweise einsehen.','Only my office may see the evidence.','sen-5 inv+3','h']]],
+ ['Admiral Yularen',['Wie weit darf die Flotte über die Sicherung ziviler Korridore hinausgehen?','How far may the fleet go beyond securing civilian corridors?'],[
+  ['Nur ein gesonderter Beschluss erlaubt eine Ausweitung.','Any expansion requires a separate resolution.','sen+4 mil-1','s'],
+  ['Die zivile Führung überprüft jedes Einsatzziel.','Civilian leaders will review each objective.','sen+3 inv+1','s'],
+  ['Das soll der Flottenkommandant entscheiden.','The fleet commander should decide.','sen-4 mil+2','h'],
+  ['Die Flotte erhält freie Hand.','The fleet will have full discretion.','sen-5 vol-2','h']]],
+ ['Mon Mothma',['Was beendet das Mandat?','What will bring the mandate to an end?'],[
+  ['Mandalore kann das Gesuch jederzeit zurückziehen.','Mandalore may withdraw the request at any time.','sen+5 vol+2','s'],
+  ['Der Senat prüft das Mandat nach dem Einsatz erneut.','The Senate reviews the mandate after the operation.','sen+3 inf-1','s'],
+  ['Das Mandat gilt, bis meine Regierung es aufhebt.','The mandate stands until my government rescinds it.','sen-5 inf+2','h'],
+  ['Eine Befristung ist heute nicht vorgesehen.','No end date is planned today.','sen-4 sup+2','h']]]
+];
+function shadowSenateQuestion(id){
+ const match=/^shadow-senate-([0-3])$/.exec(id);
+ if(!match)return null;
+ const [w,prompt,answers]=shadowSenateItems[Number(match[1])];
+ return {w,t:tr(...prompt),a:answers.map(([de,en,effect,style])=>[tr(de,en),effect,style])};
+}
+function shadowRequestVote(){
+ const stats=snap();
+ const opening=Object.fromEntries(Object.keys(LB).filter(key=>Number.isFinite(stats[key])).map(key=>[key,stats[key]]));
+ g.sitting={type:shadowSenateType,shadow:true,step:0,tone:0,hard:false,stage:'intro',opening,unanswered:0,answered:0};
+ auto();deb();
+}
+function shadowVoteResult(win){
+ const s=shadowState();
+ s.mandate=win;s.nextVote=g.r+4;
+ if(win)ap('sen-5 inf-2');
+ shadowRecord(s,win?['Der Senat genehmigt die Intervention auf Mandalore.','The Senate authorizes intervention on Mandalore.']:
+  ['Der Senat verweigert das Interventionsmandat.','The Senate denies the intervention mandate.']);
+}
+function registerShadowSenate(){
+ sessionTypes.push([shadowSenateTitle[0],'shadow-senate-0','shadow-senate-2',shadowSenateMotion[0]]);
+}
+
+function shadowContact(){
+ const s=shadowState();
+ if(!holoCallContext()||s.knowledge<45||!['rising','ruling','underground'].includes(s.phase))return null;
+ return {id:'maul',f:shadowSide(),security:true,visible:true,remote:true,reason:'secret',connection:'ready',world:null,target:null};
+}
+function shadowDial(){
+ const contact=shadowContact();
+ if(contact)holoStartDial(contact,shadowContact,shadowHoloMeeting,shadowDial);
+}
+function shadowHoloMeeting(contact){
+ const modal=commandModal('Vertraulicher Kanal mit Maul','Secure channel with Maul','holo-dialog');
+ if(!modal)return;
+ const {dialog}=modal,s=shadowState();
+ const quote=['Du hast mich gefunden, Sidious. Was willst du mir anbieten?','You found me, Sidious. What are you offering?'];
+ const options=[
+  ['Eine befristete Ruhepause anbieten','Offer a temporary truce'],
+  ['Über Mandalore verhandeln','Negotiate over Mandalore'],
+  ['Maul herausfordern','Challenge Maul'],
+  ['Den Kanal schließen','Close the channel']
+ ];
+ const entry=holoLog(contact,'holo');
+ entry.summary=quote;
+ dialog.innerHTML=commandModalHeading(tr('Vertraulicher Kanal mit Maul','Secure channel with Maul'))+
+  '<p><strong>Maul</strong> · '+shadowText(...quote)+'</p><div class="war-actions">'+options.map((label,i)=>
+   '<button type="button" data-shadow-holo="'+i+'">'+shadowText(...label)+'</button>').join('')+'</div><p role="status"></p>';
+ const end=()=>modal.close();
+ dialog.querySelector('[data-command-close]').onclick=end;
+ dialog.querySelectorAll('[data-shadow-holo]').forEach((button,i)=>{button.onclick=()=>{
+  if(i===3){end();return;}
+  if(!shadowContact())return end();
+  for(const control of dialog.querySelectorAll('[data-shadow-holo]:not([data-shadow-holo="3"])'))control.disabled=true;
+  let reply;
+  if(i===0&&s.revenge<65){
+   s.truce=g.r+4;
+   reply=['Vier Runden. Danach gelten meine Interessen.','Four rounds. After that, I pursue my own interests.'];
+  }else if(i===1&&s.controller==='maul'){
+   s.evidence=C(s.evidence+1,0,100);s.identity=C(s.identity+3,0,100);
+   reply=['Mandalore ist meine Angelegenheit. Der Senat hat hier keine Stimme.','Mandalore is my concern. The Senate has no voice here.'];
+  }else if(i===2){
+   s.revenge=C(s.revenge+5,0,100);s.knowledge=C(s.knowledge+8,0,100);
+   reply=['Wenn du mich persönlich sehen willst, musst du zuerst zu mir kommen.','If you wish to see me in person, you must come to me first.'];
+  }else reply=['Darauf lasse ich mich nicht ein.','I will not agree to that.'];
+  entry.answer=options[i];entry.communicationActions.push({answer:options[i],result:reply,round:g.r});
+  dialog.querySelector('[role=status]').textContent=tr(...reply);
+  shadowRecord(s,options[i]);statsSnapshot('action');auto();
+ };});
+ modal.open();
+}
+
 
 const commandDefaults={profile:'modern',scale:100,font:100,navWidth:'normal',statusWidth:'normal',collapsed:false,
  status:true,illustration:true,animations:true,keys:false,reverseStatus:false,pins:[],dashboard:{},navigation:{}};
@@ -15149,7 +15888,7 @@ const commandHeaderResize=typeof ResizeObserver==='function'?new ResizeObserver(
 const commandGroups=[
  ['⌂','Kommandozentrale','Command center',['lage','throne','map','goals']],
  ['◇','Staatsführung','Government',['wirt','economy','bank','bez','opp','sen','gov','governors','cha','people','personnel']],
- ['✦','Militär und Sicherheit','Military and security',['mil','army','fleet','units','ops','ivs','o66','isb','intel','inq','vader','sky','rebels','death']],
+ ['✦','Militär und Sicherheit','Military and security',['mil','army','fleet','units','ops','ivs','o66','isb','intel','inq','vader','sky','rebels','death','shadow']],
  ['◉','Kommunikation','Communications',['comms','aud']],
  ['▥','Analyse und Verwaltung','Analysis and administration',['stat','log','archive']]
 ];
@@ -15253,7 +15992,7 @@ function commandBindSettings(root){
  owner?.addEventListener('close',()=>commandApply(),{once:true});
 }
 function commandTabs(tabs=g.im.on?imperialTabs:TB){
- return [...tabs,...[['bank',''],['personnel',''],['units','']].filter(([key])=>!tabs.some(row=>row[0]===key))]
+ return [...tabs,...[['bank',''],['personnel',''],['units',''],['shadow','Shadow Collective']].filter(([key])=>!tabs.some(row=>row[0]===key))]
   .map(([key,label])=>({key,label:key==='comms'||key==='aud'?tr(...holoHeading):key==='bank'?bankingLabel():
    key==='personnel'?tr(...hierarchyHeading):key==='units'?tr(...expansionTitle):localizeText(label)}));
 }
@@ -15576,6 +16315,9 @@ function commandWarnings(){
  if(!inG||!g)return [];
  const warnings=[];
  const push=(key,de,en,value,target)=>warnings.push({key,title:tr(de,en),value,target,critical:true});
+ const shadow=g.shadow;
+ if(shadow&&shadowKnown(shadow)&&shadow.revenge>=60&&['rising','ruling','underground'].includes(shadow.phase))
+  push('shadow','Mauls Netzwerk eskaliert','Maul’s network is escalating',tr('Hohe Bedrohung','High threat'),'shadow');
  if(g.im.on){
   if(g.im.st<25)push('stability','Imperiale Stabilität kritisch','Imperial stability critical',g.im.st,'gov');
   if(g.im.rb>=85)push('rebels','Rebellenbedrohung hoch','Rebel threat high',g.im.rb,'rebels');
@@ -16427,6 +17169,10 @@ function guideFeature(title,paragraphs,links=[]){
   (links.length?'<div class="guide-page-nav">'+links.map(([id,de,en])=>'<button type="button" data-guide-result="'+id+'">'+guideEscape(tr(de,en))+'</button>').join('')+'</div>':'')+'</div>'];
 }
 function registerHandbookFeatures(){
+ guideChapters.push({id:'shadow-collective',title:['Shadow Collective','Shadow Collective'],sections:[
+  [['Mandalore und Mauls Netzwerk','Mandalore and Maul’s network'],()=>'<p data-untranslated>'+shadowText('Im Menü Militär und Sicherheit findest du unter Shadow Collective Ermittlungen, unabhängige Bündnisse und Gegenmaßnahmen. Die Lagekarte unterscheidet Mandalores politischen Status von der tatsächlichen Herrschaft.','Under Military and security, Shadow Collective shows investigations, independent alliances, and countermeasures. The map separates Mandalore’s political status from de facto control.')+'</p>'],
+  [['Intervention und persönliche Begegnungen','Intervention and personal encounters'],()=>'<p data-untranslated>'+shadowText('Ein republikanischer Angriff setzt ein Hilfeersuchen, bestätigte Beweise und ein Mandat voraus. Danach muss die Belagerung noch ausdrücklich beauftragt werden. Persönliche Missionen brauchen Vorlauf und bieten mehrere Ausgänge.','A Republic attack requires an appeal for aid, corroborated evidence, and authorization. A siege still requires an explicit order. Personal missions take time and can have several outcomes.')+'</p>',true]
+ ]});
  const add=(id,...sections)=>guideChapters.find(chapter=>chapter.id===id).sections.push(...sections);
  add('intro',guideFeature(['Wo finde ich was?','Where do I find things?'],[
   ['Nutze die Suche für ein konkretes Stichwort oder springe zu den häufigsten Aufgaben. Die Kapitel über Republik und Imperium erklären dir den jeweiligen Kampagnenabschnitt.','Search for a specific term or jump to the most common tasks. The Republic and Empire chapters explain each part of the campaign.']
@@ -16481,5 +17227,5 @@ function registerHandbookFeatures(){
 }
 registerHandbookFeatures();
 
-initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();home();
+initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();registerShadowEnding();registerShadowSenate();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();registerShadowStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();home();
 </script></body></html>
