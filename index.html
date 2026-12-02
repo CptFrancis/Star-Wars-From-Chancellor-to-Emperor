@@ -74,6 +74,7 @@ button:disabled{opacity:.55;cursor:default}
 .guide-holocron{display:grid;place-content:center;width:2rem;height:2rem;border:1px solid var(--guide-accent);border-radius:25%;font-size:1.4rem;color:var(--guide-accent)}
 .guide-close{flex:none}
 .guide-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,.65fr);gap:.7rem;padding:.65rem 1rem}
+.guide-filters[hidden]{display:none}
 .guide-filters label{display:grid;gap:.2rem;font-size:.9rem;color:var(--guide-muted)}
 .guide-filters input,.guide-filters select{width:100%;min-width:0;font:inherit;color:var(--guide-ink);background:var(--guide-card);border:1px solid var(--guide-edge);border-radius:4px;padding:.48rem .6rem}
 .guide-layout{display:grid;grid-template-columns:minmax(13rem,.36fr) minmax(0,1fr);min-height:0;height:min(65dvh,42rem);border-top:1px solid var(--guide-edge)}
@@ -3628,6 +3629,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
   dialog.querySelectorAll('[data-guide-chapter]').forEach(button=>{
    if(button.dataset.guideChapter===selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
+  search.closest('.guide-filters').hidden=selected==='characters';
   if(selected==='units'){expansionGuide(reading);return;}
   if(selected==='hierarchy'){hierarchyGuide(reading);return;}
   if(selected==='banking'){bankingHandbook(reading);return;}
@@ -3666,7 +3668,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  search.addEventListener('input',render);
  mode.addEventListener('change',()=>{setGuideMode(mode.value);render();});
  render();modal.open();
- dialog.querySelector(timedGuideScreen()?'.guide-close':'input').focus({preventScroll:true});
+ dialog.querySelector(timedGuideScreen()?'.guide-close':selected==='characters'?'.character-filters input':'.guide-filters input').focus({preventScroll:true});
 }
 
 const guideRepublicMenus={
@@ -5636,72 +5638,92 @@ const profileContext={
  'General Dodonna':['Dodonna plant die Verteidigung von Stützpunkten und sucht gegnerische Schwächen. Er gehört zur erfassten Führung der Allianz.','Dodonna plans base defenses and exploits enemy weaknesses. He is part of the tracked Alliance leadership.'],
  'Jedi im Exil':['Diese Gruppe steht für verstreute ehemalige Ratsmitglieder. Ihre Netzwerke beeinflussen die Arbeit des Inquisitorius und die imperialen Bedrohungen.','This group represents scattered former Council members. Their networks affect Inquisitorius work and Imperial threats.']
 };
-const profileFaction=name=>['Count Dooku','General Grievous','Nute Gunray'].includes(name)?'sep':['Yoda','Mace Windu','Obi-Wan Kenobi','Anakin Skywalker'].includes(name)?'jedi':'rep';
-const canonicalProfileName=name=>name==='Senatorin Chuchi'?'Riyo Chuchi':name;
+const encyclopediaFactions={...factions,bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],jedi:['Jedi-Orden','Jedi Order'],alliance:['Rebellenallianz','Rebel Alliance'],neutral:['Unabhängig','Independent']};
+const encyclopediaEras={rep:['Kanzlerphase','Chancellor era'],imp:['Imperiumsphase','Imperial era'],ref:['Historische Referenz','Historical reference']};
 function encyclopediaEntries(){
  const rows=new Map();
- function add(name,role,phase,faction,place='',goal='',spoiler=false){
-
-  name=canonicalProfileName(name);
-  if(!rows.has(name))rows.set(name,{name,roles:[],factions:new Set(),phases:new Set(),places:new Set(),goals:new Set(),spoiler});
-  const item=rows.get(name);
-  item.roles.push({phase,faction,role});item.phases.add(phase);item.factions.add(faction);
-  if(place)item.places.add(place);if(goal)item.goals.add(goal);
-  if(!spoiler)item.spoiler=false;
+ function add(id,name,role,phase,faction,place='',goal=''){
+  if(!rows.has(id))rows.set(id,{id,name,names:new Set(),roles:[],places:new Set(),goals:new Set()});
+  const item=rows.get(id);
+  item.names.add(name);
+  if(!item.roles.some(row=>row.role===role&&row.phase===phase&&row.faction===faction))item.roles.push({phase,faction,role});
+  if(place)item.places.add(place);
+  if(goal)item.goals.add(goal);
+  return item;
  }
  for(const [index,p] of CD.entries()){
+  const id=castRepublicIds[index],name=id==='chuchi'?'Riyo Chuchi':p.n;
   const [role,goal]=gameLanguage==='en'?handbookRepublicProfiles[index]:[p.p,p.z];
-  add(p.n,role,'rep',profileFaction(p.n),'',goal);
+  const faction=['dooku','grievous','gunray'].includes(id)?'sep':['yoda','windu','obi','anakin'].includes(id)?'jedi':'rep';
+  add(id,name,role,'rep',faction,'',goal).names.add(p.n);
  }
  for(const [index,[name,world,goal]] of delegates.entries())
-  add(name,tr('Senatsdelegation','Senate delegation'),'rep','rep',world,gameLanguage==='en'?handbookDelegationGoals[index]:goal);
- for(const [id,name,role,faction,since,,goal] of figureRoster){
+  add(castSenateIds[index],name,tr('Senatsdelegation','Senate delegation'),'rep','rep',world,gameLanguage==='en'?handbookDelegationGoals[index]:goal);
+ const imperialNames={tarkin:'Wilhuff Tarkin',thrawn:'Thrawn',piett:'Firmus Piett',yularen:'Admiral Yularen'};
+ for(const [id,titleName,role,faction,,,goal] of figureRoster){
   const [title,aim]=gameLanguage==='en'?handbookImperialProfiles[id]:[role,goal];
-  add(name,title,'imp',({Imperium:'imp',Allianz:'alliance',Jedi:'jedi',Unabhängig:'neutral'})[faction],'',aim,since>0);
+  add(id,imperialNames[id]||titleName,title,'imp',({Imperium:'imp',Allianz:'alliance',Jedi:'jedi',Unabhängig:'neutral'})[faction],'',aim).names.add(titleName);
  }
- add('Palpatine',tr('Oberster Kanzler','Supreme Chancellor'),'rep','rep','Naboo');
- add('Admiral Yularen',tr('Flottenoffizier','Fleet officer'),'rep','rep');
- for(const [id,[name,position,description]] of Object.entries(bankingLeaders))add(name,tr(...position),'rep','bank',bankingPlaces[id],tr(...description));
+ add('palpatine','Palpatine',tr('Oberster Kanzler','Supreme Chancellor'),'rep','rep','Naboo').names.add('Darth Sidious');
+ add('palpatine','Palpatine',tr('Imperator','Emperor'),'imp','imp');
+ add('yularen','Admiral Yularen',tr('Flottenoffizier','Fleet officer'),'rep','rep');
+ for(const [id,[name,position,description]] of Object.entries(bankingLeaders))
+  add('bank-'+id,name,tr(...position),'rep','bank',bankingPlaces[id],tr(...description));
+ const catalogFaction=(p,side)=>({reb:'alliance',other:'neutral',rep:p.group==='jedi'?'jedi':'rep',imp:'imp',sep:'sep',bank:'bank'})[side]||'neutral';
  for(const p of expansionPeople.values()){
-  if(!p.historical&&(!expansionNew.has(p.id)||!g||!inG||!expansionMemberAvailable(p.id)))continue;
-  const phase=g&&inG&&g.im.on?'imp':'rep';
-  const faction=g&&inG?expansionSide(p.id):p.side;
-  const [,,,,de,en]=expansionGroups[p.group];
-  const label=p.historical?tr('Historische Referenz','Historical reference'):tr(de,en);
-  add(p.name,label,phase,{reb:'alliance',other:'neutral',rep:'rep',imp:'imp',sep:'sep',bank:'bank'}[faction]||'neutral',
-   p.historical?'':p.world,tr(p.de||de,p.en||en));
-  rows.get(p.name).expansion=p;
+  const [,,,,de,en]=expansionGroups[p.group],role=tr(de,en),imperialSide=p.later||p.side;
+  const phases=p.historical?[['ref',p.side]]:[
+   ...(!['imp','reb'].includes(p.side)?[['rep',p.side]]:[]),
+   ...(!p.lastRound&&p.end!==2&&!['rep','sep','bank'].includes(imperialSide)?[['imp',imperialSide]]:[])
+  ];
+  if(!phases.length)phases.push(['imp',imperialSide]);
+  for(const [phase,side] of phases){
+   let entry=rows.get(p.id);
+   if(!entry?.roles.some(row=>row.phase===phase))
+    entry=add(p.id,p.name,role,phase,catalogFaction(p,side),p.historical?'':p.world);
+   entry.names.add(p.name);
+   entry.expansion=p;
+  }
+ }
+ for(const [alias,id] of Object.entries(expansionAliases)){
+  const entry=rows.get(id);
+  if(entry)entry.names.add(alias.replaceAll('-',' '));
  }
  return [...rows.values()];
 }
-const encyclopediaFactions={...factions,bank:['Intergalaktischer Bankenclan','InterGalactic Banking Clan'],jedi:['Jedi-Orden','Jedi Order'],alliance:['Rebellenallianz','Rebel Alliance'],neutral:['Unabhängig','Independent']};
 function renderEncyclopedia(root){
- root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedia')}</h3><div class="character-filters"><label>${tr('Charakter suchen','Find a character')} <input type="search"></label>
+root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedia')}</h3>
+ <p data-untranslated>${tr('Das Lexikon zeigt alle Figuren und kann Spoiler enthalten.','The encyclopedia lists every character and may contain spoilers.')}</p>
+ <div class="character-filters" data-untranslated><label>${tr('Charakter suchen','Find a character')} <input type="search"></label>
  <label>${tr('Fraktion','Faction')} <select data-ency-faction><option value="">${tr('Alle Fraktionen','All factions')}</option></select></label>
- <label>${tr('Epoche','Era')} <select data-ency-era><option value="">${tr('Alle Epochen','All eras')}</option><option value="rep">${tr('Kanzlerphase','Chancellor era')}</option><option value="imp">${tr('Imperiumsphase','Imperial era')}</option></select></label>
+ <label>${tr('Epoche','Era')} <select data-ency-era><option value="">${tr('Alle Epochen','All eras')}</option>${Object.entries(encyclopediaEras).map(([id,label])=>`<option value="${id}">${tr(...label)}</option>`).join('')}</select></label>
  <label>${tr('Name','Name')} <select data-ency-sort><option value="1">A–Z</option><option value="-1">Z–A</option></select></label></div><div data-ency-results></div>`;
  const [input,faction,phase,sort]=root.querySelectorAll('input,select'),results=root.querySelector('[data-ency-results]');
- const safe=handbookMode==='safe';
- const entries=encyclopediaEntries().filter(e=>!safe||!e.spoiler);
+ const entries=encyclopediaEntries().map(e=>({...e,label:handbookCharacterName(e.name),
+  query:guideNormalize([...e.names,...[...e.names].map(handbookCharacterName),characterAliases[e.name]||''].join(' '))
+ }));
  for(const id of Object.keys(encyclopediaFactions)){
-  if(entries.some(entry=>entry.factions.has(id)))faction.add(new Option(tr(...encyclopediaFactions[id]),id));
+  if(entries.some(entry=>entry.roles.some(role=>role.faction===id)))faction.add(new Option(tr(...encyclopediaFactions[id]),id));
  }
  function redraw(){
   const target=guideNormalize(input.value);
-  const list=entries.filter(e=>(!faction.value||e.factions.has(faction.value))&&(!phase.value||e.phases.has(phase.value))&&guideNormalize(e.name+' '+handbookCharacterName(e.name)+(safe?'':' '+(characterAliases[e.name]||''))).includes(target)).sort((a,b)=>handbookCharacterName(a.name).localeCompare(handbookCharacterName(b.name),gameLanguage)*Number(sort.value));
+  const list=entries.filter(e=>e.query.includes(target)).sort((a,b)=>a.label.localeCompare(b.label,gameLanguage)*Number(sort.value));
   results.innerHTML=list.map(e=>{
-   const roles=e.roles.filter(row=>(!faction.value||row.faction===faction.value)&&(!phase.value||row.phase===phase.value)&&(row.phase==='rep'||!safe||!e.phases.has('rep')));
-   const roleText=roles.map(row=>`<li>${safeText(row.role)} · ${tr(...encyclopediaFactions[row.faction])} · ${row.phase==='rep'?tr('Kanzlerphase','Chancellor era'):tr('Imperiumsphase','Imperial era')}</li>`).join('');
-   const context=e.expansion?[e.expansion.de||expansionGroups[e.expansion.group][4],e.expansion.en||expansionGroups[e.expansion.group][5]]:safe&&e.name==='Palpatine'?['Der Oberste Kanzler führt die Republik während der Klonkriege.','The Supreme Chancellor leads the Republic during the Clone Wars.']:profileContext[e.name];
-   return `<details class="pan"><summary data-untranslated>${safeText(handbookCharacterName(e.name))}</summary><ul data-untranslated>${roleText}</ul>
-    ${e.places.size?`<p>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
-    ${context?`<p>${tr(...context)}</p>`:''}
-    ${e.expansion?'<p>'+expansionLoreLabel(e.expansion.lore)+'</p>':''}
-    ${encyclopediaFacts(e.name)}${g&&inG?warProfile([...castNames].find(([,name])=>name===e.name)?.[0],true):''}${g&&inG?hierarchyCharacterPanel([...castNames].find(([,name])=>name===e.name)?.[0],{withActions:false}):''}
-    ${e.name==='Thrawn'&&!safe?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. Sein Einstieg und spätere Beförderungen richten sich nach dem Stand dieser Kampagne.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. His starting grade and later promotions depend on the state of this campaign.')+'</p>':''}
-    ${!safe&&handbookCharacterAliases(e.name)?`<p data-untranslated>${tr('Namen und Titel','Names and titles')}: ${safeText(handbookCharacterAliases(e.name))}</p>`:''}
-    ${!safe&&profileSpoilers[e.name]?`<details><summary>${tr('Spätere Entwicklungen und mögliche Schicksale','Later developments and possible fates')}</summary><p>${tr(...profileSpoilers[e.name])}</p></details>`:''}
-    ${!safe&&e.goals.size?`<details><summary>${tr('Ziele und Motivation','Goals and motivation')}</summary><ul data-untranslated>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
+   const roles=e.roles.filter(row=>(!faction.value||row.faction===faction.value)&&(!phase.value||row.phase===phase.value));
+   if(!roles.length)return '';
+   const roleText=roles.map(row=>`<li>${safeText(row.role)} · ${tr(...encyclopediaFactions[row.faction])} · ${tr(...encyclopediaEras[row.phase])}</li>`).join('');
+   const p=e.expansion,group=p&&expansionGroups[p.group];
+   const context=profileContext[e.name]||(p?[p.de||group[4],p.en||group[5]]:null);
+   return `<details class="pan" data-ency-id="${safeText(e.id)}"><summary data-untranslated>${safeText(e.label)}</summary><ul data-untranslated>${roleText}</ul>
+    ${e.places.size?`<p data-untranslated>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
+    ${context?`<p data-untranslated>${tr(...context)}</p>`:''}
+    ${p?'<p>'+expansionLoreLabel(p.lore)+'</p>':''}
+    ${encyclopediaFacts(e.name)}
+    ${g&&inG?warProfile(e.id,true)+hierarchyCharacterPanel(e.id,{withActions:false,includeHistorical:true}):''}
+    ${e.name==='Thrawn'?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. Sein Einstieg und spätere Beförderungen richten sich nach dem Stand dieser Kampagne.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. His starting grade and later promotions depend on the state of this campaign.')+'</p>':''}
+    ${handbookCharacterAliases(e.name)?`<p data-untranslated>${tr('Namen und Titel','Names and titles')}: ${safeText(handbookCharacterAliases(e.name))}</p>`:''}
+    ${profileSpoilers[e.name]?`<details><summary>${tr('Spätere Entwicklungen und mögliche Schicksale','Later developments and possible fates')}</summary><p>${tr(...profileSpoilers[e.name])}</p></details>`:''}
+    ${e.goals.size?`<details><summary>${tr('Ziele und Motivation','Goals and motivation')}</summary><ul data-untranslated>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
   }).join('')||`<p>${tr('Keine passenden Charaktere.','No matching characters.')}</p>`;
  }
  input.oninput=faction.onchange=phase.onchange=sort.onchange=redraw;redraw();
@@ -16315,7 +16337,12 @@ const handbookImperialProfiles={
 const handbookEnglishNames={
  'Großmoff Tarkin':'Grand Moff Tarkin','Großadmiral Thrawn':'Grand Admiral Thrawn','Direktor Orson Krennic':'Director Orson Krennic',
  Großinquisitor:'Grand Inquisitor','Dritte Schwester':'Third Sister','Gouverneurin Pryce':'Governor Pryce','Jedi im Exil':'Jedi in exile',
- 'Senatorin Chuchi':'Senator Chuchi','Oberster Kanzler':'Supreme Chancellor'
+ 'Senatorin Chuchi':'Senator Chuchi','Oberster Kanzler':'Supreme Chancellor',
+ 'Zweite Schwester':'Second Sister','Vierte Schwester':'Fourth Sister','Fünfter Bruder':'Fifth Brother',
+ 'Sechster Bruder':'Sixth Brother','Siebte Schwester':'Seventh Sister','Achter Bruder':'Eighth Brother',
+ 'Neunte Schwester':'Ninth Sister','Zehnter Bruder':'Tenth Brother','Elfter Bruder':'Eleventh Brother',
+ 'Poggle der Geringere':'Poggle the Lesser','Karina die Große':'Karina the Great',
+ 'Jabba der Hutte':'Jabba the Hutt','Gardulla die Huttin':'Gardulla the Hutt','Ziro der Hutte':'Ziro the Hutt','König Katuunko':'King Katuunko'
 };
 const handbookCharacterName=name=>gameLanguage==='en'?(handbookEnglishNames[name]||name):name;
 installHandbookEnglish();
