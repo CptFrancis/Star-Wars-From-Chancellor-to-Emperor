@@ -670,6 +670,12 @@ html:not([data-command-cinema]) .command-stage-scene .campaign-scene{height:auto
 .command-card-order strong{flex:1}
 .command-card-order button{min-width:2.4rem;min-height:2.4rem}
 .command-card-order label{white-space:nowrap}
+.command-editor-groups{display:grid;gap:.45rem;margin-block:.6rem 1rem}
+.command-editor-groups>details{border:1px solid var(--cc-border,#3e4d60);border-radius:.35rem;padding:.45rem .65rem}
+.command-editor-groups summary{cursor:pointer;padding:.28rem 0}
+.command-dashboard-editor h3{margin-block:1rem .35rem}
+.command-editor-groups .command-card-order{margin-block:.45rem 0}
+.command-dashboard-editor [data-order-id] strong{min-width:0;overflow-wrap:anywhere}
 html:is([data-command-no-status],[data-command-focus]):not([data-command-profile=classic]) .command-dashboard{grid-template-columns:minmax(0,1fr)}
 html:is([data-command-no-status],[data-command-focus]):not([data-command-profile=classic]) .command-status-rail :is(.command-republic,.command-separatists){display:none}
 [data-command-no-illustration] .command-scene,[data-command-focus] .command-scene{display:none}
@@ -5039,9 +5045,9 @@ function startEmpireTest(){
 }
 function campaignToolBar(){
  return `<nav class="campaign-tools" aria-label="Spielverwaltung"><span class="campaign-tools-label">Spielverwaltung</span>${g.testMode?`<span class="test-status">${tr('Testmodus','Test mode')}</span>`:''}<div class="campaign-tools-actions">
- <button onclick="slots(0)">Speichern</button><button onclick="slots(1)">Laden</button><button onclick="saveTransfer()">Export / Import</button><button onclick="openHandbook()">Spielanleitung</button>
- <button onclick="opt()">Einstellungen</button>${!g.im.on?`<button onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
- <button onclick="home()">Menü</button></div></nav>`;
+ <button data-command-tool="save" onclick="slots(0)">Speichern</button><button data-command-tool="load" onclick="slots(1)">Laden</button><button data-command-tool="transfer" onclick="saveTransfer()">Export / Import</button><button data-command-tool="guide" onclick="openHandbook()">Spielanleitung</button>
+ <button data-command-tool="settings" onclick="opt()">Einstellungen</button>${!g.im.on?`<button data-command-tool="test" onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
+ <button data-command-tool="menu" onclick="home()">Menü</button></div></nav>`;
 }
 function currentDeleteButton(){
  return `<button onclick="confirmCampaignRemoval(null,document.getElementById('campaign-settings'))">${tr('Aktuellen Spielstand löschen','Delete current save')}</button>`;
@@ -15109,7 +15115,7 @@ function expansionGuide(root){
 
 
 const commandDefaults={profile:'modern',scale:100,font:100,navWidth:'normal',statusWidth:'normal',collapsed:false,
- status:true,illustration:true,animations:true,keys:false,reverseStatus:false,pins:[],dashboard:{}};
+ status:true,illustration:true,animations:true,keys:false,reverseStatus:false,pins:[],dashboard:{},navigation:{}};
 const commandProfiles=[['classic','Klassisch','Classic'],['modern','Modern','Modern'],['compact','Kompakt','Compact'],['immersive','Immersiv','Immersive']];
 let commandPrefs=commandRead(),commandFocus=false,commandCinema=false,commandSplit=false,commandHistory=[],commandContext=null;
 let commandReadNotices=new Set(),commandArchivedNotices=new Set(),commandNoticeContext=null,commandComparison=[];
@@ -15130,7 +15136,7 @@ const commandText=(de,en)=>guideEscape(tr(de,en));
 function commandRead(){
  let old={};
  try{old=JSON.parse(LS.get('sc_command_ui')||'{}')||{};}catch{}
- const prefs={...commandDefaults,dashboard:{}};
+ const prefs={...commandDefaults,dashboard:{},navigation:{}};
  for(const [key,value] of Object.entries(commandDefaults)){
   if(typeof value==='boolean'&&typeof old[key]==='boolean')prefs[key]=old[key];
  }
@@ -15140,6 +15146,11 @@ function commandRead(){
  for(const key of ['navWidth','statusWidth'])if(['narrow','normal','wide'].includes(old[key]))prefs[key]=old[key];
  if(Array.isArray(old.pins))prefs.pins=old.pins.filter(x=>typeof x==='string'&&x.length<100).slice(0,12);
  for(const era of ['rep','imp']){
+  const savedOrder=old.navigation?.[era];
+  if(Array.isArray(savedOrder)){
+   const keys=savedOrder.filter(key=>typeof key==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(key));
+   if(keys.length)prefs.navigation[era]=[...new Set(keys)].slice(0,128);
+  }
   const data=old.dashboard?.[era];
   if(!Array.isArray(data?.order)||data.order.length!==3||new Set(data.order).size!==3||!data.order.every(id=>['primary','secondary','threats'].includes(id)))continue;
   prefs.dashboard[era]={order:data.order,hidden:['primary','secondary'].filter(id=>Array.isArray(data.hidden)&&data.hidden.includes(id)),compact:data.compact===true};
@@ -15158,6 +15169,7 @@ function commandApply(prefs=commandPrefs){
  root.toggleAttribute('data-command-focus',commandFocus);
  root.toggleAttribute('data-command-cinema',commandCinema);
  commandApplyDashboard(prefs);
+ commandApplyNavigation(prefs);
  root.style.setProperty('--command-zoom',prefs.scale/100);
  root.style.setProperty('--command-font',prefs.font/100);
  const toggle=document.querySelector('[data-command-collapse]');
@@ -15247,6 +15259,30 @@ function commandNavigation(tabs){
     group.rows.map(item=>commandNavButton(item,group.icon)).join('')+'</div></div>';
   }).join('')+'</div></nav>'+campaignToolBar()+'</aside>';
 }
+function commandNavigationLists(){
+ return [...document.querySelectorAll('.command-navigation :is(.command-group-items,.campaign-tools-actions)')];
+}
+function commandOrderKey(button){
+ return button.dataset.guideTab||button.dataset.commandTool;
+}
+function commandDefaultOrder(list){
+ list.dataset.defaultOrder??=[...list.children].map(commandOrderKey).join(' ');
+ return list.dataset.defaultOrder.split(' ');
+}
+function commandApplyNavigation(prefs=commandPrefs){
+ const lists=commandNavigationLists();
+ if(!lists.length)return;
+ const preferred=prefs.navigation?.[g.im.on?'imp':'rep']||[];
+ for(const list of lists){
+  const buttons=new Map([...list.children].map(button=>[commandOrderKey(button),button]));
+  const defaults=commandDefaultOrder(list);
+  const keys=[...preferred.filter(key=>buttons.has(key)),...defaults.filter(key=>!preferred.includes(key))];
+  keys.forEach((key,index)=>{
+   const button=buttons.get(key);
+   if(button&&list.children[index]!==button)list.insertBefore(button,list.children[index]||null);
+  });
+ }
+}
 function commandWalletMarkup(){
  return g.im.on?fiscalCredits(g.im.ik):'<span class="command-wallet-rep">'+fiscalCredits(g.R.kas)+'</span> <span class="command-wallet-sep">'+fiscalCredits(g.S.res)+'</span>';
 }
@@ -15295,6 +15331,7 @@ function commandRefresh(){
  }
  commandRenderPins();
  commandApplyDashboard();
+ commandApplyNavigation();
  commandRenderSplit();
 }
 function commandStageControls(){
@@ -15312,7 +15349,7 @@ function commandQuickTools(){
   '<button type="button" data-command-cinema aria-pressed="'+String(commandCinema)+'" onclick="commandToggleView(\'cinema\')">'+commandText('Kino','Cinema')+'</button>'+
   '<button type="button" aria-pressed="'+String(commandSplit)+'" onclick="commandToggleView(\'split\')">'+commandText('Geteilte Ansicht','Split view')+'</button>'+
   '<button class="command-split-mobile" type="button" data-command-jump-split onclick="commandJumpSplit()" '+(commandSplit?'':'hidden')+'>'+commandText('Zur Zweitansicht','Go to second pane')+'</button>'+
-  '<button type="button" onclick="commandCustomizeDashboard()">'+commandText('Dashboard anpassen','Customize dashboard')+'</button>'+
+  '<button type="button" onclick="commandCustomizeDashboard()">'+commandText('Kommandozentrale anpassen','Customize command center')+'</button>'+
   '<button type="button" onclick="commandHelp()">'+commandText('Hilfe','Help')+'</button></div><div class="command-pins" data-command-pins></div></div>';
 }
 function commandGroupToggle(button){
@@ -15403,77 +15440,115 @@ function commandApplyDashboard(prefs=commandPrefs){
   if(rail.children[position]!==card)rail.insertBefore(card,rail.children[position]||null);
  }
 }
-function commandCustomizeDashboard(){
- if(!commandCanNavigate())return;
- const modal=commandModal('Dashboard anpassen','Customize dashboard','command-dashboard-editor');
- if(!modal)return;
- const {dialog}=modal,era=g.im.on?'imp':'rep';
- const labels={
-  primary:era==='imp'?['Imperium','Empire']:['Republik','Republic'],
-  secondary:era==='imp'?['Rebellenallianz','Rebel Alliance']:['Separatisten','Separatists'],
-  threats:['Bedrohungen','Threats']
+function commandBindOrderList(list,order,labels,{extra=()=>'',cardList=false,onMove}={}){
+ const rowFor=target=>target.closest('li[data-order-id]');
+ const moveButton=(step,label,index)=>{
+  const atEdge=index+step<0||index+step>=order.length;
+  const name=step<0?commandText(label+' nach oben','Move '+label+' up'):commandText(label+' nach unten','Move '+label+' down');
+  return '<button type="button" data-card-move="'+step+'" aria-label="'+name+'"'+(atEdge?' disabled':'')+'>'+(step<0?'↑':'↓')+'</button>';
  };
- const selected=commandDashboardOrder(commandPrefs,era);
- let order=[...selected.order],hidden=new Set(selected.hidden),dragged='',restore=false,compact=selected.compact===true;
- dialog.innerHTML=commandModalHeading(tr('Dashboard anpassen','Customize dashboard'))+
-  '<p>'+commandText('Ziehe die Karten in die gewünschte Reihenfolge oder verwende die Pfeiltasten in der Liste.','Drag cards to reorder them or use the arrow buttons in the list.')+'</p>'+
-  '<ol class="command-card-order"></ol><label><input type="checkbox" data-card-compact '+(compact?'checked':'')+'> '+
-  commandText('Kompakte Karten','Compact cards')+'</label><p role="status"></p><div class="command-controls">'+
-  '<button type="button" data-card-save>'+commandText('Übernehmen','Apply')+'</button>'+
-  '<button type="button" data-card-reset>'+commandText('Standard wiederherstellen','Restore defaults')+'</button>'+
-  '<button type="button" data-card-cancel>'+commandText('Verwerfen','Discard')+'</button></div>';
- const list=dialog.querySelector('ol');
  const draw=()=>{
-  list.innerHTML=order.map((id,i)=>'<li draggable="true" data-card-id="'+id+'"><strong>'+commandText(...labels[id])+'</strong>'+
-   '<button type="button" data-card-move="-1" aria-label="'+commandText(labels[id][0]+' nach oben','Move '+labels[id][1]+' up')+'" '+(i===0?'disabled':'')+'>↑</button>'+
-   '<button type="button" data-card-move="1" aria-label="'+commandText(labels[id][0]+' nach unten','Move '+labels[id][1]+' down')+'" '+(i===order.length-1?'disabled':'')+'>↓</button>'+
-   (id==='threats'?'<span>'+commandText('Immer sichtbar','Always visible')+'</span>':
-    '<label><input data-card-visible type="checkbox" '+(hidden.has(id)?'':'checked')+'> '+commandText('Anzeigen','Show')+'</label>')+'</li>').join('');
+  list.innerHTML=order.map((id,i)=>'<li draggable="'+(order.length>1)+'" data-order-id="'+id+'"'+(cardList?' data-card-id="'+id+'"':'')+
+   '><strong>'+guideEscape(labels[id])+'</strong>'+moveButton(-1,labels[id],i)+moveButton(1,labels[id],i)+extra(id)+'</li>').join('');
  };
  const move=(id,to,step)=>{
-  order.splice(order.indexOf(id),1);order.splice(to,0,id);restore=false;draw();
-  dialog.querySelector('[role=status]').textContent=tr(labels[id][0]+' verschoben','Moved '+labels[id][1]);
+  const from=order.indexOf(id);
+  if(from<0||to<0||to>=order.length||from===to)return;
+  order.splice(from,1);order.splice(to,0,id);draw();onMove?.();
+  list.closest('dialog').querySelector('[role=status]').textContent=tr(labels[id]+' verschoben','Moved '+labels[id]);
   if(step){
    const row=list.children[to],next=row.querySelector('[data-card-move="'+step+'"]:not(:disabled)');
-   (next||row.querySelector('button:not(:disabled)'))?.focus();
+   (next||row.querySelector('button:not(:disabled)'))?.focus({preventScroll:true});
   }
  };
  list.onclick=event=>{
   const button=event.target.closest('[data-card-move]');
-  if(!button)return;
-  const id=button.closest('li').dataset.cardId,step=+button.dataset.cardMove;
+  if(!button||button.disabled)return;
+  const id=rowFor(button).dataset.orderId,step=+button.dataset.cardMove;
   move(id,order.indexOf(id)+step,step);
  };
+ let dragged='';
+ list.ondragstart=event=>{
+  const row=rowFor(event.target);
+  if(!row||order.length<2)return;
+  dragged=row.dataset.orderId;
+  event.dataTransfer.setData('text/plain',dragged);event.dataTransfer.effectAllowed='move';
+ };
+ list.ondragend=()=>{dragged='';};
+ list.ondragover=event=>{if(dragged&&rowFor(event.target))event.preventDefault();};
+ list.ondrop=event=>{
+  const row=rowFor(event.target);
+  if(!dragged||!row)return;
+  event.preventDefault();move(dragged,order.indexOf(row.dataset.orderId));dragged='';
+ };
+ draw();
+ return draw;
+}
+function commandCustomizeDashboard(){
+ if(!commandCanNavigate())return;
+ const modal=commandModal('Kommandozentrale anpassen','Customize command center','command-dashboard-editor');
+ if(!modal)return;
+ const {dialog}=modal,era=g.im.on?'imp':'rep';
+ const labels={
+  primary:era==='imp'?tr('Imperium','Empire'):tr('Republik','Republic'),
+  secondary:era==='imp'?tr('Rebellenallianz','Rebel Alliance'):tr('Separatisten','Separatists'),
+  threats:tr('Bedrohungen','Threats')
+ };
+ const selected=commandDashboardOrder(commandPrefs,era);
+ const order=[...selected.order],hidden=new Set(selected.hidden);
+ let cardsChanged=false,restore=false,compact=selected.compact===true;
+ const navigation=commandNavigationLists().map(list=>{
+  const buttons=[...list.children],order=buttons.map(commandOrderKey);
+  const title=list.classList.contains('campaign-tools-actions')?tr('Spielverwaltung','Game management'):list.previousElementSibling.textContent.trim();
+  return {title,order,defaults:commandDefaultOrder(list),labels:Object.fromEntries(buttons.map(button=>[
+   commandOrderKey(button),button.title||localizeText(button.textContent.trim())
+  ]))};
+ });
+ dialog.innerHTML=commandModalHeading(tr('Kommandozentrale anpassen','Customize command center'))+
+  '<p>'+commandText('Ziehe Einträge innerhalb ihres Bereichs an die gewünschte Stelle oder verwende die Pfeiltasten.','Drag items to reorder them within their section or use the arrow buttons.')+'</p>'+
+  '<h3>'+commandText('Statuskarten','Status cards')+'</h3><ol class="command-card-order" data-status-order></ol>'+
+  '<label><input type="checkbox" data-card-compact '+(compact?'checked':'')+'> '+commandText('Kompakte Karten','Compact cards')+'</label>'+
+  '<h3>'+commandText('Navigation','Navigation')+'</h3><div class="command-editor-groups">'+navigation.map(({title})=>
+   '<details><summary>'+guideEscape(title)+'</summary><ol class="command-card-order"></ol></details>').join('')+'</div>'+
+  '<p role="status"></p><div class="command-controls"><button type="button" data-card-save>'+commandText('Übernehmen','Apply')+'</button>'+
+  '<button type="button" data-card-reset>'+commandText('Standard wiederherstellen','Restore defaults')+'</button>'+
+  '<button type="button" data-card-cancel>'+commandText('Verwerfen','Discard')+'</button></div>';
+ const list=dialog.querySelector('[data-status-order]');
+ const changeCards=()=>{cardsChanged=true;restore=false;};
+ const drawCards=commandBindOrderList(list,order,labels,{cardList:true,onMove:changeCards,extra:id=>
+  id==='threats'?'<span>'+commandText('Immer sichtbar','Always visible')+'</span>':
+   '<label><input data-card-visible type="checkbox" '+(hidden.has(id)?'':'checked')+'> '+commandText('Anzeigen','Show')+'</label>'
+ });
+ const drawNavigation=[...dialog.querySelectorAll('.command-editor-groups ol')].map((list,i)=>
+  commandBindOrderList(list,navigation[i].order,navigation[i].labels));
  list.onchange=event=>{
   if(!event.target.matches('[data-card-visible]'))return;
   const id=event.target.closest('li').dataset.cardId;
   if(event.target.checked)hidden.delete(id);else hidden.add(id);
-  restore=false;
+  changeCards();
  };
- list.ondragstart=event=>{
-  const row=event.target.closest('li');
-  if(row){dragged=row.dataset.cardId;event.dataTransfer.setData('text/plain',dragged);event.dataTransfer.effectAllowed='move';}
- };
- list.ondragend=()=>{dragged='';};
- list.ondragover=event=>{if(dragged&&event.target.closest('li'))event.preventDefault();};
- list.ondrop=event=>{
-  const row=event.target.closest('li');
-  if(!dragged||!row)return;
-  event.preventDefault();move(dragged,order.indexOf(row.dataset.cardId));dragged='';
- };
+ const compactControl=dialog.querySelector('[data-card-compact]');
  dialog.querySelector('[data-card-reset]').onclick=()=>{
-  order=[...commandDashboardOrder({...commandPrefs,dashboard:{}},era).order];hidden.clear();compact=false;restore=true;
-  dialog.querySelector('[data-card-compact]').checked=false;draw();
+  const defaults=commandDashboardOrder({...commandPrefs,dashboard:{}},era).order;
+  order.splice(0,order.length,...defaults);hidden.clear();compact=false;restore=true;
+  compactControl.checked=false;drawCards();
+  navigation.forEach((group,i)=>{
+   group.order.splice(0,group.order.length,...group.defaults);drawNavigation[i]();
+  });
+  dialog.querySelector('[role=status]').textContent=tr('Standardreihenfolge wiederhergestellt','Default order restored');
  };
- dialog.querySelector('[data-card-compact]').onchange=event=>{compact=event.target.checked;restore=false;};
+ compactControl.onchange=event=>{compact=event.target.checked;changeCards();};
  dialog.querySelector('[data-card-save]').onclick=()=>{
-  const dashboard={...commandPrefs.dashboard};
-  if(restore)delete dashboard[era];else dashboard[era]={order,hidden:[...hidden],compact};
-  commandSave({...commandPrefs,dashboard});modal.close();
+  const dashboard={...commandPrefs.dashboard},savedNavigation={...commandPrefs.navigation};
+  if(restore)delete dashboard[era];
+  else if(cardsChanged)dashboard[era]={order,hidden:[...hidden],compact};
+  const customOrder=navigation.flatMap(group=>group.order.every((id,i)=>id===group.defaults[i])?[]:group.order);
+  if(customOrder.length)savedNavigation[era]=customOrder;else delete savedNavigation[era];
+  commandSave({...commandPrefs,dashboard,navigation:savedNavigation});modal.close();
  };
  dialog.querySelector('[data-command-close]').onclick=modal.close;
  dialog.querySelector('[data-card-cancel]').onclick=modal.close;
- draw();modal.open();
+ modal.open();
 }
 function commandWarnings(){
  if(!inG||!g)return [];
@@ -15497,8 +15572,8 @@ function commandHandbookMarkup(){
   'Use the navigation on the left to move between game sections. The top bar opens search, alerts, focus and cinema. Ctrl+K opens search. From there you can compare characters, systems and units or pin frequent entries.')+'</p><p>'+commandText(
   'Unter Einstellungen → Oberfläche und Anzeige kannst du das klassische Layout wählen, Vorschauen ausprobieren und Einstellungen speichern. Die Bedrohungsanzeige bleibt im Fokusmodus erreichbar. Aktiviere die Antworttasten 1–4 nur, wenn du Entscheidungen per Tastatur treffen möchtest.',
   'In Settings → Interface and display you can choose the classic layout, preview changes and save your preferences. Threats remain available in focus mode. Enable answer keys 1–4 only if you want to make decisions with the keyboard.')+'</p><p>'+commandText(
-  'Über Dashboard anpassen ordnest du Statuskarten für die aktuelle Kampagnenphase an. In der geteilten Ansicht kannst du Zusatzansichten wechseln, Planeten suchen und bestehende Befehle mit der regulären Bestätigung verwalten.',
-  'Use Customize dashboard to arrange status cards for the current campaign phase. In split view you can switch secondary panes, search for planets and manage orders with the usual confirmation.')+'</p></section>';
+  'Unter „Kommandozentrale anpassen“ kannst du Statuskarten und Reiter für die aktuelle Kampagnenphase umsortieren. Jeder Reiter bleibt in seinem Bereich. In der geteilten Ansicht kannst du Zusatzansichten wechseln, Planeten suchen und bestehende Befehle mit der regulären Bestätigung verwalten.',
+  'Use Customize command center to rearrange status cards and tabs for the current campaign phase. Each tab stays in its own section. In split view you can switch secondary panes, search for planets and manage orders with the usual confirmation.')+'</p></section>';
 }
 function commandInit(){
  commandApply();commandObserveTables();
@@ -16331,7 +16406,7 @@ function registerHandbookFeatures(){
  ],[['basics','Bedienung und Spielstart','Controls and game setup'],['map','Planeten und Einsätze','Planets and operations'],['personnel-guide','Personal und Verbände','Personnel and units'],['finance-guide','Haushalt und Bankgeschäfte','Budgets and banking'],['analysis-guide','Statistik und Protokoll','Statistics and log']]));
  add('basics',guideFeature(['Suche, Favoriten und Zweitansicht','Search, favorites and split view'],[
   ['Strg+K öffnet die globale Suche. Suche nach Menüs, bekannten Figuren, Planeten oder Handbuchthemen. Über Details oder das Kontextmenü kannst du geeignete Ergebnisse vergleichen oder als Schnellzugriff anheften.','Ctrl+K opens global search. Look for menus, known characters, planets or handbook topics. Use Details or the context menu to compare supported results or pin them for quick access.'],
-  ['Unter „Geteilte Ansicht“ kannst du etwa neben der Karte Aufträge verwalten oder neben der Wirtschaft Finanzkennzahlen betrachten. Beide Ansichten nutzen denselben Spielstand. „Dashboard anpassen“ speichert die Anordnung der Statuskarten separat für Republik und Imperium. „Meldungen“ und „Bedrohungslage“ helfen dir, bekannte Warnungen zu finden.','Split view lets you manage operations beside the map or view financial metrics beside the economy. Both panes use the same campaign. Customize dashboard saves separate card arrangements for the Republic and Empire. Alerts and Threat assessment help you find known warnings.']
+  ['Unter „Geteilte Ansicht“ kannst du etwa neben der Karte Aufträge verwalten oder neben der Wirtschaft Finanzkennzahlen betrachten. Beide Ansichten nutzen denselben Spielstand. „Kommandozentrale anpassen“ speichert die Reihenfolge der Statuskarten und Reiter separat für Republik und Imperium. Reiter lassen sich innerhalb ihres Bereichs verschieben. „Meldungen“ und „Bedrohungslage“ helfen dir, bekannte Warnungen zu finden.','Split view lets you manage operations beside the map or view financial metrics beside the economy. Both panes use the same campaign. Customize command center saves separate card and tab orders for the Republic and Empire. You can move tabs within their own sections. Alerts and Threat assessment help you find known warnings.']
  ]),guideFeature(['Sprache, Tutorial und Autospeicher','Language, tutorial and autosave'],[
   ['Beim ersten Spielstart kannst du Deutsch oder Englisch wählen. Die Auswahl wird gespeichert und lässt sich später in den Einstellungen ändern. Ohne vorhandenen Spielstand öffnet sich die vollständige Spielanleitung nach der Tutorialauswahl, auch wenn du das Tutorial überspringst.','On your first start, you can choose English or German. The choice is saved and can be changed in Settings. If you have no existing save, the complete handbook opens after the tutorial choice, even if you skip the tutorial.'],
   ['„Spiel fortsetzen“ lädt den Autospeicher. Unter „Spielstand laden“ stehen reguläre Spielstände und Testspielstände in getrennten Gruppen. Die Verwaltung fragt vor dem endgültigen Löschen aller Spielstände erneut nach.','Continue game loads the autosave. Load game lists campaign saves and test saves in separate groups. The game asks for confirmation before permanently deleting all saves.']
