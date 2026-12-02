@@ -7063,6 +7063,7 @@ function statExportData(defs,range){
 }
 function statDownload(format,defs,range,category='all'){
  const data=statExportData(defs,range);
+ if(category==='all'||category==='territory')data.push(...statFactionTerritoryExport(range));
  const journal=['all','chronicle','decisions','sessions','finance','operations'].includes(category)?statJournalEntries().filter(row=>
   row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
   (statView.faction==='all'||row.faction===statView.faction||row.to===statView.faction)&&
@@ -7702,14 +7703,61 @@ function statChronicleFilter(){
 }
 
 function statTerritoryTable(range){
- if(range.phase&&range.phase!==g.campaign.epoch||range.end<g.r)return '';
+ const history=statFactionTerritoryHistory(range);
+ if(range.phase&&range.phase!==g.campaign.epoch||range.end<g.r)return history;
  const owners={rep:'Republik',sep:'Separatisten',imp:'Imperium',reb:'Rebellenallianz'};
  const rows=g.pn.map((planet,i)=>({name:PD[i][0],owner:atlasOwner(i),economic:PD[i][3],strategic:PD[i][4],garrison:planet.t,loyalty:planet.imperial?.loyalty}))
   .filter(row=>statView.faction==='all'||row.owner===owners[statView.faction])
   .sort((a,b)=>b.strategic-a.strategic||b.economic-a.economic||a.name.localeCompare(b.name,gameLanguage));
- return '<h4>'+tr('Strategisch wichtigste Systeme','Top strategic systems')+'</h4>'+
+ return history+'<h4>'+tr('Strategisch wichtigste Systeme','Top strategic systems')+'</h4>'+
   statTable([tr('System','System'),tr('Kontrolle','Control'),tr('Strategischer Wert','Strategic value'),tr('Wirtschaft','Economy'),tr('Garnison','Garrison'),tr('Loyalität','Loyalty')],
    rows.slice(0,20).map(row=>[safeText(row.name),safeText(localizeText(atlasOwnerLabel(row.owner))),row.strategic+'/10',row.economic+'/10',statFormat(row.garrison,'count'),statFormat(row.loyalty,'index')]));
+}
+function statFactionTerritoryHistory(range){
+ const frames=statFactionTerritoryFrames(range);
+ if(!frames.length)return '';
+ const totals=new Map(),count=id=>{
+  if(!totals.has(id))totals.set(id,{total:0,gained:0,lost:0,peak:0});
+  return totals.get(id);
+ };
+ for(const {counts} of frames){
+  for(const [id,value] of counts){
+   const row=count(id);row.peak=Math.max(row.peak,value);
+  }
+ }
+ for(const [id,value] of frames.at(-1).counts)count(id).total=value;
+ for(let j=1;j<frames.length;j++){
+  const before=frames[j-1].frame.codes,after=frames[j].frame.codes;
+  for(let i=0;i<after.length;i++){
+   if(before[i]===after[i])continue;
+   count(galacticDecode(before.charCodeAt(i))).lost++;
+   count(galacticDecode(after.charCodeAt(i))).gained++;
+  }
+ }
+ const rows=[...totals].filter(([id])=>id&&(statView.faction==='all'||id===statView.faction))
+  .sort((a,b)=>b[1].total-a[1].total).map(([id,row])=>[safeText(galacticName(id)),row.total,row.peak,frames.length>1?row.gained:'—',frames.length>1?row.lost:'—']);
+ return '<h4>'+tr('Territoriale Entwicklung nach Fraktion','Territorial changes by faction')+'</h4><p>'+
+  tr('Erfasste Stände','Recorded snapshots')+' · '+frames.length+'</p>'+
+  statTable([tr('Fraktion','Faction'),tr('Systeme im letzten Stand','Systems at last snapshot'),tr('Höchststand','Peak'),
+   tr('Hinzugekommen','Gained'),tr('Verloren','Lost')],rows);
+}
+function statFactionTerritoryFrames(range){
+ const ownerCounts=frame=>{
+  const counts=new Map();
+  for(let i=0;i<frame.codes.length;i++){
+   const code=frame.codes.charCodeAt(i);
+   counts.set(code,(counts.get(code)||0)+1);
+  }
+  return new Map([...counts].map(([code,n])=>[galacticDecode(code),n]).filter(([id])=>id));
+ };
+ return (g.galactic?.history||[]).filter(f=>f.round>=range.start&&f.round<=range.end&&(!range.phase||range.phase===f.epoch))
+  .map(frame=>({frame,counts:ownerCounts(frame)}));
+}
+function statFactionTerritoryExport(range){
+ return statFactionTerritoryFrames(range).flatMap(({frame,counts})=>[...counts]
+  .filter(([id])=>statView.faction==='all'||statView.faction===id)
+  .map(([id,value])=>({id:'territory.recorded.'+id,category:'territory',faction:id,unit:'count',
+   round:frame.round,epoch:frame.epoch,time:null,year:frame.date,kind:'territory',value})));
 }
 
 
@@ -8868,7 +8916,8 @@ function warStrategic(i){
  if(name==='Scarif'&&g.im.on&&g.campaign.epoch>=4)return ['Imperiale Logistik und Infrastruktur','Imperial logistics and infrastructure','supply'];
  if(['Kuat','Mon Cala','Corellia','Lothal','Fondor','Bilbringi'].includes(name))return ['Werften und Industrie','Shipyards and industry','fleet'];
  if(name==='Kamino'&&!g.im.on||['Geonosis','Mustafar','Utapau'].includes(name))return ['Militärproduktion','Military production','ground'];
- if(['Coruscant','Alderaan','Chandrila','Naboo','Raxus'].includes(name))return ['Politik und Verwaltung','Politics and administration','politics'];
+ if(name==='Coruscant'||name==='Raxus'&&!g.im.on)return ['Politisches und administratives Zentrum','Political and administrative center','politics'];
+ if(['Alderaan','Chandrila','Naboo','Raxus'].includes(name))return ['Politik und Verwaltung','Politics and administration','politics'];
  if(PD[i][3]>=5)return ['Handel und Rohstoffe','Trade and resources','trade'];
  return ['Regionaler Nachschub','Regional supply','supply'];
 }
@@ -9372,12 +9421,16 @@ function warStrategicReserves(f){
  let fleet=0,ground=0;
  for(const [key,w] of Object.entries(warData().worlds)){
   const i=+key;
-  if(warOwner(i)!==f||w.stability<52||w.infrastructure<45)continue;
+  if(warOwner(i)!==f||!galacticStrategicReady(i))continue;
   const specialty=warStrategic(i)[2],bonus=PD[i][4]>=8?3:1;
   if(specialty==='fleet')fleet+=bonus;
   if(specialty==='ground')ground+=bonus;
  }
  return [Math.min(12,fleet),Math.min(12,ground)];
+}
+function galacticStrategicReady(i){
+ const world=warWorld(i);
+ return Boolean(world&&!g.pn[i].b&&world.stability>=52&&world.infrastructure>=45);
 }
 
 function warFormationBonus(o,actual){
@@ -19421,12 +19474,20 @@ const galacticWorldOrders={
  partialSurrender:['Teilkapitulation aushandeln','Negotiate partial surrender'],
  surrender:['Kapitulationsbedingungen anbieten','Offer terms of surrender']
 };
+function galacticWorldEngaged(world){
+ return Boolean(g.pn[world].b||g.warfare?.operations.some(o=>o.world===world&&warActive(o)));
+}
+function galacticCanCedeAll(owner,except){
+ const polity=galacticPolity(owner);
+ return Boolean(polity&&galacticPolityWorlds(polity).every(world=>world===except||galacticPolityOwner(world)!==owner||
+  !galacticWorldEngaged(world)&&!g.galactic?.charters?.[world]));
+}
 function galacticWorldQuote(side,world,kind){
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!Object.hasOwn(galacticWorldOrders,kind)||
     !expansionCampaignWorld(world)||world===shadowWorld())return null;
  const owner=galacticOwnerId(world),s=g.galactic;
  if(s?.charters?.[world]||!galacticKnown(owner))return null;
- const fighting=g.pn[world].b||g.warfare?.operations.some(o=>o.world===world&&warActive(o));
+ const fighting=galacticWorldEngaged(world);
  const cost={claim:55,accession:210,restoration:160,partialSurrender:125,surrender:175}[kind];
  if(kind==='restoration'){
   const exile=galacticPolity(galacticPolityId(world));
@@ -19434,7 +19495,7 @@ function galacticWorldQuote(side,world,kind){
  }else if(owner===side)return null;
  if(['surrender','partialSurrender'].includes(kind)){
   const c=galacticPolity(owner),needed=kind==='surrender'?65:52;
-  if(fighting||!c||(warWorld(world)?.unrest??0)<needed||kind==='surrender'&&c.cash>=20||
+  if(fighting||!c||(warWorld(world)?.unrest??0)<needed||kind==='surrender'&&(c.cash>=20||!galacticCanCedeAll(owner,world))||
     kind==='partialSurrender'&&galacticPolityWorlds(c).filter(i=>galacticPolityOwner(i)===owner).length<2||
     !galacticPacts(side,owner).some(p=>['pact','ceasefire','peace','protection'].includes(p.kind)))return null;
  }
@@ -19470,8 +19531,7 @@ function galacticTradeFactor(i){
  const owner=galacticOwnerId(i);
  const pacts=Object.values(g.galactic?.pacts||{}).filter(p=>p.b===owner&&p.until>=g.r);
  const sanctions=pacts.some(p=>p.kind==='sanctions');
- const autonomy=g.galactic?.autonomies?.[i]?.side===owner;
- return (sanctions?.85:1)*(autonomy?.92:1);
+ return (sanctions?.85:1)*galacticGovernmentTrade(i);
 }
 function galacticSeat(id,worlds,classified=true){
  const current=id!=='sep'||classified?g.galactic?.seats?.[id]:undefined,name=galacticFactions[id]?.[5];
@@ -19515,7 +19575,9 @@ function galacticSupplyPenalty(o){
   const c=galacticCorridorState(route,o.faction);
   return c.capacity>0&&c.load>c.capacity;
  });
- return (p.b?3:0)+(g.pn[o.from]?.b?2:0)+(path.isolated&&!p.b&&!g.pn[o.from]?.b?3:path.detour?1:path.connected?-1:0)+(congested?2:0);
+ const depot=g.im.on&&g.campaign.epoch>=4&&PD[o.from]?.[0]==='Scarif'&&
+  galacticOwnerId(o.from)===o.faction&&galacticStrategicReady(o.from)?1:0;
+ return (p.b?3:0)+(g.pn[o.from]?.b?2:0)+(path.isolated&&!p.b&&!g.pn[o.from]?.b?3:path.detour?1:path.connected?-1:0)+(congested?2:0)-depot;
 }
 function galacticStatus(i,side){
  const p=g.pn[i],w=warWorld(i),owner=galacticOwnerId(i),own=owner===side;
@@ -19555,10 +19617,11 @@ function galacticRound(){
  for(const [key,c] of Object.entries(s.claims))if(c.until<g.r)delete s.claims[key];
  for(const [key,c] of Object.entries(s.charters)){
   const world=Number(key),p=g.pn[world],kind=c.kind||'accession';
-  const interrupted=!fiscalActive().includes(c.side)||galacticOwnerId(world)!==(kind==='restoration'?c.side:c.owner)||p.b||
+  const interrupted=!fiscalActive().includes(c.side)||galacticOwnerId(world)!==(kind==='restoration'?c.side:c.owner)||galacticWorldEngaged(world)||
    kind==='accession'&&galacticRelation(c.side,c.owner)<62||
    kind==='restoration'&&galacticPolity(c.owner)?.status!=='exile'||
-   g.warfare?.operations.some(o=>o.world===world&&warActive(o));
+   kind==='surrender'&&!galacticCanCedeAll(c.owner,world)||
+   (kind==='surrender'||kind==='partialSurrender')&&!galacticPacts(c.side,c.owner).some(p=>['pact','ceasefire','peace','protection'].includes(p.kind));
   if(!interrupted&&c.due>g.r)continue;
   delete s.charters[key];
   if(!interrupted&&kind==='restoration'){
@@ -19574,11 +19637,15 @@ function galacticRound(){
    if(kind==='surrender'||kind==='partialSurrender'){
     const polity=galacticPolity(c.owner),[pool,key]=pools()[c.side];
     const remaining=galacticPolityWorlds(polity).filter(i=>i!==world&&galacticPolityOwner(i)===c.owner);
+    if(kind==='surrender')for(const [pactId,pact] of Object.entries(s.pacts)){
+     if(pact.a!==c.owner&&pact.b!==c.owner)continue;
+     galacticReleaseFreeze(pact);delete s.pacts[pactId];
+    }
     const assets=kind==='surrender'?polity.cash:Math.floor(polity.cash/(remaining.length+1));
     pool[key]+=assets;polity.cash-=assets;
     if(kind==='surrender'){
      polity.status='dissolved';polity.exile=g.r;
-     for(const i of remaining)if(!g.pn[i].b&&!g.warfare?.operations.some(o=>o.world===i&&warActive(o)))galacticAccession(i,c.side);
+     for(const i of remaining)galacticAccession(i,c.side);
     }
    }
    galacticAccession(world,c.side);
@@ -19591,7 +19658,7 @@ function galacticRound(){
  }
  galacticPolityRound(s);
  galacticCrisisTick(s);galacticAdvisorTick(s);galacticSectorTick(s);
- galacticMovementTick(s);galacticLeadershipTick(s);galacticRegionalStrategy();galacticVacuumTick(s);
+ galacticMovementTick(s);galacticSuccessionTick(s);galacticLeadershipTick(s);galacticRegionalStrategy();galacticVacuumTick(s);galacticReviewTick(s);galacticThreatEscalation(s);
  for(const [key,a] of Object.entries(s.affiliation||{})){
   const i=Number(key),w=warWorld(i);
   if(galacticOwnerId(i)!==a.military||g.r-a.round>=5&&w?.stability>=58&&!g.pn[i].b)delete s.affiliation[key];
@@ -19602,7 +19669,7 @@ function galacticValidSave(save){
  const state=save.galactic;if(state===undefined)return true;
  const id=x=>galacticHasFaction(x,save),round=x=>Number.isSafeInteger(x)&&x>=0&&x<=save.r;
  const map=x=>x&&typeof x==='object'&&!Array.isArray(x);
- return state&&state.version===1&&galacticPolitiesValid(save,round)&&galacticDiplomacySaveValid(save)&&galacticEvolutionSaveValid(save)&&
+ return state&&state.version===1&&galacticPolitiesValid(save,round)&&galacticDiplomacySaveValid(save)&&galacticEvolutionSaveValid(save)&&galacticReviewsValid(save)&&
   (state.last===-1||round(state.last))&&Array.isArray(state.history)&&state.history.length<=85&&
   (state.offer===undefined||state.offer&&galacticEventIndex.has(state.offer.id)&&['rep','sep','imp'].includes(state.offer.side)&&
    id(state.offer.target)&&Number.isInteger(state.offer.world)&&state.offer.world>=0&&state.offer.world<PD.length&&
@@ -19779,7 +19846,8 @@ const galacticCrisisStages=[
 const galacticCrisisReasons={
  breach:['Vertragsbruch','Treaty breach'],border:['Grenzkonflikt','Border dispute'],
  sanctions:['Wirtschaftssanktionen','Economic sanctions'],occupation:['Militärischer Besitzwechsel','Military change of control'],
- provocation:['Militärische Provokation','Military provocation']
+ provocation:['Militärische Provokation','Military provocation'],
+ strategic:['Akute strategische Eskalation','Acute strategic escalation']
 };
 function galacticCrisis(a,b){
  return g.galactic?.crises?.[galacticPair(a,b)];
@@ -20023,19 +20091,35 @@ function galacticMovementTick(s){
   }
  }
 }
-function galacticGovernment(i){
- const side=galacticOwnerId(i),civil=galacticCivilianOwner(i),s=g.galactic;
- if(s?.vacua?.[i])return ['Übergangsverwaltung','Interim administration'];
- if(side!==civil)return ['Besatzungsverwaltung','Occupation administration'];
- if(s?.autonomies?.[i]?.side===side)return ['Autonome Verwaltung','Autonomous administration'];
+const galacticGovernmentForms={
+ interim:['Übergangsverwaltung','Interim administration'],occupation:['Besatzungsverwaltung','Occupation administration'],
+ autonomy:['Autonome Verwaltung','Autonomous administration'],council:['Provisorischer Rat','Provisional council'],
+ rep:['Republikanische Verwaltung','Republic administration'],sep:['Konföderierte Verwaltung','Confederate administration'],
+ 'imperial-sector':['Imperiale Sektorverwaltung','Imperial sector administration'],
+ imp:['Zentralisierte imperiale Verwaltung','Centralized Imperial administration'],
+ bank:['Bankenrat','Banking Council'],hutt:['Kartellherrschaft','Cartel rule'],syndicate:['Syndikatsherrschaft','Syndicate rule'],
+ mandalore:['Mandalorianischer Rat','Mandalorian council'],independent:['Eigenständige Verwaltung','Independent administration']
+};
+function galacticGovernmentKind(i,side=galacticOwnerId(i)){
+ const s=g.galactic;
+ if(s?.vacua?.[i])return 'interim';
+ if(side!==galacticCivilianOwner(i))return 'occupation';
+ if(s?.autonomies?.[i]?.side===side)return 'autonomy';
  const treaty=Object.values(s?.pacts||{}).find(p=>p.b===side&&p.world===i&&p.until>=g.r&&!p.secret&&['protection','vassal'].includes(p.kind));
- if(treaty)return galacticPactLabels[treaty.kind];
- if(galacticPolity(side))return ['Provisorischer Rat','Provisional council'];
- const forms={rep:['Republikanische Verwaltung','Republic administration'],sep:['Konföderierte Verwaltung','Confederate administration'],
-  imp:g.im.c?.senate?['Imperiale Sektorverwaltung','Imperial sector administration']:['Zentralisierte imperiale Verwaltung','Centralized Imperial administration'],
-  bank:['Bankenrat','Banking Council'],hutt:['Kartellherrschaft','Cartel rule'],shadow:['Syndikatsherrschaft','Syndicate rule'],
-  dawn:['Syndikatsherrschaft','Syndicate rule'],mandalore:['Mandalorianischer Rat','Mandalorian council']};
- return forms[side]||['Eigenständige Verwaltung','Independent administration'];
+ if(treaty)return treaty.kind;
+ if(galacticPolity(side))return 'council';
+ if(side==='imp'&&g.im.c?.senate)return 'imperial-sector';
+ if(side==='shadow'||side==='dawn')return 'syndicate';
+ return Object.hasOwn(galacticGovernmentForms,side)?side:'independent';
+}
+function galacticGovernment(i){
+ const form=galacticGovernmentKind(i);
+ return galacticGovernmentForms[form]||galacticPactLabels[form];
+}
+function galacticGovernmentTrade(i){
+ if(!warWorld(i))return 1;
+ const form=galacticGovernmentKind(i);
+ return ({interim:.85,occupation:.88,autonomy:.88,syndicate:.92,council:.96})[form]??1;
 }
 const galacticLeadershipCandidates={
  rep:['palpatine'],sep:['dooku','grievous','gunray'],imp:['palpatine'],reb:['mon','bail','ackbar','leia'],
@@ -20043,17 +20127,48 @@ const galacticLeadershipCandidates={
  'black-sun':['ziton-moj','fife','prince-xizor'],pykes:['marg-krim'],
  'mandalorian-resistance':['bo-katan-kryze','fenn-rau','ursa-wren','sabine-wren']
 };
+const galacticSuccessionFactions=['reb','mandalore','death-watch','black-sun','pykes','mandalorian-resistance'];
+function galacticEligibleLeaders(id){
+ const candidates=galacticLeadershipCandidates[id]||[];
+ return candidates.filter(key=>castNames.has(key)&&characterActive(key)&&
+  !['dead','captured','missing','injured'].includes(g.warfare?.people?.[key]?.status))
+  .sort((a,b)=>(hierarchyRank(b)?.level??0)-(hierarchyRank(a)?.level??0)||candidates.indexOf(a)-candidates.indexOf(b));
+}
 function galacticLeadership(id){
  const legacy=galacticChair(id);
  if(id==='bank'||id==='shadow'||id==='dawn'||id==='hutt'||galacticPolity(id))return legacy;
- const available=(galacticLeadershipCandidates[id]||[]).filter(key=>castNames.has(key)&&characterActive(key));
+ const office=g.galactic?.succession?.[id];
+ if(office){
+  if(office.incumbent&&galacticEligibleLeaders(id).includes(office.incumbent))return castNames.get(office.incumbent);
+  return tr('Übergangsführung','Interim leadership');
+ }
+ const available=galacticSuccessionFactions.includes(id)?galacticEligibleLeaders(id):
+  (galacticLeadershipCandidates[id]||[]).filter(key=>castNames.has(key)&&characterActive(key));
  return available.length?castNames.get(available[0]):legacy;
+}
+function galacticSuccessionTick(s){
+ const offices=s.succession??={};
+ for(const id of galacticSuccessionFactions){
+  if(!galacticKnown(id))continue;
+  const eligible=galacticEligibleLeaders(id);
+  const office=offices[id]??={incumbent:eligible[0]||'',opened:null};
+  if(eligible.includes(office.incumbent))continue;
+  if(office.opened===null){
+   office.incumbent='';office.opened=g.r;
+   galacticNews(eligible.length>1?['Konkurrenz um die Fraktionsführung','Contested faction succession']:
+    ['Übergangsführung übernimmt','Interim leadership takes office'],id,id);
+  }
+  if(!eligible.length||g.r-office.opened<(eligible.length>1?3:2))continue;
+  office.incumbent=eligible[0];office.opened=null;
+  const name=castNames.get(office.incumbent);
+  galacticNews(['Nachfolge bestätigt','Succession confirmed'],id,id,{answer:[name,name]});
+ }
 }
 function galacticLeadershipTick(s){
  const leaders=s.leaders??={};
  for(const id of galacticFactionIds().filter(f=>galacticKnown(f)&&galacticKinds[f])){
   const leader=galacticLeadership(id),old=leaders[id];
-  if(old!==undefined&&old!==leader)galacticNews(['Fraktionsführung wechselt','Faction leadership changes'],id,id,{answer:[leader,leader]});
+  if(old!==undefined&&old!==leader&&!galacticSuccessionFactions.includes(id))galacticNews(['Fraktionsführung wechselt','Faction leadership changes'],id,id,{answer:[leader,leader]});
   leaders[id]=leader;
  }
 }
@@ -20084,7 +20199,35 @@ function galacticRegionalStrategy(){
   galacticNews(side==='neutral'?['Neutrale Räte sichern Versorgung','Neutral councils safeguard supplies']:
    ['Eigenständige Systeme finanzieren Wiederaufbau','Independent systems fund rebuilding'],side,side,{world:i});
  }
+ for(const [id,worldName,peace,pressure] of [
+  ['death-watch','Mandalore','liaison','survive'],['mandalorian-resistance','Mandalore','relief','survive'],
+  ['black-sun','Mustafar','markets','survive'],['pykes','Oba Diah','routes','markets']
+ ]){
+  if(!galacticKnown(id))continue;
+  const record=expansionOrgState(id),world=atlasSystemIds.get(atlasNameKey(worldName));
+  if(!Number.isInteger(world)||record.controller||record.closed)continue;
+  const old=g.galactic.regionalPriorities?.[id],owner=galacticOwnerId(world);
+  const strained=Boolean(g.pn[world].b||(warWorld(world)?.unrest??0)>65||owner==='imp'&&owner!==old?.owner);
+  const goal=strained?pressure:record.influence<25?'liaison':peace;
+  (g.galactic.regionalPriorities??={})[id]={goal,owner,round:g.r};
+  const local=warWorld(world);
+  if(record.influence>=35&&!record.project&&local&&!fiscalActive().includes(owner)&&
+    (goal==='relief'&&local.unrest>=25||goal==='routes'&&!g.pn[world].b&&local.infrastructure<75)){
+   expansionOrgEnsure(id).influence-=3;
+   if(goal==='relief')local.unrest=Math.max(0,local.unrest-2);
+   else local.infrastructure=Math.min(100,local.infrastructure+2);
+  }
+  if(old?.goal===goal)continue;
+  galacticNews(['Regionale Organisation ändert ihre Priorität','Regional organization shifts its priority'],id,id,
+   {world,answer:galacticOrgGoals[goal]});
+ }
 }
+const galacticOrgGoals={
+ liaison:['Regionale Kontakte ausbauen','Expand regional contacts'],survive:['Netzwerk unter Druck erhalten','Preserve the network under pressure'],
+ relief:['Mandalorianische Gemeinden unterstützen','Support Mandalorian communities'],
+ markets:['Eigenen wirtschaftlichen Einfluss sichern','Maintain economic influence'],
+ routes:['Handelsverbindungen schützen','Protect trade connections']
+};
 function galacticFactionThreat(side,target,worlds,operations=warMapIndex()){
  const active=[];
  for(const [,orders] of operations)for(const o of orders)if(o.faction===target&&galacticCanSeeOperation(o,side))active.push(o);
@@ -20096,6 +20239,27 @@ function galacticFactionThreat(side,target,worlds,operations=warMapIndex()){
  const incidents=corroborated&&(!corroborated.secret||corroborated.a===side)?Math.floor(corroborated.level/10):0;
  return {rating:C(hostility+posture+economy+proximity+incidents,0,100),hostility,posture,economy,proximity,incidents};
 }
+function galacticThreatEscalation(state){
+ const warnings=state.threatWarnings??={};
+ const operations=warMapIndex();
+ if(!operations.size&&!Object.keys(warnings).length)return;
+ const presence=galacticPresence(),seen=new Set();
+ for(const side of fiscalActive()){
+  for(const [target,worlds] of Object.entries(presence)){
+   if(target===side||!galacticKinds[target]||!galacticKnown(target))continue;
+   const key=side+':'+target;
+   seen.add(key);
+   const score=galacticFactionThreat(side,target,worlds,operations);
+   if(score.rating<80){delete warnings[key];continue;}
+   if(score.rating<100||warnings[key]!==undefined)continue;
+   warnings[key]=g.r;
+   const current=galacticCrisis(side,target);
+   galacticRaiseCrisis(side,target,'strategic',Math.max(1,85-(current?.level||0)),side==='sep');
+   galacticNews(['Akute Eskalation: Vermittlung verfügbar','Acute escalation: mediation available'],side,target,{secret:side==='sep'});
+  }
+ }
+ for(const key of Object.keys(warnings))if(!seen.has(key))delete warnings[key];
+}
 function galacticEvolutionSaveValid(save){
  const state=save.galactic,time=x=>Number.isSafeInteger(x)&&x>=0&&x<=save.r;
  const map=(m,limit,test)=>m===undefined||m&&typeof m==='object'&&!Array.isArray(m)&&Object.keys(m).length<=limit&&Object.entries(m).every(test);
@@ -20104,7 +20268,16 @@ function galacticEvolutionSaveValid(save){
  return map(state.movements,50,([key,m])=>world(key)&&m&&side(m.owner)&&Number.isInteger(m.pressure)&&m.pressure>=0&&m.pressure<=100&&
   time(m.started)&&(m.action===-1||time(m.action)))&&
  map(state.autonomies,PD.length,([key,a])=>world(key)&&a&&side(a.side)&&time(a.round))&&
- map(state.leaders,30,([key,v])=>galacticHasFaction(key,save)&&typeof v==='string'&&v.length<=120)&&
+  map(state.leaders,30,([key,v])=>galacticHasFaction(key,save)&&typeof v==='string'&&v.length<=120)&&
+  map(state.succession,galacticSuccessionFactions.length,([key,v])=>galacticSuccessionFactions.includes(key)&&v&&
+   (v.incumbent===''||galacticLeadershipCandidates[key].includes(v.incumbent))&&
+   (v.opened===null||time(v.opened)&&v.incumbent===''))&&
+  map(state.regionalPriorities,4,([key,v])=>['death-watch','mandalorian-resistance','black-sun','pykes'].includes(key)&&v&&
+   Object.hasOwn(galacticOrgGoals,v.goal)&&galacticHasFaction(v.owner,save)&&time(v.round))&&
+  map(state.threatWarnings,100,([key,v])=>{
+   const [a,b,...rest]=key.split(':');
+   return !rest.length&&side(a)&&galacticHasFaction(b,save)&&a!==b&&time(v);
+  })&&
  map(state.vacua,30,([key,v])=>world(key)&&v&&galacticPolity(v.former,save)&&time(v.opened)&&v.until===v.opened+6&&
   map(v.claims,3,([f,n])=>side(f)&&Number.isInteger(n)&&n>=0&&n<=100)&&map(v.used,3,([f,n])=>side(f)&&time(n)));
 }
@@ -20334,6 +20507,8 @@ function galacticPresence(){
  return rows;
 }
 function galacticKnownPriority(id,worlds){
+ const current=g.galactic?.regionalPriorities?.[id];
+ if(current)return galacticOrgGoals[current.goal];
  if(id==='bank'){
   const b=bankingRead();
   if(b.status==='liquidation')return ['Einlagen aus dem Sicherungsfonds auszahlen','Pay protected deposits from the insurance fund'];
@@ -20419,7 +20594,8 @@ function galacticHistoryList(){
  return '<p><button type="button" data-galactic-history-open>'+tr('Historische Galaxiekarte öffnen','Open the historical galaxy map')+'</button></p>'+
   '<ul>'+(s.news||[]).filter(r=>!r.secret||r.side===side).slice().reverse().map(r=>'<li>'+tr('Runde','Round')+' '+r.round+' · '+
    galacticEscape(tr(...r.label))+' · '+galacticEscape(r.names?tr(...r.names[1]):galacticName(r.other))+
-   (Number.isInteger(r.world)?' · '+galacticEscape(PD[r.world][0]):'')+'</li>').join('')+'</ul>';
+   (Number.isInteger(r.world)?' · '+galacticEscape(PD[r.world][0]):'')+
+   (r.answer?'<br>'+galacticEscape(tr(...r.answer)):'')+'</li>').join('')+'</ul>';
 }
 function galacticFactionDesk(){
  const presence=galacticPresence(),ids=galacticFactionIds().filter(id=>galacticKnown(id)&&(presence[id].length||galacticKinds[id]||galacticPolity(id)));
@@ -20518,7 +20694,9 @@ function galacticHandbook(reading){
    'Mediation costs credits and can reduce tensions. Negotiated peace requires a ceasefire. A credit embargo applies to new contracts. An asset freeze holds affected payments until they are returned to their original treasury.')+'</p><h4>'+
   tr('Unabhängigkeit und Kapitulation','Independence and surrender')+'</h4><p>'+
   tr('Anhaltende Unruhen können eine Unabhängigkeitsbewegung auslösen. Autonomie kann den Druck senken. Ein erschöpfter lokaler Rat kann ein System als Teilkapitulation abtreten oder seine verbliebenen Gebiete ganz übergeben. Die Verhandlung benötigt mehrere Runden. Prüfe danach den tatsächlichen Besitz in der politischen Karte.',
-   'Persistent unrest can lead to an independence movement. Autonomy can relieve pressure. An exhausted local council can cede one system in a partial surrender or give up all remaining territory. Negotiations take several turns. Check the political map for the resulting ownership.')+'</p>';
+   'Persistent unrest can lead to an independence movement. Autonomy can relieve pressure. An exhausted local council can cede one system in a partial surrender or give up all remaining territory. Negotiations take several turns. Check the political map for the resulting ownership.')+'</p><p>'+
+  tr('Nach einer Entscheidung in der galaktischen Lage erscheint einige Runden später ein Nachbericht im Protokoll und in der Machtgeschichte. Der Bedrohungsindex kann bei 100 eine diplomatische Krise auslösen. Du kannst im Fraktionsbereich vermitteln.',
+   'A galactic affairs decision produces a follow-up report in the log and power history a few rounds later. A threat rating of 100 can open a diplomatic crisis. Use the Factions panel to mediate.')+'</p>';
 }
 
 
@@ -20905,6 +21083,156 @@ function galacticContextOutcome(offer,decision){
 }
 
 
+// Each line belongs to one of the territory event IDs, in catalogue order.
+const galacticEventReviews=`
+Grenzposten vergleichen das Verhalten beider Delegationen seit der Paktofferte.|Border posts compare both delegations’ conduct since the pact offer.
+Die Zollstellen melden, wie viel der angekündigten Fracht tatsächlich eingetroffen ist.|Customs posts report how much of the expected freight actually arrived.
+Der Stab prüft, ob die angefragten Kräfte weiterhin für eigene Aufgaben verfügbar sind.|Command checks whether the requested forces are still available for domestic duties.
+Die neue Regierung legt offen, welche Gemeinden ihr Mandat anerkennen.|The new government discloses which communities recognize its mandate.
+Die Partner prüfen, welche gemeinsamen Verpflichtungen eine Auflösung überdauern würden.|The partners review which joint obligations would survive dissolution.
+Beide Vertragsstellen gleichen ihre Fassungen des strittigen Absatzes ab.|Both treaty offices compare their versions of the disputed clause.
+Der neutrale Gesandte meldet sich über einen Ersatzkanal zurück.|The neutral envoy checks in through a backup channel.
+Die Vermittler prüfen, ob beide Delegationen ihre ursprünglich benannten Vertreter behalten haben.|The mediators check whether both parties have kept their original delegates.
+Das Konsulat meldet den Stand der übergebenen Akten und offenen Anliegen.|The consulate reports on transferred files and unresolved cases.
+Die Delegationen prüfen, welche Teile der enthüllten Vereinbarung öffentlich bestätigt wurden.|The delegations check which parts of the leaked agreement have been confirmed publicly.
+Die Kartografen legen die alten Grenzurkunden neben die aktuellen Besitzmeldungen.|Cartographers compare old border documents with current ownership reports.
+Der neutrale Zoll vergleicht Transitlisten mit den Protokollen des Zwischenfalls.|Neutral customs officers compare transit lists with records of the incident.
+Die Grenzkommandos gleichen ihre Meldungen zu Patrouillenbewegungen ab.|Border commands compare reports of patrol movements.
+Der lokale Rat meldet, ob seine Dienste während des Streits weiterlaufen.|The local council reports whether services continued through the dispute.
+Die betroffenen Gemeinden fragen nach den Folgen eines möglichen Gebietsverzichts.|Affected communities ask about the implications of a possible territorial concession.
+Die Navigatoren legen ihre neuen Durchflugprotokolle vor.|Navigators submit their latest passage logs.
+Der Stützpunkt meldet, welche Einrichtungen weiterhin betrieben werden.|The base reports which facilities are still operating.
+Der Rat prüft die örtliche Unterstützung für die vorgeschlagene Schutzvereinbarung.|The council assesses local support for the proposed protection arrangement.
+Die Werft zählt die verschobenen Fertigungsaufträge und offenen Liegeplätze.|The shipyard tallies delayed orders and open berths.
+Ein Übergabestab prüft, welche zivilen Register für die Rückgabe bereitstehen.|A transfer team checks which civilian records are ready for handover.
+Die Sektorämter melden, welche Aufgaben schon übernommen werden konnten.|Sector offices identify which duties have already been taken over.
+Die Verwaltung legt eine Abrechnung der dringlichsten Dienste vor.|The administration submits an accounting of its most urgent services.
+Die Rechnungsprüfer gleichen die strittigen Genehmigungen mit den Lieferbelegen ab.|Auditors compare disputed authorizations with delivery records.
+Beide Verwaltungen schicken ihre aktualisierten Karten der Zuständigkeiten.|Both administrations send their updated jurisdiction maps.
+Die Regionalstellen zählen die unbearbeiteten Anträge neu.|Regional offices recount the outstanding applications.
+Die Gemeinden berichten, welche Entscheidungen sie mittlerweile vor Ort treffen können.|Communities report which decisions they can now make locally.
+Die Registerstellen prüfen die Erreichbarkeit der vorgeschlagenen Verwaltungsorte.|Registry offices check access to the proposed administrative seats.
+Der Sektor meldet, ob neue Aufträge auch bei kleineren Betrieben angekommen sind.|The sector reports whether new orders reached smaller businesses.
+Ingenieure melden, welche Einrichtungen nach dem Ausfall wieder nutzbar sind.|Engineers report which facilities are usable again after the failure.
+Die Kanzlei prüft, welche Amtsträger die bisherigen Anweisungen befolgt haben.|The chancellery checks which officials followed the standing instructions.
+Zivile Beobachter melden, ob die Proteste sich auf weitere Bezirke ausgebreitet haben.|Civilian observers report whether protests spread to other districts.
+Die Instandhaltung legt eine Bestandsaufnahme der beschädigten Anlagen vor.|The maintenance team inventories the damaged installations.
+Betriebsräte und Versorgungsstellen melden, welche Schichten wieder arbeiten.|Workers’ councils and supply offices report which shifts have resumed.
+Örtliche Vertreter legen dar, auf welche Gemeinden sich die Bewegung stützt.|Local representatives explain which communities back the movement.
+Die Bürgerversammlungen melden Rückmeldungen zu den Reformforderungen.|Public assemblies report their responses to the reform demands.
+Der zivile Nachrichtendienst prüft Belege für weitere Lieferungen von außen.|Civil intelligence checks the evidence for further outside deliveries.
+Die Garnison meldet, welche zivilen Übergaben sie abgesichert hat.|The garrison reports which civilian handovers it secured.
+Die Mittler berichten, welche Gruppen sich an die Gesprächszusagen halten.|Mediators report which groups are honoring their commitments to talks.
+Standesämter und Versorger melden, welche Dienste der Übergang überstanden haben.|Registry and utility offices report which services survived the transition.
+Bezirksräte melden sichere Zugänge und verbliebene Versorgungslücken.|District councils report safe access points and remaining shortages.
+Händler und Zahlstellen gleichen genehmigte Ausnahmen mit blockierten Geschäften ab.|Traders and clearing offices compare authorized exemptions with blocked transactions.
+Die Frachtaufsicht meldet, welche Lieferungen ausgefallen oder umgeleitet worden sind.|Freight controllers report which shipments were canceled or rerouted.
+Das Finanzzentrum veröffentlicht den Stand der unterbrochenen Abwicklungen.|The financial center reports on interrupted settlements.
+Die Kreditstelle bestätigt, welche Konditionen noch gelten.|The lending office confirms which terms still stand.
+Die Abrechnungsstellen gleichen eingefrorene Zahlungen mit den ursprünglichen Konten ab.|Clearing offices match frozen payments to their source accounts.
+Die Depots melden, welche Gemeinden weiterhin mit Engpässen rechnen.|Depots report which communities still expect shortages.
+Die örtliche Kasse weist nach, welche laufenden Kosten sie selbst tragen kann.|The local treasury identifies which operating costs it can cover on its own.
+Verarbeiter legen ihre aktuellen Bedarfszahlen für den Rohstoff offen.|Processors disclose their current needs for the resource.
+Die betroffenen Händler melden Gegenmaßnahmen und geänderte Lieferfristen.|Affected traders report retaliatory measures and revised delivery schedules.
+Die Hafenaufsicht protokolliert die ersten bestätigten Durchflüge.|Port authorities record the first confirmed passages.
+Die abgespaltenen Behörden melden, welche Gemeinden noch gemeinsame Dienste nutzen.|The breakaway authorities report which communities still use shared services.
+Die unabhängigen Räte vergleichen ihre Zusagen mit den tatsächlich abgegebenen Stimmen.|The independent councils compare pledges with votes actually cast.
+Das Fraktionsbüro meldet, welche Stellen reguläre Anweisungen anerkennen.|The faction office reports which departments recognize normal instructions.
+Die Nachfolgekommission prüft die Berechtigungen der vorläufigen Leitung.|The succession commission reviews the interim leadership’s authority.
+Die Gemeinden melden neue Unterschriften und Rückzüge aus der Bewegung.|Communities report new signatories and withdrawals from the movement.
+Informanten vergleichen die Zahlungswege der beiden kriminellen Gruppen.|Informants compare the payment channels of the two criminal groups.
+Der Stab klärt, welche Einheiten weiter derselben Befehlskette unterstehen.|Staff identify which units still report through the same chain of command.
+Die Mission der Exilregierung legt ihren Stand der Anerkennung offen.|The exiled government’s mission reports the recognition it has secured.
+Ehemalige Bündnispartner melden den Stand der verbleibenden Verpflichtungen.|Former allies report on their remaining commitments.
+Örtliche Vertreter melden, welche Dienste schon eine provisorische Leitung haben.|Local representatives report which services already have interim oversight.
+Der Bankenrat legt dar, welche Entscheidungen noch seiner eigenen Kontrolle unterliegen.|The Banking Council identifies decisions still under its own control.
+Die Prüfer auf Scipio kontrollieren die angekündigten Schutzvorkehrungen.|Scipio’s auditors inspect the announced protections.
+Die Reserveverwaltung von Muunilinst meldet den Zustand ihrer Ausweichstellen.|Muunilinst’s reserve office reports on the condition of its backup offices.
+Die Betriebe von Mygeeto melden, welche Aufträge seit dem Streit wieder laufen.|Mygeeto’s businesses report which orders have resumed since the dispute.
+Die örtlichen Behörden vergleichen die neuen Shadow-Verbindungen mit bestätigten Vorfällen.|Local authorities compare new Shadow links with confirmed incidents.
+Zwischenhändler melden, welche Absprachen zwischen den Syndikaten noch tragen.|Intermediaries report which agreements between the syndicates still hold.
+Die Hafenbehörde meldet Änderungen bei Gebühren und Vermittlern des Kartells.|The port authority reports changes in fees and cartel intermediaries.
+Der mandalorianische Rat prüft, welche Delegationen an der Neutralität festhalten.|The Mandalorian council checks which delegations still support neutrality.
+Die Aufklärung meldet, ob die entdeckte Anlage weiterhin benutzt wird.|Intelligence reports whether the identified facility remains in use.
+Beobachter prüfen, welche Mittelsleute sich nach dem Führungswechsel neu ausgerichtet haben.|Observers check which intermediaries realigned after the leadership change.
+Die Vertreter der Zone gleichen die angekündigten Beschränkungen mit den Meldungen der Kontrollstellen ab.|The zone’s representatives compare announced restrictions with reports from checkpoints.
+Quartiermeister melden den Stand der Versorgung nach der Unterbrechung.|Quartermasters report on supplies after the disruption.
+Die Aufklärung prüft, welche erreichbaren Verbindungen der gegnerischen Streitmacht bestätigt sind.|Intelligence checks which usable links to the opposing force have been confirmed.
+Beide Seiten stellen ihre Berichte über neue Zwischenfälle zusammen.|Both sides assemble their reports on further incidents.
+Der zivile Stab meldet, welche Behörden für eine geordnete Übergabe bereit wären.|Civil staff identify offices prepared for an orderly handover.
+Die Verbindungsstellen prüfen, welche zivilen Dienste der Rückzug berührt hat.|Liaison offices check which civilian services were affected by the retreat.
+Die Verwaltung meldet, welche zentralen Akten den neuen Dienstort erreicht haben.|The administration reports which central records reached the new seat.
+Der Planetenrat meldet, ob die strategischen Einrichtungen noch regulär arbeiten.|The planetary council reports whether strategic installations are still functioning normally.
+Der lokale Partner prüft, welche Zuständigkeiten in seinem Mandat verblieben sind.|The local partner checks which authorities remain under its mandate.
+Inspekteure vergleichen den gemeldeten Stand der Abrüstung mit den Vereinbarungen.|Inspectors compare reported demilitarization with the agreed terms.
+Das Archiv meldet, welche republikanischen Akten ins neue Register übernommen wurden.|The archive reports which Republic records entered the new registry.
+Gemeindedelegierte melden den Stand der Eingliederung in den betroffenen Bezirken.|Community delegates report the state of integration in the affected districts.
+Der imperiale Stab prüft die Übernahme der regionalen Amtsgeschäfte.|Imperial staff review the handover of regional offices.
+Die Finanzstellen gleichen die früheren separatistischen Konten mit den aktuellen Zuständigkeiten ab.|Finance offices reconcile former Separatist accounts with current jurisdictions.
+Die Finanzaufsicht meldet den Stand der übernommenen Abwicklungen.|Financial supervisors report on the settlements taken over.
+Die Verwaltung meldet, welche Befugnisse weiterhin vor Ort ausgeübt werden.|The administration reports which powers are still exercised locally.
+Beide Partner prüfen ihren Zugriff auf zivile Dienste und Kontrollstellen.|Both partners review their access to civilian services and checkpoints.
+Die Exildelegation berichtet, welche Archive und Vertreter Zuflucht gefunden haben.|The exile delegation reports which archives and representatives found refuge.
+Zivile Beobachter gleichen die neue Tätigkeit der Restgruppe mit bestätigten Berichten ab.|Civilian observers compare the remnant’s new activity with verified reports.
+Handelskammern melden Veränderungen bei den Vermittlern in imperialen Häfen.|Chambers of commerce report changes among brokers in Imperial ports.
+Vertreter des Planeten melden, welche zivilen Stellen den Beitritt anerkennen.|Planetary representatives report which civilian offices recognize the accession.
+Die Aufklärung prüft, welche Aufgaben der entdeckten Widerstandsregierung bestätigt sind.|Intelligence verifies which functions of the discovered resistance government are documented.
+Der Sektorstab meldet die Folgen des Verlusts für benachbarte Systeme.|Sector staff report the effects of the loss on neighboring systems.
+Die zivile Verwaltung meldet, welche Dienste seit der Rückeroberung wieder laufen.|Civil administrators report which services have resumed since the recapture.
+Die Buchhalter prüfen, ob zugesagte Hilfe bei den vorgesehenen Empfängern angekommen ist.|Accountants check whether pledged assistance reached its intended recipients.
+Die Rückkehrdelegation prüft, welche Gemeinden zivile Aufgaben wieder übergeben würden.|The return delegation checks which communities would hand back civilian responsibilities.
+Die bisherigen Verbündeten melden, welche Absprachen den Bruch überdauert haben.|The former allies report which arrangements survived the split.
+Die neu geordneten Sektorämter melden den Stand der Zuständigkeitsübertragung.|The reorganized sector offices report on the transfer of responsibilities.
+Die beteiligten Kassen und Behörden prüfen den Stand der Übergabe.|The treasuries and authorities involved review the progress of the handover.
+Die Kartografen legen eine neue Bilanz der bestätigten Kontrollverhältnisse vor.|Cartographers submit a new accounting of confirmed control.
+`.trim().split('\n').map(line=>line.split('|'));
+
+function galacticReviewSnapshot(ticket){
+ const own=galacticOwnerId(ticket.world)===ticket.side;
+ const [,metric,amount]=galacticEventDecision(ticket.index,ticket.choice).spec;
+ const order=metric==='supply'&&own?g.warfare?.operations.find(o=>o.faction===ticket.side&&o.world===ticket.world&&warActive(o)):null;
+ const planetMetric=metric==='supply'?'infrastructure':metric==='fort'&&own&&galacticDMZ(ticket.side,ticket.world)?'stability':metric;
+ return {own,local:own?(order?order.supply:warWorld(ticket.world)?.[planetMetric]??null):null,
+  order:order?order.id:null,source:order?'supply':planetMetric,metric:amount<0?-1:1,
+  relations:ticket.target===ticket.side?null:galacticRelation(ticket.side,ticket.target)};
+}
+function galacticScheduleReview(offer,choice){
+ const queue=galacticState().reviews??={};
+ if(Object.keys(queue).length>=32)return;
+ const {index,side,world,target}=offer;
+ const ticket={index,choice,side,world,target,round:g.r,due:g.r+2+index%3};
+ queue[index]={...ticket,baseline:galacticReviewSnapshot(ticket)};
+}
+function galacticReviewTick(state){
+ for(const [key,ticket] of Object.entries(state.reviews||{})){
+  if(ticket.due>g.r)continue;
+  delete state.reviews[key];
+  const {index,side,target,world,baseline}=ticket,current=galacticReviewSnapshot(ticket);
+  const stable=baseline.own===current.own&&baseline.order===current.order&&baseline.source===current.source;
+  const local=stable&&baseline.local!==null&&current.local!==null?(current.local-baseline.local)*baseline.metric:0;
+  const diplomacy=baseline.relations===null||current.relations===null?0:current.relations-baseline.relations;
+  const status=!stable?['Die örtliche Zuständigkeit oder die Operation hat sich geändert.','Local jurisdiction or the operation has changed.']:
+   local+diplomacy>0?['Die erfasste Lage hat sich seit der Entscheidung verbessert.','Recorded conditions have improved since the decision.']:
+   local+diplomacy<0?['Die erfasste Lage hat sich seit der Entscheidung verschlechtert.','Recorded conditions have worsened since the decision.']:
+   ['Die geprüften Werte sind seit der Entscheidung stabil geblieben.','The monitored values remained stable after the decision.'];
+  galacticNews(galacticEventTopics[index].slice(0,2).map((title,i)=>['Nachbericht','Follow-up report'][i]+' · '+title),
+   side,target,{world,secret:side==='sep',answer:galacticEventReviews[index].map((line,i)=>line+' '+status[i])});
+ }
+}
+function galacticReviewsValid(save){
+ const reviews=save.galactic.reviews;
+ return reviews===undefined||reviews&&typeof reviews==='object'&&!Array.isArray(reviews)&&Object.keys(reviews).length<=32&&
+  Object.entries(reviews).every(([key,t])=>{
+   const b=t?.baseline,value=x=>x===null||Number.isFinite(x)&&x>=0&&x<=100;
+   return t&&String(t.index)===key&&Number.isInteger(t.index)&&t.index>=0&&t.index<galacticEventTopics.length&&
+    Number.isInteger(t.choice)&&t.choice>=0&&t.choice<4&&['rep','sep','imp'].includes(t.side)&&galacticHasFaction(t.target,save)&&
+    Number.isInteger(t.world)&&t.world>=0&&t.world<save.pn.length&&Number.isSafeInteger(t.round)&&t.round>=0&&t.round<=save.r&&
+    save.u[galacticEventId(t.index)]===t.round&&t.due===t.round+2+t.index%3&&b&&typeof b.own==='boolean'&&
+    value(b.local)&&value(b.relations)&&['political','stability','infrastructure','unrest','fort','loyalty','relay','supply'].includes(b.source)&&
+    [-1,1].includes(b.metric)&&(b.order===null||Number.isSafeInteger(b.order)&&b.order>0);
+  });
+}
+
 
 const galacticEventCosts=[55,75,65,80,70,60,70,85,85,90];
 const galacticEventId=i=>'galactic-territory-'+(i+1);
@@ -21022,6 +21350,7 @@ function galacticEventAnswer(choice){
  }
  const result=galacticContextOutcome(o,decision).join(' · ');
  g.u[id]=g.r;delete g.galactic.offer;g.n++;
+ galacticScheduleReview(o,choice);
  const linked=galacticEventFollowups[index+1];
  if(choice<2&&linked&&!g.galactic.followup&&!Object.hasOwn(g.u,galacticEventId(linked-1))){
   g.galactic.followup={id:galacticEventId(linked-1),side,world,target,after:g.r+2,until:g.r+10};
