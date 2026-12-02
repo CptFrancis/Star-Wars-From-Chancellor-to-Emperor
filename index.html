@@ -12093,6 +12093,9 @@ const difficultyRows=[
   detail:['Der Effekt-Parser skaliert negative Änderungen an eigenen Werten und Kassen sowie Zuwächse bei Verdacht, Argwohn, Widerstand und Oppositionswerten. Werte werden gerundet und gegebenenfalls begrenzt. Frontlage, günstige Änderungen und direkte Buchungen verwenden diesen Faktor nicht.','The effect parser scales negative changes to your stats and treasuries, and increases in suspicion, distrust, resistance and opposition stats. Results are rounded and capped where applicable. Front balance, favorable changes and direct transactions are outside this factor.']},
  {key:'m',group:'economy',scope:'all',unit:'factor',direction:-1,title:['Kreditrahmen · Teiler','Credit limit · divisor'],
   detail:['Der aus Einnahmen und Rating berechnete Kreditrahmen wird durch diesen Faktor geteilt. Bestehende Verbindlichkeiten bleiben bestehen.','The credit limit derived from income and rating is divided by this factor. Existing liabilities carry forward.']},
+ {key:'m',group:'economy',scope:'all',unit:'fractionPP',direction:-1,title:['Bankenclan-Kredite · Beitrag zum Rundenzins','Banking Clan loans · interest modifier per round'],
+  value:d=>bankingDifficultyInterest(d),
+  detail:['Der Schwierigkeitsgrad senkt oder erhöht den Zinssatz neuer Bankenclan-Kredite um die angezeigten Prozentpunkte pro Runde. Rating, Beziehungen, Banklage und Vertragskonditionen beeinflussen das konkrete Angebot. Der endgültige Zinssatz liegt zwischen 1,2 und 9 Prozent pro Runde.','Difficulty lowers or raises the interest rate on new Banking Clan loans by the shown percentage points per round. Credit rating, relations, the bank’s finances and contract terms affect the actual offer. The final rate is between 1.2% and 9% per round.']},
  {key:'m',group:'economy',scope:'all',unit:'factor',direction:-1,title:['Bankenclan · Aufsichtsanträge','Banking Clan · oversight applications'],
   detail:['Der Effektfaktor verringert die Erfolgsschätzung eines Übernahmeantrags um 12 mal die Abweichung von Normal. Kreditangebote hängen zusätzlich vom tatsächlichen Kreditrahmen ab.','The effect multiplier lowers takeover estimates by 12 times its difference from Normal. Loan offers also depend on actual borrowing headroom.']},
  {key:'m',group:'effects',scope:'later',unit:'factor',direction:-1,title:['Spätere Effekte aus dem gemeinsamen Effekt-Parser','Later effects handled by the shared parser'],
@@ -12102,7 +12105,7 @@ const difficultyRows=[
  {key:'dk',group:'politics',scope:'chancellor',unit:'points',direction:1,title:['Dookus Vertrauen · Grundänderung je Runde','Dooku’s trust · base change each round'],
   detail:['Militärstärke, Wirtschaft, Frontlage und Dookus Argwohn verändern diesen Grundwert. Ein negativer Gesamtwert wird anschließend skaliert.','Military strength, economy, front balance and Dooku’s distrust alter this base value. A negative total is then scaled.']},
  {key:'ec',group:'economy',scope:'debt',unit:'factor',direction:-1,title:['Wirtschaftsstrafe bei Schulden · Ausgangsfaktor','Debt penalty · initial economy multiplier'],
-  detail:['Die Ausgangsstrafe ist drei Punkte mal Faktor, gerundet. Anschließend greift bei diesem Wirtschaftsverlust auch der allgemeine Effektfaktor. Die Schwelle für Schulden und die Zinsberechnung sind gleich.','The initial penalty is three points times the multiplier, rounded. The general effect multiplier also applies to the resulting loss. The debt threshold and interest formula are shared.']},
+  detail:['Die Ausgangsstrafe ist drei Punkte mal Faktor, gerundet. Anschließend greift bei diesem Wirtschaftsverlust auch der allgemeine Effektfaktor. Die Schuldenschwelle und der Zinssatz auf Überziehungen gelten auf allen Stufen.','The initial penalty is three points times the multiplier, rounded. The general effect multiplier also applies to the resulting loss. The debt threshold and overdraft interest rate apply on all levels.']},
  {key:'debt',reads:['m','ec'],group:'economy',scope:'debt',unit:'points',direction:1,title:['Wirtschaftsverlust durch die Schuldenstrafe','Economy loss from the debt penalty'],
   value:d=>scaledDifficultyEffect(-debtDifficultyBase(d),d),
   detail:['Dieser Wert zeigt den gerundeten Schuldeneffekt auf den Wirtschaftswert von Republik oder Separatisten vor der Begrenzung auf 0–100. Andere Folgen der Runde werden separat berechnet.','This is the rounded economy effect for the Republic or Separatists before the 0–100 cap. Other round effects are calculated separately.']},
@@ -12121,7 +12124,7 @@ const difficultyRows=[
  {group:'economy',scope:'chancellor',unit:'credits',title:['Startkapital · je Fraktion','Starting credits · per faction'],value:()=>START_CREDITS,
   detail:['Republik und Separatisten starten mit derselben Kasse auf allen Stufen. Die spätere Staatskasse ergibt sich aus der gespielten Kampagne.','The Republic and Separatists start with the same treasury on all levels. The later treasury follows from the campaign you played.']},
  {group:'economy',scope:'all',title:['Grundpreise und Wirtschaftsformeln','List prices and economy formulas'],
-  detail:['Aktionslistenpreise, reguläre Einnahmenformeln, Zinsen und Budgetstufen haben keinen eigenen Schwierigkeitsaufschlag. Verschiedene Spielverläufe können trotzdem unterschiedliche Kassenstände erzeugen.','Action list prices, regular income formulas, interest and budget levels carry no separate difficulty surcharge. Different campaign outcomes can still produce different treasury balances.']},
+  detail:['Aktionslistenpreise, reguläre Einnahmenformeln, der Überziehungszins und Budgetstufen gelten auf allen Schwierigkeitsgraden. Verschiedene Spielverläufe können trotzdem unterschiedliche Kassenstände erzeugen.','Action list prices, regular income formulas, overdraft interest and budget levels apply on all difficulty levels. Different campaign outcomes can still produce different treasury balances.']},
  {group:'rules',scope:'all',title:['Sieg, Niederlage und Epochenübergänge','Victory, defeat and era transitions'],
   detail:['Bedingungen und direkte Schwellenwerte sind gleich. Schwierigkeit wirkt auf die Werte, mit denen du diese Bedingungen erreichst.','Conditions and direct thresholds are shared. Difficulty affects the values with which you reach them.']},
  {group:'rules',scope:'all',title:['Runden, Ereignisse und Befehlsgewalt','Rounds, events and command authority'],
@@ -13642,6 +13645,9 @@ function bankingReceivables(s=g){
 function bankingRating(b,receivable=bankingReceivables().total){
  return C(Math.round(43+b.legitimacy*.28+b.trust*.16+(b.cash+b.reserve-b.liabilities-bankingDepositTotal(b))/160-receivable/260-b.pressure*6),0,100);
 }
+function bankingDifficultyInterest(difficulty){
+ return (difficulty.m-1)*.008;
+}
 function bankingCreditTerms(f,amount,m,rate){
  const b=bankingRead();
  if(!bankingLender(f)||b.status==='liquidation'||galacticBankCreditEmbargo(f))return null;
@@ -13650,7 +13656,7 @@ function bankingCreditTerms(f,amount,m,rate){
  const diplomatic=(50-bankingRelations(b)[f])/12500;
  const expertise=!g.im.on&&chair.status==='active'&&b.chair==='hill'&&f==='sep'?-.002:
   !g.im.on&&chair.status==='active'&&b.chair==='nix'&&f==='rep'?-.002:0;
- const risk=(DF[g.d].m-1)*.008+(b.stress/100)*.005+confidence+diplomatic+expertise;
+ const risk=bankingDifficultyInterest(DF[g.d])+(b.stress/100)*.005+confidence+diplomatic+expertise;
  const sites=Object.values(b.sites).filter(s=>s.open&&s.integrity>=35).length;
  if(!sites||b.controller&&b.controller!==f&&b.mandates[f]!==g.r)return null;
  const liquidity=Math.max(0,b.cash-Math.max(300,Math.round((b.liabilities+bankingDepositTotal(b))*.4)));
