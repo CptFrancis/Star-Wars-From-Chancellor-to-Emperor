@@ -3554,7 +3554,7 @@ function guideHits(query,glossaryOnly){
   if(!hasWords(guideLabel(chapter.title)+' '+guideLabel(section[0])+' '+plain))return [];
   return [{id:chapter.id,title:guideLabel(section[0]),label:tr('Kapitel','Chapter')+' '+(index+1)+' · '+guideLabel(chapter.title),text:guideExcerpt(plain,words[0])}];
  }));
- const glossary=guideGlossary.filter(([name,,text])=>hasWords(localizeText(name)+' '+localizeText(text))).map(([name,id,text])=>({id:'glossary',entry:name,title:name,label:'Glossar · '+guideLabel(guideChapters[guideChapterIndex.get(id)].title),text}));
+ const glossary=handbookGlossaryRows().filter(({label,text})=>hasWords(label+' '+text)).map(({name,chapter,label,text})=>({id:'glossary',entry:name,title:label,label:tr('Glossar','Glossary')+' · '+guideLabel(guideChapters[guideChapterIndex.get(chapter)].title),text}));
  return [...chapters,...glossary];
 }
 function guideExcerpt(value,word){
@@ -3584,12 +3584,13 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  const modal=makeGuideDialog('Spielanleitung','handbook',false,onDismiss);
  if(!modal)return;
  const {dialog}=modal;
+ dialog.setAttribute('aria-label',tr('Spielanleitung','Game guide'));
  let selected=guideChapterIndex.has(id)||['glossary','characters','military-command','communications','finance','banking','hierarchy','units'].includes(id)?id:'intro',entry='',note=context;
- dialog.innerHTML=`<header class="guide-title"><span class="guide-holocron" aria-hidden="true">◇</span><h2>Spielanleitung</h2><button type="button" class="guide-close" aria-label="Spielanleitung schließen">Schließen</button></header>
- <div class="guide-filters"><label>Handbuch durchsuchen <input type="search" autocomplete="off" placeholder="z. B. Order 66"></label>
- <label>Spoiler <select><option value="safe">Spoilerfreie Anleitung</option><option value="full">Vollständige Anleitung</option></select></label></div>
- ${timedGuideScreen()?'<p class="guide-note guide-live">Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.</p>':''}
- <div class="guide-layout"><details class="guide-side" open><summary>Kapitel und Glossar</summary><nav aria-label="Kapitel der Spielanleitung">
+ dialog.innerHTML=`<header class="guide-title" data-untranslated><span class="guide-holocron" aria-hidden="true">◇</span><h2>${tr('Spielanleitung','Game guide')}</h2><button type="button" class="guide-close" aria-label="${tr('Spielanleitung schließen','Close game guide')}">${tr('Schließen','Close')}</button></header>
+ <div class="guide-filters" data-untranslated><label>${tr('Handbuch durchsuchen','Search the handbook')} <input type="search" autocomplete="off" placeholder="${tr('z. B. Order 66','e.g. Order 66')}"></label>
+ <label>${tr('Spoiler','Spoilers')} <select><option value="safe">${tr('Spoilerfreie Anleitung','Spoiler-free guide')}</option><option value="full">${tr('Vollständige Anleitung','Complete guide')}</option></select></label></div>
+ ${timedGuideScreen()?'<p class="guide-note guide-live" data-untranslated>'+tr('Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.','The countdown is still running. Close the guide to answer.')+'</p>':''}
+ <div class="guide-layout"><details class="guide-side" open><summary data-untranslated>${tr('Kapitel und Glossar','Chapters and glossary')}</summary><nav aria-label="${tr('Kapitel der Spielanleitung','Handbook chapters')}">
  ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> <span data-untranslated>${guideEscape(guideLabel(title))}</span></button>`).join('')}
  <button type="button" data-untranslated data-guide-chapter="units">${tr(...expansionTitle)}</button>
  <button type="button" data-untranslated data-guide-chapter="hierarchy">${tr('Rangpyramiden','Rank pyramids')}</button>
@@ -3597,9 +3598,9 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  <button type="button" data-untranslated data-guide-chapter="finance">${tr(...fiscalHeading)}</button>
  <button type="button" data-untranslated data-guide-chapter="communications">${tr('Kommunikation','Communications')}</button>
  <button type="button" data-guide-chapter="military-command" data-untranslated>${tr('Militärisches Oberkommando','Military High Command')}</button>
- <button type="button" data-guide-chapter="glossary">Glossar</button>
+ <button type="button" data-guide-chapter="glossary" data-untranslated>${tr('Glossar','Glossary')}</button>
  <button type="button" data-guide-chapter="characters">${tr('Charakterlexikon','Character Encyclopedia')}</button></nav></details>
- <main class="guide-reading" tabindex="0" aria-label="Handbuchinhalt"></main></div>`;
+ <main class="guide-reading" tabindex="0" aria-label="${tr('Handbuchinhalt','Handbook content')}"></main></div>`;
  const search=dialog.querySelector('input'),mode=dialog.querySelector('select'),reading=dialog.querySelector('main'),side=dialog.querySelector('.guide-side');
  mode.value=handbookMode;
  if(window.innerWidth<690)side.open=false;
@@ -3624,20 +3625,20 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
   const glossaryOnly=selected==='glossary',query=search.value.trim();
   if(guideNormalize(query)){
    const hits=guideHits(query,glossaryOnly);
-   reading.innerHTML=`<h3 tabindex="-1">Suchergebnisse</h3><p role="status">${hits.length} Treffer für „${guideEscape(query)}“${glossaryOnly?' im Glossar':''}.</p>
-   ${hits.length?`<ul class="guide-results">${hits.map(hit=>`<li><button type="button" data-guide-result="${hit.id}" data-guide-entry="${guideEscape(hit.entry||'')}">${guideEscape(hit.title)}</button><small>${guideEscape(hit.label)}</small><p>${guideEscape(hit.text)}</p></li>`).join('')}</ul>`:'<p>Versuche einen kürzeren Begriff oder wähle ein Kapitel.</p>'}`;
+   reading.innerHTML=`<h3 tabindex="-1" data-untranslated>${tr('Suchergebnisse','Search results')}</h3><p role="status" data-untranslated>${hits.length} ${tr('Treffer für','results for')} “${guideEscape(query)}”${glossaryOnly?tr(' im Glossar',' in the glossary'):''}.</p>
+   ${hits.length?`<ul class="guide-results">${hits.map(hit=>`<li data-untranslated><button type="button" data-guide-result="${hit.id}" data-guide-entry="${guideEscape(hit.entry||'')}">${guideEscape(hit.title)}</button><small>${guideEscape(hit.label)}</small><p>${guideEscape(hit.text)}</p></li>`).join('')}</ul>`:'<p data-untranslated>'+tr('Versuche einen kürzeren Begriff oder wähle ein Kapitel.','Try a shorter search term or choose a chapter.')+'</p>'}`;
   }else if(glossaryOnly){
-   reading.innerHTML=`<h3 tabindex="-1">Glossar</h3><p>Mit der Suche kannst du die Begriffe filtern.</p><dl class="guide-glossary">
-   ${guideGlossary.map(([name,chapter,definition])=>`<dt data-guide-term="${guideEscape(name)}">${guideEscape(name)}</dt><dd>${guideEscape(definition)} <button type="button" data-guide-result="${chapter}">Zum Kapitel</button></dd>`).join('')}</dl>`;
+   reading.innerHTML=`<h3 tabindex="-1" data-untranslated>${tr('Glossar','Glossary')}</h3><p data-untranslated>${tr('Mit der Suche kannst du die Begriffe filtern.','Use search to filter glossary terms.')}</p><dl class="guide-glossary" data-untranslated>
+   ${handbookGlossaryRows().map(({name,chapter,label,text})=>`<dt data-guide-term="${guideEscape(name)}">${guideEscape(label)}</dt><dd>${guideEscape(text)} <button type="button" data-guide-result="${chapter}">${tr('Zum Kapitel','Open chapter')}</button></dd>`).join('')}</dl>`;
   }else{
    const index=guideChapterIndex.get(selected),chapter=guideChapters[index];
    reading.innerHTML=`<h3 tabindex="-1" data-untranslated>${index+1}. ${guideEscape(guideLabel(chapter.title))}</h3>
-   ${note?`<aside class="guide-note"><strong>${guideEscape(note[0])}</strong><p>${guideEscape(note[1])}</p></aside>`:''}
+   ${note?`<aside class="guide-note" data-untranslated><strong>${guideEscape(note[0])}</strong><p>${guideEscape(note[1])}</p></aside>`:''}
    ${visibleGuideSections(chapter).map(section=>`<section${section[2]?' data-guide-spoiler':''}><h4 data-untranslated>${guideEscape(guideLabel(section[0]))}</h4>${guideContent(section)}</section>`).join('')}
-   ${handbookMode==='safe'&&chapter.sections.some(section=>section[2])?'<p class="guide-muted">Weitere Details sind in der vollständigen Anleitung verfügbar.</p>':''}
-   <nav class="guide-page-nav" aria-label="Benachbarte Kapitel">
-   ${index>0?`<button type="button" data-guide-result="${guideChapters[index-1].id}">Vorheriges Kapitel</button>`:''}
-   <button type="button" data-guide-result="${guideChapters[index+1]?.id||'glossary'}">${index<guideChapters.length-1?'Nächstes Kapitel':'Glossar öffnen'}</button></nav>`;
+   ${handbookMode==='safe'&&chapter.sections.some(section=>section[2])?'<p class="guide-muted" data-untranslated>'+tr('Weitere Details sind in der vollständigen Anleitung verfügbar.','More details are available in the complete guide.')+'</p>':''}
+   <nav class="guide-page-nav" data-untranslated aria-label="${tr('Benachbarte Kapitel','Adjacent chapters')}">
+   ${index>0?`<button type="button" data-guide-result="${guideChapters[index-1].id}">${tr('Vorheriges Kapitel','Previous chapter')}</button>`:''}
+   <button type="button" data-guide-result="${guideChapters[index+1]?.id||'glossary'}">${index<guideChapters.length-1?tr('Nächstes Kapitel','Next chapter'):tr('Glossar öffnen','Open glossary')}</button></nav>`;
   }
   reading.scrollTop=0;
   if(entry&&glossaryOnly&&!query){
@@ -3720,12 +3721,14 @@ const guideVaderMetrics={
 function guideHelpButton(label,handler){
  const button=document.createElement('button');
  button.type='button';button.className='guide-help-icon';button.textContent='?';
- button.setAttribute('aria-label',label+' erklären');button.title=label+' erklären';
+ const explanation=gameLanguage==='en'?'Explain '+label:label+' erklären';
+ button.dataset.untranslated='';
+ button.setAttribute('aria-label',explanation);button.title=explanation;
  button.onclick=handler;
  return button;
 }
 function guideContextButton(data){
- const [chapter,title,text]=data;
+ const [chapter,title,text]=handbookContext(data);
  return guideHelpButton(title,()=>openHandbook(chapter,[title,text]));
 }
 function decorateGuideHelp(){
@@ -5415,6 +5418,13 @@ const characterAliases={
  'Dritte Schwester':'Reva Sevander Third Sister','Großinquisitor':'Grand Inquisitor','Gouverneurin Pryce':'Arihnda Pryce Governor',
  'Direktor Orson Krennic':'Director Krennic','Leia Organa':'Princess Leia','Admiral Ackbar':'Gial Ackbar'
 };
+function handbookCharacterAliases(name){
+ if(gameLanguage==='en'){
+  if(name==='Count Dooku')return 'Darth Tyranus, Count Dooku';
+  if(name==='Riyo Chuchi')return 'Senator Chuchi';
+ }
+ return characterAliases[name]||'';
+}
 let activeCharacterQuery='',characterSorting=LS.get('sc_character_sort')||'name:asc';
 const charSortLabels={name:['Name','Name'],loyal:['Loyalität','Loyalty'],trust:['Vertrauen','Trust'],influence:['Einfluss','Influence']};
 function characterAvatar(name,color='#80662f'){
@@ -5617,9 +5627,16 @@ function encyclopediaEntries(){
   if(place)item.places.add(place);if(goal)item.goals.add(goal);
   if(!spoiler)item.spoiler=false;
  }
- for(const p of CD)add(p.n,p.p,'rep',profileFaction(p.n),'',p.z);
- for(const [name,world,goal] of delegates)add(name,tr('Senatsdelegation','Senate delegation'),'rep','rep',world,goal);
- for(const [,name,role,faction,since,,goal] of figureRoster)add(name,role,'imp',({Imperium:'imp',Allianz:'alliance',Jedi:'jedi',Unabhängig:'neutral'})[faction],'',goal,since>0);
+ for(const [index,p] of CD.entries()){
+  const [role,goal]=gameLanguage==='en'?handbookRepublicProfiles[index]:[p.p,p.z];
+  add(p.n,role,'rep',profileFaction(p.n),'',goal);
+ }
+ for(const [index,[name,world,goal]] of delegates.entries())
+  add(name,tr('Senatsdelegation','Senate delegation'),'rep','rep',world,gameLanguage==='en'?handbookDelegationGoals[index]:goal);
+ for(const [id,name,role,faction,since,,goal] of figureRoster){
+  const [title,aim]=gameLanguage==='en'?handbookImperialProfiles[id]:[role,goal];
+  add(name,title,'imp',({Imperium:'imp',Allianz:'alliance',Jedi:'jedi',Unabhängig:'neutral'})[faction],'',aim,since>0);
+ }
  add('Palpatine',tr('Oberster Kanzler','Supreme Chancellor'),'rep','rep','Naboo');
  add('Admiral Yularen',tr('Flottenoffizier','Fleet officer'),'rep','rep');
  for(const [id,[name,position,description]] of Object.entries(bankingLeaders))add(name,tr(...position),'rep','bank',bankingPlaces[id],tr(...description));
@@ -5649,20 +5666,20 @@ function renderEncyclopedia(root){
  }
  function redraw(){
   const target=guideNormalize(input.value);
-  const list=entries.filter(e=>(!faction.value||e.factions.has(faction.value))&&(!phase.value||e.phases.has(phase.value))&&guideNormalize(e.name+(safe?'':' '+(characterAliases[e.name]||''))).includes(target)).sort((a,b)=>a.name.localeCompare(b.name,gameLanguage)*Number(sort.value));
+  const list=entries.filter(e=>(!faction.value||e.factions.has(faction.value))&&(!phase.value||e.phases.has(phase.value))&&guideNormalize(e.name+' '+handbookCharacterName(e.name)+(safe?'':' '+(characterAliases[e.name]||''))).includes(target)).sort((a,b)=>handbookCharacterName(a.name).localeCompare(handbookCharacterName(b.name),gameLanguage)*Number(sort.value));
   results.innerHTML=list.map(e=>{
    const roles=e.roles.filter(row=>(!faction.value||row.faction===faction.value)&&(!phase.value||row.phase===phase.value)&&(row.phase==='rep'||!safe||!e.phases.has('rep')));
    const roleText=roles.map(row=>`<li>${safeText(row.role)} · ${tr(...encyclopediaFactions[row.faction])} · ${row.phase==='rep'?tr('Kanzlerphase','Chancellor era'):tr('Imperiumsphase','Imperial era')}</li>`).join('');
    const context=e.expansion?[e.expansion.de||expansionGroups[e.expansion.group][4],e.expansion.en||expansionGroups[e.expansion.group][5]]:safe&&e.name==='Palpatine'?['Der Oberste Kanzler führt die Republik während der Klonkriege.','The Supreme Chancellor leads the Republic during the Clone Wars.']:profileContext[e.name];
-   return `<details class="pan"><summary>${safeText(e.name)}</summary><ul>${roleText}</ul>
+   return `<details class="pan"><summary data-untranslated>${safeText(handbookCharacterName(e.name))}</summary><ul data-untranslated>${roleText}</ul>
     ${e.places.size?`<p>${tr('Vertretenes System','Represented system')}: ${[...e.places].map(safeText).join(', ')}</p>`:''}
     ${context?`<p>${tr(...context)}</p>`:''}
     ${e.expansion?'<p>'+expansionLoreLabel(e.expansion.lore)+'</p>':''}
     ${encyclopediaFacts(e.name)}${g&&inG?warProfile([...castNames].find(([,name])=>name===e.name)?.[0],true):''}${g&&inG?hierarchyCharacterPanel([...castNames].find(([,name])=>name===e.name)?.[0],{withActions:false}):''}
     ${e.name==='Thrawn'&&!safe?'<p>'+tr('Mitth’raw’nuruodo ist ein Chiss aus der Chiss-Aszendenz. Sein Einstieg und spätere Beförderungen richten sich nach dem Stand dieser Kampagne.','Mitth’raw’nuruodo is a Chiss of the Chiss Ascendancy. His starting grade and later promotions depend on the state of this campaign.')+'</p>':''}
-    ${!safe&&characterAliases[e.name]?`<p>${tr('Namen und Titel','Names and titles')}: ${safeText(characterAliases[e.name])}</p>`:''}
+    ${!safe&&handbookCharacterAliases(e.name)?`<p data-untranslated>${tr('Namen und Titel','Names and titles')}: ${safeText(handbookCharacterAliases(e.name))}</p>`:''}
     ${!safe&&profileSpoilers[e.name]?`<details><summary>${tr('Spätere Entwicklungen und mögliche Schicksale','Later developments and possible fates')}</summary><p>${tr(...profileSpoilers[e.name])}</p></details>`:''}
-    ${!safe&&e.goals.size?`<details><summary>${tr('Ziele und Motivation','Goals and motivation')}</summary><ul>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
+    ${!safe&&e.goals.size?`<details><summary>${tr('Ziele und Motivation','Goals and motivation')}</summary><ul data-untranslated>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
   }).join('')||`<p>${tr('Keine passenden Charaktere.','No matching characters.')}</p>`;
  }
  input.oninput=faction.onchange=phase.onchange=sort.onchange=redraw;redraw();
@@ -5738,7 +5755,7 @@ function encyclopediaFacts(name){
  return `<details><summary>${tr('Herkunft, Beziehungen und Spielweise','Origins, relationships, and play')}</summary><dl>
  ${species?`<dt>${tr('Spezies','Species')}</dt><dd>${tr(speciesNames[species]||species,species)}</dd>`:''}
  ${home?`<dt>${tr('Heimat oder Herkunft','Home or origin')}</dt><dd>${safeText(home)}</dd>`:''}
- <dt>${tr('Organisation','Organization')}</dt><dd>${tr(organization,english)}</dd><dt>${tr('Verbündete, Rivalen oder politische Kontakte','Allies, rivals, or political contacts')}</dt><dd>${safeText(localizeText(contacts))}</dd>
+ <dt>${tr('Organisation','Organization')}</dt><dd>${tr(organization,english)}</dd><dt>${tr('Verbündete, Rivalen oder politische Kontakte','Allies, rivals, or political contacts')}</dt><dd data-untranslated>${contacts.split(';').map(contact=>safeText(handbookCharacterName(contact.trim()))).join('; ')}</dd>
  <dt>${tr('Spielmechanische Bedeutung','Role in the game')}</dt><dd>${tr(approach,englishApproach)}</dd></dl></details>`;
 }
 
@@ -16048,6 +16065,244 @@ function commandObserveTables(){
   commandTableFrame=requestAnimationFrame(()=>{commandTableFrame=0;commandBindTables();});
  }).observe(A,{childList:true,subtree:true});
 }
+
+const handbookEnglishChapters={
+ intro:['Introduction',[
+  ['Two roles, one war','As Supreme Chancellor Palpatine, you lead the Republic. As Darth Sidious, you direct the Separatists through Count Dooku. Keep either side from ending the war before you are ready, and keep your double role hidden from the Senate and the Jedi.'],
+  ['From Chancellor to Emperor','The first two eras cover the Clone Wars and the transition after Order 66. Under the Empire, the campaign shifts to sector administration, fleets, intelligence and resistance. New menus and characters replace Republic institutions. The era display shows your current stage.',()=>'<ol class="guide-flow">'+handbookList(['Chancellor era','Order 66','Early Empire','Rise of the Rebellion','Galactic Civil War','Absolute Rule'])+'</ol><p class="guide-note">Your long-term aim is the absolute triumph of the Sith. Founding the Empire is a milestone. Campaign objectives shows which requirements remain.</p>']
+ ]],
+ basics:['Game basics',[
+  ['Command center',commandHandbookMarkup],
+  ['Rounds and decisions','Read the event in the overview and choose an answer. Effects shows the immediate consequences. Continue takes you to the next event or the situation report. Next round advances time, operations and delayed consequences.','You can switch menus unless a timed confrontation is active. The side panels track important changes. A high loyalty bar is helpful. A high suspicion or Rebel threat bar calls for attention. Credits and raw materials are tracked as reserves.'],
+  ['Time and difficulty','The date appears beside the current era. In the Imperial phase, three rounds make a year. Campaign outcomes depend on the states you reach.',()=>'<div class="guide-table"><table><caption>Time per question in Senate sessions and audiences</caption><thead><tr><th scope="col">Difficulty</th><th scope="col">Seconds</th></tr></thead><tbody>'+DF.map((d,i)=>'<tr><th scope="row">'+guideEscape(difficultyName(i))+'</th><td>'+d.seconds+'</td></tr>').join('')+'</tbody></table></div>'+difficultyGuideMarkup(),'Set the difficulty for a new campaign during setup or in Settings. It also affects adverse consequences and some operation chances. Personal confrontations in the Chancellor’s office can have their own deadline.'],
+  ['Saving, loading and transferring','Game tools contains manual save slots and Export / Import. Continue game loads the autosave. Export / Import lets you download a JSON file or copy save text. Load it through the same dialog or choose Import save from the main menu. An import replaces the open campaign.','Tutorial progress is part of the save. If autosave is off, use a save slot or an export. Loading a session in progress preserves the recorded deadline.']
+ ]],
+ chancellor:['The Chancellor era',[
+  ['Managing the Republic and Separatists','The Republic needs Senate confidence, public support and a sustainable treasury. The Separatists need credits for droid production, military strength and leadership support. The overview shows each side’s key values. Open Economy for their finances and Relationships for their political ties.','Set each faction’s military budget in Economy. A high budget strengthens its forces and costs more. Debt can weaken the economy and political support. Controlling planets generates additional revenue.'],
+  ['Power and the front line','Political influence determines your room to act. Senate confidence measures support for you as Chancellor. Emergency powers increase your authority and can provoke opposition or inquiries. Clone army control is tracked separately from military strength.','The front line measures the balance between the two factions. A decisive victory or defeat for either faction can end the Chancellor campaign. Keep the war under control until you can seize power.']
+ ]],
+ senate:['The Galactic Senate',[
+  ['Timed debates','A Senate session asks four questions in sequence. Each has a visible deadline. Answers can build trust, cost influence, strengthen the opposition or increase suspicion. The second question can react to your first answer. A missed deadline applies the consequences of silence automatically. The handbook leaves the countdown running.'],
+  ['Votes, alliances and confidence','The Senate tab shows each delegation and its stance. Negotiations, bribes, pressure and alliances can shift votes. Some actions cost credits or draw attention. The session results list votes for and against and any abstentions. Losing a vote can block a motion or trigger oversight. Losing a vote of no confidence can remove you from office.','Padmé Amidala and Bail Organa build support, alliances and investigations. The Opposition tab tracks their combined threat. Consider the political cost of openly pressuring them.']
+ ]],
+ covert:['Covert operations and investigations',[
+  ['Planning operations','Espionage provides intelligence and can slow investigations. Sabotage shifts the balance of power. Political manipulation can change votes. The menu shows the cost, chance of success, detection risk and duration of delayed operations. Such orders resolve in later rounds. A successful operation can still be detected.'],
+  ['Keeping your identity secret','The Jedi and the Senate commission track their investigations separately. Evidence, suspicious choices and exposed operations can bring them closer to uncovering you. Investigations provides countermeasures such as distractions, false leads and destroying evidence. Delaying the commission leaves the Jedi investigation active.','Watch Count Dooku’s trust and suspicion. If the Separatists weaken or the war turns one-sided, he may become less willing to cooperate. Sidious relies on Dooku to direct the faction.']
+ ]],
+ map:['The galactic map',[
+  ['Selecting planets','Select a planet on the map, in the search results or from the system list. Zoom with the mouse wheel or + and −. Drag to pan. Use the faction filter to highlight ownership and toggle hyperspace routes as needed. The map shows ownership, garrison, economic and military value and available resources. In the Imperial era it also tracks loyalty, presence, unrest, governors and clues to bases.'],
+  ['Gaining and losing control','In the Chancellor era, you can move troops, strengthen defenses, impose a blockade or order an attack. Conquests change military strength, revenue and the front line. Resource agreements raise income. You can negotiate temporary trade agreements with the Hutt Cartel, neutral worlds and independent systems. Blockades reduce revenue.','Under the Empire, you can appoint governors, station troops, support reconstruction and retake worlds. Unrest can make a world contested or shift it to the Alliance. Depending on the situation, you can negotiate independence for a lost system to end its contribution to the Alliance.']
+ ]],
+ order:['Order 66',[
+  ['Requirements','Open Clone Army / Order 66 to see the requirements you have met. Prepare the clone commanders, secure the chain of command and manage opposition and suspicion.',()=>'<ul>'+handbookList(englishOrderRequirements)+'</ul>'],
+  ['Executing the order','Once all requirements are met, you can issue the order. The decisions that follow determine whether it succeeds fully, succeeds partially or fails. Failure returns you to the Republic phase, weakens your preparations and increases the risk of exposure.',()=>'<p class="guide-note">A successful transition founds the Empire and opens the next eras of the campaign.</p>'],
+  ['What your decisions change','The sequence determines Anakin’s role, the clone commanders’ deployment, Jedi resistance, the fate of Separatist leadership and the Senate’s reaction. The outcome affects how many Jedi survive and the Empire’s starting position. The bonus from the Chancellor era contributes alongside your decisions.']
+ ]],
+ empire:['The Imperial era',[
+  ['Governing and securing sectors','Imperial Government tracks authority, stability, public loyalty, fear, corruption and the loyalty of governors and officers. Decrees can strengthen civilian services, control or surveillance. Fear can bolster resistance. Use Governors to manage individual sectors. The early Imperial Senate can later be dissolved, after which the Leadership Council and audiences take over.'],
+  ['Economy, shipyards and fleets','Taxes, production and trade routes generate revenue. Military forces, occupation, research, infrastructure, security and major projects consume resources. Corruption reduces revenue. Economy shows the previous round’s income and expenditure and lets you adjust tax and defense spending.','Order units in Military. Each row shows cost, raw materials, build time and shipyard or research requirements. Clone cohorts age and can be replaced by stormtroopers. Use Imperial Fleet to assign units and commanders and attack fleets or discovered bases.'],
+  ['Imperial audiences','Audiences present timed decisions in sequence. The second question can respond to your first answer. Communications shows when the next audience is due. Failing to answer on time can cost authority or damage relationships.']
+ ]],
+ rebellion:['The Rebel Alliance',[
+  ['How the resistance grows','Local resistance groups eventually form the Rebel Alliance. It recruits, smuggles, sabotages and attacks. Its overview shows forces, fleet, finances, morale, political support, cells and bases. High fear and low public support can help it grow.'],
+  ['Intelligence and suppression','The Imperial Security Bureau (ISB) discovers cells and can detain their known members and leaders. Imperial Intelligence locates bases and can weaken supplies or leadership. Operations take time and can be detected. Fleets can attack discovered bases.','To defeat the Alliance, break its leadership, fleet and troops, remove its cells and bases, and end its control of any systems. Keep it fragmented afterward.'],
+  ['Checking for reorganization','The Rebel overview counts rounds without reorganization. After the leadership, forces, cells and bases fall, the Alliance must stay fragmented for four rounds. Its defeat is incomplete while it still controls a system.']
+ ]],
+ vader:['Darth Vader',[
+  ['Apprentice and rival','The Darth Vader tab shows loyalty, trust, alignment with the dark side, ambition, fear, hatred, power and family ties. These values shape his betrayal risk. Honors can boost loyalty and ambition together. Surveillance can reveal information at the cost of trust.'],
+  ['Building allegiance over several rounds','Training, conversations and commands change the relationship. Some orders for Vader are available in the Inquisitorius. To secure a lasting oath, meet the requirements in his menu and maintain them for several rounds. The campaign checks for lasting allegiance at victory.'],
+  ['Warning signs in the struggle for power','Watch for refused orders and Vader’s independent followers. Family ties can affect his loyalty if his dark-side alignment weakens. The overview and situation reports warn of imminent defeat conditions. Check his status and family relationships to decide what to address.']
+ ]],
+ family:['The Skywalker family',[
+  ['Vader, Luke and Leia','Anakin Skywalker is Darth Vader under the Empire. Luke and Leia become active later in life. The family menu tracks status, location, loyalty, light- and dark-side alignment, threat, relationships and the progress of searches and conversions.'],
+  ['Tracking people and making decisions','Assign Imperial Intelligence to search once the action becomes available. Several successful investigations may let the ISB detain a person. The family overview then offers conversations, trust-building and deals. Conflicting loyalties, family ties and earlier decisions affect progress.','Locating, capturing and partially converting someone are intermediate steps. For victory, Luke and Leia must be killed or fully turned. Vader must be killed or bound permanently.'],
+  ['Completing a conversion','Work on conversion progress, dark-side alignment and trust while reducing light-side affinity. Several personal conversations unlock the final action. Someone you have fully turned can doubt their allegiance again if dark-side alignment or trust remains low.']
+ ]],
+ death:['The Death Star',[
+  ['From design to deployment','Begin construction in the Death Star menu. Each phase costs credits and raw materials. Research unlocks later steps. Construction adds running costs to your budget.',()=>'<div class="guide-table"><table><caption>Project phases</caption><thead><tr><th scope="col">Phase</th><th scope="col">Credits</th><th scope="col">Raw materials</th><th scope="col">Rounds</th><th scope="col">Research</th></tr></thead><tbody>'+deathProgram.map(([,cost,ore,rounds,research],i)=>'<tr><th scope="row">'+englishDeathPhases[i]+'</th><td>'+fiscalCredits(cost)+'</td><td>'+ore+'</td><td>'+rounds+'</td><td>'+research+'</td></tr>').join('')+'</tbody></table></div>'],
+  ['Damage and deployment','Intelligence and project security reduce the risk of sabotage. The Alliance can damage or destroy the project. Repairs are possible while the station remains intact. A ready station can attack a known base in the selected system, with political consequences. The project menu lists requirements for a second station.',()=>'<p class="guide-note">The Death Star is one tool. Check Campaign objectives for the remaining victory conditions.</p>']
+ ]],
+ victory:['Victory conditions',[
+  ['Meet all six conditions together','The campaign ends with the absolute triumph of the Sith when all six conditions hold at the same time.',()=>'<ol>'+handbookList(englishCampaignGoals)+'</ol><p class="guide-note">Order 66, construction of the Death Star, destruction of one base and capture of a Skywalker are milestones. Victory requires the full list.</p>'],
+  ['Tracking your progress','The campaign display shows the era, date and completed objectives. After founding the Empire, open Campaign objectives to see your progress. Absolute Rule is the last era. Entering it still leaves objectives to complete.']
+ ]],
+ defeat:['Defeat conditions',[
+  ['Risks in the Chancellor era','The Senate can remove you from office, and investigations can uncover your identity as Darth Sidious. Dooku’s betrayal, economic collapse and a decisive military victory by either side can also end your plans. Track Senate confidence, suspicion, Dooku’s support, both treasuries and the front line.'],
+  ['Risks under the Empire','Your empire can collapse financially, lose its fleet or lose control of its worlds. The Rebel Alliance can end your rule militarily. Officers, internal conflicts or members of the Skywalker family can also overthrow Palpatine. Imperial situation reports warn when a defeat condition is imminent.'],
+  ['Recognizing power struggles','Loss of control, an officers’ coup and internal Sith rivalry depend on different conditions. Track authority, officer loyalty and Sith dominance separately. Check character ratings and intelligence progress when a warning concerns Vader or the family.']
+ ]],
+ strategy:['Strategy tips',[
+  ['Before seizing power',()=>'<ul>'+handbookList(['Plan early for control of the clone army. Keep enough credits in reserve before starting several covert operations or planetary actions.','Balance the war and both economies. A military setback and a large bill affect politics and Dooku’s trust in different ways.','Use Senate negotiations and investigative countermeasures before opposition or suspicion overwhelms your next decision.'])+'</ul>'],
+  ['Handling several threats at once',()=>'<ul>'+handbookList(['When the era changes, check which treasuries, relationships and planets carry over.','Plan fleets, intelligence and the Death Star around recurring expenses. A surplus helps absorb damage to a project or the loss of a sector.','Governors, officers and Vader call for different responses. Check warnings before advancing the round.','Work on Rebel leadership, bases and family relationships in parallel, then check which campaign objectives remain.'])+'</ul>']
+ ]]
+};
+const handbookList=items=>items.map(item=>'<li>'+guideEscape(item)+'</li>').join('');
+const englishOrderRequirements=['Clone army control ≥ 75','Political influence ≥ 60','Jedi suspicion ≤ 30','Jedi trust ≥ 50','Chain of command secured','Round 18 or later with a front balance between 35 and 70','Preparation complete (100)','Kamino under Republic control, plus a completed readiness drill or military strength ≥ 65','Clone commanders prepared through a readiness drill or clone control ≥ 85','Political threat ≤ 66 and Senate confidence ≥ 38'];
+const englishDeathPhases=['Planning','Research','Resource procurement','Construction','Superlaser','Testing','Completion','Operational readiness'];
+const englishCampaignGoals=['Successfully execute Order 66','Found the Galactic Empire','Defeat the Rebel Alliance for good','Kill Luke Skywalker or fully turn him to the dark side','Kill Leia Organa or fully turn her to the dark side','Kill Darth Vader or secure his lasting loyalty to Palpatine and the dark side'];
+function installHandbookEnglish(){
+ for(const chapter of guideChapters){
+  const [title,sections]=handbookEnglishChapters[chapter.id];
+  chapter.title=[chapter.title,title];
+  if(chapter.sections.length!==sections.length)throw Error('Missing handbook translation: '+chapter.id);
+  chapter.sections=chapter.sections.map(([heading,german,spoiler],i)=>{
+   const [english,...body]=sections[i];
+   return [[heading,english],()=>gameLanguage==='de'?(typeof german==='function'?german():german):
+    '<div data-untranslated>'+body.map(part=>typeof part==='function'?part():'<p>'+guideEscape(part)+'</p>').join('')+'</div>',spoiler];
+  });
+ }
+}
+
+const handbookEnglishGlossary={
+ Amtseid:['Oath of allegiance','Vader’s permanent allegiance, credited after a probation period.'],
+ Aufklärung:['Reconnaissance','Intelligence on people, cells and bases. Missions take time and may be exposed.'],
+ Autorität:['Authority','The Imperial central government’s ability to enforce its decisions.'],
+ 'Autonome Systeme':['Autonomous systems','Worlds with their own government. The Imperial map distinguishes them from Alliance and Imperial systems.'],
+ Bekehrung:['Conversion','A gradual process of building trust and dark-side allegiance. Luke and Leia must be fully turned for this to count toward victory.'],
+ Blockade:['Blockade','A temporary closure of a system or its routes that reduces supplies or revenue.'],
+ Countdown:['Countdown','The response deadline in debates and audiences. It continues while the handbook is open.'],
+ Credits:['Credits','Treasury funds used for units, projects, negotiations and operations.'],
+ 'Darth Sidious':['Darth Sidious','Palpatine’s secret identity, under which he directs the Separatists.'],
+ 'Darth Vader':['Darth Vader','Anakin Skywalker as Palpatine’s Sith apprentice, with goals and family ties of his own.'],
+ Dekret:['Decree','An Imperial order with costs and effects on administration, economy, control or the population.'],
+ Epoche:['Era','A campaign stage. Tasks, opponents and available menus can change at the next era.'],
+ Ermittlungsfortschritt:['Investigation progress','Progress toward uncovering evidence. The Jedi and Senate commission investigate separately.'],
+ Flottenkontingent:['Fleet contingent','A portion of the available units assigned to an Imperial fleet.'],
+ Frontlage:['Front balance','The balance of the Clone Wars. A decisive victory by either side can end the Chancellor phase.'],
+ Führungsrat:['Leadership Council','An Imperial advisory body that takes over responsibilities after the Imperial Senate is dissolved.'],
+ Garnison:['Garrison','Troops stationed in a system to defend it and maintain control.'],
+ Gouverneur:['Governor','An official who administers an Imperial sector and can be appointed or replaced.'],
+ 'Imperiales Sicherheitsbüro (ISB)':['Imperial Security Bureau (ISB)','The Imperial domestic security agency. It locates Rebel cells, investigates officers and carries out arrests.'],
+ Inquisitorius:['Inquisitorius','The Imperial organization that hunts surviving Jedi and investigates rivals within Sith institutions.'],
+ Klonkontrolle:['Clone control','Palpatine’s control of the clone army, tracked separately from overall military strength.'],
+ Korruption:['Corruption','A burden on the Imperial economy that reduces available revenue.'],
+ Lagebericht:['Situation report','An end-of-round summary of income, expenses and important developments.'],
+ Misstrauensantrag:['Motion of no confidence','A vote that can remove the Chancellor from office if defeated.'],
+ Notstandsvollmachten:['Emergency powers','Additional authority that can provoke political opposition and investigations.'],
+ Opposition:['Opposition','Political resistance in the Republic, led mainly by Padmé Amidala and Bail Organa.'],
+ 'Order 66':['Order 66','A multi-step operation you deliberately initiate during the transition from Republic to Empire.'],
+ Rebellenallianz:['Rebel Alliance','Coordinated resistance with political leaders, cells, fleets and bases.'],
+ Rohstoffe:['Raw materials','Imperial supplies for unit production and the Death Star. Controlled planets contribute to the stockpile.'],
+ Senatsvertrauen:['Senate confidence','The Chancellor’s backing in the Senate. Low confidence increases the risk of removal from office.'],
+ 'Sith-Herrschaft':['Sith dominance','An Imperial rating for Palpatine’s grip on Sith power and his control over internal rivals.'],
+ Stützpunkt:['Base','Rebel Alliance infrastructure. Discovered bases can be targeted by military operations.'],
+ Todesstern:['Death Star','A long-term Imperial project for attacking discovered bases.'],
+ Überlaufen:['Defection','A character’s change of faction. The character overview shows this status.'],
+ Verratsrisiko:['Betrayal risk','An estimate of the threat Vader poses, based on his power, ambition, relationships and loyalty.'],
+ 'VSY / NSY':['BBY / ABY','Before or after the Battle of Yavin. The year of the battle falls between those designations.']
+};
+function handbookGlossaryRows(){
+ return guideGlossary.map(([name,chapter,definition])=>{
+  const [label,text]=gameLanguage==='en'?handbookEnglishGlossary[name]:[name,definition];
+  return {name,chapter,label,text};
+ }).sort((a,b)=>a.label.localeCompare(b.label,gameLanguage));
+}
+const handbookRepublicProfiles=[
+ ['Separatist leader','Reshape the galaxy according to his own design.'],['Supreme commander of the droid armies','Seek battles and freedom to command.'],
+ ['Viceroy of the Trade Federation','Protect his companies and their profits.'],['Senator from Naboo','End emergency powers and negotiate peace.'],
+ ['Senator from Alderaan','Win over senators and limit the Chancellor’s power.'],['Vice Chair of the Senate','Secure his position in government.'],
+ ['Representative of the member systems','Secure relief for the member systems.'],['Jedi Council member','Uncover the truth about Sidious.'],
+ ['Jedi Master and general','End the war and preserve the Republic.'],['Jedi Knight and general','Gain recognition and power while protecting Padmé.'],
+ ['Jedi Master and Council member','Protect the Jedi from political control.'],['Republic clone commander','Protect his unit and civilians on the front line.']
+];
+const handbookDelegationGoals=['Peace negotiations and limits on emergency powers','Civil rights and independent oversight','Parliamentary oversight','Aid for member systems','Influence for the Senate chair','Secure trade routes','Strong defenses','Reliable supplies for the Outer Rim','Stable civilian budgets','Reliable customs agreements','Protection for the shipyards','Local autonomy and peace'];
+const handbookImperialProfiles={
+ yularen:['Imperial Security Bureau','Coordinate the Empire’s intelligence assessments'],
+ vader:['Sith apprentice and enforcer','Recognition, power and his family'],tarkin:['Governor and fleet commander','Deterrence and control'],
+ thrawn:['Fleet strategist','Identify the Alliance’s weaknesses'],piett:['Fleet officer','Limit losses and keep the fleet together'],
+ ozzel:['Fleet officer','Gain an independent command'],krennic:['Director of the Death Star project','Finish the project under his own leadership'],
+ grand:['Head of the Inquisitorius','Find surviving Jedi'],reva:['Inquisitor','Enter Vader’s inner circle'],
+ kallus:['Intelligence agent','Deliver results and assess civilian losses'],pryce:['Sector administrator','Secure raw material shipments and protect her position'],
+ motti:['Head of fleet security','Build fleet power independently of the Inquisitorius'],amedda:['Grand Vizier','Keep the government functioning'],
+ mon:['Political spokesperson','Build a civilian alternative to the Empire'],bail:['Senator and supporter of the resistance','Protect Leia and bring independent systems together'],
+ leia:['Diplomat and leader','Keep the Alliance together and understand her family'],luke:['Force-sensitive pilot','Understand his origins and help the Jedi'],
+ han:['Pilot and smuggler','Preserve his freedom and keep loyal allies'],chewie:['Pilot and ally','Protect his friends and home'],
+ lando:['Entrepreneur and fleet ally','Preserve trade and independence'],ackbar:['Alliance fleet commander','Make the Alliance fleet combat-ready'],
+ dodonna:['Alliance strategist','Defend bases and exploit weaknesses'],obi:['Jedi survivor','Protect Anakin’s son'],
+ yoda:['Surviving Jedi Master','Preserve the knowledge of the Jedi Order'],jedi:['Scattered former Council members','Survive persecution']
+};
+const handbookEnglishNames={
+ 'Großmoff Tarkin':'Grand Moff Tarkin','Großadmiral Thrawn':'Grand Admiral Thrawn','Direktor Orson Krennic':'Director Orson Krennic',
+ Großinquisitor:'Grand Inquisitor','Dritte Schwester':'Third Sister','Gouverneurin Pryce':'Governor Pryce','Jedi im Exil':'Jedi in exile',
+ 'Senatorin Chuchi':'Senator Chuchi','Oberster Kanzler':'Supreme Chancellor'
+};
+const handbookCharacterName=name=>gameLanguage==='en'?(handbookEnglishNames[name]||name):name;
+installHandbookEnglish();
+
+const handbookContextLabels=new WeakMap();
+function registerHandbookContext(source,translations){
+ for(const [key,data] of Object.entries(source)){
+  if(!translations[key])throw Error('Missing handbook context translation: '+key);
+  handbookContextLabels.set(data,translations[key]);
+ }
+}
+function handbookContext(data){
+ const en=gameLanguage==='en'&&handbookContextLabels.get(data);
+ return en?[data[0],...en]:data;
+}
+registerHandbookContext(guideRepublicMenus,{
+ lage:['Overview','Resolve events and then read the situation report. Track the Republic and Separatists in the status panels.'],
+ sep:['Separatists','Dooku’s trust, resources and droid production keep the faction operational. A collapse can threaten your double strategy.'],
+ wirt:['Economy','Set both factions’ military budgets. Higher spending strengthens forces and may create debt or political pressure.'],
+ mil:['Military','Compare the forces and the front line. Clone control is tracked separately and is required for Order 66.'],
+ bez:['Relationships','Watch Dooku’s suspicion and the trust of the Senate and Jedi. Good relationships help you steer both sides.'],
+ opp:['Opposition','Padmé and Bail build support, gather information and form alliances. Their pressure can cost you votes or trigger investigations.'],
+ sen:['Senate','Negotiations, alliances, pressure and bribes change delegations’ positions. Votes reflect both seat counts and the debate.'],
+ cha:['Characters','Profiles show loyalty, trust, influence and past experiences. Characters can act on their own initiative.'],
+ map:['Galactic map','Choose a system. Its garrison and military strength affect attacks. Conquests change revenue and the front line.'],
+ ops:['Covert operations','Compare cost, duration, chance of success and detection risk. Successful operations can still leave clues.'],
+ ivs:['Investigations','The Jedi and opposition follow separate leads. Distractions or destroying evidence can slow their progress.'],
+ o66:['Clone Army / Order 66','Check the outstanding requirements. Unlock the operation and issue the order when you are ready for the risks.'],
+ imp:['The future Empire','A successful Order 66 opens the Imperial phase, with new opponents and menus.']
+});
+registerHandbookContext(guideEmpireMenus,{
+ throne:['Imperial overview','The throne room shows events, the treasury and major threats. The situation report summarizes changes this round.'],
+ gov:['Imperial Government','Decrees change authority, stability and the positions of key groups. Fear and corruption can increase resistance and losses.'],
+ economy:['Imperial economy','Taxes, production and trade generate income. Compare the surplus with spending on military forces, occupation, research and major projects.'],
+ army:['Military and shipyards','Order units using credits and raw materials. Build times, shipyards and research limit production.'],
+ fleet:['Imperial Fleet','Assign commanders and reserve units. Intelligence helps with attacks. You must discover a base before targeting it.'],
+ map:['Imperial galactic map','Choose a planet to check its owner, garrison, loyalty and raw materials. Unrest can cost you control.'],
+ governors:['Governors','Governors manage individual sectors. You can replace them, reinforce garrisons and support local industry.'],
+ people:['Characters','Use position, faction, life stage and relationships to understand a character’s role. Earlier figures are listed in the archive.'],
+ rebels:['Rebel Alliance','The Alliance has leadership, a fleet, troops, cells and bases. One military defeat alone leaves the organization active.'],
+ isb:['Imperial Security Bureau (ISB)','The ISB locates cells, investigates officers and can arrest known targets. Operations take time and may be exposed.'],
+ intel:['Imperial Intelligence','Locate people and bases or disrupt supplies and leadership. Secrecy makes some operations harder.'],
+ inq:['Inquisitorius','These orders target surviving Jedi and internal rivals. Vader’s availability and stance can determine whether a mission can proceed.'],
+ vader:['Darth Vader','High ambition and low loyalty are dangerous. The oath requires trust, dark-side alignment and sustained loyalty.'],
+ sky:['Skywalker family','Investigations uncover locations. The relevant goals require lasting allegiance, complete conversion or death.'],
+ death:['Death Star','Budget credits, raw materials, research and construction time. Project security reduces sabotage risk.'],
+ aud:['Audiences','The countdown continues while the handbook is open. Later questions can build on earlier answers.'],
+ goals:['Campaign objectives','All six conditions must hold at once. Later events can reverse earlier progress.'],
+ archive:['Historical archive','The archive records the last known status and fate of characters who left play or were detained.']
+});
+registerHandbookContext(guideMetrics,{
+ 'senatsvertrauen':['Senate confidence','Votes, answers and the economy shape your backing. Low confidence increases the risk of removal from office.'],
+ 'politischer einfluss':['Political influence','Influence helps you carry out political actions and orders. Negotiations and events can raise or consume it.'],
+ 'verdacht der jedi':['Jedi suspicion','Evidence and exposed operations raise suspicion. Countermeasures and the Jedi Council’s trust can lower it. Excessive suspicion exposes your identity.'],
+ 'vertrauen der jedi':['Jedi trust','The Jedi Council responds to your choices and openness. Low trust raises suspicion and makes Order 66 harder to prepare.'],
+ 'vertrauen von count dooku':['Dooku’s trust','A weak Separatist front and rising suspicion strain his trust. Strengthen his faction or respond to his demands before cooperation breaks down.'],
+ 'kontrolle uber die klonarmee':['Clone army control','Measures your access to clone commands. Preparation and a secure chain of command raise readiness for Order 66.'],
+ frontlage:['Front balance','Military strength, events and control of planets move the front. Keep it balanced while you need both factions.'],
+ 'politische bedrohung padme bail':['Padmé and Bail','Support, credibility, information, alliances and investigations raise the threat. Use negotiations and countermeasures before the Senate turns on you.'],
+ 'ermittlung der jedi':['Jedi investigation','This investigation runs separately from the commission. Evidence, suspicion and low trust can advance it.'],
+ 'politische ermittlung padme bail':['Political investigation','Accessible information and credible allegations help the commission. A delay slows its inquiry while the Jedi continue investigating.'],
+ autoritat:['Imperial authority','Administration, political decisions and controlled sectors sustain authority. Low authority threatens the central government.'],
+ stabilitat:['Stability','Financial crises and political conflicts weaken the government. Supplies, sound finances and successful audiences support stability.'],
+ 'offentliche loyalitat':['Public loyalty','Taxes and supplies influence public backing. Harsh measures can increase resistance. Economic concessions or civilian supplies can help.'],
+ 'angst der bevolkerung':['Public fear','Occupation and deterrence raise fear. High fear increases support for resistance, and civilian concessions can lower it.'],
+ korruption:['Corruption','Corruption reduces regular income. Oversight, decrees and better administration can limit losses.'],
+ 'loyalitat der offiziere':['Officer loyalty','Pay, orders and intrigue influence officers. Inquiries can uncover infiltration. Low loyalty can encourage a coup.'],
+ 'loyalitat der gouverneure':['Governor loyalty','Appointments, administration and financial distress affect governors. Check each planet’s loyalty as well.'],
+ 'militarische kontrolle':['Military control','Stormtrooper production and recruitment strengthen your forces. Overspending strains the treasury.'],
+ rebellenbedrohung:['Rebel threat','Fleets, forces, public backing, cells and bases contribute. Check their individual values before choosing a response.'],
+ wirtschaftskraft:['Economic strength','A stronger economy raises tax revenue. Debt and crises weaken it. Infrastructure and production can improve the balance.']
+});
+registerHandbookContext(guideVaderMetrics,{
+ loyalitat:['Vader’s loyalty','Training and assignments influence allegiance. Low trust or personal ambition can weaken cooperation. Loyalty is a requirement for his oath.'],
+ 'dunkle seite':['Vader’s dark-side alignment','Training and some missions deepen his alignment. Personal conflict can weaken it. The oath requires sustained dark-side alignment.'],
+ ehrgeiz:['Vader’s ambition','Independent command and recognition can strengthen his power and ambition. Track trust and loyalty as you give him more room to act.'],
+ familienbindung:['Vader’s family ties','Encounters and information about his family can change those ties. They shape his behavior alongside his other personal ratings.']
+});
 
 function guideFeature(title,paragraphs,links=[]){
  return [title,()=>'<div data-untranslated>'+paragraphs.map(pair=>'<p>'+guideEscape(tr(...pair))+'</p>').join('')+
