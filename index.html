@@ -6756,7 +6756,7 @@ function encyclopediaEntries(){
   add('bank-'+id,name,tr(...position),'rep','bank',bankingPlaces[id],tr(...description));
  const catalogFaction=(p,side)=>({reb:'alliance',other:'neutral',rep:p.group==='jedi'?'jedi':'rep',imp:'imp',sep:'sep',bank:'bank'})[side]||'neutral';
  for(const p of expansionPeople.values()){
-  const [,,,,de,en]=expansionGroups[p.group],role=tr(de,en),imperialSide=p.later||p.side;
+  const imperialSide=p.later||p.side;
   const phases=p.historical?[['ref',p.side]]:[
    ...(!p.imperialOnly&&!['imp','reb'].includes(p.side)?[['rep',p.side]]:[]),
    ...(!p.lastRound&&p.end!==2&&!['rep','sep','bank'].includes(imperialSide)?[['imp',imperialSide]]:[])
@@ -6764,8 +6764,9 @@ function encyclopediaEntries(){
   if(!phases.length)phases.push(['imp',imperialSide]);
   for(const [phase,side] of phases){
    let entry=rows.get(p.id);
+   const group=expansionGroups[(phase==='imp'&&p.imperialGroup)||p.group];
    if(!entry?.roles.some(row=>row.phase===phase))
-    entry=add(p.id,p.name,role,phase,catalogFaction(p,side),p.historical?'':p.world);
+    entry=add(p.id,p.name,tr(group[4],group[5]),phase,catalogFaction(p,side),p.historical?'':p.world);
    entry.names.add(p.name);
    entry.expansion=p;
   }
@@ -17397,7 +17398,8 @@ const expansionSpecial={
  'admiral-kilian':{source:'admiral-kilian',
   de:'Kommandiert den republikanischen Kreuzer Endurance und setzt auf strenge Disziplin.',
   en:'Commands the Republic cruiser Endurance and runs a disciplined crew.'},
- 'nils-tenant':{source:'nils-tenant',later:'imp',imperialStart:0,imperialRank:'impAdmiral',
+ 'nils-tenant':{source:'nils-tenant',later:'imp',imperialStart:0,imperialRank:'impAdmiral',imperialGroup:'fleet',
+  republicBiography:['Nils Tenant dient als Konteradmiral in der Flotte der Republik.','Nils Tenant serves as a rear admiral in the Republic Navy.'],
   de:'Dient in der Flotte der Republik und setzt seine Laufbahn nach der Gründung des Imperiums fort.',
   en:'Serves in the Republic Navy and continues his career after the Empire is founded.'},
  'admiral-trench':{rank:'cisAdmiral',source:'admiral-trench',world:'Christophsis',
@@ -19396,7 +19398,7 @@ const expansionPersonName=id=>expansionPeople.get(id)?.name||castNames.get(id)||
 const expansionLoreLabel=lore=>({canon:tr('Canon','Canon'),legends:'Legends',mixed:tr('Canon mit Legends-Ergänzungen','Canon with Legends material'),reference:tr('Historische Referenz','Historical reference')})[lore]||lore;
 const expansionTypeLabels={team:['Einsatzteam','Team'],legion:['Legion','Legion'],battalion:['Truppenverband','Ground formation'],fleet:['Flottenverband','Fleet formation'],air:['Jagdverband','Fighter formation'],network:['Netzwerk','Network']};
 function expansionProfileGroup(p){
- const [side,,,,de,en]=expansionGroups[p.group];
+ const [side,,,,de,en]=expansionGroups[(g.im.on&&p.imperialGroup)||p.group];
  return !g.im.on&&['imp','reb'].includes(side)?castDomains[p.role]:[de,en];
 }
 function expansionProfileBiography(p){
