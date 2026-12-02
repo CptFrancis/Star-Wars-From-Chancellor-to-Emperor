@@ -3370,12 +3370,12 @@ function saveTransfer(){
  <div class="nav">${inGame?'<button class="transfer-select">Text markieren</button><button class="transfer-download">JSON herunterladen</button>':''}<button class="transfer-import">Spielstand importieren</button><button class="transfer-close">Schließen</button></div>`;
  const area=overlay.querySelector('textarea'),status=overlay.querySelector('.transfer-status');
  const dismiss=()=>{overlay.close();overlay.remove();};
- if(inGame)area.value=JSON.stringify(g);
+ if(inGame)area.value=escapeSaveCreditMarkers(JSON.stringify(g));
  overlay.querySelector('input').onchange=async event=>{
   const file=event.target.files[0];
   if(!file)return;
   if(file.size>statSaveLimit){status.textContent='Die Datei ist zu groß.';return;}
-  try{area.value=await file.text();status.textContent='Datei eingelesen. Bestätige den Import.';}catch{status.textContent='Die Datei konnte nicht gelesen werden.';}
+  try{area.value=escapeSaveCreditMarkers(await file.text());status.textContent='Datei eingelesen. Bestätige den Import.';}catch{status.textContent='Die Datei konnte nicht gelesen werden.';}
  };
  if(inGame){
   overlay.querySelector('.transfer-select').onclick=()=>{area.focus();area.select();};
@@ -4839,6 +4839,9 @@ const englishGameText=[["Unbeantwortete Fragen: ⟦~⟧.","Unanswered questions:
 // Keep amounts in the same text run as their labels until localization is complete.
 const credit=value=>'\uE000'+value+'\uE001';
 const creditTokens=/\uE000([+−-]?\d+(?:[.,]\d+)?)\uE001(?:\s+Credits\b)?|(?<![\p{L}\d.,/])([+−-]?\d+(?:[.,]\d+)?)\s+Credits\b/giu;
+const stripCreditMarkers=text=>text.replace(/[\uE000\uE001]/gu,'');
+const plainCreditText=text=>stripCreditMarkers(text.replace(creditTokens,(_,token,plain)=>(token??plain)+' Credits'));
+const escapeSaveCreditMarkers=text=>text.replace(/[\uE000\uE001]/gu,marker=>marker==='\uE000'?'\\uE000':'\\uE001');
 const pricedButtons=/^(?:intrigue|decree|vaderAction|familyAction|pa|atlasTrade|sectorAction|retireClones|takeAgencyTraining|deathRepair|deathSecond|deathStrike)\(/;
 function creditButtonPrice(node,text){
  const button=node.parentElement?.closest('button[onclick]');
@@ -4851,7 +4854,7 @@ function decorateCredits(node,text){
  const fragment=document.createDocumentFragment();
  let cursor=0;
  for(const match of matches){
-  fragment.append(text.slice(cursor,match.index));
+  fragment.append(stripCreditMarkers(text.slice(cursor,match.index)));
   const amount=document.createElement('span'),icon=document.createElement('span');
   const unit=document.createElement('span');
   amount.className='credit-amount';
@@ -4863,7 +4866,7 @@ function decorateCredits(node,text){
   fragment.append(amount);
   cursor=match.index+match[0].length;
  }
- fragment.append(text.slice(cursor));
+ fragment.append(stripCreditMarkers(text.slice(cursor)));
  node.replaceWith(fragment);
  return true;
 }
@@ -4930,32 +4933,36 @@ function initializeLanguage(){
  displayLanguage(gameLanguage);
  const translatedNodes=new WeakMap();
  const observedAttributes=['aria-label','title','placeholder','alt'];
+ const paintAttribute=(node,name)=>{
+  const source=node.getAttribute(name);
+  if(!source||node.closest('script,style'))return;
+  const text=node.closest('[data-untranslated]')?source:localizeText(source);
+  const result=/[\uE000\uE001]/u.test(text)?plainCreditText(text):text;
+  if(result!==source)node.setAttribute(name,result);
+ };
  const paint=(node)=>{
   if(node.nodeType===Node.TEXT_NODE){
-   if(node.parentElement?.closest('script,style,textarea,.credit-amount,[data-untranslated]'))return;
+   const parent=node.parentElement;
+   if(!parent||parent.closest('script,style,textarea,.credit-amount'))return;
    const source=node.data,prior=translatedNodes.get(node);
    if(prior?.result===source)return;
-   const result=localizeText(creditButtonPrice(node,source));
-   if(decorateCredits(node,result))return;
+   const priced=creditButtonPrice(node,source);
+   const text=parent.closest('[data-untranslated]')?priced:localizeText(priced);
+   const nativeOption=parent.closest('option');
+   if(!nativeOption&&decorateCredits(node,text))return;
+   const result=nativeOption&&/[\uE000\uE001]/u.test(text)?plainCreditText(text):stripCreditMarkers(text);
    if(result!==source){translatedNodes.set(node,{result});node.data=result;}
    return;
   }
-  if(node.nodeType!==Node.ELEMENT_NODE||node.closest('script,style,[data-untranslated]'))return;
-  for(const name of observedAttributes){
-   const source=node.getAttribute(name);
-   if(source){const result=localizeText(source);if(result!==source)node.setAttribute(name,result);}
-  }
+  if(node.nodeType!==Node.ELEMENT_NODE||node.closest('script,style,textarea,.credit-amount'))return;
+  for(const name of observedAttributes)paintAttribute(node,name);
   for(const child of Array.from(node.childNodes))paint(child);
  };
  const observer=new MutationObserver(records=>{
   for(const record of records){
    if(record.type==='characterData'){paint(record.target);continue;}
    if(record.type==='attributes'){
-    const {target,attributeName}=record,source=target.getAttribute(attributeName);
-    if(source&&!target.closest('script,style,[data-untranslated]')){
-     const result=localizeText(source);
-     if(result!==source)target.setAttribute(attributeName,result);
-    }
+    paintAttribute(record.target,record.attributeName);
     continue;
    }
    for(const node of record.addedNodes)paint(node);
@@ -22350,14 +22357,6 @@ function commandSplitRound(p){
  (p.round==='values'?'':publicRows.length?'<ul>'+publicRows.map(row=>'<li>'+journalText(row.title)+'</li>').join('')+'</ul>':
   '<p>'+commandText('In dieser Runde liegen noch keine öffentlichen Protokolleinträge vor.','There are no public log entries for this round yet.')+'</p>');
 }
-function commandDecorateSplitCredits(root){
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),amounts=[];
- while(walker.nextNode()){
-  const node=walker.currentNode;
-  if(node.data.includes('\uE000')&&!node.parentElement.closest('.credit-amount'))amounts.push(node);
- }
- for(const node of amounts)decorateCredits(node,node.data);
-}
 function commandRenderSplit(focus=''){
  const slot=document.querySelector('[data-command-split]');
  if(!slot)return;
@@ -22379,7 +22378,6 @@ function commandRenderSplit(focus=''){
  slot.innerHTML='<section class="pan command-split-panel" data-untranslated><h3>'+commandText(...modes[mode])+'</h3>'+
   commandSplitSelect('mode','Zweitansicht','Second pane',[['auto',tr('Passend zum Reiter','Match current tab')],...Object.entries(modes).map(([id,label])=>[id,tr(...label)])],p.mode)+
   '<div class="command-split-body">'+body+'</div></section>';
- commandDecorateSplitCredits(slot);
  if(finance){
   const canvas=slot.querySelector('canvas'),box=canvas.parentElement;
   const draw=()=>{if(canvas.isConnected)statChart(canvas,[{id:finance.side,name:finance.name,color:powerColor[finance.side]||statPalette[0],points:finance.history}],{unit:finance.unit});};
@@ -22397,7 +22395,6 @@ function commandRenderSplit(focus=''){
   p.worldQuery=event.target.value;
   const results=slot.querySelector('[data-split-world-results]');
   results.innerHTML=commandSplitWorldResults(p,side);
-  commandDecorateSplitCredits(results);
  };
  slot.onclick=event=>{
   const world=event.target.closest('[data-split-world]');
