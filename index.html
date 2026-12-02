@@ -3454,7 +3454,7 @@ const guideChapters=[
  {id:'empire',title:'Die Imperiumsphase',sections:[
   ['Regieren und Sektoren sichern',`<p>In der „Imperialen Regierung“ findest du Autorität, Stabilität, öffentliche Loyalität, Angst, Korruption und die Loyalität von Gouverneuren und Offizieren. Dekrete können zivile Versorgung, Kontrolle oder Überwachung stärken. Eine hohe Angst kann den Widerstand befördern. In „Gouverneure“ verwaltest du einzelne Sektoren. Der frühe Imperiale Senat kann später aufgelöst werden. Der Führungsrat und persönliche Audienzen übernehmen.</p>`],
   ['Wirtschaft, Werften und Flotte',`<p>Steuern, Produktion und Handelsrouten bringen Einnahmen. Militär, Besatzung, Forschung, Infrastruktur, Sicherheitsapparat und Großprojekte verbrauchen Mittel. Korruption schmälert die Bilanz. Im Wirtschaftsmenü findest du Einnahmen und Ausgaben der vergangenen Runde und kannst Steuern und Verteidigungsausgaben ändern.</p><p>Im „Militär“ beauftragst du Einheiten. Die jeweilige Zeile zeigt Kosten, Rohstoffe, Bauzeit und nötige Forschung oder Werften. Klonkohorten altern und können durch Sturmtruppen abgelöst werden. In „Imperiale Flotte“ weist du Einheiten und Kommandanten zu und setzt sie gegen Flotten und aufgedeckte Stützpunkte ein.</p>`],
-  ['Imperiale Audienzen',`<p>Audienzen und Sitzungen geben dir mehrere zeitbegrenzte Entscheidungen hintereinander. Die zweite Frage reagiert auf die erste Antwort. In „Audienzen“ siehst du, wann die nächste Sitzung fällig wird. Untätigkeit oder eine verspätete Antwort kann Autorität und Beziehungen kosten.</p>`]]},
+  ['Imperiale Audienzen',`<p>Audienzen und Sitzungen geben dir mehrere zeitbegrenzte Entscheidungen hintereinander. Die zweite Frage reagiert auf die erste Antwort. Unter „Kommunikation“ siehst du, wann die nächste Audienz fällig wird. Untätigkeit oder eine verspätete Antwort kann Autorität und Beziehungen kosten.</p>`]]},
  {id:'rebellion',title:'Die Rebellenallianz',sections:[
   ['Wie der Widerstand wächst',`<p>Aus örtlichen Widerstandsgruppen entsteht mit dem zeitlichen Fortschritt die Rebellenallianz. Sie rekrutiert, schmuggelt, sabotiert und greift an. Im Menü siehst du unter anderem ihre Truppen, Flotte, Finanzierung, Moral, politische Unterstützung sowie Zellen und Stützpunkte. Hohe Angst und wenig öffentlicher Rückhalt können ihr helfen.</p>`],
   ['Aufklärung und Befriedung',`<p>Das Imperiale Sicherheitsbüro (ISB) spürt Zellen auf und kann bekannte Zellen und die Führung festsetzen. Der Imperiale Geheimdienst lokalisiert Stützpunkte und schwächt Versorgung oder Führung. Die Aufträge brauchen Zeit und können entdeckt werden. Bekannte Stützpunkte kannst du mit der Flotte angreifen.</p><p>Ein einzelner Sieg reicht nicht. Die militärische Führung, Flotte und Truppen müssen zerschlagen sein, Zellen und Stützpunkte verschwinden und von der Allianz kontrollierte Systeme dürfen ihr nicht länger gehören. Anschließend muss die Schwächung anhalten.</p>`],
@@ -3528,6 +3528,7 @@ let handbookChapter='intro';
 const guideChapterIndex=new Map(guideChapters.map((chapter,i)=>[chapter.id,i]));
 const guideEscape=value=>String(value).replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[character]);
 const guideNormalize=value=>String(value).toLocaleLowerCase('de').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ß','ss').replace(/[^a-z0-9]+/g,' ').trim();
+const guideLabel=value=>Array.isArray(value)?tr(...value):localizeText(value);
 const guideContent=section=>typeof section[1]==='function'?section[1]():section[1];
 const visibleGuideSections=chapter=>chapter.sections.filter(section=>!section[2]||handbookMode==='full');
 function setGuideMode(mode){
@@ -3541,7 +3542,7 @@ function guidePlainText(html){
  const template=document.createElement('template');
  template.innerHTML=html;
  const nodes=document.createTreeWalker(template.content,NodeFilter.SHOW_TEXT),lines=[];
- for(let node=nodes.nextNode();node;node=nodes.nextNode())lines.push(localizeText(node.data));
+ for(let node=nodes.nextNode();node;node=nodes.nextNode())lines.push(node.parentElement?.closest('[data-untranslated]')?node.data:localizeText(node.data));
  return lines.join(' ').replace(/\s+/g,' ').trim();
 }
 function guideHits(query,glossaryOnly){
@@ -3550,10 +3551,10 @@ function guideHits(query,glossaryOnly){
  const hasWords=value=>{const text=guideNormalize(value);return words.every(word=>text.includes(word));};
  const chapters=glossaryOnly?[]:guideChapters.flatMap((chapter,index)=>visibleGuideSections(chapter).flatMap(section=>{
   const plain=guidePlainText(guideContent(section));
-  if(!hasWords(localizeText(chapter.title)+' '+localizeText(section[0])+' '+plain))return [];
-  return [{id:chapter.id,title:section[0],label:'Kapitel '+(index+1)+' · '+chapter.title,text:guideExcerpt(plain,words[0])}];
+  if(!hasWords(guideLabel(chapter.title)+' '+guideLabel(section[0])+' '+plain))return [];
+  return [{id:chapter.id,title:guideLabel(section[0]),label:tr('Kapitel','Chapter')+' '+(index+1)+' · '+guideLabel(chapter.title),text:guideExcerpt(plain,words[0])}];
  }));
- const glossary=guideGlossary.filter(([name,,text])=>hasWords(localizeText(name)+' '+localizeText(text))).map(([name,id,text])=>({id:'glossary',entry:name,title:name,label:'Glossar · '+guideChapters[guideChapterIndex.get(id)].title,text}));
+ const glossary=guideGlossary.filter(([name,,text])=>hasWords(localizeText(name)+' '+localizeText(text))).map(([name,id,text])=>({id:'glossary',entry:name,title:name,label:'Glossar · '+guideLabel(guideChapters[guideChapterIndex.get(id)].title),text}));
  return [...chapters,...glossary];
 }
 function guideExcerpt(value,word){
@@ -3589,7 +3590,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  <label>Spoiler <select><option value="safe">Spoilerfreie Anleitung</option><option value="full">Vollständige Anleitung</option></select></label></div>
  ${timedGuideScreen()?'<p class="guide-note guide-live">Der Countdown läuft weiter. Schließe die Anleitung, um zu antworten.</p>':''}
  <div class="guide-layout"><details class="guide-side" open><summary>Kapitel und Glossar</summary><nav aria-label="Kapitel der Spielanleitung">
- ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> ${title}</button>`).join('')}
+ ${guideChapters.map(({id,title},index)=>`<button type="button" data-guide-chapter="${id}"><span aria-hidden="true">${index+1}.</span> <span data-untranslated>${guideEscape(guideLabel(title))}</span></button>`).join('')}
  <button type="button" data-untranslated data-guide-chapter="units">${tr(...expansionTitle)}</button>
  <button type="button" data-untranslated data-guide-chapter="hierarchy">${tr('Rangpyramiden','Rank pyramids')}</button>
  <button type="button" data-untranslated data-guide-chapter="banking">${tr(...bankingTitle)}</button>
@@ -3630,9 +3631,9 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
    ${guideGlossary.map(([name,chapter,definition])=>`<dt data-guide-term="${guideEscape(name)}">${guideEscape(name)}</dt><dd>${guideEscape(definition)} <button type="button" data-guide-result="${chapter}">Zum Kapitel</button></dd>`).join('')}</dl>`;
   }else{
    const index=guideChapterIndex.get(selected),chapter=guideChapters[index];
-   reading.innerHTML=`<h3 tabindex="-1">${index+1}. ${chapter.title}</h3>
+   reading.innerHTML=`<h3 tabindex="-1" data-untranslated>${index+1}. ${guideEscape(guideLabel(chapter.title))}</h3>
    ${note?`<aside class="guide-note"><strong>${guideEscape(note[0])}</strong><p>${guideEscape(note[1])}</p></aside>`:''}
-   ${visibleGuideSections(chapter).map(section=>`<section${section[2]?' data-guide-spoiler':''}><h4>${section[0]}</h4>${guideContent(section)}</section>`).join('')}
+   ${visibleGuideSections(chapter).map(section=>`<section${section[2]?' data-guide-spoiler':''}><h4 data-untranslated>${guideEscape(guideLabel(section[0]))}</h4>${guideContent(section)}</section>`).join('')}
    ${handbookMode==='safe'&&chapter.sections.some(section=>section[2])?'<p class="guide-muted">Weitere Details sind in der vollständigen Anleitung verfügbar.</p>':''}
    <nav class="guide-page-nav" aria-label="Benachbarte Kapitel">
    ${index>0?`<button type="button" data-guide-result="${guideChapters[index-1].id}">Vorheriges Kapitel</button>`:''}
@@ -10837,8 +10838,8 @@ function difficultyRowsFor(compare,index,onlyDifferences){
  }).join('');
 }
 function difficultyGuideMarkup(){
- return '<section data-untranslated><p>'+tr('Fahre über eine Stufe oder tippe auf ihr Informationssymbol. Die Vergleichsansicht stellt Leicht, Normal und Schwer nebeneinander. Grün kennzeichnet eine Erleichterung, Rot eine Erschwernis und Gold einen Basiswert oder eine gemeinsame Regel. Die Kennzeichnungen stehen auch im Text.',
- 'Hover over a level or tap its information icon. The comparison puts Easy, Normal and Hard side by side. Green marks an easier setting, red a harder setting, and gold a baseline or a shared rule. Text labels identify each as well.')+'</p><p>'+
+ return '<section data-untranslated><p>'+tr('Öffne beim Kampagnenstart „Schwierigkeitsgrade vergleichen“. Im laufenden Spiel findest du Details über das Info-Symbol neben der aktuellen Schwierigkeit. Die Vergleichsansicht stellt Leicht, Normal und Schwer nebeneinander. Grün kennzeichnet eine Erleichterung, Rot eine Erschwernis und Gold einen Basiswert oder eine gemeinsame Regel. Die Kennzeichnungen stehen auch im Text.',
+ 'Use Compare Difficulty Levels during campaign setup. In a running campaign, use the information icon beside the current difficulty for details. The comparison puts Easy, Normal and Hard side by side. Green marks an easier setting, red a harder setting, and gold a baseline or a shared rule. Text labels identify each as well.')+'</p><p>'+
  tr('Prozent vergleichen einen Wert relativ zur Basis. Prozentpunkte sind die absolute Differenz zwischen Prozentwerten. Ein Multiplikator wie ×1,35 bedeutet 35 % mehr für den betroffenen Faktor. Rundung, Höchstwerte und die konkrete Lage können den Endwert beeinflussen.',
  'Percent states a relative difference from the baseline. Percentage points are the absolute difference between percentages. A multiplier such as ×1.35 means 35% more for that factor. Rounding, caps and the current situation can affect the final value.')+'</p><p>'+
  tr('Die aktuelle Stufe steht oben in der Kampagne, im Spielstand und in der Statistik. Grundregeln wie Genehmigungspflicht und Siegbedingungen gelten auf jeder Stufe.',
@@ -15311,7 +15312,7 @@ function commandBack(){
  tab=previous.tab;go();requestAnimationFrame(()=>window.scrollTo(0,previous.y));
 }
 function commandHelp(){
- const routes={map:'map',gov:'government',bank:'banking',mil:'military-command',army:'military-command',units:'characters',cha:'characters',people:'characters',comms:'communications',aud:'communications'};
+ const routes={map:'map',gov:'government',bank:'banking',mil:'military-command',army:'military-command',units:'personnel-guide',personnel:'personnel-guide',cha:'personnel-guide',people:'personnel-guide',wirt:'finance-guide',economy:'finance-guide',stat:'analysis-guide',log:'analysis-guide',sen:'senate',comms:'communications',aud:'communications'};
  openHandbook(routes[tab]||'intro');
 }
 function commandScene(scene,imperial=false,stage=false){
@@ -15514,7 +15515,7 @@ function commandSearchIndex(pins=null){
   ...(need('org')?expansionOrgRows:[]).filter(row=>expansionOrganisationPresent(row)).map(row=>make('org',row[0],tr(row[1],row[2]),'units',()=>{
    Object.assign(expansionFilter,{kind:'org',query:tr(row[1],row[2]),offset:0});
   })),
-  ...(need('guide')?guideChapters:[]).map(({id,title})=>make('guide',id,localizeText(title))),
+  ...(need('guide')?guideChapters:[]).map(({id,title})=>make('guide',id,guideLabel(title))),
   ...(need('journal')?commandPublicJournal():[]).map(row=>make('journal',row.time+'-'+row.round,journalTextPlain(row.title),'log',()=>{journalUI.type='decisions';journalUI.limit=100;journalUI.filters.decisions=row.faction||'all';},row)),
   ...(need('stat')?Object.keys(statCategories).filter(key=>g.im.on||!['empire','rebels','sky'].includes(key)).map(key=>make('stat',key,tr(...statCategories[key]),'stat',()=>{
    const view=statPreferences();view.category=key;view.page=0;view.search='';
@@ -15575,7 +15576,7 @@ function commandSearch(){
   const words=guideNormalize(input.value).split(' ').filter(Boolean);
   rows=index.filter(row=>(!type.value||row.kind===type.value)&&(!words.length?type.value||row.kind==='menu':
    words.every(word=>guideNormalize(row.title+' '+row.id+' '+(row.kind==='person'?characterName(row.id):'')).includes(word))));
-  if(type.value==='guide'&&words.length)rows.push(...guideHits(input.value,false).slice(0,20).map(hit=>({kind:'guide',id:hit.id,title:localizeText(hit.title)})));
+  if(type.value==='guide'&&words.length)rows.push(...guideHits(input.value,false).slice(0,20).map(hit=>({kind:'guide',id:hit.id,title:hit.title})));
   dialog.querySelector('[data-command-results-count]').textContent=rows.length+' '+tr('Treffer','matches');
   result.innerHTML=rows.slice(0,40).map((row,i)=>'<div class="command-search-row"><div><strong>'+guideEscape(row.title)+'</strong><small>'+
    guideEscape(tr(...commandTypes[row.kind]))+'</small></div><div class="command-controls"><button type="button" data-result="'+i+'">'+commandText('Öffnen','Open')+'</button>'+
@@ -16047,6 +16048,65 @@ function commandObserveTables(){
   commandTableFrame=requestAnimationFrame(()=>{commandTableFrame=0;commandBindTables();});
  }).observe(A,{childList:true,subtree:true});
 }
+
+function guideFeature(title,paragraphs,links=[]){
+ return [title,()=>'<div data-untranslated>'+paragraphs.map(pair=>'<p>'+guideEscape(tr(...pair))+'</p>').join('')+
+  (links.length?'<div class="guide-page-nav">'+links.map(([id,de,en])=>'<button type="button" data-guide-result="'+id+'">'+guideEscape(tr(de,en))+'</button>').join('')+'</div>':'')+'</div>'];
+}
+function registerHandbookFeatures(){
+ const add=(id,...sections)=>guideChapters.find(chapter=>chapter.id===id).sections.push(...sections);
+ add('intro',guideFeature(['Wo finde ich was?','Where do I find things?'],[
+  ['Nutze die Suche für ein konkretes Stichwort oder springe zu den häufigsten Aufgaben. Die Kapitel über Republik und Imperium erklären dir den jeweiligen Kampagnenabschnitt.','Search for a specific term or jump to the most common tasks. The Republic and Empire chapters explain each part of the campaign.']
+ ],[['basics','Bedienung und Spielstart','Controls and game setup'],['map','Planeten und Einsätze','Planets and operations'],['personnel-guide','Personal und Verbände','Personnel and units'],['finance-guide','Haushalt und Bankgeschäfte','Budgets and banking'],['analysis-guide','Statistik und Protokoll','Statistics and log']]));
+ add('basics',guideFeature(['Suche, Favoriten und Zweitansicht','Search, favorites and split view'],[
+  ['Strg+K öffnet die globale Suche. Suche nach Menüs, bekannten Figuren, Planeten oder Handbuchthemen. Über Details oder das Kontextmenü kannst du geeignete Ergebnisse vergleichen oder als Schnellzugriff anheften.','Ctrl+K opens global search. Look for menus, known characters, planets or handbook topics. Use Details or the context menu to compare supported results or pin them for quick access.'],
+  ['Unter „Geteilte Ansicht“ kannst du etwa neben der Karte Aufträge verwalten oder neben der Wirtschaft Finanzkennzahlen betrachten. Beide Ansichten nutzen denselben Spielstand. „Dashboard anpassen“ speichert die Anordnung der Statuskarten separat für Republik und Imperium. „Meldungen“ und „Bedrohungslage“ helfen dir, bekannte Warnungen zu finden.','Split view lets you manage operations beside the map or view financial metrics beside the economy. Both panes use the same campaign. Customize dashboard saves separate card arrangements for the Republic and Empire. Alerts and Threat assessment help you find known warnings.']
+ ]),guideFeature(['Sprache, Tutorial und Autospeicher','Language, tutorial and autosave'],[
+  ['Beim ersten Spielstart kannst du Deutsch oder Englisch wählen. Die Auswahl wird gespeichert und lässt sich später in den Einstellungen ändern. Ohne vorhandenen Spielstand öffnet sich die vollständige Spielanleitung nach der Tutorialauswahl, auch wenn du das Tutorial überspringst.','On your first start, you can choose English or German. The choice is saved and can be changed in Settings. If you have no existing save, the complete handbook opens after the tutorial choice, even if you skip the tutorial.'],
+  ['„Spiel fortsetzen“ lädt den Autospeicher. Unter „Spielstand laden“ stehen reguläre Spielstände und Testspielstände in getrennten Gruppen. Die Verwaltung fragt vor dem endgültigen Löschen aller Spielstände erneut nach.','Continue game loads the autosave. Load game lists campaign saves and test saves in separate groups. The game asks for confirmation before permanently deleting all saves.']
+ ]));
+ add('senate',guideFeature(['Abstimmung und Sitzungsbilanz','Vote and session results'],[
+  ['Nach jeder Antwort siehst du die unmittelbaren Folgen. Nach der vierten Frage zeigt die Sitzungsbilanz das Abstimmungsergebnis und die Änderungen seit Beginn der gesamten Sitzung. Vorteile und Nachteile sind getrennt aufgeführt.','After each reply, you see its immediate effects. After the fourth question, the session results show the vote and the changes since the start of the entire session. Benefits and drawbacks are listed separately.'],
+  ['Eine angenommene Vorlage kann auch dann passieren, wenn du geschwiegen hast. Bleiben alle Fragen unbeantwortet, erhältst du für die angenommene Vorlage keinen politischen Bonus.','A motion can pass even if you remain silent. If you leave every question unanswered, a passed motion awards no political bonus.']
+ ]));
+ add('map',guideFeature(['Laufende Einsätze finden','Find active operations'],[
+  ['Aktiviere auf der galaktischen Karte „Nur laufende eigene Einsätze“. Name und Fraktion lassen sich zusätzlich filtern. Die Ergebnisliste zeigt pro Planet die tatsächlichen Aufträge, ihren Zustand und ihren Fortschritt. Einsatzplanung und Genehmigung öffnest du am ausgewählten Planeten oder im Oberkommando.','Enable Only my active operations on the galactic map. You can also filter by name and faction. Results group actual orders by planet and show their status and progress. Open planning and approval on the selected planet or in High Command.'],
+  ['Eine Eroberung läuft über mehrere Runden. Prüfe vor dem Befehl, welche Offiziere, Kräfte und Credits verfügbar sind. Der Planet wechselt erst nach einer erfolgreichen vollständigen Eroberung den Besitzer.','A conquest takes several rounds. Check which officers, forces and credits are available before issuing an order. Ownership changes when a full conquest succeeds.']
+ ],[['military-command','Militärisches Oberkommando','Military High Command']]));
+ guideChapters.push(
+  {id:'personnel-guide',title:['Charaktere, Personal und Verbände','Characters, personnel and units'],sections:[
+   guideFeature(['Profile, Beziehungen und Kommunikation','Profiles, relationships and communication'],[
+    ['Unter „Charaktere“ findest du die in deiner Epoche verfügbaren Figuren. Die Profile zeigen Status und Einfluss sowie bekannte Werte, Beziehungen, Einsatzprofil und Laufbahn. Für Gespräche und Hologrammanrufe öffnest du „Kommunikation“. Dort entscheidet die Erreichbarkeit, ob ein persönliches Gespräch oder ein Fernkontakt möglich ist.','Characters lists figures available in your era. Profiles show status and influence along with known ratings, relationships, assignments and career details. Open Communications for conversations and hologram calls. Availability determines whether you can meet in person or contact someone remotely.']
+   ],[['characters','Charakterlexikon','Character encyclopedia'],['communications','Kommunikation','Communications']]),
+   guideFeature(['Ränge und Führungspositionen','Ranks and leadership positions'],[
+    ['Öffne „Personalverwaltung“, um Ränge, Führungspositionen und Nachfolge zu prüfen. Filtere nach Fraktion oder Organisation und vergleiche Kandidaturen für freie Ämter. Ein Vorschlag ist noch keine Ernennung. Prüfe die Voraussetzungen im Bestätigungsfenster.','Open Personnel Administration to review ranks, leadership positions and succession. Filter by faction or organization and compare candidates for vacant posts. Review the requirements in the confirmation window before appointing anyone.']
+   ],[['hierarchy','Rangpyramiden öffnen','Open rank pyramids']]),
+   guideFeature(['Verbände und Netzwerke','Units and networks'],[
+    ['Wähle dort zwischen „Verbände“ und „Organisationen“. Verbandskarten zeigen Mitglieder, Einsatzfähigkeit und laufende Aufträge. Organisationskarten bündeln die bekannten Informationen und verfügbaren Programme. Stelle einen Auftrag erst nach Prüfung von Einsatzleitung, Verfügbarkeit und Kosten frei.','Choose Units or Organizations. Unit cards show members, readiness and active assignments. Organization cards collect known information and available programs. Review the commander, availability and costs before authorizing an assignment.']
+   ])
+  ]},
+  {id:'finance-guide',title:['Haushalt und Bankgeschäfte','Budgets and banking'],sections:[
+   guideFeature(['Finanzlage lesen','Read the financial position'],[
+    ['Unter „Wirtschaft“ vergleichst du Kasse, Reserve, Schulden, Rückstände und die erwartete Abrechnung der nächsten Runde. Republik und Separatisten haben getrennte Kassen. Gebundene Operationsbudgets und fällige Zahlungen beeinflussen deinen Spielraum.','Open Economy to compare cash, reserves, debt, arrears and the projected next-round settlement. The Republic and Separatists have separate treasuries. Committed operations budgets and upcoming payments affect your room to act.'],
+    ['Im Bankenmenü führt „Finanzstatistik öffnen“ zum Verlauf von Einnahmen und Ausgaben. In der Zweitansicht kannst du Fraktion, Kennzahl und Zeitraum direkt auswählen.','Use Open financial statistics in the banking menu to see how revenue and expenditure have changed. In split view you can choose the faction, metric and period directly.']
+   ],[['finance','Staatsfinanzen','Public finances']]),
+   guideFeature(['Bankenclan und Finanzkrisen','Banking Clan and financial crises'],[
+    ['Der Intergalaktische Bankenclan führt eine eigene Kasse. Prüfe Kreditrahmen, Zinsen und Fälligkeiten, bevor du einen Kredit, eine Anleihe oder einen Zahlungsaufschub genehmigst. Bei Rückständen zeigt die Finanzansicht die Forderungen nach Gläubiger.','The InterGalactic Banking Clan has its own treasury. Check the credit limit, interest and due dates before approving a loan, bond or payment deferral. In arrears, the finance view shows outstanding claims by creditor.']
+   ],[['banking','Intergalaktischer Bankenclan','InterGalactic Banking Clan']])
+  ]},
+  {id:'analysis-guide',title:['Statistik, Protokoll und Chronik','Statistics, log and chronicle'],sections:[
+   guideFeature(['Statistik und Diagramme','Statistics and charts'],[
+    ['Wähle unter „Statistik“ zuerst einen Themenbereich, dann Fraktion, Epoche oder Zeitraum. Die Diagramme vergleichen Kennzahlen mit gleicher Einheit. Historische Kurven beginnen dort, wo Messwerte vorliegen. Der Rundenvergleich stellt zwei Zeitpunkte gegenüber.','In Statistics, choose a category, then a faction, era or period. Charts can compare metrics that share a unit. Historical charts begin where measurements exist. Round comparison puts two points in time side by side.'],
+    ['Du kannst Ansichten als Favoriten speichern oder Statistikdaten exportieren. Für einen Spielstand, mit dem du weiterspielen möchtest, nutze „Export / Import“ in der Spielverwaltung.','You can save favorite views or export statistics. To export a save you can continue playing, use Export / Import under Game tools.']
+   ]),
+   guideFeature(['Ereignisprotokoll und Kampagnenchronik','Event log and campaign chronicle'],[
+    ['Im Protokoll findest du Entscheidungen, Ausgaben, Gespräche und die zur Phase passenden Senatssitzungen oder imperialen Audienzen. Die Kampagnenchronik unter „Statistik“ ordnet Meilensteine, Veränderungen und Epochenwechsel ein.','The event log contains decisions, expenditure, conversations and either Senate sessions or Imperial audiences, depending on the current phase. The campaign chronicle under Statistics tracks milestones, changes and era transitions.']
+   ])
+  ]}
+ );
+ guideChapters.forEach((chapter,index)=>guideChapterIndex.set(chapter.id,index));
+}
+registerHandbookFeatures();
 
 initializeLanguage();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();home();
 </script></body></html>
