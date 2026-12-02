@@ -3013,9 +3013,9 @@ function missionRisk(row){
 }
 function assignMission(i){
  const c=g.im.c,row=missions[i];
- if(!row||i===13&&(warBusy('vader')||g.warfare?.people?.vader?.until>g.r||g.warfare?.people?.vader?.status)||c.used['mission'+row[0]]===g.r||c.missions.length>=7||c.missions.some(m=>m.i===i)||row[8]&&!row[8]()||!spendEmpire(row[2]))return;
+ if(!row||i===13&&!holoAgencyReady('vader')||c.used['mission'+row[0]]===g.r||c.missions.length>=7||c.missions.some(m=>m.i===i)||row[8]&&!row[8]()||!spendEmpire(row[2]))return;
  c.used['mission'+row[0]]=g.r;
- c.missions.push({i,due:c.turn+row[3],chance:missionChance(row),risk:missionRisk(row),actionId:journalContext?.id,...(i===13?{world:g.pn[PS]&&PS!==holoSeat()?PS:undefined}:{})});
+ c.missions.push({i,due:c.turn+row[3],chance:missionChance(row),risk:missionRisk(row),actionId:journalContext?.id,...holoAgencyAssignment(i)});
  recordCampaign('Geheime Mission',row[1]+' beauftragt');afterImperialChange();
 }
 function missionsTurn(L){
@@ -3038,8 +3038,8 @@ function missionsTurn(L){
 function agencyPanel(agency){
  const c=g.im.c,names={isb:'Imperiales Sicherheitsbüro (ISB)',intel:'Imperialer Geheimdienst',inq:'Inquisitorius'};
  Q2(`<h3>${names[agency]}</h3><p>Leistungsfähigkeit: ${c[agency]} · überlebende Jedi-Netze: ${c.jedi} · erkannte Infiltration: ${c.rebels.infiltration}.</p>
- <ul>${c.missions.filter(job=>missions[job.i][0]===agency).map(job=>`<li>${missions[job.i][1]} · noch ${job.due-c.turn} Runden</li>`).join('')}</ul>
- ${missions.map((row,i)=>row[0]===agency?`<button class="ch" onclick="assignMission(${i})" ${c.used['mission'+agency]===g.r||c.missions.some(m=>m.i===i)||c.missions.length>=7||row[8]&&!row[8]()?'disabled':''}>${row[1]} · ${credit(row[2])} Credits · ${row[3]} Runden · Erfolg ${missionChance(row)} % · Entdeckungsrisiko ${missionRisk(row)} %</button>`:'').join('')}
+ <ul>${c.missions.filter(job=>missions[job.i][0]===agency).map(job=>`<li>${missions[job.i][1]} · noch ${job.due-c.turn} Runden · <span data-untranslated>${holoAgencyLeadLabel(job)}</span></li>`).join('')}</ul>
+ ${missions.map((row,i)=>row[0]===agency?`<button class="ch" onclick="assignMission(${i})" ${c.used['mission'+agency]===g.r||c.missions.some(m=>m.i===i)||c.missions.length>=7||i===13&&!holoAgencyReady('vader')||row[8]&&!row[8]()?'disabled':''}>${row[1]} · ${credit(row[2])} Credits · ${row[3]} Runden · Erfolg ${missionChance(row)} % · Entdeckungsrisiko ${missionRisk(row)} %</button>`:'').join('')}
  <button onclick="takeAgencyTraining('${agency}')">Personal ausbilden (260)</button>`);
 }
 function takeAgencyTraining(agency){
@@ -11227,12 +11227,40 @@ function holoValidSave(x){
 }
 function migrateHolo(x){
  if(x.comms?.version!==1||!Array.isArray(x.comms.calls))x.comms={version:1,next:1,last:-1,calls:[],active:0};
+ const assigned=new Set();
+ const jobs=x.im?.c?.missions;
+ for(const job of Array.isArray(jobs)?jobs:[]){
+  if(!job||job.i===13||!Object.hasOwn(job,'lead'))continue;
+  if(!holoAgencyCandidates(job.i).includes(job.lead)||assigned.has(job.lead))delete job.lead;
+  else assigned.add(job.lead);
+ }
  return x.comms;
 }
 const holoState=()=>g.comms||migrateHolo(g);
 const holoSeat=()=>atlasSystemIds.get(atlasNameKey('Coruscant'))??0;
 const holoTimed=()=>Boolean(g.sitting||g.office||g.im.c?.audience||document.querySelector('.handbook[open]'));
-const holoLegacy=id=>id==='vader'?g.im.c?.missions.find(m=>m.i===13):null;
+const holoAgencyStaff={isb:['yularen','kallus'],intel:['kallus','yularen'],inq:['grand','reva']};
+function holoAgencyCandidates(index){
+ if(index===13)return ['vader'];
+ return holoAgencyStaff[missions[index]?.[0]]??[];
+}
+function holoAgencyReady(id){
+ const person=g.warfare?.people?.[id];
+ return characterPlayerAccess(id)&&warAllegiance(id)==='imp'&&!warBusy(id)&&!person?.status&&!(person?.until>g.r);
+}
+function holoAgencyAssignment(index){
+ if(index===13)return {lead:'vader',world:g.pn[PS]&&PS!==holoSeat()?PS:undefined};
+ const lead=holoAgencyCandidates(index).find(holoAgencyReady);
+ return lead?{lead}:{};
+}
+function holoLegacy(id){
+ return id?g.im.c?.missions.find(job=>(job.i===13?'vader':job.lead)===id):null;
+}
+function holoAgencyLeadLabel(job){
+ const id=job.i===13?'vader':job.lead;
+ if(id&&characterPlayerAccess(id)&&!g.warfare?.people?.[id]?.status)return guideEscape(characterTitle(id));
+ return holoSafe('Behördenteam','Agency team');
+}
 function holoLocation(id){
  const p=g.warfare?.people?.[id],f=g.im.c?.figures[id];
  const activeLegacy=holoLegacy(id);
@@ -12053,6 +12081,8 @@ function holoHandbook(root){
   ['Begrüßung und Gesprächsoptionen erscheinen erst nach der Verbindung. Der Verlauf zeigt Aussagen, Berichte und erteilte Befehle. Mit „Gespräch beenden“ schließt du die Verbindung. Animationen und Signaltöne lassen sich in den Einstellungen ändern.','The greeting and conversation options appear once connected. The transcript shows statements, reports and issued orders. End Call closes the connection. Change animations and sound cues in Settings.'],
   ['Im Kommunikationsmenü siehst du, wer an der Hauptstadt persönlich erreichbar ist. Eingesetzte, reisende und abwesende Charaktere können bei ausreichendem Signal per Hologramm antworten.',
    'The Communications menu shows who can attend in person in the capital. Officers on missions or in transit can answer by hologram if the signal is strong enough.'],
+  ['Imperiale Behördenaufträge binden ihre im Auftrag genannte Einsatzleitung. Wenn kein geeigneter Charakter frei ist, übernimmt ein Behördenteam. Vaders persönlicher Auftrag setzt seine Verfügbarkeit voraus.',
+   'Imperial agency missions keep the named officer on duty. An agency team takes over when no eligible character is free. Vader must be available for his personal assignment.'],
   ['Republikanische Gespräche nutzt der Kanzler. Separatistische Gespräche laufen verschlüsselt über Darth Sidious. Nach der Gründung gilt der imperiale Kanal.',
    'The Chancellor uses Republic communications. Separatist calls use Darth Sidious’s encrypted channel. The Imperial channel takes over after the Empire is founded.'],
   ['Berichte kosten keine Runde. Fernbefehle brauchen dieselbe Freigabe und dieselben Mittel wie im Oberkommando. Ein Rückruf endet erst nach der Rückreise.',
