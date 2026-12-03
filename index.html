@@ -5960,7 +5960,9 @@ function journalEntry(deck,fields,faction=activeFaction()){
 }
 function recordSpending(title,faction,before,after,extra={}){
  if(before<=after||!Number.isFinite(before)||!Number.isFinite(after))return;
- journalEntry('credits',{title,before,after,amount:before-after,...extra},faction);
+ const secret=extra.secret??(journalContext?.secret||undefined);
+ const classifiedFor=secret?journalContext?.faction??faction:undefined;
+ journalEntry('credits',{title,before,after,amount:before-after,...extra,secret,classifiedFor},faction);
 }
 const walletIds={kas:'rep',res:'sep',ik:'imp'};
 let journalContext=null;
@@ -6135,14 +6137,19 @@ function journalDecisionTimeline(item,chains){
  return '<details><summary>'+tr('Erfasste Nachwirkungen','Recorded follow-ups')+' · '+follows.length+'</summary><ul>'+
   follows.slice(-6).map(entry=>'<li>'+related(entry)+(entry.operationId&&entry.answer?' · '+journalText(entry.answer):'')+'</li>').join('')+'</ul></details>';
 }
+const journalParty=(row,faction)=>faction==='all'||row.faction===faction||row.classifiedFor===faction;
 function journalPerspective(faction){
- const owners=new Map();
+ const owners=new Map(),legacyTreaties=new Set();
+ const treatyKey=row=>JSON.stringify([row.round,row.era,row.faction,row.title]);
  for(const row of g.journal.decisions){
-  if(row.secret&&!row.stage&&row.actionId&&!owners.has(row.actionId))owners.set(row.actionId,row.faction);
+  if(!row.secret||row.stage)continue;
+  if(row.actionId&&!owners.has(row.actionId))owners.set(row.actionId,row.faction);
+  if(row.territory&&row.playerDecision&&row.decisionArea==='diplomacy')legacyTreaties.add(treatyKey(row));
  }
  return row=>{
-  const owner=row.secret?row.faction:owners.get(row.actionId);
-  return !owner||owner===faction;
+  const owner=row.classifiedFor??(row.secret?row.faction:owners.get(row.actionId));
+  if(owner)return owner===faction;
+  return row.amount===undefined||Boolean(row.actionId)||!legacyTreaties.has(treatyKey(row))||row.faction===faction;
  };
 }
 function journalPanel(){
@@ -6151,7 +6158,7 @@ function journalPanel(){
  const filter=options.includes(filters[type])?filters[type]:'all';
  const old=type==='decisions'?(g.journal.legacy||[]).map(row=>({round:row.r,title:row.title,answer:row.answer})):[]; 
  const source=type==='communications'?holoJournalItems(g.journal.decisions.filter(item=>item.communicationId)):g.journal[type];
- const entries=[...old,...source].filter(journalPerspective(filter)).filter(item=>filter==='all'||item.faction===filter);
+ const entries=[...old,...source].filter(journalPerspective(filter)).filter(item=>journalParty(item,filter));
  const visible=entries.slice(-limit).reverse();
  const chains=type==='decisions'?journalDecisionChains(entries,visible):new Map();
  const creditStats=type==='credits'?`<p>${tr('Gesamtausgaben','Total spending')}: ${credit(entries.reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))} · ${tr('Buchungen','Transactions')}: ${entries.length}</p><p>${options.filter(id=>id!=='all'&&(filter==='all'||id===filter)).map(id=>factionText(id)+': '+credit(entries.filter(e=>e.faction===id).reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))).join(' · ')}</p>`:'';
@@ -8063,7 +8070,7 @@ function statFinancials(faction,range){
  const expenses=new Map(),income=new Map(),totals=new Map(),transfers=[];
  const inRange=x=>(!range.phase||x.era===range.phase)&&x.round>=range.start&&x.round<=range.end;
  const visible=journalPerspective(faction);
- const matches=x=>visible(x)&&inRange(x)&&(faction==='all'||x.faction===faction||x.to===faction);
+ const matches=x=>visible(x)&&inRange(x)&&(journalParty(x,faction)||x.to===faction);
  const add=(map,key,amount)=>{
   if(!Number.isFinite(amount)||amount<=0)return;
   const entry=map.get(key)||{sum:0,count:0,largest:0};
@@ -8436,7 +8443,7 @@ function statPower(range){
 function statJournal(range,category){
  const view=statView;
  const rows=statJournalEntries(view.faction).filter(x=>(!range.phase||x.era===range.phase)&&x.round>=range.start&&x.round<=range.end&&
-  (view.faction==='all'||x.faction===view.faction||x.to===view.faction)&&
+  (journalParty(x,view.faction)||x.to===view.faction)&&
   (category==='chronicle'?(!view.journalKind||view.journalKind==='all'||x.category===view.journalKind):x.category===category)&&(!view.search||guideNormalize(journalTextPlain(x.title)).includes(guideNormalize(view.search))));
  rows.sort((a,b)=>b.round-a.round||(b.time||0)-(a.time||0));
  const slice=rows.slice(view.page*35,view.page*35+35);
@@ -8517,7 +8524,7 @@ function statDownload(format,defs,range,category='all'){
  const source=category==='operations'?statOperationData(range).rows.map(row=>({...row,category:'decisions'})):statJournalEntries(statView.faction);
  const journal=['all','chronicle','decisions','sessions','finance','operations'].includes(category)?source.filter(row=>
   row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
-  (statView.faction==='all'||row.faction===statView.faction||row.to===statView.faction)&&
+  (journalParty(row,statView.faction)||row.to===statView.faction)&&
   (['all','chronicle'].includes(category)||category===row.category||category==='operations'&&row.category==='decisions'))
   .map(row=>({id:row.id,category:row.category,round:row.round,epoch:row.era,time:row.time,faction:row.faction,to:row.to,title:row.title,
    outcome:row.outcome,amount:row.amount,fee:row.fee,received:row.received,changes:row.changes,actionId:row.actionId,result:row.result,
@@ -8662,7 +8669,7 @@ function statLegacyWarOutcome(row,operations){
 function statOperationData(range,scope='all'){
  const visible=journalPerspective(statView.faction);
  const eligible=row=>visible(row)&&row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
-  (statView.faction==='all'||row.faction===statView.faction);
+  journalParty(row,statView.faction);
  const knownTitles=new Map([...Object.entries(AC).map(([id,action])=>[action.n,'covert.'+id]),...missions.map((row,index)=>[row[1],'imperial.'+index])]);
  const scopeMatches=id=>{
   if(scope==='all')return true;
@@ -10827,7 +10834,7 @@ function warPay(f,amount,title,id,actionId){
  }
  const [pool,key]=pools()[f],before=pool[key];
  pool[key]-=amount;
- if(amount>0)recordSpending(title,f,before,pool[key],{operationId:id,actionId,refundPolicy:'escrow'});
+ if(amount>0)recordSpending(title,f,before,pool[key],{operationId:id,actionId,refundPolicy:'escrow',secret:f==='sep'||undefined});
 }
 function warRaidTreasury(f){
  if(f==='hutt'&&g.fiscalRegions?.hutt)return [g.fiscalRegions.hutt,'cash'];
@@ -11124,8 +11131,8 @@ function warLog(o,detail,level='info',changes,playerDecision,states,outcome){
   const detected=warSides().includes(defender)&&galacticCanSeeOperation(o,defender)&&
    (!shadowConquest(o)||shadowConquestVisible(o,defender));
   if(terminal?(reported||o.status==='won'):!reported&&detected){
-   const outcome=terminal?message:['Feindliche Offensive gemeldet.','Enemy offensive reported.'];
-   journalEntry('decisions',{title,answer:outcome,operationId:'war.'+o.id,summary:PD[o.world][0],opponent:o.faction,outcome:terminal?warResultStatus[o.status]:undefined},
+   const report=terminal?message:['Feindliche Offensive gemeldet.','Enemy offensive reported.'];
+   journalEntry('decisions',{title,answer:report,operationId:'war.'+o.id,summary:PD[o.world][0],opponent:o.faction,outcome},
     warSides().includes(defender)?defender:activeFaction());
    if(!reported)o.reportedAt=g.r;
    o.reportedToDefender=true;
@@ -19875,6 +19882,98 @@ const expansionStoryRows=[
   ['Erfahrene Soldaten weiter im Verband halten.','Retain the veterans in the formation.','Neue Soldaten schrittweise übernehmen.','Gradually integrate newly assigned troops.']],
  ['501-recruit','501',1,3,'Veteranen und neue Rekruten','Veterans and new recruits','Appo legt getrennte Berichte über Klonveteranen und neue Soldaten vor.','Appo files separate reports on clone veterans and new recruits.','501-order']
 ];
+const expansionTeamStoryChoices={
+ "batch-entry": [
+  "Tech mit einem Fachtraining für die Einheit betrauen.",
+  "Ask Tech to lead specialist training for the unit.",
+  "Hunter und Wrecker die Zuständigkeiten abstimmen lassen.",
+  "Ask Hunter and Wrecker to coordinate their duties.",
+  "Die Bedenken aller Mitglieder in den Einsatzplan aufnehmen.",
+  "Include the concerns of every member in the deployment plan.",
+  "Die vorgeschlagenen Vorbereitungen vertagen.",
+  "Defer the proposed preparations."
+ ],
+ "batch-order": [
+  "Die widersprüchlichen Klonberichte fachlich auswerten.",
+  "Review the conflicting clone reports in detail.",
+  "Mit Hunter über den nächsten gemeinsamen Schritt sprechen.",
+  "Discuss the next collective step with Hunter.",
+  "Sicherheitsbedenken der gesamten Einheit aufnehmen.",
+  "Address the security concerns of the whole unit.",
+  "Den Antrag bis zur Entscheidung auf Kamino vertagen.",
+  "Defer the request pending Kamino’s decision."
+ ],
+ "batch-omega": [
+  "Eine Ausbildungsmöglichkeit für Omega prüfen.",
+  "Review a training option for Omega.",
+  "Mit Hunter und Omega eine Betreuung abstimmen.",
+  "Discuss arrangements for Omega with Hunter.",
+  "Omegas Wunsch nach gemeinsamer Entscheidung unterstützen.",
+  "Support Omega’s request for a joint decision.",
+  "Das Gespräch über ihre Zukunft vertagen.",
+  "Defer discussion of her future."
+ ],
+ "batch-tantiss": [
+  "Die Aufzeichnungen fachlich auf Widersprüche untersuchen.",
+  "Examine the facility records for inconsistencies.",
+  "Einen gesicherten Austausch über die Akten organisieren.",
+  "Arrange a secure discussion of the records.",
+  "Die Sorgen der Betroffenen in die Aufsicht aufnehmen.",
+  "Include the concerns of those affected in the oversight review.",
+  "Die Auswertung der Akten vorerst vertagen.",
+  "Defer the review of the records."
+ ],
+ "delta-cw": [
+  "Fixers Prüfung der Einsatzbereitschaft priorisieren.",
+  "Prioritise Fixer’s readiness review.",
+  "Boss die Übergaben im Team durchgehen lassen.",
+  "Ask Boss to review the team’s handovers.",
+  "Die Rückmeldungen der einzelnen Mitglieder aufnehmen.",
+  "Include feedback from the individual members.",
+  "Die Vorbereitungsbesprechung vertagen.",
+  "Defer the readiness briefing."
+ ],
+ "delta-order": [
+  "Deltas bisheriges Einsatzprofil fachlich prüfen.",
+  "Review Delta’s previous operational profile.",
+  "Mit Boss die Zuständigkeit nach dem Wechsel klären.",
+  "Clarify Delta’s responsibilities with Boss after the transition.",
+  "Scorchs Forschungsauftrag mit den Bedenken der Einheit abgleichen.",
+  "Review Scorch’s research assignment in light of the unit’s concerns.",
+  "Die Zuweisung bis zur nächsten Lagebesprechung vertagen.",
+  "Defer the assignment until the next briefing."
+ ],
+ "501-rep": [
+  "Anakins Analyse der gemeinsamen Ausbildung priorisieren.",
+  "Prioritise Anakin’s assessment of joint training.",
+  "Rex mit der Abstimmung der Befehlsübergaben betrauen.",
+  "Ask Rex to coordinate command handovers.",
+  "Die Erfahrungen der Klone in die Vorbereitung aufnehmen.",
+  "Include the clones’ experiences in the preparations.",
+  "Die Auswertung für die nächste Besprechung zurückstellen.",
+  "Set the review aside until the next briefing."
+ ],
+ "501-order": [
+  "Die neue Einsatzbereitschaft der Legion prüfen.",
+  "Review the legion’s readiness under its new command.",
+  "Die Übergaben der alten und neuen Führung abstimmen.",
+  "Coordinate handovers between the former and new commanders.",
+  "Die Bedenken der bestehenden Kompanien aufnehmen.",
+  "Consider the concerns of the existing companies.",
+  "Die Auswertung der neuen Befehlskette vertagen.",
+  "Defer the review of the new chain of command."
+ ],
+ "501-recruit": [
+  "Appos Ausbildungsbericht für die Rekruten priorisieren.",
+  "Prioritise Appo’s training report for the recruits.",
+  "Mentoren aus Veteranen und Rekruten zusammenführen.",
+  "Pair veteran mentors with recruits.",
+  "Die Bedenken beider Gruppen in die Planung aufnehmen.",
+  "Include the concerns of both groups in planning.",
+  "Den Wechsel bis zum nächsten Bericht vertagen.",
+  "Defer the transition until the next report."
+ ]
+};
 const expansionPersonArcs=[
  ['cal-kestis',1,3,'Schutz nach Bracca','Shelter after Bracca','Die Mantis-Crew prüft, welche Verbündeten nach der Flucht erreichbar sind.','The Mantis crew checks which allies can be reached after the escape.'],
  ['maul',0,12,'Der Preis eines Bündnisses','The price of an alliance','Das Shadow Collective verhandelt über seine Führung und den Zugang zu Mandalore.','The Shadow Collective negotiates its leadership and access to Mandalore.'],
@@ -20007,7 +20106,7 @@ function expansionBuildCards(){
   if(!['rep','sep'].includes(side))add(true);
  }
  for(const [key,subject,era,when,de,en,prompt,english,previous,labels] of expansionStoryRows)
-  expansionAddCard(key,subject,era,when,[de,en],[prompt,english],previous,labels);
+  expansionAddCard(key,subject,era,when,[de,en],[prompt,english],previous,labels??expansionTeamStoryChoices[key]);
  for(const [subject,era,when,de,en,prompt,english] of expansionPersonArcs){
   const key='arc.'+subject+(era?'.empire':'');
   expansionAddCard(key,subject,era,when,[de,en],[prompt,english]);
@@ -20031,13 +20130,19 @@ function expansionBuildCards(){
  }
  expansionLocalizeCards();
 }
+const expansionBothanBriefChoices=[
+ 'Die vorliegenden Hinweise der imperialen Analyse zuführen.','Send the available leads to Imperial intelligence for analysis.',
+ 'Über Vermittler einen Gesprächskanal zur Gegenseite suchen.','Use intermediaries to seek a channel to the opposing side.',
+ 'Betroffene Verwaltungen über bestätigte Befunde informieren.','Inform affected administrations about verified findings.',
+ 'Weitere Entwicklung beobachten und keinen neuen Auftrag erteilen.','Watch further developments without issuing a new order.'
+];
 function expansionTeamCard(t,imperial,stage){
  const key='unit.'+t.id+(imperial?'.empire':'')+'.'+stage;
  const title=stage===0?[t.name[0]+' · Einsatzbereitschaft',t.name[1]+' · readiness']:[t.name[0]+' · Einsatzbericht',t.name[1]+' · field report'];
  const prompt=stage===0?['Der Stab prüft, welche Mitglieder für '+t.name[0]+' bereitstehen. Ein Auftrag braucht eine eigene Genehmigung.',
   'Staff review which members are ready to serve with '+t.name[1]+'. Deployment requires separate authorisation.']:
  ['Der Verband bittet nach der ersten Besprechung um eine gemeinsame Auswertung.','The unit requests a joint review after the initial briefing.'];
- expansionAddCard(key,t.id,imperial,(imperial?t.age:t.round)+stage,title,prompt,stage?key.slice(0,-1)+'0':null,[
+ expansionAddCard(key,t.id,imperial,(imperial?t.age:t.round)+stage,title,prompt,stage?key.slice(0,-1)+'0':null,t.id==='bothan'?expansionBothanBriefChoices:[
   'Fachtraining als Schwerpunkt vorschlagen.','Suggest specialist training as the priority.',
   'Bessere Abstimmung und Übergaben vorschlagen.','Suggest better coordination and handovers.',
   'Die Bedenken der Besatzung aufnehmen.','Address the crew’s concerns.',
@@ -20070,6 +20175,7 @@ const expansionJournalStatuses={
 };
 const expansionJournalSide=side=>factions[side]||powerNames[side]||
  (side==='jedi'?['Jedi-Orden','Jedi Order']:['Unabhängig','Independent']);
+const expansionTeamAdvisory=card=>card.id.startsWith('exp.unit.')||Object.hasOwn(expansionTeamStoryChoices,card.id.slice(4));
 function expansionUnitContact(team){
  return expansionTeamPeople(team).find(id=>characterActive(id)&&!['captured','missing','injured','dead'].includes(g.warfare?.people?.[id]?.status));
 }
@@ -20080,7 +20186,8 @@ function expansionDecisionStates(card){
  if(team){
   values={...expansionTeamDevelopment(g.expansion?.teams?.[team.id]),side:expansionJournalSide(expansionTeamSide(team))};
   if(card.id==='exp.delta-sev')values.status=expansionJournalStatuses[g.warfare?.people?.sev?.status||''];
-  if(card.id.startsWith('exp.unit.')&&!warSides().includes(expansionTeamSide(team))){
+  if(team.id==='bothan')additional.push({key:'channel',label:['Gesprächskanal zur Rebellenallianz','Channel to the Rebel Alliance'],value:galacticRelation('imp','reb')});
+  if(expansionTeamAdvisory(card)&&!expansionCanManageTeam(team)){
    const contact=expansionUnitContact(team);
    if(contact)values.favor=characterState(contact)?.favor??0;
   }
@@ -20171,9 +20278,13 @@ function expansionResolve(card,i){
   if(card.id==='exp.delta-sev'){
    if(i===0)expansionDevelopTeam(1,status);
    if(i===1){const person=warPerson('sev');person.status='missing';person.until=g.r+4;}
-  }else if(card.id.startsWith('exp.unit.')){
+  }else if(team.id==='bothan'&&expansionTeamAdvisory(card)){
+   if(i===0)ce('intel+2');
+   if(i===1)galacticAdjustRelation('imp','reb',2);
+   if(i===2)ce('pub-2');
+  }else if(expansionTeamAdvisory(card)){
    if(expansionCanManageTeam(team))expansionDevelopTeam(i,status);
-   else if(!warSides().includes(expansionTeamSide(team))){
+   else{
     const contact=expansionUnitContact(team);
     if(contact)changeCharacter(contact,{favor:[1,2,3,-1][i],note:card.title});
    }
@@ -24960,11 +25071,11 @@ function galacticSign(side,target,kind,world){
  if(!Object.hasOwn(s.pacts,key)&&Object.keys(s.pacts).length>=90)return false;
  const [pool,field]=pools()[side];
  const before=ledgerStats();
- postWalletEffect(pool,field,-quote.cost,galacticPactLabels[kind]);
- const secret=galacticPactSecret(side,kind);
+ const secret=galacticPactSecret(side,kind),actionId=createSaveId();
+ withJournalContext({id:actionId,secret,faction:side},()=>postWalletEffect(pool,field,-quote.cost,galacticPactLabels[kind]));
  if(kind==='vassal')galacticEndPact(s,[side,target,'protection',quote.world].join(':'),'interrupted');
  const pact={a:side,b:target,kind,world:quote.world,until:g.r+6,secret};
- if(galacticCommitmentKinds.has(kind)){pact.signed=g.r;pact.actionId=createSaveId();}
+ if(galacticCommitmentKinds.has(kind)){pact.signed=g.r;pact.actionId=actionId;}
  s.pacts[key]=pact;
  if(kind==='proxy'){
   const [account,field]=galacticRecipient(target,true);
@@ -24976,7 +25087,7 @@ function galacticSign(side,target,kind,world){
  if(sanction)galacticRaiseCrisis(side,target,'sanctions',26,secret);
  if(quote.relationDelta)galacticAdjustRelation(side,target,quote.relationDelta);
  const states=galacticDiplomaticChanges(quote.relation,galacticRelation(side,target),quote.level,galacticCrisis(side,target,secret)?.level??0);
- galacticNews(galacticPactLabels[kind],side,target,{world:quote.world>=0?quote.world:undefined,secret,changes:journalDiff(before),states,actionId:pact.actionId,
+ galacticNews(galacticPactLabels[kind],side,target,{world:quote.world>=0?quote.world:undefined,secret,changes:journalDiff(before),states,actionId,
   answer:pact.actionId?['Abkommen geschlossen','Agreement signed']:undefined,playerDecision:true,decisionArea:'diplomacy'});
  statsSnapshot('action');auto();
  return true;
