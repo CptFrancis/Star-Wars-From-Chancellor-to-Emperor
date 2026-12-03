@@ -845,6 +845,10 @@ html[data-command-profile=classic] .command-dashboard:has([data-command-custom])
 .galactic-tools{display:flex;flex-wrap:wrap;gap:.65rem 1rem;margin:.5rem 0 1rem;align-items:end}
 .galactic-tools label{min-width:9rem;display:grid;gap:.25rem}
 .galactic-tools select{max-width:100%;margin:0}
+.shadow-atlas-key i{display:inline-block;width:.7em;height:.7em;border:1px solid #a585e9;border-radius:50%;margin-inline-end:.3em}
+.shadow-atlas-key i.shadow-atlas-old{border-style:dashed}
+.shadow-atlas-key b{color:#a585e9}
+.shadow-atlas-marker{pointer-events:none}
 .galactic-desk nav{margin:.75rem 0 1.25rem}
 .galactic-desk .bank-tabs [aria-pressed=true],.galactic-legend-filter[aria-pressed=true]{border-color:#d6b273;color:#ffdca5}
 .galactic-legend-filter{padding:.25rem .55rem}
@@ -4424,20 +4428,20 @@ const atlasRouteMarkup=atlasRoutes.map(([name,color,points])=>{
  return `<polyline points="${locations.map(({x,y})=>x.toFixed(1)+','+y.toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="2" opacity=".78"><title>${name}</title></polyline>`;
 }).join('');
 const atlasLandmarkNames=new Set("Coruscant|Mandalore|Nal Hutta|Kamino|Dathomir|Raxus|Endor|Naboo|Yavin|Csilla|Mustafar|Lothal|Tatooine|Alderaan|Kashyyyk|Mon Cala|Exegol|Hoth|Geonosis".split('|'));
-function atlasGraphic(){
+function atlasGraphic(){const shadowIntel=shadowAtlasIntel();
  const active=warMapIndex();
  return `<svg id="atlas-chart" viewBox="0 0 ${atlasW} ${atlasH}" aria-label="Galaktische Sternenkarte" role="group">
  ${atlasUnderlay}<g class="atlas-routes">${atlasRouteMarkup}</g>${atlasRegionLabels}
  ${atlasLocations.map(({x,y,name,priority},i)=>{
   if(!expansionCampaignWorld(i))return '';
-  const owner=galacticDisplayOwner(i),selected=i===PS,spot=selected?5.5:priority?3.5:2.1,war=galacticFrame()?'':warMapStatus(i,active),layer=galacticMapClassValue(i,active);
+  const owner=galacticDisplayOwner(i),selected=i===PS,spot=selected?5.5:priority?3.5:2.1,war=galacticFrame()?'':warMapStatus(i,active),layer=galacticMapClassValue(i,active,shadowIntel.get(i));
   return `<g class="atlas-world${selected?' atlas-selected':''}${priority?' atlas-major':''}${atlasLandmarkNames.has(name)?' atlas-landmark':''}" data-atlas-world="${i}" data-owner="${guideEscape(owner)}" aria-label="${guideEscape(name)}">
   <title>${guideEscape(name)} · ${guideEscape(atlasOwnerLabel(owner))}${war?' · '+war:''}${layer.title?' · '+guideEscape(layer.title):''}</title>
   <circle cx="${x}" cy="${y}" r="${spot+5}" fill="transparent"/>
   ${war?`<circle cx="${x}" cy="${y}" r="${spot+5}" fill="none" stroke="#f2a85c" stroke-dasharray="2 2"/>`:''}
   ${selected?`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#f8e7c5" stroke-width="1.5"/>`:''}
   <circle cx="${x}" cy="${y}" r="${spot}" fill="${layer.color||galacticColor(owner)}" stroke="${owner==='Bankenclan'?'#86b59d':'#131926'}" stroke-width="1"/>
-  ${galacticSystemBoundary(x,y,spot,owner)}<text x="${x+7}" y="${y-6}" class="atlas-system-label">${guideEscape(name)}</text></g>`;
+  ${galacticSystemBoundary(x,y,spot,owner)}${shadowAtlasMarker(shadowIntel.get(i),x,y,spot)}<text x="${x+7}" y="${y-6}" class="atlas-system-label">${guideEscape(name)}</text></g>`;
  }).join('')}</svg>`;
 }
 function atlasSelectMarkup(systems=atlasAlphabetic){
@@ -4451,7 +4455,7 @@ function atlasMap(governors=false){
  const operations=!governors&&!galacticFrame()&&atlasUI.operations?atlasOwnOrders():null;
  const systems=operations?atlasAlphabetic.filter(i=>operations.has(i)&&(!atlasUI.filter||atlasOwner(i)===atlasUI.filter)):atlasAlphabetic;
  if(operations&&systems.length&&!systems.includes(PS))PS=systems[0];
- const owner=atlasOwner(PS);
+ const owner=galacticDisplayOwner(PS);
  Q2(`<div class="atlas">
  <div class="atlas-heading"><h3>${governors?'Sektoren und Gouverneure':'Galaktischer Atlas'}</h3><span>${population} Systeme und Orte</span></div>
  ${governors?'':galacticAtlasTools()}<div class="atlas-tools">${systems.length?atlasSelectMarkup(systems):''}
@@ -4462,7 +4466,7 @@ function atlasMap(governors=false){
  </div><div id="atlas-results" aria-live="polite"></div>
  <div class="atlas-layout${governors?' atlas-without-map':''}">
  ${governors?'':`<div class="atlas-map-panel">
- <div class="atlas-legend" data-untranslated>${galacticLegend(owners)}</div>
+ <div class="atlas-legend" data-untranslated>${galacticLegend(owners)}${shadowAtlasLegend()}</div>
  ${atlasGraphic()}
  <div class="atlas-map-foot"><label><input id="atlas-routes-toggle" type="checkbox" ${atlasUI.routes?'checked':''}> Hyperraumrouten</label>
  <span>Ziehen zum Verschieben · Mausrad oder + / − zum Zoomen</span></div>
@@ -4480,7 +4484,7 @@ function atlasSystemPanel(i,owner){
  <dl><div><dt>Wirtschaft</dt><dd>${d[3]}/10</dd></div><div><dt>Strategie</dt><dd>${d[4]}/10</dd></div><div><dt>Garnison</dt><dd>${warSides().includes(warOwner(i))?p.t:'—'}</dd></div><div><dt>Lage</dt><dd>${marked}</dd></div></dl>
  ${g.im.on?atlasImperialPanel(p,i):atlasRepublicPanel(p,i)}
  ${i===shadowWorld()?shadowStatusMarkup():''}
- ${crisisAtlasMarkup(i)}${galacticAtlasDetail(i)}${galacticAtlasProfile(i)}
+ ${crisisAtlasMarkup(i)}${shadowAtlasDetail(i)}${galacticAtlasDetail(i)}${galacticAtlasProfile(i)}
  ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${bankingMap(i)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
 }
 function atlasGridLabel({x,y,grid}){
@@ -4533,22 +4537,22 @@ function atlasZoom(level,fx=.5,fy=.5){
  atlasUI.x+=atlasW*(1/old-1/next)*fx;atlasUI.y+=atlasH*(1/old-1/next)*fy;
  atlasUI.zoom=next;atlasSetView();
 }
-function atlasFilter(operations){
+function atlasFilter(operations){const shadowMatch=shadowAtlasMatcher();
  const svg=$('#atlas-chart');
  if(!svg)return;
  svg.querySelectorAll('.atlas-world').forEach(node=>{
   const factionMatch=!atlasUI.filter||atlasUI.filter===node.dataset.owner;
-  node.classList.toggle('atlas-muted',!factionMatch||!galacticRegionMatches(+node.dataset.atlasWorld));
+  node.classList.toggle('atlas-muted',!factionMatch||!galacticRegionMatches(+node.dataset.atlasWorld)||!shadowMatch(+node.dataset.atlasWorld));
   node.classList.toggle('atlas-hidden',Boolean(operations&&(!factionMatch||!operations.has(+node.dataset.atlasWorld))));
  });
  svg.querySelector('.atlas-routes').style.display=atlasUI.routes?'':'none';
 }
 function atlasSearch(search,operations){
  if(operations){atlasOperationResults(search,operations);return;}
- const results=$('#atlas-results'),query=atlasNameKey(search);
+ const results=$('#atlas-results'),query=atlasNameKey(search),shadowMatch=shadowAtlasMatcher();
  if(!results)return;
  if(!query){results.replaceChildren();return;}
- const matches=atlasAlphabetic.filter(i=>galacticRegionMatches(i)&&(!atlasUI.filter||galacticDisplayOwner(i)===atlasUI.filter)&&atlasNameKey(PD[i][0]).includes(query));
+ const matches=atlasAlphabetic.filter(i=>shadowMatch(i)&&galacticRegionMatches(i)&&(!atlasUI.filter||galacticDisplayOwner(i)===atlasUI.filter)&&atlasNameKey(PD[i][0]).includes(query));
  matches.sort((a,b)=>Number(atlasNameKey(PD[b][0]).startsWith(query))-Number(atlasNameKey(PD[a][0]).startsWith(query)));
  results.innerHTML=matches.length?`<span>${matches.length} Treffer${matches.length>8?' · erste 8':''}</span>${matches.slice(0,8).map(i=>`<button data-atlas-result="${i}">${guideEscape(PD[i][0])}</button>`).join('')}`:'<span>Kein System gefunden.</span>';
 }
@@ -11502,9 +11506,9 @@ function warMapOrderLabel(o){
  return [warText(warTypes,o.type),warFaction(o.faction),warText(warStatus,o.status),o.faction===galacticPerspective()?o.progress+' %':''].filter(Boolean).map(guideEscape).join(' · ');
 }
 function atlasOperationResults(search,operations){
- const results=$('#atlas-results'),query=atlasNameKey(search);
+ const results=$('#atlas-results'),query=atlasNameKey(search),shadowMatch=shadowAtlasMatcher();
  if(!results)return;
- const systems=atlasAlphabetic.filter(i=>operations.has(i)&&galacticRegionMatches(i)&&(!atlasUI.filter||atlasOwner(i)===atlasUI.filter)&&atlasNameKey(PD[i][0]).includes(query));
+ const systems=atlasAlphabetic.filter(i=>operations.has(i)&&shadowMatch(i)&&galacticRegionMatches(i)&&(!atlasUI.filter||galacticDisplayOwner(i)===atlasUI.filter)&&atlasNameKey(PD[i][0]).includes(query));
  results.innerHTML='<div data-untranslated class="atlas-operation-results">'+(systems.length?systems.map(i=>
   '<button type="button" data-atlas-result="'+i+'"'+(i===PS?' aria-current="true"':'')+'><strong>'+warName(i)+'</strong>'+
   operations.get(i).map(o=>'<small>'+warMapOrderLabel(o)+'</small>').join('')+'</button>').join(''):
@@ -20169,6 +20173,9 @@ function shadowStatusMarkup(){
   shadowText('Politischer Status','Political status')+' · '+(g.im.on?shadowText('Imperialer Zuständigkeitsbereich','Imperial jurisdiction'):shadowText('Neutralitätsabkommen','Neutrality agreement'))+'</p><p>'+
   shadowText('Tatsächliche Kontrolle','De facto control')+' · '+(s.controller==='maul'&&!known?shadowText('Umstritten','Disputed'):shadowText(...shadowNames[s.controller]))+'</p>'+
   (!g.im.on?'<ul>'+(mandate?'<li>'+shadowText('Republikanische Intervention genehmigt','Republic intervention authorized')+'</li>':'<li>'+shadowText(...reason('rep'))+'</li>')+'<li>'+shadowText(...reason('sep'))+'</li></ul>':'')+
+ (!g.im.on&&!mandate?'<p>'+shadowText('Republikanische Voraussetzungen','Republic requirements')+' · '+
+  shadowText('Beweise','Evidence')+' '+Math.min(s.evidence,2)+'/2 · '+shadowText('Gespräche mit Bo-Katan','Talks with Bo-Katan')+' '+Math.min(s.contacts,2)+'/2 · '+
+  shadowText('Hilfeersuchen','Appeal for aid')+' '+(s.request?'✓':'—')+' · '+shadowText('Senatsvertrauen','Senate confidence')+' '+g.R.sen+'/60</p>':'')+
   '<p>'+shadowText('Politische Legitimität','Political legitimacy')+' · '+s.legitimacy+' % · '+shadowText('Lokaler Widerstand','Local resistance')+' · '+s.resistance+' %</p></section>';
 }
 function registerShadowStatistics(){
@@ -20987,7 +20994,8 @@ const crisisSides={
  maul:['Mauls Superkommandos','Maul’s Super Commandos'],imperial:['Imperiale Verwaltung','Imperial administration']
 };
 const crisisSites={
- mandalore:'Mandalore',mustafar:'Mustafar',oba:'Oba Diah',nal:'Nal Hutta',savareen:'Savareen',nar:'Nar Shaddaa'
+ mandalore:'Mandalore',mustafar:'Mustafar',oba:'Oba Diah',nal:'Nal Hutta',savareen:'Savareen',nar:'Nar Shaddaa',
+ concordia:'Concordia',dathomir:'Dathomir'
 };
 const crisisRivals=['qi-ra','dryden-vos','black-sun','pykes','savage-opress'];
 const crisisLabel=(id)=>expansionPeople.get(id)?.name||tr(...shadowAllianceName(id));
@@ -21110,9 +21118,13 @@ function crisisNetworksRound(s,c,active){
  if(!active)return 0;
  const connected=Object.entries(c.sites);
  if(g.r%4===0&&s.network>=15&&s.credits>=145&&connected.length<5){
-  const site=Object.entries(crisisSites).find(([id,name])=>!c.sites[id]&&atlasSystemIds.has(atlasNameKey(name)));
-  if(site){
-   const [id,name]=site;
+  const priority=s.phase==='underground'?['dathomir']:s.controller==='maul'?['mandalore','concordia']:[];
+  if((s.allies.pykes??0)>=45)priority.push('oba');
+  if((s.allies['black-sun']??0)>=45)priority.push('mustafar');
+  const id=[...new Set([...priority,'mandalore','mustafar','oba','nal','savareen','nar'])].find(key=>
+   !c.sites[key]&&atlasSystemIds.has(atlasNameKey(crisisSites[key])));
+  if(id){
+   const name=crisisSites[id];
    s.credits-=90;
    c.sites[id]={world:atlasSystemIds.get(atlasNameKey(name)),influence:18,trade:12};
   }
@@ -23146,7 +23158,7 @@ function galacticChair(id){
  return galacticFactions[id]?.[6]||'';
 }
 function galacticState(s=g){return s.galactic??={version:1,history:[],pacts:{},relations:{},claims:{},charters:{},news:[],last:-1};}
-const galacticView={mode:'political',sector:'',side:'',history:-1,playing:false,selected:'',section:'overview'};
+const galacticView={mode:'political',sector:'',side:'',history:-1,playing:false,selected:'',section:'overview',shadowFilter:''};
 const galacticModes={
  political:['Politik','Political'],military:['Militär','Military'],economy:['Wirtschaft','Economy'],diplomacy:['Diplomatie','Diplomacy'],
  intel:['Geheimdienst','Intelligence'],stability:['Stabilität','Stability'],supply:['Versorgung','Supply'],crime:['Krimineller Einfluss','Criminal influence']
@@ -23154,6 +23166,7 @@ const galacticModes={
 const galacticCodes=Object.keys(galacticFactions);
 const galacticPublicOwner=(i,s=g)=>{
  const id=galacticOwnerId(i,s);
+ if(i===shadowWorld()&&s.shadow&&!shadowKnown(s.shadow)&&['shadow','dawn'].includes(id))return 'mandalore';
  return galacticKnown(id,s)?id:'neutral';
 };
 function galacticCivilianOwner(i){
@@ -23186,7 +23199,9 @@ function galacticFrame(){
 }
 function galacticDisplayOwner(i){
  const frame=galacticFrame();
- return frame?galacticMeta(galacticDecode(frame.codes.charCodeAt(i)))[0]:atlasOwner(i);
+ if(frame)return galacticMeta(galacticDecode(frame.codes.charCodeAt(i)))[0];
+ const owner=atlasOwner(i);
+ return i===shadowWorld()&&['Shadow Collective','Crimson Dawn'].includes(owner)?galacticMeta(galacticPublicOwner(i))[0]:owner;
 }
 const galacticPerspective=()=>fiscalActive().includes(galacticView.side)?galacticView.side:activeFaction();
 const galacticPair=(a,b)=>[a,b].sort().join(':');
@@ -24582,14 +24597,14 @@ let galacticAnimation=null;
 const galacticColor=owner=>galacticMeta(galacticOwnerIds[owner]||owner)[4];
 const galacticScaleColors=['#39475e','#987259','#d4b264','#82bc8f'];
 const galacticEscape=value=>guideEscape(String(value??''));
-function galacticMapClassValue(i,active){
+function galacticMapClassValue(i,active,shadowIntel){
  const mode=galacticFrame()?'political':galacticView.mode;
  if(mode==='political')return {title:'',color:''};
  const side=galacticPerspective(),x=galacticStatus(i,side);
  const value={
   military:x.defense,economy:x.economy===null?null:x.economy*10,
   diplomacy:galacticRelation(side,x.owner),intel:x.own?100:x.fresh?75:null,
-  stability:x.stability,supply:x.supply,crime:x.crime
+  stability:x.stability,supply:x.supply,crime:shadowIntel?.kind==='current'?shadowIntel.influence:null
  }[mode];
  if(mode==='military'&&active.get(i)?.some(o=>galacticCanSeeOperation(o,side)))
   return {title:tr('Laufende Operation','Active operation'),color:'#ed9a65'};
@@ -24599,7 +24614,9 @@ function galacticMapClassValue(i,active){
 function galacticMapOwners(){
  const frame=galacticFrame(),owners=new Set(g.pn.map((_,i)=>galacticDisplayOwner(i)));
  const listed=frame?galacticFactionIds():galacticFactionIds().filter(id=>galacticKnown(id));
+ const visibility=Boolean(!frame&&g.shadow&&shadowKnown(g.shadow));
  return listed.map(id=>galacticMeta(id)[0]).filter(owner=>owners.has(owner)||
+  (visibility&&['Shadow Collective','Crimson Dawn'].includes(owner))||
   owner==='Eigenständig'&&owners.has('unabhängig')).map(owner=>owner==='Eigenständig'&&!owners.has(owner)?'unabhängig':owner);
 }
 function galacticLegend(owners){
@@ -24623,7 +24640,7 @@ function galacticAtlasTools(){
   '</select></label><label>'+tr('Zeitpunkt','Time')+' <select id="galactic-history"><option value="-1">'+tr('Gegenwart','Present')+'</option>'+
   h.map((r,i)=>'<option value="'+i+'" '+(i===galacticView.history?'selected':'')+'>'+tr('Runde','Round')+' '+r.round+' · '+tr('Epoche','Era')+' '+r.epoch+
    (r.date?' · '+galacticEscape(localizeText(r.date)):'')+'</option>').join('')+
-  '</select></label>'+(h.length>1?'<button type="button" id="galactic-animation">'+(galacticView.playing?tr('Animation anhalten','Pause history'):tr('Verlauf abspielen','Play history'))+'</button>':'')+'</div>';
+  '</select></label>'+shadowAtlasControls()+(h.length>1?'<button type="button" id="galactic-animation">'+(galacticView.playing?tr('Animation anhalten','Pause history'):tr('Verlauf abspielen','Play history'))+'</button>':'')+'</div>';
 }
 function galacticBindAtlas(){
  const redraw=(id,value)=>{galacticView[id]=value;atlasUI.filter='';tabv();};
@@ -24634,6 +24651,13 @@ function galacticBindAtlas(){
   const el=document.getElementById('galactic-'+id);
   if(el)el.onchange=()=>redraw(key,key==='history'?Number(el.value):el.value);
  }
+ const features=document.getElementById('galactic-shadow-filter');
+ if(features)features.onchange=()=>{
+  galacticView.shadowFilter=features.value;
+  const operations=atlasUI.operations?atlasOwnOrders():null;
+  atlasFilter(operations);
+  atlasSearch(document.getElementById('atlas-search').value,operations);
+ };
  const clip=document.getElementById('galactic-animation');
  if(clip)clip.onclick=()=>{
   if(galacticView.playing){galacticStopAnimation();tabv();return;}
@@ -24647,7 +24671,7 @@ function galacticBindAtlas(){
 }
 function galacticStopAnimation(){clearInterval(galacticAnimation);galacticAnimation=null;galacticView.playing=false;}
 function galacticResetView(){
- galacticStopAnimation();Object.assign(galacticView,{mode:'political',sector:'',side:'',history:-1,selected:'',section:'overview'});
+ galacticStopAnimation();Object.assign(galacticView,{mode:'political',sector:'',side:'',history:-1,selected:'',section:'overview',shadowFilter:''});
 }
 const galacticRegionMatches=i=>!galacticView.sector||atlasLocations[i]?.region===galacticView.sector;
 function galacticAtlasDetail(i){
@@ -24665,8 +24689,8 @@ function galacticAtlasDetail(i){
  const claim=g.galactic?.claims?.[side+':'+i],accession=g.galactic?.charters?.[i];
  return '<dl data-untranslated><div><dt>'+tr('Verwaltung','Administration')+'</dt><dd>'+tr(...galacticGovernment(i))+'</dd></div>'+
   '<div><dt>'+tr('Geografischer Sektor','Geographic sector')+'</dt><dd>'+galacticSectorLabel(galacticSectorKey(i))+'</dd></div>'+
-  '<div><dt>'+tr('Politische Zugehörigkeit','Political affiliation')+'</dt><dd>'+galacticName(galacticCivilianOwner(i))+'</dd></div>'+
-  '<div><dt>'+tr('Militärische Kontrolle','Military control')+'</dt><dd>'+galacticName(id)+'</dd></div>'+
+  '<div><dt>'+tr('Politische Zugehörigkeit','Political affiliation')+'</dt><dd>'+galacticName(i===shadowWorld()&&!g.im.on&&['maul','council'].includes(g.shadow?.controller)?'mandalore':galacticCivilianOwner(i))+'</dd></div>'+
+  '<div><dt>'+tr('Militärische Kontrolle','Military control')+'</dt><dd>'+(id==='mandalore'&&x.owner!==id?tr('Unbestätigt','Unconfirmed'):galacticName(id))+'</dd></div>'+
   '<div><dt>'+tr('Kontrolldauer in Runden','Rounds held')+'</dt><dd>'+galacticTenureText(galacticControlTenure(i))+'</dd></div>'+
   '<div><dt>'+tr('Stabilität','Stability')+'</dt><dd>'+(x.stability??'—')+'</dd></div>'+
   '<div><dt>'+tr('Versorgung','Supply')+'</dt><dd>'+(x.supply??'—')+'</dd></div></dl>'+
@@ -24685,7 +24709,7 @@ function galacticConfirmWorld(world,kind){
    'After three rounds, the Rebel Alliance hands over its remaining territories and available credits. The existing victory conditions still apply.'):'');
 }
 function galacticAtlasProfile(i){
- const id=galacticPublicOwner(i);
+ const id=galacticOwnerIds[galacticDisplayOwner(i)]||galacticPublicOwner(i);
  return '<p data-untranslated><button type="button" onclick="galacticOpenFaction('+JSON.stringify(id).replaceAll('"','&quot;')+')">'+
   tr('Fraktionsprofil öffnen','Open faction profile')+'</button></p>';
 }
@@ -24884,6 +24908,9 @@ function galacticHandbook(reading){
    'The atlas displays current ownership. Map modes, regions and historic dates show recorded information. Historical views do not offer actions.')+'</p><p>'+
   tr('Nichtangriffspakte, Protektorate und entmilitarisierte Zonen beschränken militärische Befehle. Wirtschaftlicher Einfluss und kriminelle Netzwerke übertragen keinen Besitz.',
    'Non-aggression pacts, protectorates and demilitarized zones restrict military orders. Economic influence and criminal networks do not transfer ownership.')+'</p><h4>'+
+  tr('Shadow Collective auf der Karte','Shadow Collective on the map')+'</h4><p>'+
+  tr('Eine violette Planetenfarbe zeigt territorialen Besitz. Ein violetter Ring und ein Standortsymbol stehen für einen bestätigten Aufklärungsbericht. Ein gestrichelter Ring kennzeichnet eine vermutete Präsenz aus einem älteren Bericht. Das Erfassungsdatum steht am Marker und im Planetendetail. Mit Kartenmerkmale filterst du auch umkämpfte Systeme, bestätigten mandalorianischen Widerstand und gesperrte Ziele der gewählten Perspektive.',
+   'A purple planet indicates territorial ownership. A purple ring and site symbol indicate a confirmed intelligence report. A dashed ring marks suspected activity based on an older report. The observation round appears on the marker and in the planet details. Use Map features to filter contested systems, confirmed Mandalorian resistance, and restricted targets for the selected perspective.')+'</p><h4>'+
   tr('Sektoren und Versorgung','Sectors and supply')+'</h4><p>'+
   tr('Unter Sektoren kannst du geeignete Figuren mit einem bezahlten Mandat einsetzen. Der Gouverneur ist während des Mandats gebunden und stabilisiert bei Bedarf eigene Systeme. Im Versorgungsmodus siehst du die Lage der Routen. Blockaden können Ausweichwege erzwingen oder Systeme abschneiden.',
    'Under Sectors, you can appoint an eligible character to a paid mandate. The governor is committed for the duration and stabilizes friendly systems where needed. The supply map shows route conditions. Blockades can force detours or cut systems off.')+'</p><h4>'+
@@ -24903,6 +24930,79 @@ function galacticHandbook(reading){
    'When the militarily defeated Rebel Alliance surrenders, existing claims are paid from its available assets. The remaining treasury passes to the Empire. Unpaid claims stay on record.')+'</p>';
 }
 
+
+const shadowAtlasFilters={
+ influence:['Kriminelle Einflussgebiete','Criminal influence'],
+ base:['Bekannte kriminelle Stützpunkte','Known criminal sites'],
+ suspected:['Vermutete Aktivitäten','Suspected activity'],
+ contested:['Umkämpfte Systeme','Contested systems'],
+ resistance:['Mandalorianischer Widerstand','Mandalorian resistance'],
+ restricted:['Gesperrte militärische Ziele','Restricted military targets']
+};
+const shadowAtlasLabels={
+ current:['Bestätigter krimineller Einfluss','Confirmed criminal influence'],
+ stale:['Vermutete Präsenz · veralteter Bericht','Suspected presence · outdated report'],
+ seat:['Bestätigter Hauptsitz','Confirmed headquarters']
+};
+function shadowAtlasIntel(){
+ const result=new Map(),s=g.shadow;
+ if(galacticFrame()||!s||!shadowKnown(s))return result;
+ const c=s.crisis;
+ for(const [id,report] of Object.entries(c?.intelligence??{})){
+  const site=c.sites?.[id];
+  if(!site||!PD[site.world])continue;
+  const age=g.r-report.round;
+  if(age<0||age>16)continue;
+  result.set(site.world,{kind:age<=8?'current':'stale',round:report.round,influence:report.influence});
+ }
+ const mandalore=shadowWorld();
+ if(['shadow','dawn'].includes(galacticOwnerId(mandalore)))result.set(mandalore,{...result.get(mandalore),seat:true});
+ return result;
+}
+function shadowAtlasMatches(i,filter,intel,active,side){
+ if(!filter||galacticFrame())return true;
+ const entry=intel.get(i);
+ if(filter==='influence')return entry?.kind==='current';
+ if(filter==='base')return Boolean(entry?.seat||entry?.kind==='current');
+ if(filter==='suspected')return entry?.kind==='stale';
+ if(filter==='contested')return galacticDisplayOwner(i)==='umkämpft'||Boolean(active.get(i)?.some(o=>warTaking(o.type)&&galacticCanSeeOperation(o,side)));
+ if(filter==='resistance')return i===shadowWorld()&&shadowKnown(g.shadow)&&Object.values(g.shadow.crisis?.fronts??{}).some(f=>f.holder==='resistance'||f.challenger==='resistance');
+ if(filter==='restricted')return Boolean(shadowMandaloreReason(i,side,'capture'));
+ return true;
+}
+function shadowAtlasMatcher(){
+ const filter=galacticView.shadowFilter;
+ if(!filter||galacticFrame())return ()=>true;
+ const intel=shadowAtlasIntel(),active=filter==='contested'?warMapIndex():null,side=galacticPerspective();
+ return i=>shadowAtlasMatches(i,filter,intel,active,side);
+}
+function shadowAtlasDetail(i){
+ const entry=shadowAtlasIntel().get(i);
+ if(!entry)return '';
+ const label=entry.kind==='stale'?tr(...shadowAtlasLabels.stale):entry.seat?tr(...shadowAtlasLabels.seat):tr('Bestätigter krimineller Standort','Confirmed criminal site');
+ return '<p data-untranslated>'+label+
+  (entry.kind==='stale'?' · '+tr('Erfasst in Runde','Recorded on round')+' '+entry.round:'')+'</p>';
+}
+function shadowAtlasMarker(entry,x,y,spot){
+ if(!entry)return '';
+ const title=[entry.kind&&tr(...shadowAtlasLabels[entry.kind]),entry.seat&&tr(...shadowAtlasLabels.seat),
+  entry.round!=null&&tr('Erfasst in Runde','Recorded on round')+' '+entry.round].filter(Boolean).join(' · ');
+ const ring=entry.kind?'<circle cx="'+x+'" cy="'+y+'" r="'+(spot+4)+'" fill="none" stroke="'+galacticFactions.shadow[4]+'" stroke-width="1.5"'+
+  (entry.kind==='stale'?' stroke-dasharray="2 2"':'')+'/>':'';
+ const pin=entry.seat||entry.kind==='current'?'<path d="M'+(x+spot+3)+' '+(y+spot+1)+' l3 2 v3 l-3 2 -3 -2 v-3 z" fill="'+galacticFactions.shadow[4]+'"/>':'';
+ return '<g class="shadow-atlas-marker" data-shadow-intel="'+(entry.kind||'seat')+'"><title>'+guideEscape(title)+'</title>'+ring+pin+'</g>';
+}
+function shadowAtlasControls(){
+ const historical=Boolean(galacticFrame());
+ return '<label>'+tr('Kartenmerkmale','Map features')+' <select id="galactic-shadow-filter" '+(historical?'disabled':'')+'>'+
+  '<option value="">'+tr('Alle','All')+'</option>'+Object.entries(shadowAtlasFilters).map(([id,label])=>
+   '<option value="'+id+'" '+(galacticView.shadowFilter===id?'selected':'')+'>'+tr(...label)+'</option>').join('')+'</select></label>';
+}
+function shadowAtlasLegend(){
+ return galacticFrame()?'':'<span class="shadow-atlas-key"><i></i>'+tr('Bestätigter Einfluss','Confirmed influence')+'</span>'+
+  '<span class="shadow-atlas-key"><i class="shadow-atlas-old"></i>'+tr('Vermutete Präsenz','Suspected presence')+'</span>'+
+  '<span class="shadow-atlas-key"><b aria-hidden="true">⬟</b>'+tr('Bekannter Stützpunkt','Known site')+'</span>';
+}
 
 
 function galacticCompareTable(ids,presence,side){
