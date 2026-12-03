@@ -5920,7 +5920,7 @@ function trackAction(fn,describe){
    if(session){
     journalQuestion(session,entry.title,entry.summary,entry.actor,entry.summary,entry.answer,timedOut,stats,context.postings);
     finishJournalSession(session,entry.title,entry.summary,entry.answer,stats);
-   }else journalEntry('decisions',{...entry,actionId:context.id,states,characterReactions,postings:context.postings,answer:entry.answer||(past!==after?after?.choice:undefined),changes,round,era},faction);
+   }else journalEntry('decisions',{...entry,secret:entry.secret||entry.operationId?.startsWith('covert.'),playerDecision:true,actionId:context.id,states,characterReactions,postings:context.postings,answer:entry.answer||(past!==after?after?.choice:undefined),changes,round,era},faction);
    if(!g.ov)statsSnapshot('action',context.id);
    else recordFinalStatistics();
    auto();
@@ -6114,7 +6114,7 @@ function executeTransfer(source,amount){
  const title=['Geheimer Geldtransfer','Covert transfer'];
  const actionId=createSaveId();
  recordSpending(title,source,before,balance(source),{to:target,fee,received:amount,actionId});
- journalEntry('decisions',{title,actionId,answer:detected?['Transfer entdeckt.','Transfer detected.']:['Transfer blieb unentdeckt.','Transfer went undetected.'],changes:journalDiff(stats)},source);
+ journalEntry('decisions',{title,actionId,secret:true,playerDecision:true,decisionArea:'secrecy',answer:detected?['Transfer entdeckt.','Transfer detected.']:['Transfer blieb unentdeckt.','Transfer went undetected.'],changes:journalDiff(stats)},source);
  statsSnapshot('action',actionId);
  auto();return true;
 }
@@ -8281,7 +8281,7 @@ function statJournal(range,category){
  rows.sort((a,b)=>b.round-a.round||(b.time||0)-(a.time||0));
  const slice=rows.slice(view.page*35,view.page*35+35);
  const summary=category==='sessions'?statSessionSummary(rows):null;
- return (category==='chronicle'?statChronicleFilter():category==='decisions'?statDecisionMix(rows):'')+
+ return (category==='chronicle'?statChronicleFilter()+statCampaignIdentity(rows,view.faction):category==='decisions'?statDecisionMix(rows):'')+
   (summary?statGrid([[tr('Abgeschlossene Sitzungen','Completed sessions'),summary.done],[tr('Fragen','Questions'),summary.questions],
   [tr('Antworten','Answers'),summary.answered],[tr('Zeitüberschreitungen','Timeouts'),summary.timed],
   [tr('Gewonnene / ausgewertete Abstimmungen','Won / recorded votes'),summary.votes?summary.positives+' / '+summary.votes:'—'],
@@ -8986,6 +8986,56 @@ function statDecisionMix(rows){
   statTable([tr('Häufig veränderte Werte','Most frequently changed values'),tr('Einträge','Entries')],
    [...hits].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([key,n])=>[safeText(journalMetricLabel(key)),n]).filter(([label])=>label));
 }
+const campaignIdentityAreas=[
+ ['politics',['Regierungsstil','Government'],['sen','inf','vol','einf','sys','authority','st','pl']],
+ ['military',['Militärische Ausrichtung','Military policy'],['mil','klo','dro','mils','fl','ss','raw']],
+ ['economy',['Wirtschaftliche Strategie','Economic policy'],['wir','wirs','iw','kas','res','ik','corrupt']],
+ ['relationships',['Beziehungen','Relationships'],['jed','doo','fue','gv','officers']],
+ ['diplomacy',['Umgang mit unabhängigen Fraktionen','Relations with independent factions'],[]],
+ ['secrecy',['Geheimhaltung','Secrecy'],['ver','mis','intel','isb']],
+ ['resistance',['Umgang mit Widerstand','Response to resistance'],['rb','pub','jedi','inq']]
+];
+const campaignIdentityFactionKeys={
+ rep:new Set([...RS.map(([key])=>key),'kas','ver']),
+ sep:new Set([...SS.map(([key])=>key),'res','mis']),
+ imp:new Set(Object.keys(journalImperialMetrics))
+};
+function statCampaignIdentity(rows,faction){
+ const areas=campaignIdentityAreas.map(([id,label,keys])=>({id,label,keys,choices:0,changes:new Map(),latest:null}));
+ for(const row of rows){
+  if(row.category!=='decisions'&&row.category!=='sessions'||row.stage||row.secret&&faction!==row.faction)continue;
+  const allowed=campaignIdentityFactionKeys[row.faction];
+  if(!allowed||row.faction==='sep'&&faction!=='sep')continue;
+  const entries=row.category==='sessions'?(row.questions||[]).filter(question=>!question.timedOut).map(question=>({...question,title:question.prompt})):
+   row.playerDecision||row.territory&&row.answer&&/^territorial\.\d+\.\d+$/.test(row.actionId||'')?[row]:[];
+  for(const entry of entries){
+   if(!entry.answer&&row.category==='sessions')continue;
+   for(const area of areas){
+    const changes=area.keys.filter(key=>allowed.has(key)&&Number.isFinite(entry.changes?.[key])&&entry.changes[key]!==0);
+    const direct=row.category==='decisions'&&(area.id===row.decisionArea||area.id==='secrecy'&&row.operationId?.startsWith('covert.'));
+    if(!changes.length&&!direct)continue;
+    area.choices++;
+    for(const key of changes)area.changes.set(key,(area.changes.get(key)||0)+entry.changes[key]);
+    const time=entry.time||row.time||0;
+    if(!area.latest||row.round>area.latest.round||row.round===area.latest.round&&time>area.latest.time)
+     area.latest={round:row.round,time,title:entry.title,answer:entry.answer};
+   }
+  }
+ }
+ const summary=areas.filter(area=>area.choices).map(({label,choices,changes,latest})=>[
+  tr(...label),choices,[...changes].map(([key,value])=>safeText(journalMetricLabel(key))+': '+
+   (['kas','res','ik'].includes(key)?credit(sg(value)):sg(value))).join('<br>')||'—',
+  latest.round+' · '+(Array.isArray(latest.title)?journalText(latest.title):safeText(localizeText(latest.title||'')))+
+   (latest.answer?'<br>'+(Array.isArray(latest.answer)?journalText(latest.answer):safeText(localizeText(latest.answer))):'')
+ ]);
+ if(!summary.length)return '';
+ return '<details class="stat-log" data-campaign-identity><summary>'+tr('Kampagnenprofil aus Entscheidungen','Campaign profile from decisions')+
+  '</summary><p>'+tr('Berücksichtigt protokollierte eigene Entscheidungen und ihre unmittelbaren Folgen im gewählten Zeitraum.',
+   'Uses recorded player decisions and their immediate effects within the selected period.')+'</p>'+
+  statTable([tr('Bereich','Area'),tr('Entscheidungen','Decisions'),tr('Erfasste Änderung','Recorded change'),
+   tr('Jüngste Entscheidung','Latest decision')],summary)+'</details>';
+}
+
 function statChronicleFilter(){
  const choices=[['all',tr('Alle Einträge','All entries')],['era',tr('Epochenwechsel','Era changes')],['decisions',statText('decisions')],
   ['sessions',statText('sessions')],['finance',statText('finance')]];
@@ -10770,7 +10820,7 @@ function warDraft(world,faction,type,lead='',options={}){
  o.budget=warPrice(o);
  return o;
 }
-function warLog(o,detail,level='info',changes){
+function warLog(o,detail,level='info',changes,playerDecision){
  const title=warTitle(o), message=Array.isArray(detail)?detail:[String(detail),String(detail)];
  o.messages??=[];
  const entry={round:g.r,level,text:message};
@@ -10785,7 +10835,7 @@ function warLog(o,detail,level='info',changes){
   return;
  }
  journalEntry('decisions',{title,answer:message,operationId:'war.'+o.id,actors:warTeam(o).map(characterTitle),
-  summary:PD[o.world][0],changes},o.faction);
+  summary:PD[o.world][0],changes,playerDecision,decisionArea:playerDecision?'military':undefined},o.faction);
 }
 function warRecord(o,status){
  const w=warData();
@@ -10820,7 +10870,7 @@ function warAuthorize(draft,id=0,enemy=false){
  if(flagship)o.ship={name:flagship.name,kind:flagship.kind,damage:flagship.damage};
  warPay(o.faction,o.budget,warTitle(o),o.id);
  if(shadowConquest(o))warData().regional[o.faction].supply-=20;
- warLog(o,warReason('Auftrag erteilt. Budget und Streitkräfte sind gebunden.','Order issued. Budget and forces have been reserved.'));
+ warLog(o,warReason('Auftrag erteilt. Budget und Streitkräfte sind gebunden.','Order issued. Budget and forces have been reserved.'),'info',undefined,!enemy);
  return o;
 }
 function warRandom(o){
@@ -24183,7 +24233,7 @@ function galacticNews(label,side,other,extra={}){
  const row={round:g.r,label,side,other,names:[galacticMeta(side).slice(1,3),galacticMeta(other).slice(1,3)],...extra},s=galacticState();
  s.news.push(row);if(s.news.length>75)s.news.shift();
  journalEntry('decisions',{title:label,answer:row.answer,secret:row.secret,territory:true,planetId:row.world,
-  changes:row.changes,states:row.states,actionId:row.actionId,stage:row.stage},side);
+  changes:row.changes,states:row.states,actionId:row.actionId,stage:row.stage,playerDecision:row.playerDecision,decisionArea:row.decisionArea},side);
  if(!row.secret)recordCampaign(tr('Galaktische Fraktionen','Galactic factions'),tr(...label));
 }
 function galacticDiplomaticQuote(side,target,kind,world=-1){
@@ -24252,7 +24302,7 @@ function galacticSign(side,target,kind,world){
  if(sanction)galacticRaiseCrisis(side,target,'sanctions',26,secret);
  if(quote.relationDelta)galacticAdjustRelation(side,target,quote.relationDelta);
  const states=galacticDiplomaticChanges(quote.relation,galacticRelation(side,target),quote.level,galacticCrisis(side,target,secret)?.level??0);
- galacticNews(galacticPactLabels[kind],side,target,{world:quote.world>=0?quote.world:undefined,secret,changes:journalDiff(before),states});
+ galacticNews(galacticPactLabels[kind],side,target,{world:quote.world>=0?quote.world:undefined,secret,changes:journalDiff(before),states,playerDecision:true,decisionArea:'diplomacy'});
  statsSnapshot('action');auto();
  return true;
 }
@@ -26059,6 +26109,59 @@ function galacticSectorList(side,worlds){
    }).join('')+'</ul></details>';
  }).join('');
 }
+function galacticOpportunities(side){
+ if(g.ov||timedGuideScreen()||!fiscalActive().includes(side))return [];
+ const rows=[];
+ for(const id of galacticFactionIds()){
+  if(id===side||!galacticKnown(id))continue;
+  const crisis=galacticCrisis(side,id);
+  if(crisis?.level>=45){
+   const quote=galacticCrisisQuote(side,id,'mediate',crisis.secret);
+   if(quote)rows.push({kind:'mediate',id,secret:crisis.secret,quote});
+  }
+  const office=g.galactic?.succession?.[id];
+  if(office?.opened!=null&&g.r-office.opened<=6&&!office.incumbent){
+   const quote=galacticDiplomaticQuote(side,id,'recognition');
+   if(quote)rows.push({kind:'recognition',id,quote});
+  }
+ }
+ const bank=bankingRead();
+ if(!bank.controller&&bank.stress>=55&&galacticKnown('bank')){
+  const quote=bankingActionQuote(side,'stabilize');
+  if(quote)rows.push({kind:'stabilize',id:'bank',quote});
+ }
+ const lead=warRoster(side,'command')[0],seen=new Set();
+ if(lead)for(const loss of (g.galactic?.transitions||[]).slice(-80).reverse()){
+  if(loss.round<g.r-8)break;
+  if(loss.cause!=='conquest'||loss.era!==g.campaign.epoch||loss.other!==side||loss.secret||
+   seen.has(loss.world)||galacticPublicOwner(loss.world)!==loss.side)continue;
+  seen.add(loss.world);
+  const intel=warIntel({faction:side,world:loss.world});
+  if(!intel.fresh||intel.found.round<loss.round)continue;
+  const draft=warDraft(loss.world,side,'retake',lead);
+  if(!warValidate(draft))rows.push({kind:'retake',id:loss.world,round:loss.round});
+ }
+ return rows.slice(0,12);
+}
+function galacticOpportunityPanel(side){
+ const rows=galacticOpportunities(side);
+ if(!rows.length)return '';
+ const words={
+  mediate:[['Bestätigter diplomatischer Konflikt','Confirmed diplomatic conflict'],galacticCrisisOptions.mediate],
+  recognition:[['Vorläufige Fraktionsführung','Interim faction leadership'],galacticPactLabels.recognition],
+  stabilize:[['Finanzielle Anspannung des Bankenclans','Financial strain in the Banking Clan'],bankingActions.stabilize],
+  retake:[['Kürzlich verlorenes System mit aktueller Aufklärung','Recently lost system with recent reconnaissance'],
+   ['Rückeroberung planen','Plan recapture']]
+ };
+ return '<h3>'+tr('Strategische Gelegenheiten','Strategic opportunities')+'</h3><ul>'+rows.map(row=>{
+  const [reason,label]=words[row.kind],name=row.kind==='retake'?PD[row.id][0]:galacticName(row.id);
+  return '<li>'+galacticEscape(name)+' · '+tr(...reason)+
+   (row.quote?' · '+tr('Kosten','Cost')+' '+fiscalCredits(row.quote.cost):'')+
+   (row.secret?' · '+tr('Vertraulich','Classified'):'')+
+   ' <button type="button" data-galactic-opportunity="'+row.kind+'" data-opportunity-target="'+galacticEscape(row.id)+'">'+tr(...label)+'</button></li>';
+ }).join('')+'</ul>';
+}
+
 function galacticThreatList(side,worlds){
  const active=warMapIndex(),rows=worlds.map(i=>({i,...galacticThreat(i,side,active)})).filter(r=>r.rating>=20).sort((a,b)=>b.rating-a.rating);
  return rows.length?'<ul>'+rows.slice(0,20).map(r=>'<li><button data-galactic-world="'+r.i+'">'+galacticEscape(PD[r.i][0])+'</button> · '+
@@ -26093,7 +26196,7 @@ function galacticFactionDesk(){
   content='<p>'+tr('Territoriale Kosten pro Runde','Territorial costs per round')+' · '+fiscalCredits(cost.total)+'</p>'+
    galacticSeatSummary(side)+galacticSectorMandates(side)+galacticSectorList(side,presence[side]);
  }
- if(section==='threats')content=galacticThreatList(side,presence[side])+galacticFactionThreatBoard(side,presence);
+ if(section==='threats')content=galacticOpportunityPanel(side)+galacticThreatList(side,presence[side])+galacticFactionThreatBoard(side,presence);
  if(section==='comparison')content='<div class="galactic-table-scroll">'+galacticCompareTable(ids,presence,side)+'</div>';
  if(section==='routes')content=galacticCorridorList(side);
  if(section==='territory')content=galacticProfile(id,rows)+'<div class="galactic-worlds">'+
@@ -26149,6 +26252,17 @@ function galacticFactionDesk(){
  desk.onclick=e=>{
   const d=e.target.closest('button')?.dataset;if(!d)return;
   const confirm=(title,cost,action,impact='')=>bankingConfirm(title,cost,null,action,side,false,impact,galacticFactionDesk);
+  if(d.galacticOpportunity){
+   const row=galacticOpportunities(side).find(item=>item.kind===d.galacticOpportunity&&String(item.id)===d.opportunityTarget);
+   if(!row)return;
+   if(row.kind==='mediate')confirm(tr(...galacticCrisisOptions.mediate),row.quote.cost,
+    ()=>galacticAddressCrisis(side,row.id,'mediate',row.secret),galacticDiplomaticForecast(row.quote));
+   if(row.kind==='recognition')confirm(tr(...galacticPactLabels.recognition),row.quote.cost,
+    ()=>galacticSign(side,row.id,'recognition'),galacticDiplomaticForecast(row.quote));
+   if(row.kind==='stabilize')confirm(tr(...bankingActions.stabilize),row.quote.cost,()=>bankingAction(side,'stabilize'));
+   if(row.kind==='retake')warPlanner(row.id,side,'retake');
+   return;
+  }
   if(d.galacticSection){galacticView.section=d.galacticSection;galacticFactionDesk();}
   if(d.galacticWorld)galacticOpenWorld(Number(d.galacticWorld));
   if(d.galacticAdmin)warAdministration(Number(d.galacticAdmin),side);
