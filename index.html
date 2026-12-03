@@ -11151,6 +11151,10 @@ function warTransfer(){
 function warOrigin(id,faction){
  if(id&&warData().people[id])return warData().people[id].world;
  if(expansionNew.has(id))return expansionWorld(id);
+ if(!id&&g.galactic?.seats?.[faction]!==undefined){
+  const headquarters=galacticCommandSeat(faction);
+  if(headquarters>=0)return headquarters;
+ }
  const home=g.im.c?.figures[id]?.where||({dooku:'Geonosis',gunray:'Mustafar',grievous:'Utapau',rex:'Kamino'})[id];
  return (home&&atlasSystemIds.get(atlasNameKey(home)))??(faction==='sep'?4:0);
 }
@@ -11492,7 +11496,8 @@ function warSupplyInfo(o){
   ...(route?[
    ['Blockade am Ziel','Blockade at the destination',route.destination],['Blockade am Abflugort','Blockade at the origin',route.origin],
    ['Hyperraumverbindung','Hyperspace connection',route.route],['Auslastung','Congestion',route.congestion],
-   ['Versorgungsdepot','Supply depot',route.depot],['Versorgung durch eine Werft','Shipyard supply support',route.yard]
+   ['Versorgungsdepot','Supply depot',route.depot],['Versorgung durch eine Werft','Shipyard supply support',route.yard],
+   ['Nachschub vom Hauptsitz','Supply from headquarters',route.headquarters]
   ]:[])
  ];
  return '<details data-war-supply><summary>'+warL('Nachschub und Verbrauch','Supply and consumption')+'</summary><p>'+
@@ -14595,12 +14600,15 @@ function fiscalForecast(f,action=null,amount=0){
  const useTax=action==='tax'||action!=='normal'&&a.policy.tax;
  const useCut=action==='cut'||action!=='normal'&&a.policy.cut;
  const targetTemplate=action==='budget'?amount:a.policy.template;
- const baseline=a.last?.lines??[{id:'military',assessed:m.expenses}];
+ const baseline=(a.last?.lines??[{id:'military',assessed:m.expenses}]).slice();
+ const previousCoordination=a.last?.territoryCosts?.coordination;
+ const seatAdjustment=Number.isFinite(previousCoordination)?previousCoordination-galacticTerritoryBudget(f).coordination:0;
+ if(seatAdjustment>0&&!baseline.some(line=>line.id==='public'))baseline.push({id:'public',base:0});
  const auditUntil=action==='audit'?g.r+5:a.auditUntil;
  const procurement=hierarchyOfficeSupport(f,'procurement');
  const lines=baseline.map(l=>{
   const priorFactor=fiscalBudgetFactor(a,l.id)*fiscalAuditFactor(l.id,a.auditUntil,a.lastRound);
-  const assessed=l.base??(l.planned??l.assessed)/priorFactor;
+  const assessed=Math.max(0,(l.base??(l.planned??l.assessed)/priorFactor)+(l.id==='public'?seatAdjustment:0));
   return [l.id,Math.round(assessed*fiscalBudgetFactor(a,l.id,targetTemplate,Boolean(useCut))*fiscalAuditFactor(l.id,auditUntil,nextRound)*fiscalProcurementFactor(l.id,procurement))];
  });
  const spend=lines.reduce((sum,[,n])=>sum+n,0);
@@ -24092,18 +24100,35 @@ function galacticSeat(id,worlds,classified=true){
  if(worlds.includes(canonical))return canonical;
  return worlds.reduce((best,i)=>best<0||PD[i][4]>PD[best][4]?i:best,-1);
 }
+const galacticSeatRelocationCost=140;
+function galacticCommandSeat(side){
+ if(!fiscalActive().includes(side))return -1;
+ const designated=g.galactic?.seats?.[side];
+ const canonical=atlasSystemIds.get(atlasNameKey(galacticFactions[side][5]));
+ for(const world of [designated,canonical])if(Number.isInteger(world)&&galacticOwnerId(world)===side)return world;
+ return galacticSeat(side,atlasAlphabetic.filter(world=>galacticOwnerId(world)===side));
+}
+function galacticCommandSeatStatus(side,world=galacticCommandSeat(side)){
+ if(world<0||galacticOwnerId(world)!==side)return 'vacant';
+ if(g.pn[world].b)return 'blockade';
+ if((g.warfare?.operations??[]).some(order=>order.world===world&&order.faction!==side&&warActive(order)&&
+  ['capture','retake','blockade','raid'].includes(order.type)&&galacticCanSeeOperation(order,side)))return 'attack';
+ if(!galacticStrategicReady(world))return 'development';
+ if(warWorld(world).unrest>=65)return 'unrest';
+ return 'ready';
+}
 function galacticSeatQuote(side,world){
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!expansionCampaignWorld(world)||galacticOwnerId(world)!==side||
-  g.pn[world].b||PD[world][4]<5||fiscalModel(side).available<140)return false;
- const owned=galacticPresence()[side];
- return galacticSeat(side,owned)!==world;
+  g.pn[world].b||PD[world][4]<5||fiscalModel(side).available<galacticSeatRelocationCost)return false;
+ return galacticCommandSeat(side)!==world;
 }
 function galacticMoveSeat(side,world){
  if(!galacticSeatQuote(side,world))return false;
  const [pool,field]=pools()[side],s=galacticState(),label=['Hauptsitz verlegt','Faction seat relocated'];
- postWalletEffect(pool,field,-140,label);
+ const before=ledgerStats();
+ postWalletEffect(pool,field,-galacticSeatRelocationCost,label);
  (s.seats??={})[side]=world;
- galacticNews(label,side,side,{world,secret:side==='sep'});
+ galacticNews(label,side,side,{world,secret:side==='sep',changes:journalDiff(before)});
  galacticCaptureHistory();
  statsSnapshot('action');auto();return true;
 }
@@ -24130,9 +24155,12 @@ function galacticSupplyFactors(o){
  const depot=PD[o.from]&&warStrategic(o.from)[2]==='supply'&&
   galacticOwnerId(o.from)===o.faction&&galacticStrategicReady(o.from)?1:0;
  const yard=o.fleet>0&&warFleetYardReady(o.from,o.faction)?1:0;
+ const seat=galacticCommandSeat(o.faction);
+ const nearby=seat===o.from||seat>=0&&galacticSupplyNetwork.get(seat)?.has(o.from)&&!g.pn[o.from]?.b;
+ const headquarters=nearby&&galacticOwnerId(o.from)===o.faction&&galacticCommandSeatStatus(o.faction,seat)==='ready'?1:0;
  return {destination:p.b?3:0,origin:g.pn[o.from]?.b?2:0,
   route:path.isolated&&!p.b&&!g.pn[o.from]?.b?3:path.detour?1:path.connected?-1:0,
-  congestion:congested?2:0,depot:-depot,yard:-yard};
+  congestion:congested?2:0,depot:-depot,yard:-yard,headquarters:-headquarters};
 }
 function galacticSupplyPenalty(o,factors=galacticSupplyFactors(o)){
  return Object.values(factors).reduce((sum,value)=>sum+value,0);
@@ -24565,8 +24593,7 @@ function galacticTerritoryBudget(side){
   else administrative+=cost;
   if(g.pn[i].b&&(record.station||g.pn[i].atlasManaged))supply+=2;
  }
- const hub=side==='sep'?'Raxus':'Coruscant',i=atlasSystemIds.get(atlasNameKey(hub));
- const coordination=Number.isInteger(i)&&galacticOwnerId(i)===side&&galacticStrategicReady(i)?Math.min(3,administrative+divisions*6):0;
+ const coordination=galacticCommandSeatStatus(side)==='ready'?Math.min(3,administrative+divisions*6):0;
  return {administrative,occupation,supply,divisions:divisions*6,coordination,
   total:administrative+occupation+supply+divisions*6-coordination};
 }
@@ -25607,15 +25634,30 @@ function galacticProfile(id,worlds){
    ['Wirtschaftsgewicht der Gebiete','Economic weight of territories',reach.industry],['Strategiegewicht der Gebiete','Strategic weight of territories',reach.strategic],
    ['Bekannte Stabilität','Known stability',stable],['Politischer Einfluss','Political influence',influence],
    ['Diplomatischer Status','Diplomatic status',tr(...galacticDiplomaticState(side,id))+' · '+galacticRelation(side,id)+'/100']])+
+  (ours?galacticSeatSummary(side):'')+
   (government?'<p>'+tr('Regierungsform','Government')+' · '+tr(...government)+'</p>':'')+
   (doctrine&&(worlds.length||warRegionalFoothold(id)>=0)?'<p data-regional-doctrine>'+tr('Militärdoktrin','Military doctrine')+' · '+tr(...doctrine.label)+'</p>':'')+
   (personnel.length?'<p>'+tr('Verfügbares Führungspersonal','Available leadership staff')+' · '+personnel.map(galacticEscape).join(', ')+'</p>':'')+
   (galacticPolity(id)?.status==='exile'?'<p>'+tr('Regierung im Exil','Government in exile')+'</p>':'')+
   (goal?'<p>'+tr('Bekannte Priorität','Known priority')+' · '+tr(...goal)+'</p>':'');
 }
+const galacticSeatStatusLabels={
+ ready:['Einsatzbereit','Operational'],vacant:['Kein kontrollierter Hauptsitz','No controlled headquarters'],
+ blockade:['Unter Blockade','Blockaded'],attack:['Durch einen gemeldeten Angriff gestört','Disrupted by a reported attack'],
+ development:['Stabilität unter 52 oder Infrastruktur unter 45','Stability below 52 or infrastructure below 45'],
+ unrest:['Durch örtliche Unruhen gestört','Disrupted by local unrest']
+};
+function galacticSeatSummary(side){
+ const seat=galacticCommandSeat(side),status=galacticCommandSeatStatus(side,seat);
+ const saving=galacticTerritoryBudget(side).coordination;
+ return '<p data-seat-status>'+tr('Hauptsitz','Headquarters')+(seat>=0?' · '+galacticEscape(PD[seat][0]):'')+
+  ' · '+tr(...galacticSeatStatusLabels[status])+' · '+tr('Ersparnis je Abrechnung','Savings per settlement')+' '+fiscalCredits(saving)+
+  (status==='ready'?' · '+tr('Ein Prozentpunkt weniger Nachschubverbrauch am Hauptsitz und an direkt verbundenen eigenen Abflugorten.',
+   'One percentage point less supply consumption at headquarters and directly connected allied departure points.'):'')+'</p>';
+}
 function galacticSectorList(side,worlds){
  const regions=new Map();
- const seat=galacticSeat(side,worlds),canMove=fiscalModel(side).available>=140;
+ const seat=galacticCommandSeat(side),canMove=fiscalModel(side).available>=galacticSeatRelocationCost;
  for(const i of worlds){
   const region=atlasLocations[i].region;
   if(!regions.has(region))regions.set(region,[]);
@@ -25666,7 +25708,7 @@ function galacticFactionDesk(){
  if(section==='sectors'){
   const cost=galacticTerritoryBudget(side);
   content='<p>'+tr('Territoriale Kosten pro Runde','Territorial costs per round')+' · '+fiscalCredits(cost.total)+'</p>'+
-   galacticSectorMandates(side)+galacticSectorList(side,presence[side]);
+   galacticSeatSummary(side)+galacticSectorMandates(side)+galacticSectorList(side,presence[side]);
  }
  if(section==='threats')content=galacticThreatList(side,presence[side])+galacticFactionThreatBoard(side,presence);
  if(section==='comparison')content='<div class="galactic-table-scroll">'+galacticCompareTable(ids,presence,side)+'</div>';
@@ -25727,7 +25769,7 @@ function galacticFactionDesk(){
   if(d.galacticSection){galacticView.section=d.galacticSection;galacticFactionDesk();}
   if(d.galacticWorld)galacticOpenWorld(Number(d.galacticWorld));
   if(d.galacticAdmin)warAdministration(Number(d.galacticAdmin),side);
-  if(d.galacticSeat)confirm(tr('Hauptsitz verlegen','Relocate faction seat'),140,()=>galacticMoveSeat(side,Number(d.galacticSeat)));
+  if(d.galacticSeat)confirm(tr('Hauptsitz verlegen','Relocate faction seat'),galacticSeatRelocationCost,()=>galacticMoveSeat(side,Number(d.galacticSeat)));
   if(Object.hasOwn(d,'galacticHistoryOpen')){galacticView.history=Math.max(0,galacticHistory().length-2);tab='map';go();}
   if(d.galacticRevoke){
    const quote=galacticRevokeQuote(side,d.galacticRevoke);
