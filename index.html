@@ -1720,7 +1720,7 @@ const PD=[['Coruscant','Hauptstadt der Republik und Sitz des Senats',0,10,10,60,
 const pbal=()=>g.pn.reduce((a,p,i)=>a+atlasPlanetWeight(p,i)*(p.s==0?PD[i][4]:p.s==1?-PD[i][4]:0),0),mapb=()=>C(pbal()/200,-.1,.1),evb=()=>(['ea','eb','ec','ed','ee','ef','eg'].reduce((a,k)=>a+g.o[k],0)/7+g.o.ij)/300;
 function flip(i,to){if(shadowMandaloreReason(i,to===0?'rep':to===1?'sep':'other','capture'))return;const p=g.pn[i],e=i<atlasCoreCount?Math.ceil(PD[i][3]/3):1,v=i<atlasCoreCount?Math.ceil(PD[i][4]/2):1,f=p.s;p.s=to;p.t=30;delete p.atlasTrade;if(i>=atlasCoreCount)p.atlasManaged=true;
  if(to==0)ap('wir+'+e+' mil+2');if(to==1)ap('wirs+'+e+' mils+2');if(f==0)ap('wir-'+e+' vol-2');if(f==1)ap('wirs-'+e+' sys-2');
- ap('fro'+sg(to==0?v:-v));if(i==0&&to==1)g.fro=0;log(PD[i][0]+' fällt an die '+SN[to]+'.')}
+ if(to<6)ap('fro'+sg(to==0?v:-v));if(i==0&&to==1)g.fro=0;log(to<6?PD[i][0]+' fällt an die '+SN[to]+'.':PD[i][0]+' | '+atlasOwnerLabel(atlasRepublicOwners[to]))}
 function mapr(L){g.pn.forEach(p=>{if(p.route>0)p.route--;if(p.b>0)p.b--;p.t=C(p.t+1,0,100)});
  ap('fro'+sg(Math.round(pbal()/12)))}
 function pa(k){if(k===1||k===2||k===3)return warPlanner(PS,k===1?'rep':k===2?'sep':warOwner(PS)==='sep'?'rep':'sep',k===3?'blockade':'capture');const p=g.pn[PS],side=p.s;if(g.im.on||k<0||k>5||(k===1&&side===0)||(k===2&&side===1)||((k>=4&&side>1)||(k===0&&side>2)))return;let m='';
@@ -2140,8 +2140,8 @@ function startOperation(k){
 
 const planetPolitics=['Senat und Verwaltung','Kontrolle über die Klonarmee','Friedensfraktion','Handelsbündnisse','Separatistenrat','Rohstoffkonzerne','Regionalverwaltung','Versorgung der Front','Neutrale Clans','Werftarbeiter und Widerstand'];
 function imperialPlanet(p,i,m){
- const ownerPenalty=[0,18,10,10,10,10][p.s];
- return {control:p.s===0?'Imperium':p.s===1?(i<atlasCoreCount?'Widerstand':'umkämpft'):p.s===3?'Huttenkartell':p.s===4?'unabhängig':p.s===5?'Bankenclan':'autonom',loyalty:C(m.pl-ownerPenalty,0,100),uprising:C(Math.round(m.rb/2)+ownerPenalty,0,100),governor:p.s===0?['Tarkin','Pryce','Yularen'][i%3]:'',last:-1};
+ const ownerPenalty=[0,18,10,10,10,10,16,16][p.s];
+ return {control:p.s===0?'Imperium':p.s===1?(i<atlasCoreCount?'Widerstand':'umkämpft'):p.s===3?'Huttenkartell':p.s===4?'unabhängig':p.s===5?'Bankenclan':p.s===6?'Shadow Collective':p.s===7?'Crimson Dawn':'autonom',loyalty:C(m.pl-ownerPenalty,0,100),uprising:C(Math.round(m.rb/2)+ownerPenalty,0,100),governor:p.s===0?['Tarkin','Pryce','Yularen'][i%3]:'',last:-1};
 }
 function restorePlanets(game){
   if(game.im.on)game.pn.forEach((p,i)=>{
@@ -3414,14 +3414,14 @@ function readSaveText(text,limit=statSaveLimit){
   x.q.some(id=>typeof id!=='string'||!Object.hasOwn(EVM,id)&&!(/^g\d+$/.test(id)&&Number(id.slice(1))<GN))||
   x.m==='ev'&&!(x.qi>=0&&x.qi<x.q.length)||
   x.pn&&(!Array.isArray(x.pn)||(x.pn.length<atlasCoreCount||x.pn.length>PD.length)||x.pn.some((p,i)=>!p||!Number.isFinite(p.t)||
-   ![0,1,2,3,4,5].includes(p.s)||p.s===5&&!bankingSiteByWorld.has(i))))throw Error('Unvollständiger Spielstand');
+   ![0,1,2,3,4,5,6,7].includes(p.s)||p.s===5&&!bankingSiteByWorld.has(i))))throw Error('Unvollständiger Spielstand');
  if(x.campaign&&(!Number.isInteger(x.campaign.epoch)||x.campaign.epoch<1||x.campaign.epoch>6||!x.campaign.archive||!Array.isArray(x.campaign.history)))throw Error('Unvollständige Kampagne');
  if(x.im?.c){
   const c=x.im.c;
   if(!Number.isInteger(c.turn)||c.turn<0||![0,1,2].includes(c.tax)||![0,1,2].includes(c.defense)||!c.rebels||!Array.isArray(c.rebels.cells)||!Array.isArray(c.rebels.bases)||!c.figures||!c.death||!c.units||!Array.isArray(c.missions)||!Array.isArray(c.builds)||
     figureRoster.some(([id])=>!c.figures[id]||typeof c.figures[id].status!=='string'||!Array.isArray(c.figures[id].past))||
     [...c.rebels.cells,...c.rebels.bases].some(item=>!item||!PD[item.world])||c.missions.some(item=>!item||!missions[item.i])||
-    !x.pn?.every(p=>p.imperial&&worldNames.includes(p.imperial.control)))throw Error('Unvollständiges Imperium');
+    !x.pn?.every(p=>p.imperial&&(worldNames.includes(p.imperial.control)||['Shadow Collective','Crimson Dawn'].includes(p.imperial.control))))throw Error('Unvollständiges Imperium');
   if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
  if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
@@ -4317,7 +4317,7 @@ function buildAtlas(){
 }
 const atlasCatalog=buildAtlas();
 
-const atlasRepublicOwners=['Republik','Separatisten','Neutral','Huttenkartell','Eigenständig','Bankenclan'];
+const atlasRepublicOwners=['Republik','Separatisten','Neutral','Huttenkartell','Eigenständig','Bankenclan','Shadow Collective','Crimson Dawn'];
 const atlasColors={'Shadow Collective':'#a585e9','Crimson Dawn':'#e775aa',Mandalore:'#57c4bd',Republik:'#70cafa',Separatisten:'#ff9869',Neutral:'#b7bdd3',Huttenkartell:'#e0c65c',Eigenständig:'#78e0b2',Imperium:'#f4cb75',Rebellenallianz:'#ff8183',umkämpft:'#cd9cf5',autonom:'#a7bacd',unabhängig:'#78e0b2',Bankenclan:'#226144'};
 const atlasImperialNames={autonom:'Autonom',unabhängig:'Eigenständig',umkämpft:'Umkämpft'};
 const atlasUI={x:0,y:0,zoom:1,filter:'',query:'',routes:true,focus:-1,operations:false};
@@ -9949,7 +9949,7 @@ const warRegionalRules={
  borders:{label:['Grenzsicherung','Border security'],plan:'strategic',rules:'preserve',range:290,hostility:19,attack:3,defense:5}
 };
 const warRegionalFaction=(f,s=g)=>Object.hasOwn(warRegionalPolicies,f)||Object.hasOwn(s.galactic?.polities??{},f);
-const warHostile=o=>o.faction==='reb'||o.type==='raid';
+const warHostile=o=>o.faction==='reb'||o.type==='raid'||shadowConquest(o);
 const warTerminal=new Set(['won','partial','lost','canceled','rejected']);
 const warAssistants=o=>[[o.support,o.role,o.supportFrom],[o.support2,o.role2,o.supportFrom2],[o.support3,o.role3,o.supportFrom3]].filter(([id])=>id);
 const warTeam=o=>[o.lead,...warAssistants(o).map(([id])=>id),...(Array.isArray(o.roster)?o.roster:[]),o.contract].filter(Boolean);
@@ -9967,7 +9967,8 @@ const warTaking=t=>t==='capture'||t==='retake';
 const warText=(table,id)=>tr(...table[id].slice(0,2));
 const warFaction=f=>warRegionalFaction(f)?galacticName(f):f==='reb'?tr('Rebellenallianz','Rebel Alliance'):f==='bank'?tr(...bankingTitle):factionText(f);
 const warSides=()=>g.im.on?['imp']:['rep','sep'];
-const warOwner=i=>g.im.on?({Imperium:'imp',Rebellenallianz:'reb',Widerstand:'reb',Bankenclan:'bank'})[g.pn[i].imperial.control]||'other':['rep','sep','other','other','other','bank'][g.pn[i].s]||'other';
+const warOwner=i=>g.im.on?({Imperium:'imp',Rebellenallianz:'reb',Widerstand:'reb',Bankenclan:'bank','Shadow Collective':'shadow','Crimson Dawn':'dawn'})[g.pn[i].imperial.control]||'other':
+ ['rep','sep','other','other','other','bank','shadow','dawn'][g.pn[i].s]||'other';
 const warTitle=o=>{
  const unit=o.unit&&expansionTeams.get(o.unit);
  return warTypes[o.type].slice(0,2).map((text,i)=>(unit?unit.name[i]+' · ':'')+text+' · '+PD[o.world][0]);
@@ -9983,7 +9984,8 @@ function warValidSave(save){
  const ids=new Map();
  if(!w.operations.every(o=>{
   if(!object(o)||!counter(o.id)||o.id===0||o.id>=w.next||ids.has(o.id)||!index(o.world)||
-   !['rep','sep','imp','reb'].includes(o.faction)&&!warRegionalFaction(o.faction,save)||(o.type==='raid')!==warRegionalFaction(o.faction,save)||
+   !['rep','sep','imp','reb'].includes(o.faction)&&!warRegionalFaction(o.faction,save)||
+   (o.type==='raid'||shadowConquest(o))!==warRegionalFaction(o.faction,save)||shadowConquest(o)&&(!index(o.from)||o.from===o.world||o.world===shadowWorld()||warTeam(o).length>0)||
    !Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
    !Object.hasOwn(warStatus,o.status)||!Array.isArray(o.messages)||!o.messages.every(m=>object(m)&&Array.isArray(m.text)&&m.text.length===2&&m.text.every(t=>typeof t==='string'))||
    !['fleet','ground','budget'].every(k=>counter(o[k]))||!counter(o.prep)||o.prep<1||o.prep>3||
@@ -10167,8 +10169,9 @@ function warMetrics(f){
  if(f==='reb'){const r=g.im.c.rebels;return [r.fleet,r.forces,Math.floor(r.fleet*.75),Math.floor(r.forces*.72)];}
  if(warRegionalFaction(f)){
   const treasury=warRaidTreasury(f),cash=treasury?.[0][treasury[1]]??0;
-  const force=['shadow','dawn'].includes(f)?g.shadow?.force??0:Math.min(64,22+cash/15);
-  const strength=Math.max(0,force-Math.min(18,Math.floor((warData().casualties[f]??0)/3)));
+  const shadow=shadowTerritorialFactions.includes(f);
+  const force=shadow?g.shadow?.force??0:Math.min(64,22+cash/15);
+  const strength=shadow?force:Math.max(0,force-Math.min(18,Math.floor((warData().casualties[f]??0)/3)));
   return [strength,strength,Math.floor(strength*.45),Math.floor(strength*.5)];
  }
  const side=f==='sep';
@@ -10366,7 +10369,8 @@ function warDependency(o,id,requireSuccess){
 function warValidate(o,{enemy=false,ignoring=0}={}){
  if(!o||!expansionCampaignWorld(o.world)||!Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
   !['fleet','ground','prep','budget'].every(k=>Number.isSafeInteger(o[k]))||o.prep<1||o.prep>3||o.fleet<0||o.ground<0||o.budget<0||
-  !(enemy?o.faction==='reb'&&g.im.on||o.type==='raid'&&warRaidEligible(o.faction,o.world):o.type!=='raid'&&warSides().includes(o.faction)&&!warBlocked()))
+  !(enemy?o.faction==='reb'&&g.im.on||o.type==='raid'&&warRaidEligible(o.faction,o.world)||
+   shadowConquest(o)&&!warTeam(o).length&&shadowConquestEligible(o,true):o.type!=='raid'&&warSides().includes(o.faction)&&!warBlocked()))
   return warReason('Befehl derzeit nicht verfügbar.','Order unavailable at this time.');
  const restriction=shadowMandaloreReason(o.world,o.faction,o.type)||galacticWarRestriction(o);
  if(restriction)return restriction;
@@ -10425,7 +10429,7 @@ function warDraft(world,faction,type,lead='',options={}){
   o.fleet=Math.min(o.fleet,fleet,warCloneFormationPower(faction,o.formation,false));
   o.ground=Math.min(o.ground,ground);
  }
- o.from=type==='raid'?warRaidOrigin(faction):warOrigin(o.lead,faction);
+ o.from=shadowConquest(o)?options.from??warRaidOrigin(faction):type==='raid'?warRaidOrigin(faction):warOrigin(o.lead,faction);
  o.supportFrom=warOrigin(o.support,faction);o.supportFrom2=warOrigin(o.support2,faction);o.supportFrom3=warOrigin(o.support3,faction);
  o.budget=warPrice(o);
  return o;
@@ -10437,7 +10441,7 @@ function warLog(o,detail,level='info',changes){
  o.messages.push(entry);
  if(o.messages.length>40)o.messages.shift();
  if(warHostile(o)){
-  if((o.started===g.r&&o.messages.length===1)||o.ended===g.r){
+  if((o.started===g.r&&o.messages.length===1||o.ended===g.r)&&(!shadowConquest(o)||shadowConquestVisible(o))){
    const outcome=o.ended===g.r?message:['Feindliche Offensive gemeldet.','Enemy offensive reported.'];
    journalEntry('decisions',{title,answer:outcome,operationId:'war.'+o.id,summary:PD[o.world][0],opponent:o.faction},
     warSides().includes(o.previousOwner)?o.previousOwner:activeFaction());
@@ -10466,11 +10470,11 @@ function warAuthorize(draft,id=0,enemy=false){
  if(draft.type==='exchange')order.exchange=draft.exchange.slice();
  const contractCharge=draft.contract?expansionContractPrice(draft.contract):0;
  const o=row?Object.assign(row,order):warRecord(order,'approved');
- o.from=o.type==='raid'?warRaidOrigin(o.faction):warOrigin(o.lead,o.faction);
+ o.from=shadowConquest(o)?draft.from:o.type==='raid'?warRaidOrigin(o.faction):warOrigin(o.lead,o.faction);
  o.supportFrom=warOrigin(o.support,o.faction);o.supportFrom2=warOrigin(o.support2,o.faction);o.supportFrom3=warOrigin(o.support3,o.faction);
  Object.assign(o,{status:'approved',started:g.r,last:g.r,progress:0,cost:contractCharge,lossFleet:0,lossGround:0,
   supply:C(100-Math.round(warRouteDistance(o)/32)+(warLogistics(o)?10:0),65,100),
-  seed:(Math.random()*4294967296)>>>0,duration:warDuration(o),momentum:0,previousOwner:warOwner(o.world),
+  seed:(Math.random()*4294967296)>>>0,duration:warDuration(o),momentum:0,previousOwner:warTargetOwner(o),
   initial:warEstimate(o),initialFleet:o.fleet,initialGround:o.ground,reserve:o.budget-contractCharge,decision:'',counted:0});
  if(o.initial.known&&o.initial.defender)o.initialDefenderRank=hierarchyRank(o.initial.defender).id;
  const flagship=o.faction==='imp'&&o.fleet>0?warFlagship(o.formation):null;
@@ -10479,6 +10483,7 @@ function warAuthorize(draft,id=0,enemy=false){
  }
  if(flagship)o.ship={name:flagship.name,kind:flagship.kind,damage:flagship.damage};
  warPay(o.faction,o.budget,warTitle(o),o.id);
+ if(shadowConquest(o))warData().regional[o.faction].supply-=20;
  warLog(o,warReason('Auftrag erteilt. Budget und Streitkräfte sind gebunden.','Order issued. Budget and forces have been reserved.'));
  return o;
 }
@@ -10499,6 +10504,7 @@ function warLoss(o,fleet,ground){
  if(o.faction==='imp'){
   g.im.fl=C(g.im.fl-Math.ceil(f/2),0,100);g.im.ss=C(g.im.ss-Math.ceil(n/2),0,100);
  }else if(o.faction==='reb'){ce('rf-'+f+' forces-'+n);}
+ else if(shadowTerritorialFactions.includes(o.faction)&&g.shadow){if(f)shadowArmyLoss(g.shadow,f,'fleet');if(n)shadowArmyLoss(g.shadow,n,'ground');}
  else if(!warHostile(o)){const [state,key]=o.faction==='sep'?[g.S,'mils']:[g.R,'mil'];state[key]=C(state[key]-Math.ceil((f+n)*.58),0,100);}
  if(f>0&&warHasShipRegistry(o.faction))warDamageFleetShip(o,f);
 }
@@ -10506,9 +10512,9 @@ function warCapture(o){
  const p=g.pn[o.world],w=warDevelop(o.world);
  const former=galacticCivilianOwner(o.world);
  if(bankingSiteByWorld.has(o.world))bankingState().sites[bankingSiteByWorld.get(o.world)].threatened=true;
- if(!g.im.on)flip(o.world,o.faction==='rep'?0:1);
+ if(!g.im.on)flip(o.world,shadowOwnerSlots[o.faction]??(o.faction==='rep'?0:1));
  else{
-  p.imperial.control=o.faction==='imp'?'Imperium':'Rebellenallianz';
+  p.imperial.control=shadowConquest(o)?galacticFactions[o.faction][0]:o.faction==='imp'?'Imperium':'Rebellenallianz';
   p.imperial.presence=38;p.imperial.governor='';p.t=30;
   adjustImperialWorld(p,-6,o.faction==='imp'?-18:10);
   if(o.faction==='imp')ce('forces-8 morale-4');
@@ -10584,12 +10590,13 @@ function warVictory(o){
 }
 function warFinish(o,status,result,{era=false}={}){
  if(!warActive(o))return false;
- if(status==='won'&&shadowMandaloreReason(o.world,o.faction,o.type))return false;
- if(status==='won'&&warTaking(o.type)&&(g.r<o.started+4||o.counted<4||o.progress<100||warOwner(o.world)!==o.previousOwner))return false;
+ if(status==='won'&&(shadowMandaloreReason(o.world,o.faction,o.type)||shadowConquest(o)&&!shadowConquestEligible(o,false)))return false;
+ if(status==='won'&&warTaking(o.type)&&(g.r<o.started+4||o.counted<4||o.progress<100||warTargetOwner(o)!==o.previousOwner))return false;
  const before=ledgerStats(),enemy=g.im.c?.rebels,custody=warOwner(o.world);
  const visibleEnemy=o.faction==='imp'&&['fleet','base'].includes(o.type)?[enemy.fleet,enemy.forces]:null;
  o.status=status;o.result=result;o.ended=g.r;o.decision='';delete o.handover;
- if(status==='lost'&&warTaking(o.type))galacticRecordTerritoryCause('failed',o.world,o.faction,galacticPublicOwner(o.world),o.faction==='sep');
+ if(status==='lost'&&warTaking(o.type)&&(!shadowConquest(o)||shadowConquestVisible(o)))
+  galacticRecordTerritoryCause('failed',o.world,o.faction,galacticPublicOwner(o.world),o.faction==='sep');
  if(o.reserve>0&&!era)warPay(o.faction,-o.reserve,warTitle(o),o.id);
  if(era)o.cost+=o.reserve;
  o.reserve=0;
@@ -10661,7 +10668,7 @@ function warAdvance(o){
  if(!warActive(o)||o.started>=g.r||o.last>=g.r)return;
  o.last=g.r;
  if(warHasShipRegistry(o.faction)&&o.formation<0&&o.fleet>0&&o.reserveShips==null)warReserveVessels(o,o.fleet);
- if(shadowMandaloreReason(o.world,o.faction,o.type)||galacticWarRestriction(o)||
+ if(shadowMandaloreReason(o.world,o.faction,o.type)||galacticWarRestriction(o)||shadowConquest(o)&&!shadowConquestEligible(o,false)||
   o.type==='raid'&&(warOwner(o.world)!==o.previousOwner||!warRegionalBase(o.faction,o.from)||
    galacticPacts(o.faction,o.previousOwner).some(p=>['peace','pact','ceasefire'].includes(p.kind)))){
   warFinish(o,'canceled','displaced');return;
@@ -10682,7 +10689,7 @@ function warAdvance(o){
  }
  if(o.status==='choice'||o.status==='pause')return;
  if(o.status==='retreat'){if(g.r>=o.returnAt)warFinish(o,'canceled','recall');return;}
- if((warTaking(o.type)||o.type==='exchange')&&warOwner(o.world)!==o.previousOwner||
+ if((warTaking(o.type)||o.type==='exchange')&&warTargetOwner(o)!==o.previousOwner||
   o.faction!=='imp'&&['fleet','base','blockade'].includes(o.type)&&o.formation>=0&&warOwner(o.world)!==o.previousOwner||
   ['aid','repair','defend','unrest','redeploy','outreach'].includes(o.type)&&warOwner(o.world)!==o.faction&&!galacticProtectedDefense(o)||
   o.type==='exchange'&&!warExchangeValid(o)){warFinish(o,'canceled','displaced');return;}
@@ -10727,8 +10734,8 @@ function warAdvance(o){
  warPhase(o,taking&&o.progress>=80?'secure':taking&&battle?(o.progress<52?'orbit':'ground'):'execute');
  if(!warHostile(o)&&battle&&!o.lowBudget&&o.reserve<charge*2){o.lowBudget=true;warLog(o,['Das bewilligte Budget ist fast erschöpft.','The authorized budget is nearly exhausted.'],'warning');}
  if(!warHostile(o)&&battle&&o.supply<27&&!o.warned){o.warned=true;warDecision(o,'supply');return;}
- if(o.faction!=='reb'&&taking&&o.talkAt&&g.r>=o.talkAt){delete o.talkAt;o.offer=warRandom(o)<.5?'truce':'surrender';warDecision(o,'terms');return;}
- if(o.faction!=='reb'&&taking&&!o.offered&&o.progress>=70&&chance>=45&&warRandom(o)<.45){
+ if(!warHostile(o)&&taking&&o.talkAt&&g.r>=o.talkAt){delete o.talkAt;o.offer=warRandom(o)<.5?'truce':'surrender';warDecision(o,'terms');return;}
+ if(!warHostile(o)&&taking&&!o.offered&&o.progress>=70&&chance>=45&&warRandom(o)<.45){
   o.offered=true;
   const prisoner=Object.entries(warData().people).some(([id,p])=>p.status==='captured'&&p.world===o.world&&warAllegiance(id)===o.faction);
   o.offer=prisoner?'prisoners':chance>=63?'surrender':warRandom(o)<.5?'withdrawal':'truce';
@@ -10741,7 +10748,7 @@ function warAdvance(o){
  const margin=C(chance+(o.terms?12:0),6,94)-warRandom(o)*100;
  if(margin>=0)warFinish(o,'won',margin>=32?'overwhelming':margin>=13?'strategic':'costly');
  else if(margin>=-13){
-  if(margin<-6&&taking&&o.faction!=='reb'&&!o.stalemateResolved){warDecision(o,'stalemate');return;}
+  if(margin<-6&&taking&&!warHostile(o)&&!o.stalemateResolved){warDecision(o,'stalemate');return;}
   warFinish(o,'partial',margin>=-6?'partial':'stalemate');
  }
  else{
@@ -10863,10 +10870,12 @@ function warRaidEligible(faction,world,origin=warRaidOrigin(faction)){
 function warRegionalOffensives(){
  for(const [faction] of warRegionalAccounts()){
   const doctrine=warRegionalRules[warRegionalDoctrine(faction)],account=warData().regional[faction];
-  if(warFunds(faction)<140||account.supply<25||!warSides().some(side=>galacticRelation(faction,side)<=doctrine.hostility)||
+  if(warFunds(faction)<140||account.supply<25||
    warData().operations.some(o=>o.faction===faction&&(warActive(o)||o.ended>=g.r-10)))continue;
   const origin=warRaidOrigin(faction);
   if(origin<0)continue;
+  if(shadowPlanConquest(faction,origin,account))continue;
+  if(!warSides().some(side=>galacticRelation(faction,side)<=doctrine.hostility))continue;
   const world=atlasAlphabetic.filter(i=>warRaidEligible(faction,i,origin)).sort((a,b)=>warDefense(a)-warDefense(b))[0];
   if(world==null)continue;
   const draft=warDraft(world,faction,'raid','',{from:origin,plan:doctrine.plan,rules:doctrine.rules});
@@ -10898,7 +10907,8 @@ function warRound(notes){
  warGovernance();
  if(g.r>6&&g.r%7===0)warRegionalOffensives();
  if(g.r>2&&g.r%4===0)for(const f of warSides())warRecommend(f);
- for(const o of w.operations)if(o.ended===g.r||warHostile(o)&&o.started===g.r-1||o.status==='choice'&&o.last===g.r&&o.messages.at(-1)?.round===g.r)
+ for(const o of w.operations)if((o.ended===g.r||warHostile(o)&&o.started===g.r-1||o.status==='choice'&&o.last===g.r&&o.messages.at(-1)?.round===g.r)&&
+  (!shadowConquest(o)||shadowConquestVisible(o)))
   notes.push(tr(...warTitle(o))+' · '+warText(o.result?warResults:warStatus,o.result||o.status));
 }
 function warTransfer(){
@@ -19967,13 +19977,14 @@ function shadowMaulLeaves(){
 function shadowCaptureMaul(s,world){
  s.phase='captured';s.custody=54;shadowExpeditionReturn(s);s.interrogated=false;
  const p=warPerson('maul');p.status='captured';p.world=world;p.until=0;delete p.destination;
+ shadowStopConquests();
 }
 function shadowRound(notes){
  const s=shadowState();
  if(s.last>=g.r)return;
  s.last=g.r;
  const status=g.warfare?.people?.maul?.status;
- if(status==='dead'){s.phase='dead';shadowExpeditionReturn(s);}
+ if(status==='dead'){s.phase='dead';shadowExpeditionReturn(s);shadowStopConquests();}
  else if(status==='captured'&&s.phase!=='captured')shadowCaptureMaul(s,g.warfare.people.maul.world);
  else if(s.phase==='captured'&&status!=='captured'){s.phase='underground';s.custody=0;}
  if(g.im.on&&s.controller==='maul'&&warOwner(shadowWorld())==='imp'){
@@ -20015,8 +20026,9 @@ function shadowRound(notes){
  shadowRaidTurn(s,notes);
  shadowAnakinTurn(s,notes);
  const allies=Object.values(s.allies).filter(value=>value>=45).length;
- const income=18+allies*13+Math.floor(s.network/5)+(s.controller==='maul'?36:0)+networks;
- const upkeep=shadowArmyReadiness(s).upkeep+allies*6;
+ const territory=shadowTerritorialBudget();
+ const income=18+allies*13+Math.floor(s.network/5)+(s.controller==='maul'?36:0)+networks+territory.income;
+ const upkeep=shadowArmyReadiness(s).upkeep+allies*6+territory.upkeep;
  s.credits=C(s.credits+income-upkeep,0,6000);
  crisisBooks(s,income,upkeep);
  if(!s.credits)shadowArmyLoss(s,2,'upkeep');
@@ -20051,6 +20063,7 @@ function shadowRound(notes){
  if(s.resistance>=70&&s.allies['death-watch']>=45)s.allies['death-watch']-=4;
  if(g.im.on&&!s.dawn&&shadowAge()>=8&&s.network>=35&&s.credits>=550){
   s.dawn=true;s.credits-=260;s.shadowCollective=false;
+  shadowTransferTerritory();
   shadowRecord(s,['Geheimdienstberichte weisen auf die Gründung von Crimson Dawn hin.','Intelligence points to the formation of Crimson Dawn.'],notes);
  }
  const difficulty=DF[g.d].shadowPressure;
@@ -20148,7 +20161,7 @@ function shadowConfront(s){
  const chance=C(44+s.knowledge*.31+s.guard*8+cover-s.force*.55-g.d*8-(shadowSavage(s)?8:0),15,85);
  const roll=Math.random()*100;
  if(roll<chance*.32){
-  s.phase='dead';warPerson('maul').status='dead';s.next=g.r;
+  s.phase='dead';warPerson('maul').status='dead';s.next=g.r;shadowStopConquests();
   if(s.controller==='maul')s.controller='council';
   shadowRecord(s,['Maul ist in der Konfrontation gefallen.','Maul died in the confrontation.']);
  }else if(roll<chance)shadowCaptureMaul(s,target);
@@ -21598,7 +21611,7 @@ function crisisChoice(key,delta,s){
  }else if(key==='prisoner-release'){
   s.evidence=C(s.evidence+2,0,100);s.phase='underground';s.custody=0;shadowMaulLeaves();
  }else if(key==='prisoner-end'){
-  s.phase='dead';s.custody=0;const p=warPerson('maul');p.status='dead';delete p.destination;
+  s.phase='dead';s.custody=0;const p=warPerson('maul');p.status='dead';delete p.destination;shadowStopConquests();
   if(s.controller==='maul')s.controller='council';
  }else if(key==='succession-pressure'||key==='qira-pressure'){
   const bids=c.succession?.bids||{};
@@ -23141,7 +23154,7 @@ function galacticKnown(id,s=g){
  if(id==='bank')return s.banking?.controller!=='imp';
  if(id==='shadow'||id==='dawn'){
   const sh=s.shadow;
-  return Boolean(sh&&(id==='shadow'?sh.shadowCollective||sh.controller==='maul':sh.dawn)&&
+  return shadowOwnsTerritory(id,s)||Boolean(sh&&(id==='shadow'?sh.shadowCollective||sh.controller==='maul':sh.dawn)&&
    (sh.controller==='maul'||sh.knowledge>=45)&&sh.phase!=='dead');
  }
  return true;
@@ -25003,6 +25016,75 @@ function shadowAtlasLegend(){
  return galacticFrame()?'':'<span class="shadow-atlas-key"><i></i>'+tr('Bestätigter Einfluss','Confirmed influence')+'</span>'+
   '<span class="shadow-atlas-key"><i class="shadow-atlas-old"></i>'+tr('Vermutete Präsenz','Suspected presence')+'</span>'+
   '<span class="shadow-atlas-key"><b aria-hidden="true">⬟</b>'+tr('Bekannter Stützpunkt','Known site')+'</span>';
+}
+
+const shadowTerritorialFactions=['shadow','dawn'];
+const shadowOwnerSlots={shadow:6,dawn:7};
+const shadowConquest=o=>o.type==='capture'&&shadowTerritorialFactions.includes(o.faction);
+const warTargetOwner=o=>shadowConquest(o)?galacticOwnerId(o.world):warOwner(o.world);
+function shadowConquestVisible(o,side=galacticPerspective()){
+ return o.status==='won'||galacticCanSeeOperation(o,side)||o.previousOwner===side&&o.counted>o.prep+1;
+}
+function shadowTerritorialOwner(p,save=g){
+ return shadowTerritorialFactions.find(id=>save.im.on?p.imperial?.control===galacticFactions[id][0]:p.s===shadowOwnerSlots[id]);
+}
+function shadowOwnsTerritory(faction,save=g){
+ return save.pn.some(p=>shadowTerritorialOwner(p,save)===faction);
+}
+function shadowTerritorialBudget(){
+ let income=0,upkeep=0;
+ for(const [i,p] of g.pn.entries())if(shadowTerritorialOwner(p)){
+  if(!p.b)income+=Math.min(12,Math.floor(PD[i][3]*2));
+  upkeep+=7;
+ }
+ return {income,upkeep};
+}
+function shadowConquestCommand(faction){
+ const s=g.shadow,maul=g.warfare?.people?.maul;
+ return Boolean(s&&['ruling','underground'].includes(s.phase)&&!maul?.status&&
+  (s.dawn?'dawn':s.shadowCollective?'shadow':'')===faction);
+}
+function shadowConquestEligible(o,starting){
+ if(!shadowConquestCommand(o.faction)||o.world===shadowWorld()||!PD[o.from]||o.world===o.from||
+  galacticOwnerId(o.from)!==o.faction||galacticOwnerId(o.world)===o.faction||bankingSiteByWorld.has(o.world))return false;
+ if(!starting)return true;
+ const owner=galacticOwnerId(o.world);
+ if(!['neutral','independent','autonomous','contested'].includes(owner)&&galacticRelation(o.faction,owner)>24)return false;
+ const account=g.warfare?.regional?.[o.faction];
+ if(!account||account.supply<32||warFunds(o.faction)<440||
+  warData().operations.some(row=>row.faction===o.faction&&warActive(row)))return false;
+ const sites=Object.values(g.shadow.crisis?.sites??{});
+ const held=g.pn.filter(p=>shadowTerritorialOwner(p)).length;
+ return held<3&&warBetween(o.from,o.world)<=340&&
+  sites.some(site=>site.world===o.world&&site.influence>=24)&&
+  !warData().operations.some(row=>row.world===o.world&&warActive(row)&&warTaking(row.type));
+}
+function shadowPlanConquest(faction,origin,account){
+ if(!shadowConquestCommand(faction)||account.supply<32||warFunds(faction)<440)return false;
+ const options=Object.values(g.shadow.crisis?.sites??{}).filter(site=>
+  shadowConquestEligible({type:'capture',faction,world:site.world,from:origin},true));
+ options.sort((a,b)=>(b.influence-warDefense(b.world))-(a.influence-warDefense(a.world))||a.world-b.world);
+ for(const {world} of options){
+  const o=warDraft(world,faction,'capture','',{from:origin,plan:'strategic',rules:'balanced'});
+  if(o.fleet<4||o.ground<5)continue;
+  o.budget=warPrice(o)+24;
+  if(o.budget+160>warFunds(faction))continue;
+  if(warAuthorize(o,0,true))return true;
+ }
+ return false;
+}
+function shadowStopConquests(faction){
+ for(const o of warData().operations)if(shadowConquest(o)&&warActive(o)&&(!faction||o.faction===faction))warFinish(o,'canceled','displaced');
+}
+function shadowTransferTerritory(){
+ const military=warData();
+ for(const o of military.operations)if(o.faction==='shadow'&&warActive(o))warFinish(o,'canceled','displaced');
+ for(const group of military.recovery)if(group.faction==='shadow')group.faction='dawn';
+ for(const p of g.pn)if(p.imperial?.control===galacticFactions.shadow[0]){
+  p.imperial.control=galacticFactions.dawn[0];
+ }
+ for(const record of Object.values(g.galactic?.affiliation??{}))if(record.military==='shadow')record.military='dawn';
+ galacticCaptureHistory();
 }
 
 
