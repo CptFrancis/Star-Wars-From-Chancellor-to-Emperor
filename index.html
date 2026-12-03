@@ -2102,7 +2102,8 @@ function operationChance(a){
  const [pool,key]=operationBudget(a);
  const resources=C((pool[key]-a.c)/6000,-.06,.07);
  const side=key==='ik'?'imp':key==='res'?'sep':'rep';
- const support=a.g==='o6'?0:hierarchyOfficeSupport(side,'security')/100;
+ const intelligence=a.g.split(' ').includes('op')||a.g==='iv'||a===AC.iv||a===AC.iq;
+ const support=a.g==='o6'?0:(hierarchyOfficeSupport(side,'security')+(intelligence?fiscalStrategicSupport(side,'intelligence'):0))/100;
  return C(pc(a)+resources+C((g.operationWins-g.operationLosses)*.012,-.09,.09)+support,.05,.95);
 }
 function activeOperations(){
@@ -3123,7 +3124,7 @@ function captureSky(id){
 }
 function missionChance(row){
  const c=g.im.c,r=c.rebels;
- return C(Math.round(row[4]+(c[row[0]]-35)*.6+c.security*2-r.stealth*.12 +DF[g.d].agencySuccess),25,96);
+ return C(Math.round(row[4]+(c[row[0]]-35)*.6+c.security*2-r.stealth*.12+DF[g.d].agencySuccess+fiscalStrategicSupport('imp','intelligence')),25,96);
 }
 function missionRisk(row){
  const c=g.im.c;
@@ -10725,7 +10726,9 @@ function warEstimate(o,actual=false){
  const localDoctrine=actual||intel.exact?(warLocalDoctrine[owner]?.[o.plan]??0)+(regional?.defense??0):0;
  const diplomacy=['diplomacy','treaty','trade','exchange'].includes(type)?Math.round((galacticRelation(o.faction,galacticOwnerId(o.world))-50)*.16):0;
  const intelMod=(intel.fresh?4:0)+(o.plan==='surprise'?(intel.fresh?9:-9):0);
- const assessment=['recon','covert','rescue'].includes(type)?hierarchyOfficeSupport(o.faction,'security',warTeam(o)):0;
+ const intelligence=['recon','covert','rescue'].includes(type);
+ const assessment=intelligence?hierarchyOfficeSupport(o.faction,'security',warTeam(o)):0;
+ const funding=intelligence?fiscalStrategicSupport(o.faction,'intelligence'):0;
  const deployment=Number.isFinite(o.supply)?(o.supply-72)*.25:0;
  const matchingRoles=({fleet:['fleet','base','blockade'],ground:['capture','retake','jedi','unrest'],strategy:['capture','retake','defend'],intel:['recon','covert','rescue'],supply:['aid','repair','defend'],diplomacy:['diplomacy','capture','retake'],occupation:['capture','retake','unrest'],government:['aid','diplomacy'],defense:['defend','retake']});
  const assistance=warAssistants(o).reduce((total,[id,duty],index)=>{
@@ -10740,7 +10743,7 @@ function warEstimate(o,actual=false){
   command:Math.round(commander+C(assistance,-8,17)+expansionTeamBonus(o)), defense:Math.round((attack?-defense*.83-localDoctrine:defense*.13)-defenseSkill),
   planning:Math.round(plan[3]+rules[3]+(doctrine[type]||0)+(doctrine[o.plan]||0)+(o.prep-1)*3+intelMod+difficulty+diplomacy+
    (type==='raid'?(warRegionalRules[o.doctrine??warRegionalDoctrine(o.faction)]?.attack??0):0)),
-  ...(assessment?{assessment}:{}), situation:Math.round(deployment+(o.momentum??0))
+  ...(assessment?{assessment}:{}),...(funding?{funding}:{}), situation:Math.round(deployment+(o.momentum??0))
  };
  const value=C(48+Object.values(factors).reduce((a,b)=>a+b,0),6,91);
  const degree=intel.exact?4:intel.fresh?7:intel.found?15:23;
@@ -11846,7 +11849,7 @@ function warInfo(o){
   `Political risk. Losses of at least ${warLossPressureMinCasualties} units and ${warLossPressureMinShare*100}% of deployed forces can reduce ${mandate[3].toLowerCase()}. The effect is capped at ${warLossPressureLimit} points per faction and round.`)+
   '</p>':'';
  const factors={strength:['Streitkräfte','Forces'],command:['Kommando','Command'],defense:['Verteidigung','Defense'],
-  planning:['Planung und Doktrin','Planning and doctrine'],assessment:['Sicherheitsauswertung','Security assessment'],situation:['Versorgung und Lage','Supply and situation']};
+  planning:['Planung und Doktrin','Planning and doctrine'],assessment:['Sicherheitsauswertung','Security assessment'],funding:['Finanzierter Geheimdienst','Funded intelligence service'],situation:['Versorgung und Lage','Supply and situation']};
  const standing=o.lead&&characterPlayerAccess(o.lead)&&warAllegiance(o.lead)===o.faction?characterCommandStanding(o.lead):null;
  const commandNote=standing&&(standing.loyalty!==null||standing.trust!==null)?
   '<p>'+warL('Beiträge zur Kommandoleistung','Contributions to command effectiveness')+hierarchyStandingText(standing)+'</p>':'';
@@ -14312,8 +14315,24 @@ const fiscalTemplates={
  military:{label:['Militärischer Schwerpunkt','Military focus'],military:1.15,public:.9,activity:.95},
  public:{label:['Wirtschaftlicher Schwerpunkt','Economic focus'],military:.9,public:1.15,activity:1},
  emergency:{label:['Krisenhaushalt','Emergency budget'],military:.85,public:.85,activity:.8},
- debt:{label:['Schuldentilgung','Debt repayment'],military:.9,public:.9,activity:.85,priority:'debt'}
+ debt:{label:['Schuldentilgung','Debt repayment'],military:.9,public:.9,activity:.85,priority:'debt'},
+ diplomacy:{label:['Diplomatischer Schwerpunkt','Diplomatic focus'],military:.95,
+  focus:{category:'public',cost:36,bonus:6,description:['Abschlag auf geeignete Abkommen nach vollständig bezahlter Verwaltung.',
+   'Discount on eligible agreements after the administrative costs are fully paid.']}},
+ intelligence:{label:['Geheimdienstlicher Schwerpunkt','Intelligence focus'],military:.95,
+  focus:{category:'intelligence',cost:42,bonus:4,description:['Prozentpunkte auf geeignete Aufklärung und Geheimoperationen bei voller Finanzierung.',
+   'Percentage points for eligible reconnaissance and covert operations when fully funded.']}}
 };
+function fiscalFocusExpense(template,id){
+ const focus=fiscalTemplates[template]?.focus;
+ return focus?.category===id?focus.cost:0;
+}
+function fiscalStrategicSupport(side,template){
+ const a=g.fiscal?.[side],focus=fiscalTemplates[template]?.focus;
+ if(!a||!focus||a.policy.template!==template||a.last?.focus!==template||a.lastRound<g.r-1)return 0;
+ const line=a.last.lines.find(item=>item.id===focus.category);
+ return line&&!line.suspended&&line.planned>0&&line.paid===line.planned?focus.bonus:0;
+}
 function fiscalAllocationValid(value,keys=fiscalPriorities){
  return value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&
   keys.every(id=>Number.isInteger(value[id])&&value[id]>=0&&value[id]<=100)&&
@@ -14456,7 +14475,7 @@ function fiscalValidSave(s){
    [c.first,c.last,c.due,c.paid].every(count)&&c.first<=c.last&&c.last<=s.r&&
    (c.source===undefined||Array.isArray(c.source)&&c.source.length===2&&c.source.every(text=>typeof text==='string'&&text.length<=220)))))return false;
   if(a.last===null)return true;
-  if(!validObject(a.last)||![a.last.income,a.last.expense].every(count))return false;
+  if(!validObject(a.last)||![a.last.income,a.last.expense].every(count)||a.last.focus!==undefined&&!fiscalTemplates[a.last.focus]?.focus)return false;
   const corruptionBasis=a.last.corruptionBasis;
   if(corruptionBasis!==undefined&&(f!=='imp'||!Number.isFinite(corruptionBasis)||corruptionBasis<0||corruptionBasis>100))return false;
   return f==='reb'?count(a.cash)&&count(a.last.cash):[a.last.paid,a.last.interest,a.last.principal,a.last.baseIncome,a.last.territory].every(count)&&
@@ -14576,6 +14595,8 @@ function fiscalSettle(f,baseIncome,items,notes,territory=0,corruptionBasis=null)
  const cap=fiscalCreditBuffer(before,income,prior.headroom);
  const territoryCosts=galacticTerritoryBudget(f);
  const budgetItems=new Map(items);
+ const focus=fiscalTemplates[a.policy.template]?.focus;
+ if(focus)budgetItems.set(focus.category,(budgetItems.get(focus.category)||0)+focus.cost);
  for(const [id,n] of [['public',territoryCosts.administrative+territoryCosts.divisions-territoryCosts.coordination],
    ['occupation',territoryCosts.occupation],['supply',territoryCosts.supply]]){
   if(n)budgetItems.set(id,(budgetItems.get(id)||0)+n);
@@ -14587,6 +14608,7 @@ function fiscalSettle(f,baseIncome,items,notes,territory=0,corruptionBasis=null)
  });
  lines.sort(([id],[other])=>fiscalPaymentOrder(a,other)-fiscalPaymentOrder(a,id));
  const result={income,baseIncome,territory,surcharge,trade,expense:0,paid:0,interest:0,principal:0,lines:[],territoryCosts};
+ if(focus)result.focus=a.policy.template;
  if(f==='imp'&&Number.isFinite(corruptionBasis))result.corruptionBasis=corruptionBasis;
  const service=()=>fiscalServiceDebt(f,before,result);
  let debtSettled=false;
@@ -14947,6 +14969,8 @@ function fiscalForecast(f,action=null,amount=0){
  const useCut=action==='cut'||action!=='normal'&&a.policy.cut;
  const targetTemplate=action==='budget'?amount:a.policy.template;
  const baseline=(a.last?.lines??[{id:'military',assessed:m.expenses}]).slice();
+ const focus=fiscalTemplates[targetTemplate]?.focus;
+ if(focus&&!baseline.some(line=>line.id===focus.category))baseline.push({id:focus.category,base:0});
  const previousCoordination=a.last?.territoryCosts?.coordination;
  const seatAdjustment=Number.isFinite(previousCoordination)?previousCoordination-galacticTerritoryBudget(f).coordination:0;
  if(seatAdjustment>0&&!baseline.some(line=>line.id==='public'))baseline.push({id:'public',base:0});
@@ -14958,7 +14982,8 @@ function fiscalForecast(f,action=null,amount=0){
  const lines=baseline.map(l=>{
   const priorFactor=fiscalBudgetFactor(a,l.id)*fiscalAuditFactor(l.id,a.auditUntil,a.lastRound);
   const assessed=l.id==='corruption'&&corruption!==null?corruption:
-   Math.max(0,(l.base??(l.planned??l.assessed)/priorFactor)+(l.id==='public'?seatAdjustment:0));
+   Math.max(0,(l.base??(l.planned??l.assessed)/priorFactor)+(l.id==='public'?seatAdjustment:0)-
+    fiscalFocusExpense(a.last?.focus,l.id)+fiscalFocusExpense(targetTemplate,l.id));
   return [l.id,Math.round(assessed*fiscalBudgetFactor(a,l.id,targetTemplate,Boolean(useCut))*fiscalAuditFactor(l.id,auditUntil,nextRound)*fiscalProcurementFactor(l.id,procurement))];
  });
  const spend=lines.reduce((sum,[,n])=>sum+n,0);
@@ -15321,7 +15346,9 @@ function fiscalDialog(f,action,suggestedAmount){
   if(!q){estimate.textContent=tr('Voraussetzungen fehlen. Prüfe Kasse, Kreditrahmen, Vertrag oder die bereits genehmigte Maßnahme.','Requirements not met. Check the treasury, credit limit, contract or existing approval.');return}
   const p=fiscalForecast(f,action,number);
   const [horizon,cash,debts,score]=fiscalProjection(f,action,number,p)[0];
-  estimate.innerHTML=tr('Änderung der Staatskasse','Treasury change')+' '+fiscalCredits(q.cash)+'<br>'+
+  const focus=action==='budget'?fiscalTemplates[number]?.focus:null;
+  estimate.innerHTML=(focus?'<strong>'+tr('Zusätzlicher Rundenbedarf','Additional cost per round')+' '+fiscalCredits(focus.cost)+
+   '</strong><br>'+tr(...focus.description)+'<br>':'')+tr('Änderung der Staatskasse','Treasury change')+' '+fiscalCredits(q.cash)+'<br>'+
    (q.corruption!==undefined?tr('Korruption','Corruption')+' '+g.im.c.corruption+' → '+q.corruption+'<br>'+
     tr('Nachschubverlust durch Korruption','Supply loss due to corruption')+' '+fiscalCorruptionSupply(f)+' → '+
     fiscalCorruptionSupply(f,q.corruption,g.r+5)+' '+tr('Punkte pro Einsatzrunde','points per execution round')+'<br>':'')+
@@ -24327,14 +24354,16 @@ function galacticDiplomaticQuote(side,target,kind,world=-1){
   ceasefire:85,peace:125,credit:85,freeze:95,equipment:125,intelligence:60}[kind]+
   (['recognition','trade','protection','peace','pact','credit'].includes(kind)?galacticGovernmentTreatyCost(target,kind,needsWorld?world:-1):0);
  const credibility=galacticCommitmentKinds.has(kind)?galacticCredibility(side,target,galacticPactSecret(side,kind)):0;
- const mediation=['recognition','trade','protection','peace','pact','ceasefire','vassal'].includes(kind)?hierarchyOfficeSupport(side,'civil'):0;
- const cost=Math.round(baseCost*(1-(credibility+mediation)/100));
+ const civil=['recognition','trade','protection','peace','pact','ceasefire','vassal'].includes(kind);
+ const mediation=civil?hierarchyOfficeSupport(side,'civil'):0;
+ const focus=civil?fiscalStrategicSupport(side,'diplomacy'):0;
+ const cost=Math.round(baseCost*(1-(credibility+mediation+focus)/100));
  if(fiscalModel(side).available<cost)return null;
  const secret=galacticPactSecret(side,kind);
  const relationDelta=secret?0:sanction?-14:5;
  const crisis=galacticCrisis(side,target,secret),level=crisis?.level??0;
  const nextLevel=sanction?galacticCrisisAfterIncrease(side,target,'sanctions',26,secret):level;
- return {cost,mediation,world:needsWorld?world:-1,relationDelta,relation,nextRelation:galacticRelation(side,target,relationDelta),level,nextLevel};
+ return {cost,mediation,focus,world:needsWorld?world:-1,relationDelta,relation,nextRelation:galacticRelation(side,target,relationDelta),level,nextLevel};
 }
 function galacticDiplomaticChanges(relation,nextRelation,level,nextLevel){
  return [
@@ -24346,6 +24375,7 @@ function galacticDiplomaticForecast(quote){
  const changes=galacticDiplomaticChanges(quote.relation,quote.nextRelation,quote.level,quote.nextLevel)
   .map(({label,before,after})=>tr(...label)+' '+before+' → '+after);
  if(quote.mediation)changes.push(tr('Zivile Koordination','Civil coordination')+' −'+quote.mediation+' %');
+ if(quote.focus)changes.push(tr('Finanzierter diplomatischer Dienst','Funded diplomatic service')+' −'+quote.focus+' %');
  return changes.length?changes.join(' · '):tr('Keine unmittelbare Änderung von Beziehungen oder Krisenstufe.','No immediate change in relations or crisis level.');
 }
 function galacticSign(side,target,kind,world){
