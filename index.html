@@ -19830,7 +19830,7 @@ const expansionStoryRows=[
  ['batch-tantiss','batch',1,3,'Die Akten von Tantiss','The Tantiss files','Emerie Karr meldet widersprüchliche Aufzeichnungen aus Hemlocks Einrichtung.','Emerie Karr reports conflicting records from Hemlock’s facility.','batch-omega'],
  ['delta-cw','delta',0,4,'Deltas Sonderauftrag','Delta’s special assignment','Boss und Fixer prüfen die Einsatzbereitschaft des Kommandos.','Boss and Fixer review the unit’s readiness.'],
  ['delta-sev','delta',0,13,'Sevs Rückkehrsignal','Sev’s return signal','Sev meldet sich verspätet. Boss bittet um eine klare Lageentscheidung.','Sev checks in late. Boss asks for a decision.','delta-cw',
-  ['Rückkehrkorridor vorbereiten.','Prepare a return corridor.','Meldung zunächst als vermisst erfassen.','Record Sev as missing for now.']],
+  ['Rückkehrkorridor mit Delta abstimmen.','Coordinate a return corridor with Delta.','Meldung zunächst als vermisst erfassen.','Record Sev as missing for now.','Das Signal durch den Aufklärungsstab prüfen lassen.','Have intelligence assess the signal.','Die Entscheidung vertagen.','Defer the decision.']],
  ['delta-order','delta',1,1,'Delta nach Order 66','Delta after Order 66','Boss fordert eine klare Zuständigkeit für den Verband im Imperium. Scorch wird für Forschungsdienst angefragt.','Boss asks for a clear chain of command in the Empire. The research division requests Scorch.'],
  ['delta-reform','delta',1,2,'Ein neues Mandat für Delta','A new mandate for Delta','Das Kommando erbittet eine Entscheidung über seine Eigenständigkeit.','The unit requests a decision on its independence.','delta-order',
   ['Delta als eigenständiges Kommando bestätigen.','Confirm Delta as an independent command.','Das Einsatzmandat von Delta auflösen.','Dissolve Delta’s operational mandate.']],
@@ -19887,6 +19887,11 @@ function expansionStoryReady(card,s){
  }
  if(key==='ahsoka-martez')return flags['ahsoka-trial']!==0;
  if(key==='batch-missing')return answers['exp.batch-loyalty']!==0;
+ if(key==='delta-sev'){
+  const sev=s.warfare?.people?.sev;
+  return expansionMemberAvailable('sev',s)&&!sev?.status&&!(sev?.until>s.r)&&
+   !s.warfare?.operations.some(order=>warActive(order)&&[order.lead,order.support,order.support2,order.support3,...(order.roster||[])].includes('sev'));
+ }
  if(['delta-reform','501-retain'].includes(key))return !expansionTeamMissions(card.subject,s).some(warActive);
  return true;
 }
@@ -19998,7 +20003,12 @@ function expansionTeamCard(t,imperial,stage){
  const prompt=stage===0?['Der Stab prüft, welche Mitglieder für '+t.name[0]+' bereitstehen. Ein Auftrag braucht eine eigene Genehmigung.',
   'Staff review which members are ready to serve with '+t.name[1]+'. Deployment requires separate authorisation.']:
  ['Der Verband bittet nach der ersten Besprechung um eine gemeinsame Auswertung.','The unit requests a joint review after the initial briefing.'];
- expansionAddCard(key,t.id,imperial,(imperial?t.age:t.round)+stage,title,prompt,stage?key.slice(0,-1)+'0':null);
+ expansionAddCard(key,t.id,imperial,(imperial?t.age:t.round)+stage,title,prompt,stage?key.slice(0,-1)+'0':null,[
+  'Fachtraining als Schwerpunkt vorschlagen.','Suggest specialist training as the priority.',
+  'Bessere Abstimmung und Übergaben vorschlagen.','Suggest better coordination and handovers.',
+  'Die Bedenken der Besatzung aufnehmen.','Address the crew’s concerns.',
+  'Die Vorbereitung zurückstellen.','Defer preparation.'
+ ]);
 }
 function expansionLocalizeCards(){
  for(const card of expansionCards.values()){
@@ -20026,12 +20036,20 @@ const expansionJournalStatuses={
 };
 const expansionJournalSide=side=>factions[side]||powerNames[side]||
  (side==='jedi'?['Jedi-Orden','Jedi Order']:['Unabhängig','Independent']);
+function expansionUnitContact(team){
+ return expansionTeamPeople(team).find(id=>characterActive(id)&&!['captured','missing','injured','dead'].includes(g.warfare?.people?.[id]?.status));
+}
 function expansionDecisionStates(card){
  const team=expansionCardTeam(card),subject=card.subject;
  let values;
  const additional=[];
  if(team){
   values={...expansionTeamDevelopment(g.expansion?.teams?.[team.id]),side:expansionJournalSide(expansionTeamSide(team))};
+  if(card.id==='exp.delta-sev')values.status=expansionJournalStatuses[g.warfare?.people?.sev?.status||''];
+  if(card.id.startsWith('exp.unit.')&&!warSides().includes(expansionTeamSide(team))){
+   const contact=expansionUnitContact(team);
+   if(contact)values.favor=characterState(contact)?.favor??0;
+  }
  }else if(subject.startsWith('org.')){
   values={influence:expansionOrgState(subject.slice(4)).influence};
  }else{
@@ -20090,6 +20108,7 @@ function expansionCardOpen(card,s=g){
 }
 function expansionResolve(card,i){
  if(!expansionCardOpen(card)||![0,1,2,3].includes(i))return false;
+ if(card.id==='exp.delta-sev'&&warBusy('sev'))return false;
  const st=expansionState();
  st.answers[card.id]=i;
  if(i===0&&Object.hasOwn(characterPledgeRules,card.id)){
@@ -20110,13 +20129,21 @@ function expansionResolve(card,i){
    expansionDevelopTeam(i,status);
    return true;
   }
-  if(i===0||i===2)status.reviewed=g.r;
   if(card.id==='exp.batch-loyalty'&&i<2){
    status.side=i===0?'imp':'other';
    for(const person of ['hunter','tech','wrecker','echo'])st.affiliations[person]=status.side;
    st.affiliations.crosshair='imp';
   }
-  if(card.id==='exp.delta-sev'&&i===1){const person=warPerson('sev');person.status='missing';person.until=g.r+4;}
+  if(card.id==='exp.delta-sev'){
+   if(i===0)expansionDevelopTeam(1,status);
+   if(i===1){const person=warPerson('sev');person.status='missing';person.until=g.r+4;}
+  }else if(card.id.startsWith('exp.unit.')){
+   if(expansionCanManageTeam(team))expansionDevelopTeam(i,status);
+   else if(!warSides().includes(expansionTeamSide(team))){
+    const contact=expansionUnitContact(team);
+    if(contact)changeCharacter(contact,{favor:[1,2,3,-1][i],note:card.title});
+   }
+  }
  }else if(castNames.has(id)){
   changeCharacter(id,{favor:[2,3,0,-1][i],expertise:[2,1,1,0][i],pressure:[-1,-2,0,1][i],note:card.title});
   const partner=expansionPartner[card.subject]?.find(person=>characterActive(expansionOriginalId(person)));
