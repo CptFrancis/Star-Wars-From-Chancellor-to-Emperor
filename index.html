@@ -2155,7 +2155,7 @@ function restorePlanets(game){
  });
 }
 function selectPlanet(i){if(!PD[i])return;PS=i;tabv();}
-function planetIncome(p,i){return Math.round(PD[i][3]*8*(p.b?.5:1)*(p.route>0?1.35:1)*atlasPlanetWeight(p,i)*warPlanetRevenue(i));}
+function planetIncome(p,i){return warPlanetIncome(p,i).credits;}
 function imperialWorlds(L){
  let revenue=0,unrest=0,loyal=0,worldCount=0;
  g.pn.forEach((p,i)=>{
@@ -10345,6 +10345,10 @@ function warIntel(o){
  const age=found?g.r-found.round:Infinity;
  return {found,age,exact:warOwner(o.world)===o.faction, fresh:age<=8};
 }
+function warPlanningDefense(faction,world,intel=warIntel({faction,world})){
+ if(intel.exact)return warDefense(world);
+ return intel.found?.defense??(22+PD[world][4]*4+PD[world][3]);
+}
 function warDefenseLead(o){
  const owner=warOwner(o.world);
  const current=warData().operations.find(d=>d.world===o.world&&d.faction===owner&&d.type==='defend'&&warActive(d)&&d.progress>=25);
@@ -10373,7 +10377,7 @@ function warEstimate(o,actual=false){
  const [fleet,ground]=warMetrics(o.faction),type=o.type, plan=warPlans[o.plan], rules=warRules[o.rules];
  const role=plan===warPlans.diplomacy&&warTaking(type)?'diplomacy':warTypes[type][2];
  const intel=warIntel(o);
- const defense=actual||intel.exact?warDefense(o.world):intel.found?intel.found.defense:22+PD[o.world][4]*4+PD[o.world][3];
+ const defense=actual?warDefense(o.world):warPlanningDefense(o.faction,o.world,intel);
  const commander=warSkill(o.lead,role,o.plan);
  const defender=actual||intel.exact?warDefenseLead(o):intel.fresh?intel.found.defender:'';
  const defenseSkill=actual||intel.exact?warSkill(defender,'defense','strategic')*.72:intel.fresh?(intel.found.rating??0):0;
@@ -10563,7 +10567,7 @@ function warAuthorize(draft,id=0,enemy=false){
  o.from=shadowConquest(o)?draft.from:o.type==='raid'?warRaidOrigin(o.faction):warOrigin(o.lead,o.faction);
  o.supportFrom=warOrigin(o.support,o.faction);o.supportFrom2=warOrigin(o.support2,o.faction);o.supportFrom3=warOrigin(o.support3,o.faction);
  Object.assign(o,{status:'approved',started:g.r,last:g.r,progress:0,cost:contractCharge,lossFleet:0,lossGround:0,
-  supply:C(100-Math.round(warRouteDistance(o)/32)+(warLogistics(o)?10:0),65,100),
+  supply:warInitialSupply(o),
   seed:(Math.random()*4294967296)>>>0,duration:warDuration(o),momentum:0,previousOwner:warTargetOwner(o),
   initial:warEstimate(o),initialFleet:o.fleet,initialGround:o.ground,reserve:o.budget-contractCharge,decision:'',counted:0});
  if(o.initial.known&&o.initial.defender)o.initialDefenderRank=hierarchyRank(o.initial.defender).id;
@@ -10794,8 +10798,7 @@ function warAdvance(o){
  if(o.type==='redeploy'){warFinish(o,'won','strategic');return;}
  const taking=warTaking(o.type),oldStatus=o.status,battle=taking&&o.plan!=='diplomacy'||['defend','fleet','base','blockade','unrest','jedi','raid'].includes(o.type);
  const plan=warPlans[o.plan],rules=warRules[o.rules],chance=warEstimate(o,true).value;
- const supplyCost=Math.max(3,Math.round((5+(o.fleet+o.ground)/12)*(o.plan==='siege'?1.2:1)-(warLogistics(o)?3:0)));
- o.supply=C(o.supply-supplyCost-fiscalSupplyPenalty(o.faction)-galacticSupplyPenalty(o),0,100);
+ o.supply=C(o.supply-warSupplyFactors(o).total,0,100);
  if(o.faction==='reb'&&g.im.c.rebels.commandNeutral){warFinish(o,'canceled','recall');return;}
  if(battle){
   const roll=warRandom(o);
@@ -10993,7 +10996,8 @@ function warRegionalOffensives(){
   if(origin<0)continue;
   if(shadowPlanConquest(faction,origin,account))continue;
   if(!warSides().some(side=>galacticRelation(faction,side)<=doctrine.hostility))continue;
-  const world=atlasAlphabetic.filter(i=>warRaidEligible(faction,i,origin)).sort((a,b)=>warDefense(a)-warDefense(b))[0];
+  const world=atlasAlphabetic.filter(i=>warRaidEligible(faction,i,origin))
+   .sort((a,b)=>warPlanningDefense(faction,a)-warPlanningDefense(faction,b))[0];
   if(world==null)continue;
   const draft=warDraft(world,faction,'raid','',{from:origin,plan:doctrine.plan,rules:doctrine.rules});
   if(draft.fleet<4||draft.ground<5)continue;
@@ -11089,12 +11093,30 @@ function warMapIndex(){
  }
  return active;
 }
-function warPlanetRevenue(i){
+function warPlanetRevenueFactors(i){
  const w=warWorld(i);
- const modifier=galacticTradeFactor(i);
- if(!w)return modifier;
+ const trade=galacticTradeFactors(i),modifier=trade.sanctions*trade.government*trade.corridor;
+ if(!w)return {trade,development:1,unrest:1,governor:1,commerce:1,local:1,total:modifier};
  const commerce=warStrategic(i)[2]==='trade'&&galacticStrategicReady(i)?1.05:1;
- return modifier*C((.68+w.infrastructure*.003+w.stability*.0017)*(w.unrest>=70?.8:1)*(1+warGovernorEffects(i).revenue/100)*commerce,.43,1.22);
+ const development=.68+w.infrastructure*.003+w.stability*.0017,unrest=w.unrest>=70?.8:1,governor=1+warGovernorEffects(i).revenue/100;
+ const local=C(development*unrest*governor*commerce,.43,1.22);
+ return {trade,development,unrest,governor,commerce,local,total:modifier*local};
+}
+function warPlanetRevenue(i){return warPlanetRevenueFactors(i).total;}
+function warPlanetIncome(p,i){
+ const base=PD[i][3]*8,blockade=p.b?.5:1,route=p.route>0?1.35:1,weight=atlasPlanetWeight(p,i);
+ const revenue=warPlanetRevenueFactors(i);
+ return {base,blockade,route,weight,revenue,credits:Math.round(base*blockade*route*weight*revenue.total)};
+}
+function warInitialSupply(o){
+ return C(100-Math.round(warRouteDistance(o)/32)+(warLogistics(o)?10:0),65,100);
+}
+function warSupplyFactors(o,includeRoute=true){
+ const demand=Math.max(3,Math.round((5+(o.fleet+o.ground)/12)*(o.plan==='siege'?1.2:1)-(warLogistics(o)?3:0)));
+ const budget=fiscalSupplyPenalty(o.faction);
+ const route=includeRoute?galacticSupplyFactors(o):null;
+ const total=demand+budget+(route?Object.values(route).reduce((sum,value)=>sum+value,0):0);
+ return {demand,budget,route,total};
 }
 function warStrategicReserves(f){
  let fleet=0,ground=0;
@@ -11381,6 +11403,26 @@ function warAlert(de,en){window.alert(tr(de,en));}
 function warConfirm(de='Befehl bestätigen?',en='Confirm this order?'){return !warBlocked()&&window.confirm(tr(de,en));}
 function warOpenMap(i){if(PD[i]){PS=i;tab='map';go();}}
 function warOpenDesk(f){if(warSides().includes(f)&&warSide!==f){warSide=f;warHistoryPage=0;}warFleetViews.delete(g);tab=g.im.on?'army':'mil';go();}
+function warSupplyInfo(o){
+ const known=warOwner(o.world)===o.faction&&PD[o.from]&&warOwner(o.from)===o.faction;
+ const {demand,budget,route,total}=warSupplyFactors(o,known);
+ const stock=Number.isFinite(o.supply)?o.supply:warInitialSupply(o);
+ const factors=[
+  ['Auftragsbedarf','Operation demand',demand],['Offener Militär- oder Versorgungshaushalt','Unfunded military or supply spending',budget],
+  ...(route?[
+   ['Blockade am Ziel','Blockade at the destination',route.destination],['Blockade am Abflugort','Blockade at the origin',route.origin],
+   ['Hyperraumverbindung','Hyperspace connection',route.route],['Auslastung','Congestion',route.congestion],
+   ['Versorgungsdepot','Supply depot',route.depot]
+  ]:[])
+ ];
+ return '<details data-war-supply><summary>'+warL('Nachschub und Verbrauch','Supply and consumption')+'</summary><p>'+
+  (Number.isFinite(o.supply)?warL('Aktueller Vorrat','Current stock'):warL('Geschätzter Startvorrat','Estimated starting stock'))+' '+stock+' % · '+
+  (known?warL('Geschätzter Abzug pro Einsatzrunde','Estimated cost per execution round'):
+   warL('Bekannter Abzug vor Routenfaktoren','Known cost before route factors'))+' '+total+' '+warL('Prozentpunkte','percentage points')+
+  '</p><ul>'+factors.filter(([, ,value])=>value!==0).map(([de,en,value])=>'<li>'+warL(de,en)+' '+sg(value)+'</li>').join('')+'</ul>'+
+  '<p>'+warL('Berechnet aus der aktuellen Lage. Die Routenlage kann sich bis zur Ausführung ändern.','Based on current conditions. Routes may change before execution.')+'</p>'+
+  (!known?'<p>'+warL('Routenfaktoren außerhalb eigener Systeme werden in dieser Vorschau ausgeblendet.','This preview omits route factors outside controlled systems.')+'</p>':'')+'</details>';
+}
 function warInfo(o){
  if(o.type==='redeploy'){
   const rounds=o.prep+2+Math.min(3,Math.floor(warRouteDistance(o)/260));
@@ -11394,7 +11436,7 @@ function warInfo(o){
   Math.round((100-e.high)*warPlans[o.plan][5]*warRules[o.rules][5]*.36)+'–'+Math.round((100-e.low)*warPlans[o.plan][5]*warRules[o.rules][5]*.48)+' %</b></span></div>'+
   '<p>'+(e.known?warL('Bestätigte Verteidigung','Confirmed defense')+' '+e.defense+' / 120'+(e.defender?' · '+warOfficer(e.defender):''):warIntel(o).found?warL('Veraltete Aufklärung','Outdated intelligence'):warL('Aktuelle Aufklärung fehlt.','Current intelligence is unavailable.'))+'</p>'+
   '<details><summary>'+warL('Einflussfaktoren','Contributing factors')+'</summary><ul>'+Object.entries(e.factors).map(([k,v])=>'<li>'+guideEscape(tr(...factors[k]))+' '+(v>0?'+':'')+v+'</li>').join('')+'</ul>'+
-  '<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p></details>';
+  '<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p></details>'+warSupplyInfo(o);
 }
 function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,preferred='',onAuthorized){ 
  if(warBlocked()||!PD[world]||!warSides().includes(faction)||!Object.hasOwn(warTypes,type)||type==='raid')return;
@@ -20200,7 +20242,8 @@ function shadowRaidTurn(s,notes){
  if(s.raid||s.force<12||s.network<32||s.credits<235||s.revenge<26||g.r%7!==0||g.r<=(s.truce||0))return;
  const targets=['Corellia','Kuat','Eriadu','Coruscant'].map(name=>atlasSystemIds.get(atlasNameKey(name)))
   .filter(id=>id!=null&&warOwner(id)===shadowSide());
- const world=targets.sort((a,b)=>warDefense(a)-warDefense(b))[0];
+ const faction=s.dawn?'dawn':'shadow';
+ const world=targets.sort((a,b)=>warPlanningDefense(faction,a)-warPlanningDefense(faction,b))[0];
  if(world==null)return;
  s.credits-=165;
  const forces=shadowArmyReadiness(s);
@@ -23697,12 +23740,17 @@ function galacticAccession(world,side){
  w.stability=Math.max(w.stability,56);
  w.history.push({round:g.r,old,owner:side,operation:0});
 }
-function galacticTradeFactor(i){
+function galacticTradeFactors(i){
  const owner=galacticOwnerId(i);
  const pacts=Object.values(g.galactic?.pacts||{}).filter(p=>p.b===owner&&p.until>=g.r);
- const sanctions=pacts.some(p=>p.kind==='sanctions');
+ const sanctions=pacts.filter(p=>p.kind==='sanctions');
  const commerce=PD[i][0]==='Ryloth'||PD[i][0]==='Eriadu';
- return (sanctions?.85:1)*galacticGovernmentTrade(i)*(commerce&&galacticStrategicReady(i)?1.05:1);
+ return {sanctions:sanctions.length?.85:1,sanctionsVisible:sanctions.some(p=>!p.secret),
+  government:galacticGovernmentTrade(i),corridor:commerce&&galacticStrategicReady(i)?1.05:1};
+}
+function galacticTradeFactor(i){
+ const {sanctions,government,corridor}=galacticTradeFactors(i);
+ return sanctions*government*corridor;
 }
 function galacticSeat(id,worlds,classified=true){
  const current=id!=='sep'||classified?g.galactic?.seats?.[id]:undefined,name=galacticFactions[id]?.[5];
@@ -23738,7 +23786,7 @@ function galacticCanSeeOperation(o,side=galacticPerspective()){
  const intel=g.warfare?.intel?.[side]?.[o.world];
  return Boolean(intel&&g.r-intel.round<=8||o.previousOwner===side&&['orbit','ground','execute','secure','choice'].includes(o.status));
 }
-function galacticSupplyPenalty(o){
+function galacticSupplyFactors(o){
  const p=g.pn[o.world];
  const path=galacticRoutePath(o.from,o.world);
  const direct=path.connected&&!path.detour?galacticCorridors.filter(route=>route.worlds.includes(o.from)&&route.worlds.includes(o.world)):[];
@@ -23748,18 +23796,27 @@ function galacticSupplyPenalty(o){
  });
  const depot=PD[o.from]&&warStrategic(o.from)[2]==='supply'&&
   galacticOwnerId(o.from)===o.faction&&galacticStrategicReady(o.from)?1:0;
- return (p.b?3:0)+(g.pn[o.from]?.b?2:0)+(path.isolated&&!p.b&&!g.pn[o.from]?.b?3:path.detour?1:path.connected?-1:0)+(congested?2:0)-depot;
+ return {destination:p.b?3:0,origin:g.pn[o.from]?.b?2:0,
+  route:path.isolated&&!p.b&&!g.pn[o.from]?.b?3:path.detour?1:path.connected?-1:0,
+  congestion:congested?2:0,depot:-depot};
 }
-function galacticStatus(i,side){
+function galacticSupplyPenalty(o){
+ return Object.values(galacticSupplyFactors(o)).reduce((sum,value)=>sum+value,0);
+}
+function galacticStatus(i,side,operations=warMapIndex().get(i)??[]){
  const p=g.pn[i],w=warWorld(i),owner=galacticOwnerId(i),own=owner===side;
  const intel=g.warfare?.intel?.[side]?.[i],fresh=intel&&g.r-intel.round<=8;
  const visible=Boolean(own||fresh),regional=fiscalRegionalFaction(p);
  return {p,w,owner,own,fresh,visible,regional,
   stability:own?(w?.stability??p.imperial?.loyalty??60):null,
-  supply:own?(w?.supply??(p.b?25:70)):null,
+  supply:own?galacticKnownSupply(operations,side):null,
   defense:own?warDefense(i):fresh?intel.defense:null,
   economy:Math.round(PD[i][3]*(p.b?.5:1)*galacticTradeFactor(i)),
   crime:i===shadowWorld()&&galacticKnown('shadow')?(g.shadow?.network??0):null};
+}
+function galacticKnownSupply(operations,side){
+ const stocks=operations.filter(o=>o.faction===side&&Number.isFinite(o.supply)).map(o=>o.supply);
+ return stocks.length?Math.min(...stocks):null;
 }
 function galacticRound(){
  const s=galacticState();
@@ -24897,7 +24954,7 @@ const galacticEscape=value=>guideEscape(String(value??''));
 function galacticMapClassValue(i,active,shadowIntel){
  const mode=galacticFrame()?'political':galacticView.mode;
  if(mode==='political')return {title:'',color:''};
- const side=galacticPerspective(),x=galacticStatus(i,side);
+ const side=galacticPerspective(),x=galacticStatus(i,side,active.get(i)??[]);
  const value={
   military:x.defense,economy:x.economy===null?null:x.economy*10,
   diplomacy:galacticRelation(side,x.owner),intel:x.own?100:x.fresh?75:null,
@@ -24905,7 +24962,7 @@ function galacticMapClassValue(i,active,shadowIntel){
  }[mode];
  if(mode==='military'&&active.get(i)?.some(o=>galacticCanSeeOperation(o,side)))
   return {title:tr('Laufende Operation','Active operation'),color:'#ed9a65'};
- if(value===null||value===undefined)return {title:tr('Unbekannt','Unknown'),color:'#394052'};
+ if(value===null||value===undefined)return {title:mode==='supply'&&x.own?tr('Kein Vorrat aus laufenden Einsätzen','No stock from active operations'):tr('Unbekannt','Unknown'),color:'#394052'};
  return {title:String(value),color:galacticScaleColors[Math.min(3,Math.floor(value/26))]};
 }
 function galacticMapOwners(){
@@ -24971,6 +25028,22 @@ function galacticResetView(){
  galacticStopAnimation();Object.assign(galacticView,{mode:'political',sector:'',side:'',history:-1,selected:'',section:'overview',shadowFilter:''});
 }
 const galacticRegionMatches=i=>!galacticView.sector||atlasLocations[i]?.region===galacticView.sector;
+function galacticLocalIncome(i){
+ const data=warPlanetIncome(g.pn[i],i),r=data.revenue;
+ const percent=value=>new Intl.NumberFormat(gameLanguage,{style:'percent',maximumFractionDigits:2}).format(value);
+ const factors=[
+  ['Blockade','Blockade',data.blockade],['Handelsroute','Trade route',data.route],['Anteil im Haushalt','Share in the budget',data.weight],
+  [r.trade.sanctionsVisible?'Sanktionen':'Weitere Ertragsfaktoren',r.trade.sanctionsVisible?'Sanctions':'Other revenue factors',r.trade.sanctions],
+  ['Verwaltungsform','Government form',r.trade.government],
+  ['Regionaler Handelskorridor','Regional trade corridor',r.trade.corridor],['Infrastruktur und Stabilität','Infrastructure and stability',r.development],
+  ['Unruhen','Unrest',r.unrest],['Gouverneur','Governor',r.governor],['Handelsstandort','Trading center',r.commerce]
+ ];
+ return '<details data-galactic-income><summary>'+tr('Planetenertrag','Planetary revenue')+' · '+credit(data.credits)+' '+tr('Credits','credits')+'</summary><p>'+
+  tr('Aktueller Beitrag aus der planetaren Ertragsberechnung. Andere Haushaltsposten werden getrennt verbucht.','Current contribution from the planetary revenue calculation. Other budget items are accounted for separately.')+
+  '</p><dl><div><dt>'+tr('Grundertrag','Base revenue')+'</dt><dd>'+credit(data.base)+'</dd></div>'+
+  factors.filter(([, ,value])=>value!==1).map(([de,en,value])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+percent(value)+'</dd></div>').join('')+
+  '<div><dt>'+tr('Lokaler Faktor nach Begrenzung','Local factor after limits')+'</dt><dd>'+percent(r.local)+'</dd></div></dl></details>';
+}
 function galacticAtlasDetail(i){
  const frame=galacticFrame(),owner=galacticDisplayOwner(i),id=galacticOwnerIds[owner]||owner;
  if(frame){
@@ -24991,7 +25064,9 @@ function galacticAtlasDetail(i){
   '<div><dt>'+tr('Militärische Kontrolle','Military control')+'</dt><dd>'+(controlUnconfirmed?tr('Unbestätigt','Unconfirmed'):galacticName(id))+'</dd></div>'+
   '<div><dt>'+tr('Kontrolldauer in Runden','Rounds held')+'</dt><dd>'+galacticTenureText(galacticControlTenure(i))+'</dd></div>'+
   '<div><dt>'+tr('Stabilität','Stability')+'</dt><dd>'+(x.stability??'—')+'</dd></div>'+
-  '<div><dt>'+tr('Versorgung','Supply')+'</dt><dd>'+(x.supply??'—')+'</dd></div></dl>'+
+  '<div><dt>'+tr('Niedrigster Vorrat eigener laufender Einsätze','Lowest stock among own active operations')+'</dt><dd>'+
+   (x.supply==null?'—':x.supply+' %')+'</dd></div></dl>'+
+  (x.own?galacticLocalIncome(i):'')+
   (agreements.length?'<p data-untranslated>'+agreements.map(p=>tr(...galacticPactLabels[p.kind])).join(' · ')+'</p>':'')+
   (claim?'<p data-untranslated>'+tr('Territorialer Anspruch bis Runde','Claim through round')+' '+claim.until+'</p>':'')+
   (accession?.side===side?'<p data-untranslated>'+tr(...galacticWorldOrders[accession.kind||'accession'])+' · '+
@@ -25354,7 +25429,7 @@ function shadowPlanConquest(faction,origin,account){
  if(!shadowConquestCommand(faction)||account.supply<32||warFunds(faction)<440)return false;
  const options=Object.values(g.shadow.crisis?.sites??{}).filter(site=>
   shadowConquestEligible({type:'capture',faction,world:site.world,from:origin},true));
- options.sort((a,b)=>(b.influence-warDefense(b.world))-(a.influence-warDefense(a.world))||a.world-b.world);
+ options.sort((a,b)=>(b.influence-warPlanningDefense(faction,b.world))-(a.influence-warPlanningDefense(faction,a.world))||a.world-b.world);
  for(const {world} of options){
   const o=warDraft(world,faction,'capture','',{from:origin,plan:'strategic',rules:'balanced'});
   if(o.fleet<4||o.ground<5)continue;
