@@ -2579,14 +2579,14 @@ function economyTurn(L){
  const taxes=Math.round((410+m.iw*9+m.pl*2+owned.length*12)*[.84,1,1.18][c.tax]);
  const production=incomeWorld+owned.reduce((s,p)=>s+p.imperial.industry*12,0);
  const trade=owned.reduce((s,p)=>s+(p.route>0?24:0),c.infrastructure*22);
- const loss=Math.round((taxes+production+trade)*c.corruption*.0026);
+ const loss=fiscalImperialCorruptionLoss(taxes+production+trade,c.corruption);
  const forces=Math.round((m.fl*3+m.ss*2+unitPlans.reduce((s,d)=>s+c.units[d[0]]*(d[4]+1),0))*[.77,1,1.28][c.defense]);
  const occupied=owned.reduce((s,p)=>s+Math.round(p.imperial.presence/10),0);
  const construction=c.death.task?60+c.death.phase*19:0;
  const institutes=c.research*14+c.security*13+c.infrastructure*10+c.missions.length*10+c.builds.length*12+58;
  const intelligence=c.security*13+c.missions.length*10,industry=c.research*14+c.infrastructure*10+c.builds.length*12;
  const items=[['military',forces],['occupation',occupied],['public',institutes-intelligence-industry],['industry',industry],['intelligence',intelligence],['activity',construction],['corruption',loss],['personnel',hierarchyPay('imp')]];
- const result=fiscalSettle('imp',taxes+production+trade,items,L);
+ const result=fiscalSettle('imp',taxes+production+trade,items,L,0,c.corruption);
  const inc=result.income,exp=result.expense;m.i1=inc;m.i2=exp;
  c.budget={inc,exp,items:[['Steuern',taxes+result.surcharge],['Planetare Produktion',production],['Handelsrouten',trade+result.trade],...result.lines.map(line=>[fiscalCategories[line.id][0],-line.assessed]),['Schuldendienst',-result.interest]]};
  c.raw=C(c.raw+Math.round(owned.reduce((s,p)=>s+p.imperial.ore,0)/3)-c.defense-c.builds.length,0,160);
@@ -11199,10 +11199,10 @@ function warInitialSupply(o){
 }
 function warSupplyFactors(o,includeRoute=true){
  const demand=Math.max(3,Math.round((5+(o.fleet+o.ground)/12)*(o.plan==='siege'?1.2:1)-(warLogistics(o)?3:0)));
- const budget=fiscalSupplyPenalty(o.faction);
+ const budget=fiscalSupplyPenalty(o.faction),corruption=fiscalCorruptionSupply(o.faction);
  const route=includeRoute?galacticSupplyFactors(o):null;
- const total=demand+budget+(route?galacticSupplyPenalty(o,route):0);
- return {demand,budget,route,total};
+ const total=demand+budget+corruption+(route?galacticSupplyPenalty(o,route):0);
+ return {demand,budget,corruption,route,total};
 }
 function warStrategicReserves(f){
  let fleet=0,ground=0;
@@ -11491,10 +11491,11 @@ function warOpenMap(i){if(PD[i]){PS=i;tab='map';go();}}
 function warOpenDesk(f){if(warSides().includes(f)&&warSide!==f){warSide=f;warHistoryPage=0;}warFleetViews.delete(g);tab=g.im.on?'army':'mil';go();}
 function warSupplyInfo(o){
  const known=warOwner(o.world)===o.faction&&PD[o.from]&&warOwner(o.from)===o.faction;
- const {demand,budget,route,total}=warSupplyFactors(o,known);
+ const {demand,budget,corruption,route,total}=warSupplyFactors(o,known);
  const stock=Number.isFinite(o.supply)?o.supply:warInitialSupply(o);
  const factors=[
   ['Auftragsbedarf','Operation demand',demand],['Offener Militär- oder Versorgungshaushalt','Unfunded military or supply spending',budget],
+  ['Nachschubverlust durch Korruption','Supply loss due to corruption',corruption],
   ...(route?[
    ['Blockade am Ziel','Blockade at the destination',route.destination],['Blockade am Abflugort','Blockade at the origin',route.origin],
    ['Hyperraumverbindung','Hyperspace connection',route.route],['Auslastung','Congestion',route.congestion],
@@ -14001,6 +14002,12 @@ function fiscalBudgetFactor(a,id,template=a.policy.template,cut=a.policy.cut){
 function fiscalProcurementFactor(id,support){
  return id==='industry'||id==='activity'?1-support/100:1;
 }
+const fiscalImperialCorruptionLoss=(income,corruption)=>Math.round(income*corruption*.0026);
+function fiscalCorruptionSupply(side,corruption=g.im.c?.corruption??0,auditUntil=g.fiscal?.imp?.auditUntil??0){
+ if(side!=='imp'||!g.im.on)return 0;
+ const leakage=C(Math.floor((corruption-25)/20),0,3);
+ return Math.max(0,leakage-Number(auditUntil>0&&auditUntil>=g.r));
+}
 const fiscalAuditFactor=(id,until,round)=>id==='corruption'&&until>0&&until>=round ? .55 : 1;
 const fiscalAffordablePayment=(amount,cash,cap=0)=>Math.min(amount,Math.max(0,cash+cap));
 const fiscalCreditBuffer=(opening,income,headroom)=>Math.max(0,-opening)+Math.min(headroom,Math.round(income*.55));
@@ -14121,6 +14128,8 @@ function fiscalValidSave(s){
    (c.source===undefined||Array.isArray(c.source)&&c.source.length===2&&c.source.every(text=>typeof text==='string'&&text.length<=220)))))return false;
   if(a.last===null)return true;
   if(!validObject(a.last)||![a.last.income,a.last.expense].every(count))return false;
+  const corruptionBasis=a.last.corruptionBasis;
+  if(corruptionBasis!==undefined&&(f!=='imp'||!Number.isFinite(corruptionBasis)||corruptionBasis<0||corruptionBasis>100))return false;
   return f==='reb'?count(a.cash)&&count(a.last.cash):[a.last.paid,a.last.interest,a.last.principal,a.last.baseIncome,a.last.territory].every(count)&&
    Array.isArray(a.last.lines)&&a.last.lines.length<=Object.keys(fiscalCategories).length&&a.last.lines.every(l=>validObject(l)&&Object.hasOwn(fiscalCategories,l.id)&&count(l.assessed)&&count(l.paid)&&l.paid<=l.assessed&&(l.planned===undefined||count(l.planned))&&
     (l.base===undefined||Number.isFinite(l.base)&&l.base>=0));
@@ -14227,7 +14236,7 @@ function fiscalTerritoryRevenue(){
  });
  return revenue.map(Math.round);
 }
-function fiscalSettle(f,baseIncome,items,notes,territory=0){
+function fiscalSettle(f,baseIncome,items,notes,territory=0,corruptionBasis=null){
  const a=fiscalLedger(f);
  if(a.lastRound===g.r)return a.last;
  const [pool,key]=pools()[f],before=pool[key],prior=fiscalModel(f);
@@ -14249,6 +14258,7 @@ function fiscalSettle(f,baseIncome,items,notes,territory=0){
  });
  lines.sort(([id],[other])=>fiscalPaymentOrder(a,other)-fiscalPaymentOrder(a,id));
  const result={income,baseIncome,territory,surcharge,trade,expense:0,paid:0,interest:0,principal:0,lines:[],territoryCosts};
+ if(f==='imp'&&Number.isFinite(corruptionBasis))result.corruptionBasis=corruptionBasis;
  const service=()=>fiscalServiceDebt(f,before,result);
  let debtSettled=false;
  for(const [id,quote,base] of lines){
@@ -14390,6 +14400,7 @@ function fiscalQuote(f,action,amount,contract){
  if(action==='audit'||action==='trade'){
   if((action==='audit'?a.auditUntil:a.tradeUntil)>=g.r&&a[action+'Until'])return null;
   cash=-Math.round((action==='audit'?120:160)+m.revenue*.04);
+  if(action==='audit'&&f==='imp')quote.corruption=Math.max(0,g.im.c.corruption-5);
  }
  if(action==='sell'){
   const asset=amount===undefined?'concession':amount;
@@ -14466,7 +14477,11 @@ function fiscalApply(f,action,amount,persist=true,contract){
   const settlement=fiscalLegacySettlement();
   settlement.released=(settlement.released||0)+amount;
  }
- if(action==='audit'){a.auditUntil=g.r+5;if(f==='imp')ce('corrupt-5')}
+ const corruptionBefore=q.corruption===undefined?null:g.im.c.corruption;
+ if(action==='audit'){
+  a.auditUntil=g.r+5;
+  if(q.corruption!==undefined)g.im.c.corruption=q.corruption;
+ }
  if(action==='trade')a.tradeUntil=g.r+5;
  if(action==='sell'){a.sold=true;ap(q.loss)}
  pool[key]+=q.cash;
@@ -14474,7 +14489,7 @@ function fiscalApply(f,action,amount,persist=true,contract){
  if(q.cash<0&&!['reserve','repay'].includes(action))recordSpending(fiscalNames[action],f,before,pool[key]);
  fiscalRecord(f,fiscalNames[action],{cashBefore:before,cashAfter:pool[key],change:q.cash,financeAction:action,contractId:q.contract,
   addedInterest:q.addedInterest,allocation:action==='allocation'?a.policy.allocation:action==='institutions'?a.policy.institutions:undefined,
-  asset:q.asset,characterId:q.advisor});
+  asset:q.asset,characterId:q.advisor,changes:corruptionBefore===null?undefined:{corrupt:g.im.c.corruption-corruptionBefore}});
  if(persist&&!g.ov){statsSnapshot('action');auto()}
  return true;
 }
@@ -14607,10 +14622,14 @@ function fiscalForecast(f,action=null,amount=0){
  const seatAdjustment=Number.isFinite(previousCoordination)?previousCoordination-galacticTerritoryBudget(f).coordination:0;
  if(seatAdjustment>0&&!baseline.some(line=>line.id==='public'))baseline.push({id:'public',base:0});
  const auditUntil=action==='audit'?g.r+5:a.auditUntil;
+ const corruption=f==='imp'&&Number.isFinite(a.last?.corruptionBasis)?
+  fiscalImperialCorruptionLoss(base,q?.corruption??g.im.c.corruption):null;
+ if(corruption&&!baseline.some(line=>line.id==='corruption'))baseline.push({id:'corruption',base:0});
  const procurement=hierarchyOfficeSupport(f,'procurement');
  const lines=baseline.map(l=>{
   const priorFactor=fiscalBudgetFactor(a,l.id)*fiscalAuditFactor(l.id,a.auditUntil,a.lastRound);
-  const assessed=Math.max(0,(l.base??(l.planned??l.assessed)/priorFactor)+(l.id==='public'?seatAdjustment:0));
+  const assessed=l.id==='corruption'&&corruption!==null?corruption:
+   Math.max(0,(l.base??(l.planned??l.assessed)/priorFactor)+(l.id==='public'?seatAdjustment:0));
   return [l.id,Math.round(assessed*fiscalBudgetFactor(a,l.id,targetTemplate,Boolean(useCut))*fiscalAuditFactor(l.id,auditUntil,nextRound)*fiscalProcurementFactor(l.id,procurement))];
  });
  const spend=lines.reduce((sum,[,n])=>sum+n,0);
@@ -14950,6 +14969,9 @@ function fiscalDialog(f,action){
   const p=fiscalForecast(f,action,number);
   const [horizon,cash,debts,score]=fiscalProjection(f,action,number,p)[0];
   estimate.innerHTML=tr('Änderung der Staatskasse','Treasury change')+' '+fiscalCredits(q.cash)+'<br>'+
+   (q.corruption!==undefined?tr('Korruption','Corruption')+' '+g.im.c.corruption+' → '+q.corruption+'<br>'+
+    tr('Nachschubverlust durch Korruption','Supply loss due to corruption')+' '+fiscalCorruptionSupply(f)+' → '+
+    fiscalCorruptionSupply(f,q.corruption,g.r+5)+' '+tr('Punkte pro Einsatzrunde','points per execution round')+'<br>':'')+
    (q.advisor?tr('Beratung','Adviser')+' '+guideEscape(characterTitle(q.advisor))+'<br>':'')+
    (q.addedInterest?tr('Zusätzliche Zinsen','Extra interest')+' '+fiscalCredits(q.addedInterest)+'<br>':'')+
    (q.term?tr('Laufzeit und Rundenzins','Term and interest per round')+' '+q.term+' · '+(100*q.rate).toFixed(1)+'%<br>':'')+
