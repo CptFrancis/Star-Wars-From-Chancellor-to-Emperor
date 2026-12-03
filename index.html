@@ -11403,9 +11403,10 @@ function warGovernance(notes=[]){
   const guard=w.station>0||p.t>=49;
   const pressure=shadowLocalPressure(i);
   const underworld=pressure>=45&&!guard?1:0;
-  if(f==='imp'&&underworld&&pressure>=65&&w.infrastructure>=50)exposure=true;
+  const entrenched=underworld&&pressure>=60;
+  if(f==='imp'&&entrenched&&pressure>=65&&w.infrastructure>=50)exposure=true;
   w.loyalty=C(w.loyalty+(governor.loyalty||(w.unrest>=37?-1:0)),0,100);
-  w.stability=C(w.stability+(guard?1:0)+governor.stability-(w.infrastructure<45?2:0)-(w.unrest>=55?2:0),0,100);
+  w.stability=C(w.stability+(guard?1:0)+governor.stability-(w.infrastructure<45?2:0)-(w.unrest>=55?2:0)-(entrenched&&w.unrest>=48?1:0),0,100);
   const politicalCenter=warStrategic(i)[2]==='politics'&&w.stability>=52&&w.infrastructure>=45&&!p.b;
   w.political=C((w.political??55)+(w.loyalty>=60?1:w.unrest>=55?-1:0)+governor.political+(politicalCenter?1:0)-underworld,0,100);
   w.unrest=C(w.unrest+(w.loyalty<45?2:-1)+(guard?-2:0)+(w.stability<35?2:0)-(w.political>=70?1:0)-governor.security+underworld,0,100);
@@ -22307,17 +22308,17 @@ function shadowLocalPressure(world){
  if(!PD[world]||['shadow','dawn'].includes(galacticOwnerId(world)))return 0;
  const neighbors=galacticSupplyNetwork.get(world);
  const trading=i=>g.pn[i]?.route>0||g.pn[i]?.atlasTrade?.until>=g.r;
- const focus=(site,influence)=>{
+ const focus=(site,influence,protectedRoute=false)=>{
   if(site===world)return Math.floor(influence*(g.pn[world].b?.5:1));
   if(g.pn[world].b||g.pn[site]?.b)return 0;
   const linked=neighbors?.has(site)||trading(world)&&trading(site)&&galacticSectorKey(world)===galacticSectorKey(site);
-  return linked?Math.floor(influence*.55):0;
+  return linked?Math.floor(influence*(protectedRoute?.25:.55)):0;
  };
  const s=g.shadow,c=s?.crisis;
  let pressure=0;
  if(c&&shadowNetworkActive(s))for(const [id,site] of Object.entries(c.sites)){
   if((c.audits[id]??-1)>=g.r)continue;
-  pressure=Math.max(pressure,focus(site.world,site.influence));
+  pressure=Math.max(pressure,focus(site.world,site.influence,(c.routes?.[id]??-1)>=g.r));
  }
  for(const id of shadowIndependentNetworks){
   const record=g.expansion?.organisations?.[id];
@@ -22517,9 +22518,10 @@ function crisisMarkup(s,expanded=[]){
  const rivals=known&&race?Object.entries(race.bids).map(([id])=>item(guideEscape(crisisLabel(id))+
   (race.winner===id?' · '+shadowText('Führung übernommen','Assumed leadership'):!race.winner?' '+crisisButton('rival',id):''))).join(''):'';
  const networks=Object.entries(crisisSites).filter(([id])=>c.sites[id]&&known).map(([id,name])=>{
-  const intel=c.intelligence[id],fresh=intel&&g.r-intel.round<=8;
+  const intel=c.intelligence[id],fresh=intel&&g.r-intel.round<=8,protectedUntil=c.routes?.[id];
+  const protection=protectedUntil>=g.r?' · '+shadowText('Handelsrouten geschützt bis Runde','Trade routes protected until round')+' '+protectedUntil:'';
   return item(guideEscape(name)+' · '+(fresh?intel.influence+'–'+(intel.influence+9)+' %':shadowText('Keine aktuellen Zahlen','No current figures'))+
-   ' '+crisisButton('dossier',id)+(fresh?' '+crisisButton('audit',id)+' '+crisisButton('protect-routes',id):''));
+   protection+' '+crisisButton('dossier',id)+(fresh?' '+crisisButton('audit',id)+' '+crisisButton('protect-routes',id):''));
  }).join('');
  const portfolios=known?Object.entries(c.portfolios).map(([id,p])=>item(guideEscape(crisisLabel(id))+' · '+
   shadowText('Vermögen, untere Schätzung','Assets, lower estimate')+' '+fiscalCredits(Math.floor(p.balance/50)*50)+' · '+
