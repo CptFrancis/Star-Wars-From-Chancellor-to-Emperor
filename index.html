@@ -10438,7 +10438,7 @@ const warLossMandates={
  sep:['S','sys','Rückhalt der Mitgliedssysteme','Member system support'],
  imp:['im','pl','Öffentliche Loyalität','Public loyalty']
 };
-const warLossPressureLimit=4;
+const warLossPressureLimit=4,warPublicMandateLimit=2;
 const warLossPressureMinCasualties=5,warLossPressureMinShare=.3;
 const warText=(table,id)=>tr(...table[id].slice(0,2));
 const warFaction=f=>warRegionalFaction(f)?galacticName(f):f==='reb'?tr('Rebellenallianz','Rebel Alliance'):f==='bank'?tr(...bankingTitle):factionText(f);
@@ -10457,7 +10457,7 @@ function warValidSave(save){
  const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
  if(!object(w)||w.version!==1||!counter(w.next)||!counter(w.last)||w.last>save.r||
   !Array.isArray(w.operations)||!Array.isArray(w.recovery)||!['worlds','people','intel','spent','casualties'].every(key=>object(w[key])))return false;
- const ids=new Map(),lossPressureByRound=new Map();
+ const ids=new Map(),lossPressureByRound=new Map(),publicMandatesByRound=new Map();
  if(!w.operations.every(o=>{
   if(!object(o)||!counter(o.id)||o.id===0||o.id>=w.next||ids.has(o.id)||!index(o.world)||
    !['rep','sep','imp','reb'].includes(o.faction)&&!warRegionalFaction(o.faction,save)||
@@ -10497,6 +10497,13 @@ function warValidSave(save){
    const total=(lossPressureByRound.get(key)||0)+o.lossPressure;
    if(total>warLossPressureLimit)return false;
    lossPressureByRound.set(key,total);
+  }
+  if(o.publicMandate!==undefined){
+   if(!Object.hasOwn(warLossMandates,o.faction)||!warTaking(o.type)||o.status!=='won'||o.newOwner!==o.faction||
+      !counter(o.ended)||o.ended>save.r||!counter(o.publicMandate)||o.publicMandate<1)return false;
+   const key=o.faction+':'+o.ended,total=(publicMandatesByRound.get(key)||0)+o.publicMandate;
+   if(total>warPublicMandateLimit)return false;
+   publicMandatesByRound.set(key,total);
   }
   return !warActive(o)||o.ended==null&&['started','last','progress','counted','reserve','cost','lossFleet','lossGround','seed','duration','supply'].every(k=>counter(o[k]))&&
    o.started<=o.last&&o.last<=save.r&&o.progress<=100&&o.supply<=100&&o.reserve+o.cost<=o.budget&&
@@ -11069,7 +11076,36 @@ function warPoliticalLoss(o){
  if(pressure<=0)return null;
  g[pool][key]-=pressure;
  o.lossPressure=pressure;
+ if(o.faction==='rep'&&o.status==='lost'&&g.o.sup<100)g.o.sup++;
  return [de+' −'+pressure+' durch gemeldete Verluste.',en+' −'+pressure+' from reported losses.'];
+}
+function warPublicCampaignMandate(o){
+ if(!Object.hasOwn(warLossMandates,o.faction)||o.newOwner!==o.faction||!warTaking(o.type)||
+   o.rules==='force'||PD[o.world][4]<8||o.result==='costly'||o.counted>o.duration+1||
+   o.lossFleet+o.lossGround>=warLossPressureMinCasualties||fiscalSupplyPenalty(o.faction)>0)return null;
+ const spent=warData().operations.reduce((n,order)=>n+(order.faction===o.faction&&order.ended===g.r?(order.publicMandate??0):0),0);
+ const [pool,key,de,en]=warLossMandates[o.faction];
+ const gain=Math.min(warPublicMandateLimit-spent,PD[o.world][4]>=9?2:1,100-g[pool][key]);
+ if(gain<=0)return null;
+ g[pool][key]+=gain;o.publicMandate=gain;
+ return [de+' +'+gain+' durch einen zügigen Erfolg auf einem strategischen Planeten.',
+  en+' +'+gain+' after a timely victory on a strategic planet.'];
+}
+function warProlongedCampaign(active,notes){
+ if(g.r%4!==0)return;
+ for(const side of warSides()){
+  const costly=active.some(o=>o.faction===side&&warActive(o)&&warTaking(o.type)&&o.counted>o.duration+1&&o.cost>o.budget*.8);
+  if(!costly||fiscalSupplyPenalty(side)<2)continue;
+  const [pool,key]=warLossMandates[side];
+  if(g[pool][key]<=0)continue;
+  g[pool][key]--;
+  if(side==='rep')g.o.sup=Math.min(100,g.o.sup+1);
+  // Secret separatist financing stays within the separatist briefing.
+  const reason=['Ein langer Kriegseinsatz belastet den unterfinanzierten Nachschub und schwächt den politischen Rückhalt.',
+   'A prolonged campaign is straining the underfunded supply budget and weakening political support.'];
+  if(side!=='sep')notes.push(tr(...reason));
+  journalEntry('decisions',{title:reason,secret:side==='sep',politicalSupport:-1},side);
+ }
 }
 function warCapture(o){
  const p=g.pn[o.world],w=warDevelop(o.world);
@@ -11224,8 +11260,8 @@ function warFinish(o,status,result,{era=false}={}){
  if(!era&&['won','lost','partial'].includes(status)&&o.faction==='imp'&&o.lead==='thrawn'&&o.formation>=0&&['fleet','base'].includes(o.type))
   thrawnFleetResult(o.formation,status==='won',o.type==='fleet'?0:1);
  if(o.lead)for(const [id] of warAssistants(o))changeCharacterLink(o.lead,id,status==='won'?2:-1);
- const fallout=era?null:warPoliticalLoss(o);
- const summary=fallout?warResults[result].map((label,index)=>label+' · '+fallout[index]):warResults[result];
+ const effects=era?[]:[warPoliticalLoss(o),status==='won'?warPublicCampaignMandate(o):null].filter(Boolean);
+ const summary=warResults[result].map((label,index)=>[label,...effects.map(text=>text[index])].join(' · '));
  warLog(o,summary,status==='lost'?'critical':'info',journalDiff(before));
  return true;
 }
@@ -11572,6 +11608,7 @@ function warRound(notes){
  }
  const active=w.operations.filter(warActive).sort((a,b)=>(a.type==='defend'?-1:0)-(b.type==='defend'?-1:0));
  for(const o of active)warAdvance(o);
+ warProlongedCampaign(active,notes);
  characterPledgeRound(notes);
  warGovernance(notes);
  if(g.r>6&&g.r%7===0)warRegionalOffensives();
@@ -11997,6 +12034,9 @@ function warInfo(o){
   `Politisches Risiko. Ab ${warLossPressureMinCasualties} Verlusten und mindestens ${warLossPressureMinShare*100} % der eingesetzten Kräfte kann ${mandate[2]} sinken. Je Fraktion und Runde sind bis zu ${warLossPressureLimit} Punkte möglich.`,
   `Political risk. Losses of at least ${warLossPressureMinCasualties} units and ${warLossPressureMinShare*100}% of deployed forces can reduce ${mandate[3].toLowerCase()}. The effect is capped at ${warLossPressureLimit} points per faction and round.`)+
   '</p>':'';
+ const mandateForecast=!warHostile(o)&&warTaking(o.type)&&PD[o.world][4]>=8?'<p>'+warL(
+  'Ein zügiger, verhältnismäßiger Erfolg kann den politischen Rückhalt stärken. Ein langer und weitgehend ausgegebener Feldzug kann bei unterfinanziertem Nachschub Rückhalt kosten.',
+  'A timely, proportionate success can strengthen political support. A prolonged campaign that has spent most of its budget can cost support if supply obligations are underfunded.')+'</p>':'';
  const factors={strength:['Streitkräfte','Forces'],command:['Kommando','Command'],defense:['Verteidigung','Defense'],
   planning:['Planung und Doktrin','Planning and doctrine'],assessment:['Sicherheitsauswertung','Security assessment'],funding:['Finanzierter Geheimdienst','Funded intelligence service'],interference:['Bekannte Störungen durch lokale Netzwerke','Known interference from local networks'],situation:['Versorgung und Lage','Supply and situation']};
  const standing=o.lead&&characterPlayerAccess(o.lead)&&warAllegiance(o.lead)===o.faction?characterCommandStanding(o.lead):null;
@@ -12007,7 +12047,7 @@ function warInfo(o){
   Math.round((100-e.high)*warPlans[o.plan][5]*warRules[o.rules][5]*.36)+'–'+Math.round((100-e.low)*warPlans[o.plan][5]*warRules[o.rules][5]*.48)+' %</b></span></div>'+
   '<p>'+(e.known?warL('Bestätigte Verteidigung','Confirmed defense')+' '+e.defense+' / 120'+(e.defender?' · '+warOfficer(e.defender):''):warIntel(o).found?warL('Veraltete Aufklärung','Outdated intelligence'):warL('Aktuelle Aufklärung fehlt.','Current intelligence is unavailable.'))+'</p>'+
   '<details><summary>'+warL('Einflussfaktoren','Contributing factors')+'</summary><ul>'+Object.entries(e.factors).map(([k,v])=>'<li>'+guideEscape(tr(...factors[k]))+' '+(v>0?'+':'')+v+'</li>').join('')+'</ul>'+
-  commandNote+'<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p>'+publicRisk+'</details>'+warSupplyInfo(o);
+  commandNote+'<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p>'+publicRisk+mandateForecast+'</details>'+warSupplyInfo(o);
 }
 function warAdviserPlans(order,plans,ignoring=0){
  const options=plans.map(plan=>{
