@@ -1804,7 +1804,7 @@ XT.cha=()=>characterList('Charaktere',CD.map((person,index)=>{
 }),({person:c,index,loyal:l,trust:t,influence:i,rosterStatus})=>{return`<div class="pan">${characterAvatar(c.n,c.col)} <b>${c.n}</b> – ${c.p}<br><small>${characterStatusLabel(rosterStatus)} · ${ql(l,['abtrünnig','unzufrieden','loyal','ergeben'])} · ${c.r}</small>${bars([['l','Loyalität'],['t','Vertrauen']],{l,t},c.col)}${characterInfluenceBar(i,c.col)}<small>Ziel: ${c.z}${Object.keys(c.m).filter(f=>g.f[f]).map(f=>' '+c.m[f]).join('')}</small><p data-untranslated>${holoProfileLocation(castRepublicIds[index])}</p>${characterMemory(index)}${characterProfilePanel(castRepublicIds[index])}${warProfile(castRepublicIds[index])}</div>`});
 function chd(L){const R=g.R,S=g.S,c=g.cv,u=(k,d)=>{c[k]=C(c[k]+d,0,100)};
  u('cg',S.mils>55?1:-1);u('cn',S.res>800&&S.wirs>45?1:-1);u('cm',R.sen>55?1:-1);u('cc',R.vol>50?1:-1);u('cw',(R.jed>55?1:-1)-(g.ver>40?1:0));u('co',R.jed>55?1:-1);u('ca',(g.f.anakin?1:0)-(R.jed<40?1:0));
- [['cg','mils-6 fro-3','Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.']].forEach(([k,e,m])=>{if(c[k]<25&&RI(3)==0){ap(e);L.push(m)}})}
+ [['cg','mils-6 fro-3','Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.','grievous'],['cn','res-300 fue-4','Gunray zweigt Gelder ab und verhandelt heimlich mit den Hutten.','gunray'],['cm','oi+5 al+4 sen-3','Mas Amedda spielt Bail Organa geheime Informationen zu.','amedda'],['cc','sup+4 sen-3 vol-2','Senatorin Chuchi schließt sich der Opposition an.','chuchi'],['cw','ij+6 jed-3','Mace Windu ordnet eigene Ermittlungen an.','windu'],['co','ij+4 al+2','Obi-Wan Kenobi stellt unbequeme Fragen im Senat.','obi']].forEach(([k,e,m,id])=>{if(c[k]<25&&characterCanActInRound(id)&&RI(3)==0){ap(e);L.push(m)}})}
 /* Order 66 */
 const ORDER_GUIDE_RULES=[
  ['Kontrolle über die Klonarmee ≥ 75',x=>x.R.klo>=75],
@@ -2040,7 +2040,7 @@ const characterMoves=[
  ['Gunray','Gunray hält Ersatzteile zurück, bis seine Verträge sicher sind.',x=>x.S.res<1000||x.cv.cn<55,'wirs+2 dro-4 cn-2'],
  ['Padmé','Padmé bringt einen Prüfauftrag in den Haushaltsausschuss ein.',x=>x.o.oi>=25,'inv+4 cr+3'],
  ['Bail','Bail gewinnt Handelsdelegierte für die nächste Abstimmung.',x=>x.o.al>=22,'sup+4 al+2'],
- ['Amedda','Amedda streicht einen kritischen Tagesordnungspunkt.',x=>x.cv.cm>=60,'cm+2 inf+3 cr+2'],
+ ['Amedda','Amedda warnt vor einem kritischen Tagesordnungspunkt.',x=>x.cv.cm>=60,''],
  ['Chuchi','Chuchi knüpft ihre Unterstützung an zivile Hilfen.',x=>x.R.vol<60,'cc-3 sen-2 al+2'],
  ['Windu','Windu weist dem Jedi-Orden eine zweite Prüfung zu.',x=>x.ver>=20,'ij+4 cw-2'],
  ['Kenobi','Kenobi liefert der Admiralität einen unabhängigen Frontbericht.',x=>x.R.jed>=50,'co+3 ed+2'],
@@ -2059,17 +2059,21 @@ function rememberEvent(id,note){
 function characterTurn(L){
  const eligible=characterMoves.map((move,i)=>i).filter(i=>{
   const again=g.people[i][0];
-  return (!again||g.r-again.r>=4)&&characterMoves[i][2](g);
+  return characterCanActInRound(castRepublicIds[i])&&(!again||g.r-again.r>=4)&&characterMoves[i][2](g);
  });
  if(eligible.length&&g.r%2===0){
   const i=eligible[RI(eligible.length)], [,note,,effect]=characterMoves[i];
   ap(effect);remember(i,note);L.push(note);
  }
- if(g.r%3===0&&thr()>=28){
+ const opposition=[['padme',3,'Padmé'],['bail',4,'Bail']].filter(([id])=>characterCanActInRound(id));
+ if(g.r%3===0&&thr()>=28&&opposition.length){
   const evidence=g.o.oi>=g.o.al;
-  const note=evidence?'Padmé eröffnet mit Bails Unterstützung eine neue Anhörung.':'Bail hält mit Padmés Fraktion eine umstrittene Vorlage auf.';
+  const note=opposition.length===2?
+   evidence?'Padmé eröffnet mit Bails Unterstützung eine neue Anhörung.':'Bail hält mit Padmés Fraktion eine umstrittene Vorlage auf.':
+   opposition[0][2]+(evidence?tr(' eröffnet eine neue Anhörung.',' opens a new hearing.'):
+    tr(' widerspricht der umstrittenen Vorlage.',' opposes the disputed motion.'));
   ap(evidence?'inv+4 cr+3':'al+4 sen-3 inf-2');g.o.strategy=evidence?'Untersuchung':'Abstimmung';
-  remember(3,note);remember(4,note);L.push(note);
+  opposition.forEach(([,index])=>remember(index,note));L.push(note);
   if(g.o.inv>=45)g.nd=Math.min(g.nd,g.r+1);
  }
  if(g.f.independentCommission)ap('inv+2');
@@ -2863,7 +2867,7 @@ function activationTurn(L){
 function characterTurnImperial(L){
  const c=g.im.c,f=c.figures,v=f.vader;
  activationTurn(L);
- if(alive(v)&&v.status!=='Gefangen'){
+ if(characterCanActInRound('vader')){
   if(v.loyal<46&&v.ambition>=58&&c.turn-v.lastMove>=4){
    ce('va-4 ve+4 officers-3');
    v.exposure=Math.min(5,v.exposure+1);v.lastMove=c.turn;
@@ -2891,7 +2895,7 @@ function characterTurnImperial(L){
   ['leia',()=>c.rebels.organized&&f.leia.status==='Feindlich','pub+3 lep+2','Leia gewinnt Unterstützung für die Allianz.'],
   ['luke',()=>f.luke.status==='Feindlich','lp+3 ll+2','Luke setzt seine Ausbildung eigenständig fort.']
  ];
- const candidates=actors.filter(([id,can])=>figureActive(f[id])&&!settled(f[id])&&c.turn-f[id].lastMove>=6&&can());
+ const candidates=actors.filter(([id,can])=>characterCanActInRound(id)&&!settled(f[id])&&c.turn-f[id].lastMove>=6&&can());
  if(c.turn%3===0&&candidates.length){
   const [id,,effects,note]=candidates[RI(candidates.length)];
   ce(effects);f[id].lastMove=c.turn;figureMemory(id,note);L.push(note);
@@ -5035,7 +5039,7 @@ englishGameText.push(
  ['Die Separatisten drängen vor','The Separatists are advancing'],
  ['Die Front ist ausgeglichen','Neither side has the advantage at the front']
 );
-englishGameText.push(['Zurückgetreten','Resigned']);
+englishGameText.push(['Zurückgetreten','Resigned'],['Amedda warnt vor einem kritischen Tagesordnungspunkt.','Amedda warns about a critical agenda item.']);
 englishGameText.push(['Eine republikanische Garnison zur Prüfung vorschlagen.','Propose a Republic garrison for consideration.'],['Einen geheimen separatistischen Einsatz zur Prüfung vorschlagen.','Propose a covert Separatist operation for consideration.'],['Dooku empfiehlt neue Handelsgespräche.','Dooku recommends new trade talks.'],['Grievous beantragt die Verlegung der Flotte.','Grievous requests permission to redeploy the fleet.'],['Anakin bittet um Verstärkung für bedrängte Klone.','Anakin asks for reinforcements for clone troops under pressure.'],['Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.','Grievous mutinies and launches a campaign under his own command.'],['Tarkin empfiehlt strengere Kontrollen.','Tarkin recommends tighter controls.'],['Pryce fordert mehr Rohstoffe für ihren Sektor.','Pryce requests more raw materials for her sector.']);
 englishGameText.push(['Nicht geboren','Never born'],['Palpatine im Duell gefallen','Palpatine fell in the duel'],['Maul überlebt die Konfrontation. Palpatines Kampagne endet.','Maul survives the encounter. Palpatine’s campaign ends.']);
 const localizeText=(()=>{
@@ -9246,6 +9250,10 @@ function characterState(id,create=false){
  return Object.hasOwn(people,id)?people[id]:null;
 }
 function characterActive(id,save=g){return characterBaseActive(id,save)&&hierarchyOnDuty(id,save)}
+function characterCanActInRound(id){
+ const status=g.warfare?.people?.[id]?.status;
+ return characterActive(id)&&!['captured','missing','dead','injured'].includes(status);
+}
 function characterBaseActive(id,save=g){
  if(!save)return false;
  if(save.shadow?.anakinLost&&['anakin','vader','luke','leia'].includes(id))return false;
@@ -14948,27 +14956,49 @@ const fiscalImpacts={
  legacyRelease:['Nach Begleichung aller Ansprüche kann die verbleibende Reserve ausdrücklich an die imperiale Kasse übertragen werden.','Once all claims are settled, the remaining reserve can be transferred to the Imperial treasury with explicit approval.'],
  budget:['Die Vorlage verändert die laufenden Ausgaben. Militärische und wirtschaftliche Schwerpunkte erhöhen bei voller Finanzierung alle drei Runden die zugehörige Stärke.','The template changes recurring costs. Military and economic focuses increase the relevant strength every three rounds when fully funded.']
 };
+function fiscalEmergencyOptions(f){
+ if(!fiscalActive().includes(f)||g.ov)return [];
+ const model=fiscalModel(f);
+ if(model.stage<4)return [];
+ const ledger=fiscalLedger(f),credit=Math.min(200,model.headroom);
+ const candidates=[
+  ['release',Math.min(200,ledger.reserve)],['cut'],['tax'],
+  ['budget','emergency'],['insolvency'],
+  ...Object.keys(fiscalSaleAssets).map(asset=>['sell',asset]),
+  ['priority','supply'],['defer'],['loan',credit],['bond',credit]
+ ];
+ const choices=[];
+ for(const [action,amount] of candidates){
+  if(choices.some(entry=>entry.action===action)||!fiscalQuote(f,action,amount))continue;
+  const detail=action==='budget'?fiscalTemplates[amount].label:
+   action==='sell'?fiscalSaleAssets[amount].label:action==='priority'?fiscalCategories[amount]:null;
+  choices.push({action,amount,label:tr(...fiscalNames[action])+(detail?' · '+tr(...detail):'')});
+  if(choices.length===3)break;
+ }
+ return choices;
+}
 function fiscalEmergency(f){
- if(timedGuideScreen()||!fiscalActive().includes(f)||fiscalModel(f).stage<4)return;
+ if(timedGuideScreen()||g.ov||!fiscalActive().includes(f)||fiscalModel(f).stage<4)return;
  const title=tr('Finanzielle Notfallsitzung','Emergency finance session');
  const holder=makeGuideDialog(title,'finance-dialog');
  if(!holder)return;
- const {dialog}=holder;
+ const {dialog}=holder,choices=fiscalEmergencyOptions(f);
  dialog.dataset.untranslated='';
- const first=fiscalLedger(f).reserve>0?'release':'loan';
- const choices=[first,'cut','tax'];
- dialog.innerHTML='<header class="guide-title"><h2>'+title+'</h2></header><p>'+factionText(f)+'</p><p>'+
-  tr('Der Haushalt ist in einer schweren Krise. Wähle eine Maßnahme zur Prüfung. Beträge und Folgen siehst du vor der Genehmigung.','The budget is in a severe crisis. Select a measure to review its amount and impact before approval.')+'</p>'+
-  choices.map((action,i)=>'<p><button data-option="'+i+'">'+['A','B','C'][i]+' · '+tr(...fiscalNames[action])+'</button></p>').join('')+
+ const message=choices.length?
+  tr('Der Haushalt ist in einer schweren Krise. Wähle eine Maßnahme zur Prüfung. Beträge und Folgen siehst du vor der Genehmigung.','The budget is in a severe crisis. Select a measure to review its amount and impact before approval.'):
+  tr('Derzeit steht keine weitere sofort genehmigungsfähige Maßnahme zur Verfügung.','No further measures are eligible for immediate approval.');
+ dialog.innerHTML='<header class="guide-title"><h2>'+title+'</h2></header><p>'+factionText(f)+'</p><p>'+message+'</p>'+
+  choices.map((choice,i)=>'<p><button data-option="'+i+'">'+['A','B','C'][i]+' · '+guideEscape(choice.label)+'</button></p>').join('')+
   '<p><button data-option="3">D · '+tr('Sitzung ohne Beschluss beenden','Close without a decision')+'</button></p>';
  dialog.addEventListener('click',event=>{
   const option=event.target.closest('button[data-option]');if(!option)return;
-  holder.close();const action=choices[Number(option.dataset.option)];
-  if(action)fiscalDialog(f,action);
+  holder.close();
+  const choice=choices[Number(option.dataset.option)];
+  if(choice)fiscalDialog(f,choice.action,choice.amount);
  });
  holder.open();
 }
-function fiscalDialog(f,action){
+function fiscalDialog(f,action,suggestedAmount){
  if(!fiscalActive().includes(f)||!Object.hasOwn(fiscalNames,action)||timedGuideScreen())return;
  const holder=makeGuideDialog(tr(...fiscalNames[action]),'finance-dialog');
  if(!holder)return;
@@ -14997,6 +15027,8 @@ function fiscalDialog(f,action){
  dialog.innerHTML='<header class="guide-title"><h2>'+tr(...fiscalNames[action])+'</h2></header><form><p>'+factionText(f)+'</p>'+(fiscalImpacts[action]?'<p>'+tr(...fiscalImpacts[action])+'</p>':'')+picker+
  '<p data-estimate aria-live="polite"></p><button type="submit" class="ch">'+tr('Genehmigen','Approve')+'</button> <button type="button" data-cancel>'+tr('Abbrechen','Cancel')+'</button></form>';
  const form=dialog.querySelector('form'),estimate=dialog.querySelector('[data-estimate]'),submit=form.querySelector('[type=submit]');
+ if(amountAction&&Number.isSafeInteger(suggestedAmount))form.querySelector('input').value=suggestedAmount;
+ if(typeof suggestedAmount==='string'&&form.querySelector('select'))form.querySelector('select').value=suggestedAmount;
  const getAmount=()=>shareAction?Object.fromEntries([...form.querySelectorAll('[data-share]')].map(e=>[e.dataset.share,e.valueAsNumber])):
   amountAction?form.querySelector('input').valueAsNumber:form.querySelector('select')?.value;
  const render=()=>{
