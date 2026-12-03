@@ -11845,6 +11845,22 @@ function warDroidReconstruction(faction){
   ids.map(id=>'<button type="button" onclick="if(expansionRepairDroid(\''+id+'\'))tabv()" '+
    (warBlocked()||warFunds(faction)<220?'disabled':'')+'>'+guideEscape(characterName(id))+' · '+credit(220)+'</button>').join('')+'</div>';
 }
+function warPledgeOrders(side){
+ const rows=Object.entries(g.characterSystem?.pledges??{}).filter(([key,row])=>
+  row.result==='open'&&g.r<=row.due&&characterPledgeRules[key].side===side);
+ if(!rows.length)return '';
+ rows.sort((a,b)=>a[1].due-b[1].due);
+ return '<section class="war-card" data-pledge-orders><h4>'+warL('Offene persönliche Zusagen','Open personal pledges')+'</h4><ul>'+
+  rows.map(([key,row])=>{
+   const rule=characterPledgeRules[key],world=characterPledgeWorld(rule);
+   const order=guideEscape(warText(warTypes,rule.type));
+   const matching=warData().operations.some(o=>o.id>=row.firstOrder&&o.faction===side&&o.world===world&&o.type===rule.type&&warActive(o));
+   return '<li>'+warOfficer(rule.id)+' · '+warName(world)+' · '+order+' · '+warL('Frist bis Runde','Due by round')+' '+row.due+' '+
+    (matching?'<small>'+warL('Passender Auftrag läuft','Qualifying operation underway')+'</small>':
+     '<button type="button" onclick="warPlanner('+world+',\''+side+'\',\''+rule.type+'\')" '+(warBlocked()||warOwner(world)!==side?'disabled':'')+'>'+
+     warL('Auftrag planen','Plan operation')+'</button>')+'</li>';
+  }).join('')+'</ul></section>';
+}
 function warDesk(){
  const f=warSides().includes(warSide)?warSide:warSides()[0];warSide=f;
  const data=warData(),cap=warCapacity(f);
@@ -11882,6 +11898,7 @@ function warDesk(){
     warFactionLabel(side)+' · '+warL('Schiffsarchiv','Ship archive')+'</button>').join(''):'')+
   '<p>'+warL('Verfügbare Militärmittel','Available funding')+' '+credit(warFunds(f))+' · '+warL('Freie Flotte / Bodentruppen','Available fleet / ground forces')+' '+cap.free.join(' / ')+'</p>'+
   '<div class="war-actions">'+Object.entries(pages).map(([key,label])=>'<button type="button" aria-pressed="'+(key===warView)+'" onclick="warView=\''+key+'\';tabv()">'+guideEscape(tr(...label))+'</button>').join('')+'</div>'+
+  (['active','plans'].includes(warView)?warPledgeOrders(f):'')+
   '<form class="war-actions" onsubmit="warSearch=this.elements.search.value.trim();warHistoryPage=0;tabv();return false"><label>'+warL('System suchen','Find a system')+' <input type="search" name="search" maxlength="80" value="'+guideEscape(warSearch)+'"></label> <button>'+warL('Suchen','Search')+'</button></form>'+
   '<form class="war-actions" onsubmit="warPlanner(+this.elements.world.value,\''+f+'\',this.elements.type.value);return false"><label>'+warL('Zielsystem','Target system')+
   ' '+warSelect('world',atlasAlphabetic.map(i=>[i,warName(i)]),PS)+'</label><label>'+warL('Auftrag','Mission')+' '+warSelect('type',warOptions(warTypes).filter(([type])=>type!=='raid'&&(f==='imp'||!['base','fleet','jedi'].includes(type))), 'capture')+
@@ -18794,7 +18811,13 @@ const characterPledgeRules={
   previous:'arc.bail',when:11},
  'exp.pledge.tarkin':{id:'tarkin',side:'imp',planet:'Coruscant',type:'aid',term:10,
   title:['Tarkins Zusage für die Versorgung','Tarkin’s supply pledge'],
-  previous:'arc.tarkin.empire',when:8}
+  previous:'arc.tarkin.empire',when:8},
+ 'exp.pledge.padme':{id:'padme',side:'rep',planet:'Naboo',type:'aid',term:10,
+  title:['Padmés Bitte um zivile Hilfen für Naboo','Padmé’s request for civilian aid to Naboo'],
+  previous:'person.padme',when:9},
+ 'exp.pledge.yularen':{id:'yularen',side:'imp',planet:'Coruscant',type:'council',term:10,
+  title:['Yularens Bitte um eine handlungsfähige Verwaltung','Yularen’s request for an effective administration'],
+  previous:'career.yularen-oversight',when:4}
 };
 function expansionAddCard(key,subject,imperial,when,title,prompt,previous=null,labels=null){
  const id='exp.'+key;
