@@ -10708,6 +10708,7 @@ function warVictory(o){
   const data=warData().intel[o.faction]??={};
   data[o.world]={round:g.r,defense:warDefense(o.world),defender:warDefenseLead(o),rating:warSkill(warDefenseLead(o),'defense','strategic')*.72,
    outpost:PD[o.world][4]>=8||w.fort>=8};
+  if(crisisOperationRecon(o))warLog(o,['Ein örtliches Unterweltdossier wurde aktualisiert.','A local underworld dossier was updated.']);
  }
  if(o.type==='defend'){p.t=C(p.t+12,0,100);w.fort=C(w.fort+6,0,24);w.unrest=C(w.unrest-8,0,100);
   const hostile=warData().operations.find(n=>n.world===o.world&&n.faction!==o.faction&&(warTaking(n.type)||n.type==='raid')&&warActive(n));
@@ -10964,11 +10965,12 @@ function warGovernance(){
   if(!['rep','sep','imp'].includes(f))continue;
   const governor=warGovernorEffects(i);
   const guard=w.station>0||p.t>=49;
+  const underworld=shadowLocalPressure(i)>=45&&!guard?1:0;
   w.loyalty=C(w.loyalty+(governor.loyalty||(w.unrest>=37?-1:0)),0,100);
   w.stability=C(w.stability+(guard?1:0)+governor.stability-(w.infrastructure<45?2:0)-(w.unrest>=55?2:0),0,100);
   const politicalCenter=warStrategic(i)[2]==='politics'&&w.stability>=52&&w.infrastructure>=45&&!p.b;
-  w.political=C((w.political??55)+(w.loyalty>=60?1:w.unrest>=55?-1:0)+governor.political+(politicalCenter?1:0),0,100);
-  w.unrest=C(w.unrest+(w.loyalty<45?2:-1)+(guard?-2:0)+(w.stability<35?2:0)-(w.political>=70?1:0)-governor.security,0,100);
+  w.political=C((w.political??55)+(w.loyalty>=60?1:w.unrest>=55?-1:0)+governor.political+(politicalCenter?1:0)-underworld,0,100);
+  w.unrest=C(w.unrest+(w.loyalty<45?2:-1)+(guard?-2:0)+(w.stability<35?2:0)-(w.political>=70?1:0)-governor.security+underworld,0,100);
   if(p.imperial){p.imperial.loyalty=C(Math.round((p.imperial.loyalty*3+w.loyalty)/4),0,100);
    p.imperial.uprising=C(Math.round((p.imperial.uprising*3+w.unrest)/4),0,100);}
  }
@@ -21709,6 +21711,34 @@ function crisisFrontsRound(s,c,notes){
   crisisLog(s,['Der örtliche Waffenstillstand stabilisiert Mandalore.','A local ceasefire stabilizes Mandalore.'],notes);
  }
 }
+const shadowNetworkActive=s=>['rising','ruling','underground'].includes(s?.phase);
+const shadowIndependentNetworks=['black-sun','pykes','hutts'];
+function shadowLocalPressure(world){
+ if(!PD[world]||['shadow','dawn'].includes(galacticOwnerId(world)))return 0;
+ const neighbors=galacticSupplyNetwork.get(world);
+ const trading=i=>g.pn[i]?.route>0||g.pn[i]?.atlasTrade?.until>=g.r;
+ const focus=(site,influence)=>{
+  if(site===world)return Math.floor(influence*(g.pn[world].b?.5:1));
+  if(g.pn[world].b||g.pn[site]?.b)return 0;
+  const linked=neighbors?.has(site)||trading(world)&&trading(site)&&galacticSectorKey(world)===galacticSectorKey(site);
+  return linked?Math.floor(influence*.55):0;
+ };
+ const s=g.shadow,c=s?.crisis;
+ let pressure=0;
+ if(c&&shadowNetworkActive(s))for(const [id,site] of Object.entries(c.sites)){
+  if((c.audits[id]??-1)>=g.r)continue;
+  pressure=Math.max(pressure,focus(site.world,site.influence));
+ }
+ for(const id of shadowIndependentNetworks){
+  const record=g.expansion?.organisations?.[id];
+  if(!record||record.influence<30||record.closed||record.controller)continue;
+  const row=expansionOrganisations.get(id);
+  if(!expansionOrganisationPresent(row))continue;
+  const site=atlasSystemIds.get(atlasNameKey(row[5]));
+  if(Number.isInteger(site))pressure=Math.max(pressure,focus(site,record.influence));
+ }
+ return pressure;
+}
 function crisisNetworksRound(s,c,active){
  if(!active)return 0;
  const connected=Object.entries(c.sites);
@@ -21803,7 +21833,19 @@ function crisisRound(s,notes){
  crisisPersonnelRound(s,c,notes);
  shadowTradeRound(s,notes);
  crisisSuccessionRound(s,c,notes);
- return crisisNetworksRound(s,c,['rising','ruling','underground'].includes(s.phase));
+ return crisisNetworksRound(s,c,shadowNetworkActive(s));
+}
+function crisisRefreshDossier(c,id){
+ const site=c.sites[id];
+ if(!site)return false;
+ c.intelligence[id]={round:g.r,influence:Math.floor(site.influence/10)*10};
+ return true;
+}
+function crisisOperationRecon(order){
+ const s=g.shadow,c=s?.crisis;
+ if(!warSides().includes(order.faction)||!c||!shadowNetworkActive(s)||!shadowKnown(s))return false;
+ const site=Object.entries(c.sites).find(([,candidate])=>candidate.world===order.world);
+ return Boolean(site&&crisisRefreshDossier(c,site[0]));
 }
 function crisisAllowed(id,target,s,c){
  if(warBlocked())return false;
@@ -21835,7 +21877,7 @@ function crisisAct(id,target=''){
  else if(id==='covert-protection'){c.guardians.covert++;ap('ver+1');}
  else if(id==='admin')c.adminBudget+=spec[0];
  else if(id==='audit'){c.audits[target]=g.r+5;s.network=Math.max(0,s.network-3);}
- else if(id==='dossier')c.intelligence[target]={round:g.r,influence:Math.floor(c.sites[target].influence/10)*10};
+ else if(id==='dossier')crisisRefreshDossier(c,target);
  else if(id==='rival')c.succession.bids[target].pressure++;
  else crisisPersonnelAction(id,target,s,c);
  crisisLog(s,spec.slice(1));statsSnapshot('action');auto();shadowPanel();
@@ -24088,10 +24130,11 @@ function galacticTradeFactors(i){
  const sanctions=pacts.filter(p=>p.kind==='sanctions');
  const commerce=PD[i][0]==='Ryloth'||PD[i][0]==='Eriadu';
  return {sanctions:sanctions.length?.85:1,sanctionsVisible:sanctions.some(p=>!p.secret),
-  government:galacticGovernmentTrade(i),corridor:commerce&&galacticStrategicReady(i)?1.05:1};
+  government:galacticGovernmentTrade(i),corridor:commerce&&galacticStrategicReady(i)?1.05:1,
+  underworld:1-C(Math.floor((shadowLocalPressure(i)-25)/5),0,12)/100};
 }
-function galacticTradeFactor(i,{sanctions,government,corridor}=galacticTradeFactors(i)){
- return sanctions*government*corridor;
+function galacticTradeFactor(i,{sanctions,government,corridor,underworld=1}=galacticTradeFactors(i)){
+ return sanctions*government*corridor*underworld;
 }
 function galacticSeat(id,worlds,classified=true){
  const current=id!=='sep'||classified?g.galactic?.seats?.[id]:undefined,name=galacticFactions[id]?.[5];
@@ -24173,8 +24216,7 @@ function galacticStatus(i,side,operations=warMapIndex().get(i)??[]){
   stability:own?(w?.stability??p.imperial?.loyalty??60):null,
   supply:own?galacticKnownSupply(operations,side):null,
   defense:own?warDefense(i):fresh?intel.defense:null,
-  economy:Math.round(PD[i][3]*(p.b?.5:1)*galacticTradeFactor(i)),
-  crime:i===shadowWorld()&&galacticKnown('shadow')?(g.shadow?.network??0):null};
+  economy:Math.round(PD[i][3]*(p.b?.5:1)*galacticTradeFactor(i))};
 }
 function galacticKnownSupply(operations,side){
  const stocks=operations.filter(o=>o.faction===side&&Number.isFinite(o.supply)).map(o=>o.supply);
@@ -25523,7 +25565,8 @@ function galacticLocalIncome(i){
  const percent=value=>new Intl.NumberFormat(gameLanguage,{style:'percent',maximumFractionDigits:2}).format(value);
  const factors=[
   ['Blockade','Blockade',data.blockade],['Handelsroute','Trade route',data.route],['Anteil im Haushalt','Share in the budget',data.weight],
-  [r.trade.sanctionsVisible?'Sanktionen':'Weitere Ertragsfaktoren',r.trade.sanctionsVisible?'Sanctions':'Other revenue factors',r.trade.sanctions],
+  ['Sanktionen','Sanctions',r.trade.sanctionsVisible?r.trade.sanctions:1],
+  ['Weitere Ertragsfaktoren','Other revenue factors',r.trade.underworld*(r.trade.sanctionsVisible?1:r.trade.sanctions)],
   ['Verwaltungsform','Government form',r.trade.government],
   ['Regionaler Handelskorridor','Regional trade corridor',r.trade.corridor],['Infrastruktur und Stabilität','Infrastructure and stability',r.development],
   ['Unruhen','Unrest',r.unrest],['Gouverneur','Governor',r.governor],['Handelsstandort','Trading center',r.commerce]
@@ -25653,7 +25696,7 @@ function galacticSeatSummary(side){
  return '<p data-seat-status>'+tr('Hauptsitz','Headquarters')+(seat>=0?' · '+galacticEscape(PD[seat][0]):'')+
   ' · '+tr(...galacticSeatStatusLabels[status])+' · '+tr('Ersparnis je Abrechnung','Savings per settlement')+' '+fiscalCredits(saving)+
   (status==='ready'?' · '+tr('Ein Prozentpunkt weniger Nachschubverbrauch am Hauptsitz und an direkt verbundenen eigenen Abflugorten.',
-   'One percentage point less supply consumption at headquarters and directly connected allied departure points.'):'')+'</p>';
+   'One percentage point less supply consumption at headquarters and directly connected departure points you control.'):'')+'</p>';
 }
 function galacticSectorList(side,worlds){
  const regions=new Map();
