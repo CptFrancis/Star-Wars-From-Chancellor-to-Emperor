@@ -1259,7 +1259,7 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=briefingOrder(q.map(e=>e.id));tab='lage';if(chkEnd())return;auto();go()}
 function show(){if(g.ov)return over();if(galacticEventIndex.has(g.q[g.qi]))return galacticEventView();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch')return warDispatchView();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(!shadowStoryAllowed(e)||e.w&&!e.w(g)){g.office=null;return nextEvent();}if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
- view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${hierarchyStoryText(PP(e.t))}</h2><p>${e.narrative?e.narrative.map(part=>hierarchyStoryText(part)).join(' '):hierarchyStoryText(PP(e.x))}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})"><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(PP(c.t))}</button>`).join(''))}
+ view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${hierarchyStoryText(PP(e.t))}</h2><p>${e.narrative?e.narrative.map(part=>hierarchyStoryText(part)).join(' '):hierarchyStoryText(PP(e.x))}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})" ${e.id===fiscalSeparatistId&&c.available===false?'disabled':''}><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(PP(c.t))}</button>`).join(''))}
 function pick(i){
  if(galacticEventIndex.has(g.q[g.qi]))return galacticEventAnswer(i);
  if(g.m!=='ev')return;
@@ -1623,7 +1623,7 @@ function deb(){
   A.innerHTML=campaignToolBar()+campaignProgress()+heading('Abstimmung')+chamber('','result')+`<div class="pan">${answerOutcomeView(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
   return;
  }
- A.innerHTML=heading('Frage '+(s.step+1)+' von 4')+chamber(q.w,'question')+`<div class="pan senate-question-panel"><div class="cat">${hierarchyStoryText(q.w)}</div><p>„${hierarchyStoryText(q.t)}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})"><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(q.a[index][0])}</button>`).join('')}</div>`+campaignToolBar()+campaignProgress();
+ A.innerHTML=heading('Frage '+(s.step+1)+' von 4')+chamber(q.w,'question')+`<div class="pan senate-question-panel"><div class="cat">${hierarchyStoryText(q.w)}</div><p>„${hierarchyStoryText(q.t)}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})" ${q.available?.[index]===false?'disabled':''}><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(q.a[index][0])}</button>`).join('')}</div>`+campaignToolBar()+campaignProgress();
  runCountdown(s.deadline,questionTime(),()=>dans(-1));
 }
 function countdownMarkup(seconds){
@@ -1670,7 +1670,7 @@ function dans(i){
  const s=g.sitting;
  if(!s||s.stage!=='question'||(i>=0&&s.order[i]==null))return;
  if(Date.now()>=s.deadline)i=-1;
- if(i>=0&&!fiscalCanAffordEffect(senateQuestion(s.question)?.a[s.order[i]]?.[1]))return;
+ if(i>=0&&(!fiscalCanAffordEffect(senateQuestion(s.question)?.a[s.order[i]]?.[1])||s.question===fiscalSenateId&&!fiscalHearingAvailable('rep',s.order[i])))return;
  s.stage='answer';
  clearInterval(debateTimer);
  const q=senateQuestion(s.question),before=snap();
@@ -3346,7 +3346,7 @@ function renderAudience(){
  if(a.stage==='answer'){A.innerHTML=opening+`${audienceOutcome(a)}<button class="ch" onclick="${a.step<2?'startAudienceQuestion()':'closeAudience()'}">Weiter</button></section>`;return;}
  const followUp=a.followUp?row[3]:a.weighted?'Die Runde bleibt skeptisch und bittet um eine verbindliche Entscheidung.':'Die Runde fragt, welche Konsequenz aus der ersten Antwort folgt.';
  A.innerHTML=opening+`<p>${hierarchyStoryText(a.step===0?row[3]:followUp)}</p>${countdownMarkup(questionTime())}
- ${a.order.map(i=>`<button class="ch" onclick="audienceAnswer(${i})">${hierarchyStoryText(row[4][i*2])}</button>`).join('')}</section>`;
+ ${a.order.map(i=>`<button class="ch" onclick="audienceAnswer(${i})" ${row[0]===fiscalHearingId&&row[5]?.[i]===false?'disabled':''}>${hierarchyStoryText(row[4][i*2])}</button>`).join('')}</section>`;
  runCountdown(a.deadline,questionTime(),()=>audienceAnswer(-1));
 }
 function startAudienceQuestion(){
@@ -3371,7 +3371,7 @@ function audienceAnswer(i){
  if(!a||a.stage!=='question'||![-1,0,1,2,3].includes(i))return;
  if(Date.now()>=a.deadline)i=-1;
  const row=hearingById(a.step===1?(a.followUp||a.id):a.id);
- if(i>=0&&!fiscalCanAffordEffect(row[4][i*2+1]))return;
+ if(i>=0&&(!fiscalCanAffordEffect(row[4][i*2+1])||row[0]===fiscalHearingId&&row[5]?.[i]===false))return;
  clearInterval(debateTimer);
  const before=ledgerStats(),effectsBefore=audienceMetricSnapshot();
  const label=i<0?'Die Frist verstreicht. Der Rat deutet dein Schweigen als Schwäche.':hierarchyStoryText(row[4][i*2]);
@@ -6319,7 +6319,7 @@ function fiscalEventLoanAmount(choice){
  return amount>0&&fiscalQuote('rep','loan',amount)?amount:0;
 }
 function fiscalEventChoiceAvailable(choice){
- return choice&&fiscalCanAffordEffect(choice.e)&&(!choice.fiscalLoan||fiscalEventLoanAmount(choice)>0);
+ return choice&&choice.available!==false&&fiscalCanAffordEffect(choice.e)&&(!choice.fiscalLoan||fiscalEventLoanAmount(choice)>0);
 }
 function fiscalDeclineUnfundedEvent(){
  if(!g||g.ov||g.m!=='ev'||g.sitting||g.office||g.im.c?.audience||g.campaign.transition)return;
@@ -15863,63 +15863,59 @@ function fiscalHearingDue(f){
  const a=g.fiscal?.[f];
  return !!(a&&fiscalModel(f).stage>=4&&g.r-(a.hearingRound??-10)>=6);
 }
+const fiscalHearingClose=['Ohne Finanzbeschluss fortfahren','Continue without a finance decision'];
 function fiscalHearingQuestion(f){
- const m=fiscalModel(f);
- const amount=Math.min(300,m.headroom);
- const reserve=Math.min(300,fiscalLedger(f).reserve);
  const text=tr('Die laufenden Verpflichtungen übersteigen die verfügbaren Mittel. Der Rat bittet um eine Entscheidung.',
   'Current obligations exceed available funding. The council requests a decision.');
- const review=[
-  {id:'loan',amount},{id:'tax'},{id:'cut'},
-  reserve>0?{id:'release',amount:reserve}:{id:'budget',amount:'emergency'}
+ const available=fiscalEmergencyOptions(f).map(choice=>({id:choice.action,amount:choice.amount,label:choice.label,available:true}));
+ const reserve=Math.min(300,fiscalLedger(f).reserve);
+ const fallback=[
+  ['release',reserve],['priority','supply'],['budget','emergency'],['insolvency'],['cut'],['tax']
  ];
- if(f==='sep')review[1]={id:'budget',amount:'emergency'};
- if(f==='imp')review.push(...review.splice(0,1));
- const q=review.map(item=>{
-  const quote=fiscalQuote(f,item.id,item.amount);
-  const title=tr(...fiscalNames[item.id]);
-  let label=title;
-  if(item.id==='loan'||item.id==='release')label+=' · '+credit(item.amount);
-  if(item.id==='loan'&&quote)label+=' · '+quote.term+' '+tr('Runden','rounds')+' · '+(100*quote.rate).toFixed(2)+' %';
-  if(item.id==='budget')label+=' · '+tr(...fiscalTemplates.emergency.label);
-  if(!quote)label+=' · '+tr('derzeit nicht verfügbar','currently unavailable');
-  return {...item,label,available:!!quote};
- });
+ const q=[...available];
+ for(const [id,amount] of fallback){
+  if(q.length>=3)break;
+  if(q.some(item=>item.id===id))continue;
+  const enabled=fiscalModel(f).stage>=4&&Boolean(fiscalQuote(f,id,amount));
+  q.push({id,amount,label:tr(...fiscalNames[id])+(enabled?'':' · '+tr('derzeit nicht verfügbar','currently unavailable')),available:enabled});
+ }
+ q.push({id:'close',label:tr(...fiscalHearingClose),available:true});
  return {title:tr(...fiscalHearingTitle[f]),text,q};
+}
+function fiscalHearingAvailable(f,index){
+ return fiscalHearingQuestion(f).q[index]?.available===true;
 }
 function fiscalHearingApply(f,index){
  if(!fiscalActive().includes(f)||!Number.isInteger(index)||index<0||index>3)return '';
  const {q}=fiscalHearingQuestion(f),choice=q[index];
- if(!choice.available){
-  fiscalRecord(f,['Finanzantrag ohne Deckung oder bereits beschlossen','Finance proposal unavailable or already approved'],{choice:choice.id});
-  return tr('Die Voraussetzungen für diese Maßnahme fehlen. Es wurde nichts gebucht.','This measure is unavailable. No funds changed hands.');
- }
- fiscalApply(f,choice.id,choice.amount,false);
- return tr('Die Maßnahme ist beschlossen.','The measure has been approved.');
+ if(!choice?.available)return '';
+ if(choice.id==='close')return tr(...fiscalHearingClose);
+ return fiscalApply(f,choice.id,choice.amount,false)?tr('Die Maßnahme ist beschlossen.','The measure has been approved.'):'';
 }
 function fiscalRepublicQuestion(){
  const q=fiscalHearingQuestion('rep');
  const contact=characterActive('amedda')&&holoContact('amedda');
- return {w:contact?.personal?'Mas Amedda':tr('Haushaltsausschuss','Budget committee'),t:q.text,a:q.q.map(item=>[item.label,'','s'])};
+ return {w:contact?.personal?'Mas Amedda':tr('Haushaltsausschuss','Budget committee'),t:q.text,a:q.q.map(item=>[item.label,'','s']),available:q.q.map(item=>item.available)};
 }
 function fiscalImperialHearing(){
  const q=fiscalHearingQuestion('imp');
- return [fiscalHearingId,null,q.title,q.text,q.q.flatMap(item=>[item.label,''])];
+ return [fiscalHearingId,null,q.title,q.text,q.q.flatMap(item=>[item.label,'']),q.q.map(item=>item.available)];
 }
 EVM[fiscalSeparatistId]={
  id:fiscalSeparatistId,c:'Separatisten',
  get t(){return fiscalHearingQuestion('sep').title},
  get x(){return fiscalHearingQuestion('sep').text},
- get ch(){return fiscalHearingQuestion('sep').q.map(item=>({t:item.label,e:''}))}
+ get ch(){return fiscalHearingQuestion('sep').q.map(item=>({t:item.label,e:'',available:item.available}))}
 };
 function fiscalSeparatistAnswer(i){
  if(g.im.on||g.q[g.qi]!==fiscalSeparatistId||g.m!=='ev'||![0,1,2,3].includes(i))return;
  if(!fiscalHearingDue('sep'))return nextEvent();
  const event=fiscalHearingQuestion('sep');
+ if(!event.q[i]?.available)return;
  const before=ledgerStats();
  fiscalLedger('sep').hearingRound=g.r;
  const result=fiscalHearingApply('sep',i);
- fiscalRecord('sep',fiscalHearingTitle.sep,{answer:fiscalNames[event.q[i].id],changes:journalDiff(before),hearing:true});
+ fiscalRecord('sep',fiscalHearingTitle.sep,{answer:event.q[i].id==='close'?fiscalHearingClose:fiscalNames[event.q[i].id],changes:journalDiff(before),hearing:true});
  g.n++;
  g.m='fx';
  g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+result+'</p><button class="ch" onclick="nx()">'+tr('Weiter','Continue')+'</button>';
