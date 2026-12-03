@@ -3444,6 +3444,7 @@ function readSaveText(text,limit=statSaveLimit){
  if(!hierarchyValidSave(x))throw Error(tr('Ungültige Laufbahndaten','Invalid career data'));
  if(!galacticValidSave(x)||!bankingValidSave(x)||!fiscalRegionsValid(x)||!fiscalValidSave(x))throw Error(tr('Ungültige Finanzdaten','Invalid financial data'));
  if(!warValidSave(x))throw Error(tr('Ungültige militärische Spielstanddaten','Invalid military save data'));
+ if(!characterPledgesValid(x))throw Error(tr('Ungültige persönliche Zusagen','Invalid personal pledges'));
  if(x.campaign?.transition&&!orderStages[x.campaign.transition.step])throw Error('Ungültige Order 66');
  const trustedMarkup=new Set(['rep','fx','result']);
  const scrub=object=>{
@@ -9225,6 +9226,66 @@ function changeCharacter(id,{favor=0,expertise=0,pressure=0,action=false,note=nu
   row.notes.length=Math.min(14,row.notes.length);
  }
 }
+const characterPledgeWorld=rule=>atlasSystemIds.get(atlasNameKey(rule.planet));
+const characterPledgeLabels={
+ open:['Offen','Open'],fulfilled:['Eingehalten','Honored'],breached:['Frist verpasst','Deadline missed'],
+ interrupted:['Durch Lageänderung beendet','Ended by changed circumstances']
+};
+function characterPledgeSign(key){
+ const rule=characterPledgeRules[key],pledges=g.characterSystem.pledges??={};
+ pledges[key]={signed:g.r,due:g.r+rule.term,firstOrder:warData().next,result:'open'};
+ journalEntry('decisions',{title:rule.title,answer:['Zusage erteilt','Pledge made'],actors:[characterName(rule.id)],planetId:characterPledgeWorld(rule)},rule.side);
+}
+function characterPledgeSettle(rule,row,result,operation){
+ row.result=result;
+ row.ended=g.r;
+ if(operation)row.operation=operation;
+ const answer=characterPledgeLabels[result];
+ if(result==='fulfilled')changeCharacter(rule.id,{favor:5,pressure:-3,note:answer});
+ if(result==='breached')changeCharacter(rule.id,{favor:-8,pressure:5,note:answer});
+ journalEntry('decisions',{title:rule.title,answer,actors:[characterName(rule.id)],planetId:characterPledgeWorld(rule)},rule.side);
+}
+function characterPledgeNeedsOrder(world,side,type){
+ return Object.entries(g.characterSystem?.pledges??{}).some(([key,row])=>{
+  const rule=characterPledgeRules[key];
+  return row.result==='open'&&g.r<=row.due&&rule.side===side&&rule.type===type&&characterPledgeWorld(rule)===world;
+ });
+}
+function characterPledgeOperation(order){
+ for(const [key,row] of Object.entries(g.characterSystem?.pledges??{})){
+  if(row.result!=='open'||g.r>row.due||order.id<row.firstOrder)continue;
+  const rule=characterPledgeRules[key];
+  if(order.faction!==rule.side||order.type!==rule.type||order.world!==characterPledgeWorld(rule)||
+     galacticOwnerId(order.world)!==rule.side||!characterBaseActive(rule.id))continue;
+  characterPledgeSettle(rule,row,'fulfilled',order.id);
+ }
+}
+function characterPledgeRound(notes){
+ for(const [key,row] of Object.entries(g.characterSystem?.pledges??{})){
+  if(row.result!=='open')continue;
+  const rule=characterPledgeRules[key];
+  const interrupted=!warSides().includes(rule.side)||!characterBaseActive(rule.id)||
+   galacticOwnerId(characterPledgeWorld(rule))!==rule.side;
+  const result=interrupted?'interrupted':g.r>row.due?'breached':'';
+  if(!result)continue;
+  characterPledgeSettle(rule,row,result);
+  notes.push(tr(...rule.title)+' · '+tr(...characterPledgeLabels[result]));
+ }
+}
+function characterPledgesValid(save){
+ const pledges=save.characterSystem?.pledges;
+ if(pledges===undefined)return true;
+ const counter=n=>Number.isSafeInteger(n)&&n>=1;
+ return pledges&&typeof pledges==='object'&&!Array.isArray(pledges)&&Object.entries(pledges).every(([key,row])=>{
+  if(!Object.hasOwn(characterPledgeRules,key)||!row||save.expansion?.answers?.[key]!==0||
+     !counter(row.signed)||row.signed>save.r||row.due!==row.signed+characterPledgeRules[key].term||
+     !counter(save.warfare?.next)||!counter(row.firstOrder)||row.firstOrder>save.warfare.next||!Object.hasOwn(characterPledgeLabels,row.result))return false;
+  if(row.result==='open')return row.ended===undefined&&row.operation===undefined;
+  if(!counter(row.ended)||row.ended<row.signed||row.ended>save.r)return false;
+  if(row.result==='fulfilled')return row.ended<=row.due&&counter(row.operation)&&row.operation>=row.firstOrder&&row.operation<save.warfare.next;
+  return row.operation===undefined&&(row.result!=='breached'||row.ended>row.due);
+ });
+}
 function characterActionCost(id){return id==='thrawn'?95:70;}
 const characterPlanTreasury=id=>['dooku','gunray','grievous'].includes(id)?'sep':activeFaction();
 function characterPlanBlock(id){
@@ -9534,6 +9595,16 @@ function characterConsultationActions(id){
   '<button type="button" onclick="runCharacterPlan(\''+id+'\')" '+(block?'disabled':'')+'>'+title+' · '+credit(characterActionCost(id))+'</button> '+
   characterHelp(title,block||tr('Verfügbar. Der Auftrag nutzt die angegebene Staatskasse und kann die Erfahrung der Figur erhöhen.','Available. The order uses the stated treasury and can increase the character’s experience.'));
 }
+function characterPledgeProfile(id){
+ const rows=Object.entries(g.characterSystem?.pledges??{}).filter(([key])=>characterPledgeRules[key].id===id);
+ if(!rows.length)return '';
+ return '<details class="character-pledges"><summary>'+tr('Persönliche Zusagen','Personal pledges')+'</summary><ul>'+rows.map(([key,row])=>{
+  const rule=characterPledgeRules[key];
+  return '<li>'+tr(...rule.title)+' · '+tr(...warTypes[rule.type].slice(0,2))+' · '+rule.planet+' · '+
+   tr(...characterPledgeLabels[row.result])+' · '+tr('Frist bis Runde','Due by round')+' '+row.due+
+   (row.ended?' · '+tr('Abgeschlossen in Runde','Closed on round')+' '+row.ended:'')+'</li>';
+ }).join('')+'</ul></details>';
+}
 function characterProfilePanel(id){
  const profile=castProfiles[id];
  if(!profile||!characterVisible(id))return '';
@@ -9553,7 +9624,7 @@ function characterProfilePanel(id){
   characterTrait('expertise',tr('Erfahrung','Experience'),(row?.expertise??0)+'/100')+
   characterTrait('pressure',tr('Anspannung','Pressure'),(row?.pressure??0)+'/100')+'</dl>'+
   fiscalCharacterAdvice(id)+castCareerPanel(id)+hierarchyCharacterPanel(id,{withSources:false,includeHistorical:Boolean(g.im.on)})+'<details><summary>'+tr('Beziehungsnetzwerk','Relationship network')+'</summary>'+characterRelationshipNetwork(id)+'</details>'+
-  '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+historyButton+'</details>';
+  '<details><summary>'+tr('Charaktergedächtnis','Character memory')+'</summary>'+history+'</details>'+characterPledgeProfile(id)+historyButton+'</details>';
 }
 function openCharacterStatistics(id){
  const view=statPreferences();
@@ -10626,7 +10697,7 @@ function warFinish(o,status,result,{era=false}={}){
   if(fleet+ground)w.recovery.push({faction:o.faction,fleet,ground,damaged:true,until:g.r+(status==='lost'?6:4)});
   if(o.fleet+o.ground>fleet+ground)w.recovery.push({faction:o.faction,fleet:o.fleet-fleet,ground:o.ground-ground,until:g.r+(status==='lost'?4:2)});
  }
- if(status==='won'){o.progress=100;warVictory(o);shadowConcluded(o);}
+ if(status==='won'){o.progress=100;warVictory(o);shadowConcluded(o);if(!era)characterPledgeOperation(o);}
  if(visibleEnemy)o.knownLosses=visibleEnemy.map((n,index)=>Math.max(0,n-[enemy.fleet,enemy.forces][index]));
  if(!warHostile(o)){
   const ranks=o.reportRanks??={};
@@ -10969,6 +11040,7 @@ function warRound(notes){
  }
  const active=w.operations.filter(warActive).sort((a,b)=>(a.type==='defend'?-1:0)-(b.type==='defend'?-1:0));
  for(const o of active)warAdvance(o);
+ characterPledgeRound(notes);
  warGovernance();
  if(g.r>6&&g.r%7===0)warRegionalOffensives();
  if(g.r>2&&g.r%4===0)for(const f of warSides())warRecommend(f);
@@ -11631,7 +11703,10 @@ function warWorldActions(i,side=''){
  const factionTools=current.map(f=>{
   const own=target===f;
   const prev=w?.history.some(h=>h.old===f||h.owner===f);
-  const types=own?['defend','aid','repair','council','redeploy',...((w?.unrest??g.pn[i].imperial?.uprising??0)>=28?['unrest','outreach']:[])]:[prev?'retake':'capture','recon','blockade','diplomacy','trade','covert',...(target!=='other'?['treaty']:[])];
+  const unsettled=(w?.unrest??g.pn[i].imperial?.uprising??0)>=28;
+  const types=own?['defend','aid','repair','council','redeploy']:[prev?'retake':'capture','recon','blockade','diplomacy','trade','covert',...(target!=='other'?['treaty']:[])];
+  if(own&&unsettled)types.push('unrest');
+  if(own&&(unsettled||characterPledgeNeedsOrder(i,f,'outreach')))types.push('outreach');
   if(!own&&warExchangeOptions(i,f).every(list=>list.length))types.push('exchange');
   if(!own&&galacticProtectedDefense({type:'defend',world:i,faction:f}))types.unshift('defend');
   if(f==='imp'&&g.im.c.jedi>0)types.push('jedi');
@@ -18713,6 +18788,14 @@ function expansionStoryConsequence(card,i,st){
  }
 }
 const expansionCards=new Map();
+const characterPledgeRules={
+ 'exp.pledge.bail':{id:'bail',side:'rep',planet:'Alderaan',type:'outreach',term:10,
+  title:['Bails Bitte um zivile Vermittlung','Bail’s request for civilian mediation'],
+  previous:'arc.bail',when:11},
+ 'exp.pledge.tarkin':{id:'tarkin',side:'imp',planet:'Coruscant',type:'aid',term:10,
+  title:['Tarkins Zusage für die Versorgung','Tarkin’s supply pledge'],
+  previous:'arc.tarkin.empire',when:8}
+};
 function expansionAddCard(key,subject,imperial,when,title,prompt,previous=null,labels=null){
  const id='exp.'+key;
  const card={id,subject,expansionSubject:subject,im:imperial?1:0,when,title,prompt,previous,labels,c:'Galaktisches Personal',t:title[0],x:prompt[0],
@@ -18759,6 +18842,18 @@ function expansionBuildCards(){
  expansionAddFollowups();
  expansionAddUnitArcs();
  expansionAddCareerCases();
+ for(const [key,rule] of Object.entries(characterPledgeRules)){
+  const [de,en]=warTypes[rule.type];
+  expansionAddCard(key.slice(4),rule.id,rule.side==='imp',rule.when,rule.title,[
+   `Plane, genehmige und beende innerhalb von ${rule.term} Runden einen neuen Auftrag „${de}“ für ${rule.planet} erfolgreich. Nutze dafür die Galaxiekarte. Mit der Zusage übernimmst du die Frist.`,
+   `Plan, authorize and successfully complete a new ${en} operation for ${rule.planet} within ${rule.term} rounds. Use the galaxy map to give the order. The deadline starts when you make the pledge.`
+  ],rule.previous,[
+   'Den erfolgreichen Abschluss innerhalb der Frist zusagen.','Promise to complete the operation within the deadline.',
+   'Eine Zusage ausdrücklich ablehnen.','Explicitly decline to make a promise.',
+   'Nur um eine Einschätzung bitten.','Ask for an assessment only.',
+   'Den Vorschlag zurückstellen.','Set the proposal aside.'
+  ]);
+ }
  expansionLocalizeCards();
 }
 function expansionTeamCard(t,imperial,stage){
@@ -18785,6 +18880,8 @@ function expansionCardOpen(card,s=g){
  const locked=card.previous&&!Object.hasOwn(s.expansion?.answers||{},'exp.'+card.previous);
  const retained=card.id==='exp.ahsoka-mandalore'&&s.expansion?.flags?.['ahsoka-trial']===0;
  if(locked&&!retained||!expansionStoryReady(card,s)||!expansionCareerReady(card,s))return false;
+ const pledge=characterPledgeRules[card.id];
+ if(pledge&&galacticOwnerId(characterPledgeWorld(pledge),s)!==pledge.side)return false;
  if(card.subject==='iden-versio'&&!card.id.startsWith('exp.person.')&&!expansionInfernoFormed(s))return false;
  const team=expansionCardTeam(card);
  if(team){
@@ -18797,6 +18894,10 @@ function expansionResolve(card,i){
  if(!expansionCardOpen(card)||![0,1,2,3].includes(i))return false;
  const st=expansionState();
  st.answers[card.id]=i;
+ if(i===0&&Object.hasOwn(characterPledgeRules,card.id)){
+  characterPledgeSign(card.id);
+  return true;
+ }
  if(expansionCareerOutcome(card,i,st))return true;
  expansionStoryConsequence(card,i,st);
  expansionFollowupEffect(card,i);
