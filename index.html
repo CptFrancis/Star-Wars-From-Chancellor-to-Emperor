@@ -11146,10 +11146,14 @@ function warVictory(o){
  }
  if(o.type==='repair'){
   for(const r of warData().recovery)if(r.faction===o.faction&&r.damaged&&r.until>g.r)r.until=Math.max(g.r+1,r.until-2);
-  const vessels=(warData().fleetShips??[]).filter(ship=>warShipSide(ship)===o.faction);
-  if(o.faction==='imp')vessels.push(...Object.values(warData().flagships??{}));
+  const committed=warCommittedVessels();
+  const vessels=(warData().fleetShips??[]).filter(ship=>warShipSide(ship)===o.faction&&
+   (ship.formation<0?!committed.has(ship.id):!warFormationBusy(ship.formation,o.faction)));
+  if(o.faction==='imp')for(const [formation,ship] of Object.entries(warData().flagships??{})){
+   if(!warFormationBusy(+formation,o.faction))vessels.push(ship);
+  }
   for(const vessel of vessels){
-   if(vessel.damage>0&&vessel.damage<100)vessel.repairAt=Math.max(g.r+1,vessel.repairAt-2);
+   if(vessel.damage>0&&vessel.damage<100&&vessel.repairAt>g.r+1)vessel.repairAt=Math.max(g.r+1,vessel.repairAt-2);
   }
   if(o.faction==='imp')ap('fl+2 ss+2');else ap(o.faction==='sep'?'mils+3':'mil+3');
  }
@@ -14686,6 +14690,7 @@ function fiscalCharacterConcern(id,f=warAllegiance(id)){
 function fiscalRecoveryRound(f,a,before,after,result){
  if(after.stage<4&&!a.rehabilitation)return;
  const recovery=a.rehabilitation??={level:0,good:0,severity:0,impact:{}};
+ if(recovery.level===4)recovery.severity=0;
  const missed=result.lines.filter(l=>l.suspended||l.paid<l.assessed);
  if(after.stage>=4&&missed.length){
   recovery.severity=Math.max(recovery.severity,a.pressure);
@@ -14724,6 +14729,7 @@ function fiscalRecoveryRound(f,a,before,after,result){
   if(characterActive(id)&&warAllegiance(id)===f)changeCharacter(id,{favor:1,note:fiscalRecoveryStages[level]});
   if(--recovery.impact[id]===0){delete recovery.impact[id];delete recovery.topics?.[id];}
  }
+ if(level===4)recovery.severity=0;
  if(level!==recovery.level){
   recovery.level=level;fiscalRecord(f,fiscalRecoveryStages[level],{financeRecovery:level});
  }
