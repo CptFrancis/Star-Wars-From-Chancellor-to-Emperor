@@ -24705,17 +24705,33 @@ function galacticSeatSector(side,key,officer){
  galacticNews(officer?['Sektorgouverneur ernannt','Sector governor appointed']:['Sektorgouverneur abberufen','Sector governor removed'],side,side,{secret:side==='sep'});
  statsSnapshot('action');auto();return true;
 }
-function galacticAvailableSectorOffice(office){
- return fiscalActive().includes(office.side)&&characterActive(office.officer)&&warAllegiance(office.officer)===office.side&&
+function galacticSectorOfficeJurisdiction(office){
+ return fiscalActive().includes(office.side)&&warAllegiance(office.officer)===office.side&&
   galacticSectors.get(office.key).filter(i=>galacticOwnerId(i)===office.side).length>=2;
+}
+function galacticAvailableSectorOffice(office){
+ return galacticSectorOfficeJurisdiction(office)&&characterCanActInRound(office.officer);
+}
+function galacticSectorOfficeSupport(officer){
+ const skill=warSkill(officer,'government','strategic');
+ return {skill,stability:1+Number(skill>=8)+Number(skill>=14)};
+}
+function galacticSectorOfficeForecast(officer){
+ const effect=galacticSectorOfficeSupport(officer);
+ return tr('Verwaltungseignung','Administrative suitability')+' '+effect.skill.toFixed(1)+' · '+
+  tr('Alle drei Runden bis zu','Up to')+' +'+effect.stability+' '+
+  tr('Stabilität im am stärksten gefährdeten geeigneten System.','stability in the most vulnerable eligible system every three rounds.');
 }
 function galacticSectorTick(s){
  for(const [id,office] of Object.entries(s.sectorOffices||{})){
-  if(!galacticAvailableSectorOffice(office)){delete s.sectorOffices[id];continue;}
-  if(office.since>=g.r||g.r%3!==0)continue;
+  if(!galacticSectorOfficeJurisdiction(office)){delete s.sectorOffices[id];continue;}
+  if(!characterCanActInRound(office.officer)||office.since>=g.r||g.r%3!==0)continue;
   const developed=galacticSectors.get(office.key).filter(i=>galacticOwnerId(i)===office.side&&!g.pn[i].b&&warWorld(i)&&!warWorld(i).governor)
    .sort((a,b)=>warWorld(a).stability-warWorld(b).stability);
-  if(developed.length)warWorld(developed[0]).stability=Math.min(100,warWorld(developed[0]).stability+1);
+  if(developed.length){
+   const target=warWorld(developed[0]);
+   target.stability=Math.min(100,target.stability+galacticSectorOfficeSupport(office.officer).stability);
+  }
  }
 }
 function galacticTerritoryBudget(side){
@@ -25238,7 +25254,15 @@ const galacticLeadershipCandidates={
  hutt:['jabba-der-hutte','gardulla-die-huttin','bib-fortuna']
 };
 const galacticSuccessionFactions=['sep','reb','mandalore','death-watch','black-sun','pykes','mandalorian-resistance','nightsisters','kamino','hutt','hidden-path'];
+function galacticLocalLeadershipScore(id){
+ const specialty=expansionSpecialty(id,'government')??0;
+ const {expertise,pressure}=characterState(id)??{expertise:0,pressure:0};
+ return specialty+(hierarchyRank(id)?.level??0)+expertise/10-pressure/20;
+}
 function galacticEligibleLeaders(id){
+ const council=galacticPolity(id);
+ if(council)return (council.officers??[]).filter(characterCanActInRound)
+  .sort((a,b)=>galacticLocalLeadershipScore(b)-galacticLocalLeadershipScore(a));
  const candidates=galacticLeadershipCandidates[id]||[];
  return candidates.filter(key=>castNames.has(key)&&characterActive(key)&&!galacticCouncilOffice(key)&&
   (id==='reb'?hierarchyFaction(key)==='reb':!expansionNew.has(key)||['other','jedi'].includes(expansionSide(key)))&&
@@ -25249,23 +25273,21 @@ function galacticEligibleLeaders(id){
 function galacticLeadership(id){
  const legacy=galacticChair(id);
  const council=galacticPolity(id);
- if(council){
-  const member=council.officers?.find(key=>characterActive(key)&&!['captured','dead','missing','injured'].includes(g.warfare?.people?.[key]?.status));
-  return member?castNames.get(member):legacy;
- }
  if(id==='bank'||id==='shadow'||id==='dawn')return legacy;
  const office=g.galactic?.succession?.[id];
  if(office){
   if(office.incumbent&&galacticEligibleLeaders(id).includes(office.incumbent))return castNames.get(office.incumbent);
-  return tr('Übergangsführung','Interim leadership');
+  return council&&office.caretaker?tr('Übergangsverwaltung ohne gewählte Führung','Caretaker administration with no elected leader'):
+   tr('Übergangsführung','Interim leadership');
  }
- const available=galacticSuccessionFactions.includes(id)?galacticEligibleLeaders(id):
+ const available=council||galacticSuccessionFactions.includes(id)?galacticEligibleLeaders(id):
   (galacticLeadershipCandidates[id]||[]).filter(key=>castNames.has(key)&&characterActive(key));
  return available.length?castNames.get(available[0]):legacy;
 }
 function galacticSuccessionTick(s){
  const offices=s.succession??={};
- for(const id of galacticSuccessionFactions){
+ const local=Object.entries(s.polities??{}).filter(([id,council])=>council.officers?.length||offices[id]).map(([id])=>id);
+ for(const id of [...galacticSuccessionFactions,...local]){
   if(!galacticKnown(id))continue;
   const eligible=galacticEligibleLeaders(id);
   const office=offices[id]??={incumbent:eligible[0]||'',opened:null};
@@ -25284,7 +25306,9 @@ function galacticSuccessionTick(s){
    }
    continue;
   }
-  if(g.r-office.opened<(eligible.length>1?3:2))continue;
+  const contested=galacticPolity(id)&&eligible.some((a,i)=>eligible.slice(i+1)
+   .some(b=>getCharacterLink(a,b)?.type==='rivalry'));
+  if(g.r-office.opened<(contested?4:eligible.length>1?3:2))continue;
   delete office.caretaker;
   office.incumbent=eligible[0];office.opened=null;
   const name=castNames.get(office.incumbent);
@@ -25432,10 +25456,12 @@ function galacticEvolutionSaveValid(save){
   time(m.started)&&(m.action===-1||time(m.action)))&&
  map(state.autonomies,PD.length,([key,a])=>world(key)&&a&&side(a.side)&&time(a.round))&&
   map(state.leaders,30,([key,v])=>galacticHasFaction(key,save)&&typeof v==='string'&&v.length<=120)&&
-  map(state.succession,galacticSuccessionFactions.length,([key,v])=>galacticSuccessionFactions.includes(key)&&v&&
-   (v.incumbent===''||galacticLeadershipCandidates[key].includes(v.incumbent))&&
+  map(state.succession,galacticSuccessionFactions.length+galacticPolityColor.length,([key,v])=>{
+  const candidates=galacticSuccessionFactions.includes(key)?galacticLeadershipCandidates[key]:galacticPolity(key,save)?.officers;
+  return Array.isArray(candidates)&&v&&(v.incumbent===''||candidates.includes(v.incumbent))&&
    (v.opened===null||time(v.opened)&&v.incumbent==='')&&
-   (v.caretaker===undefined||v.caretaker===true&&v.opened!==null&&save.r-v.opened>=6))&&
+   (v.caretaker===undefined||v.caretaker===true&&v.opened!==null&&save.r-v.opened>=6);
+ })&&
   map(state.regionalPriorities,Object.keys(galacticOrganisationPolicies).length,([key,v])=>Object.hasOwn(galacticOrganisationPolicies,key)&&v&&
    Object.hasOwn(galacticOrgGoals,v.goal)&&galacticHasFaction(v.owner,save)&&time(v.round)&&
    (v.displacement===undefined||time(v.displacement)&&v.displacement<=v.round))&&
@@ -25446,6 +25472,7 @@ function galacticEvolutionSaveValid(save){
  map(state.vacua,30,([key,v])=>world(key)&&v&&galacticPolity(v.former,save)&&time(v.opened)&&v.until===v.opened+6&&
   map(v.claims,3,([f,n])=>side(f)&&Number.isInteger(n)&&n>=0&&n<=100)&&map(v.used,3,([f,n])=>side(f)&&time(n)));
 }
+
 
 
 
@@ -25542,7 +25569,10 @@ function galacticPolityRound(s){
   const priority=held.filter(i=>warWorld(i)).sort((a,b)=>warWorld(b).unrest-warWorld(a).unrest)[0];
   const w=warWorld(priority);
   p.cash=C(p.cash+income-3*held.length,0,1800);
-  if(p.intel&&g.r-p.intel.round<=8&&p.intel.defense<38&&held.includes(p.intel.world)&&p.cash>=22&&g.r%4===0){
+  const office=s.succession?.[id];
+  const caretaker=office&&(office.opened!==null||!characterCanActInRound(office.incumbent));
+  // Routine administration continues while decisions about military works are deferred.
+  if(!caretaker&&p.intel&&g.r-p.intel.round<=8&&p.intel.defense<38&&held.includes(p.intel.world)&&p.cash>=22&&g.r%4===0){
    p.cash-=22;const defense=warDevelop(p.intel.world);defense.fort=Math.min(24,defense.fort+1);
    continue;
   }
@@ -25923,7 +25953,7 @@ function galacticFactionDesk(){
   if(d.sectorAppoint){
    const officer=e.target.closest('[data-sector-mandate]')?.querySelector('[data-sector-officer]')?.value,key=d.sectorAppoint;
    if(typeof officer==='string'&&galacticSectorAppointment(side,key,officer))confirm(tr('Sektormandat bestätigen','Confirm sector mandate'),officer?210:0,
-    ()=>galacticSeatSector(side,key,officer));
+    ()=>galacticSeatSector(side,key,officer),officer?galacticSectorOfficeForecast(officer):'');
   }
   if(d.galacticCrisis){
    const kind=d.galacticCrisis,secret=d.crisisScope==='private',q=galacticCrisisQuote(side,id,kind,secret);
@@ -26134,12 +26164,13 @@ function galacticSectorMandates(side){
  const offices=g.galactic?.sectorOffices||{},roster=warRoster(side,'government');
  return [...galacticSectors.entries()].map(([key,worlds])=>[key,worlds.filter(i=>galacticOwnerId(i)===side)]).filter(([,worlds])=>worlds.length>=2)
   .sort((a,b)=>b[1].length-a[1].length).map(([key,worlds])=>{
-   const office=offices[side+':'+key],paid=office?6:0;
+   const office=offices[side+':'+key],active=office&&galacticAvailableSectorOffice(office),paid=active?6:0;
    return '<details class="pan" data-sector-mandate="'+key+'"><summary>'+tr('Sektor','Sector')+' '+galacticSectorLabel(key)+' · '+worlds.length+
     ' '+tr('eigene Systeme','owned systems')+'</summary><p>'+tr('Sektorgouverneur','Sector governor')+' · '+(office?galacticEscape(characterTitle(office.officer)):'—')+
     ' · '+tr('Laufende Verwaltungskosten','Ongoing administration cost')+' '+fiscalCredits(paid)+'</p><p>'+
+    (active?galacticSectorOfficeForecast(office.officer):office?tr('Die Amtsausübung ist vorübergehend unterbrochen.','The appointee is temporarily unable to serve.'):
     tr('Das Mandat stärkt regelmäßig die Stabilität eines verwalteten Systems und bindet die gewählte Person.',
-       'The mandate periodically supports stability in an administered system and commits the selected officer.')+'</p>'+
+       'The mandate periodically supports stability in an administered system and commits the selected officer.'))+'</p>'+
     '<label>'+tr('Gouverneur auswählen','Select governor')+' <select data-sector-officer><option value="">'+tr('Dienstposten unbesetzt','Vacant')+'</option>'+
     (office?'<option selected value="'+galacticEscape(office.officer)+'">'+galacticEscape(characterTitle(office.officer))+'</option>':'')+
     roster.map(id=>'<option value="'+galacticEscape(id)+'">'+galacticEscape(characterTitle(id))+'</option>').join('')+'</select></label> '+
