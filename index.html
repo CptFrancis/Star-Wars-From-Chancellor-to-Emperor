@@ -5707,18 +5707,30 @@ function effectFaction(effect){
 }
 const pools=()=>({rep:[g.R,'kas'],sep:[g.S,'res'],imp:[g.im,'ik']});
 const balance=id=>pools()[id][0][pools()[id][1]];
+const journalImperialMetrics={
+ ik:['Imperium · Staatskasse','Empire · Treasury'],st:['Imperiale Stabilität','Imperial stability'],
+ pl:['Öffentliche Loyalität','Public loyalty'],fl:['Imperiale Flottenstärke','Imperial fleet strength'],
+ ss:['Sturmtruppen','Stormtroopers'],gv:['Loyalität der Gouverneure','Governor loyalty'],
+ iw:['Imperiale Wirtschaft','Imperial economy'],rb:['Imperialer Widerstand','Imperial resistance'],
+ authority:['Autorität','Authority'],officers:['Loyalität der Offiziere','Officer loyalty'],
+ intel:['Aufklärung','Intelligence'],raw:['Rohstoffe','Raw materials'],isb:['ISB','ISB'],
+ inq:['Inquisitorius','Inquisitorius'],jedi:['Jedi-Netzwerke','Jedi networks'],corrupt:['Korruption','Corruption'],
+ pub:['Öffentlicher Rückhalt der Rebellion','Public support for the Rebellion']
+};
+const journalMetricKeys=[...Object.keys(LB),...Object.keys(journalImperialMetrics)];
 function treasuryCanSpend(id,cost){
  return Object.hasOwn(factions,id)&&Number.isSafeInteger(cost)&&
   (cost===0||cost>0&&balance(id)>=cost);
 }
 const ledgerStats=()=>{
  const x=snap(),c=g.im.c;
- if(c)Object.assign(x,{authority:c.authority,officers:c.officers,intel:c.intel,raw:c.raw});
+ if(c)Object.assign(x,{authority:c.authority,officers:c.officers,intel:c.intel,raw:c.raw,
+  isb:c.isb,inq:c.inq,jedi:c.jedi,corrupt:c.corruption,pub:c.rebels?.public});
  return Object.fromEntries(Object.entries(x).filter(([,value])=>Number.isFinite(value)));
 };
 function journalDiff(before){
  const now=ledgerStats();
- return Object.fromEntries([...Object.keys(LB),'authority','officers','intel','raw'].filter(key=>Number.isFinite(before[key])&&Number.isFinite(now[key])&&before[key]!==now[key]).map(key=>[key,now[key]-before[key]]));
+ return Object.fromEntries(journalMetricKeys.filter(key=>Number.isFinite(before[key])&&Number.isFinite(now[key])&&before[key]!==now[key]).map(key=>[key,now[key]-before[key]]));
 }
 function journalEntry(deck,fields,faction=activeFaction()){
  const item={time:Date.now(),round:g.r,era:g.campaign.epoch,faction,...fields};
@@ -5838,11 +5850,13 @@ function journalMeta(item,type){
  const phase=item.era>=3?tr('Imperiumsphase','Imperial era'):item.era===2?'Order 66':item.era===1?tr('Kanzlerphase','Chancellor era'):tr('Epoche nicht erfasst','Era not recorded');
  return `<small>${safeText(journalDate(item.time))} · ${tr('Runde','Round')} ${item.round} · ${phase} · ${item.faction?factionText(item.faction):tr('Fraktion nicht erfasst','Faction not recorded')} · ${journalLabel(type,item.faction==='imp'||item.era>=3)}</small>`;
 }
-const journalMetricNames={authority:'Autorität',officers:'Loyalität der Offiziere',intel:'Aufklärung',raw:'Rohstoffe'};
+function journalMetricLabel(key){
+ return Object.hasOwn(journalImperialMetrics,key)?tr(...journalImperialMetrics[key]):Object.hasOwn(LB,key)?localizeText(LB[key]):'';
+}
 function journalChanges(changes){
- return Object.entries(changes||{}).filter(([k,v])=>Number.isFinite(v)&&(Object.hasOwn(LB,k)||Object.hasOwn(journalMetricNames,k))).map(([k,v])=>{
-  const label=LB[k]||journalMetricNames[k];
-  const good=(k==='ver'||k==='th'||k==='rb'||k in g.o)?v<0:v>0;
+ return Object.entries(changes||{}).filter(([k,v])=>Number.isFinite(v)&&journalMetricKeys.includes(k)).map(([k,v])=>{
+  const label=journalMetricLabel(k);
+  const good=(['ver','th','rb','corrupt','pub','jedi'].includes(k)||k in g.o)?v<0:v>0;
   return `<li class="${good?'up':'dn'}">${label}: ${['kas','res','ik'].includes(k)?credit(sg(v)):sg(v)}</li>`;
  }).join('');
 }
@@ -8785,7 +8799,7 @@ function statDecisionMix(rows){
  const labels={benefit:tr('Vorteile','Benefits'),drawback:tr('Nachteile','Drawbacks'),mixed:tr('Gemischt','Mixed'),unrated:tr('Ohne Wertänderung im Protokoll','No recorded value change')};
  return statGrid(Object.entries(counts).map(([key,value])=>[labels[key],value]))+
   statTable([tr('Häufig veränderte Werte','Most frequently changed values'),tr('Einträge','Entries')],
-   [...hits].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([key,n])=>[safeText(localizeText(LB[key]||journalMetricNames[key]||'')),n]).filter(([label])=>label));
+   [...hits].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([key,n])=>[safeText(journalMetricLabel(key)),n]).filter(([label])=>label));
 }
 function statChronicleFilter(){
  const choices=[['all',tr('Alle Einträge','All entries')],['era',tr('Epochenwechsel','Era changes')],['decisions',statText('decisions')],
@@ -15890,7 +15904,7 @@ function bankingChoiceImpact(e,f){
  return Object.entries(metrics).filter(([id])=>e[id]&&(id!=='secret'||f==='sep')).map(([id,label])=>
   tr(...label)+' '+new Intl.NumberFormat(gameLanguage,{signDisplay:'exceptZero'}).format(e[id])).join(' · ');
 }
-function bankingConfirm(title,cost,chance,confirm,f,bankAccount=false,impact=''){
+function bankingConfirm(title,cost,chance,confirm,f,bankAccount=false,impact='',refresh=bankingDesk){
  if(timedGuideScreen())return;
  const modal=makeGuideDialog(title,'bank-confirm');
  if(!modal)return;
@@ -15900,7 +15914,7 @@ function bankingConfirm(title,cost,chance,confirm,f,bankAccount=false,impact='')
   (impact?'<p>'+guideEscape(impact)+'</p>':'')+'<p role="status"></p><button data-yes class="ch">'+tr('Genehmigen','Approve')+'</button> <button data-no>'+tr('Abbrechen','Cancel')+'</button>';
  el.querySelector('[data-no]').onclick=modal.close;
  el.querySelector('[data-yes]').onclick=()=>{
-  if(confirm()){modal.close();bankingDesk();}
+  if(confirm()){modal.close();refresh();}
   else el.querySelector('[role=status]').textContent=tr('Die Voraussetzungen haben sich geändert.','The requirements have changed.');
  };
  modal.open();
@@ -23553,12 +23567,12 @@ function galacticDisplayOwner(i){
 }
 const galacticPerspective=()=>fiscalActive().includes(galacticView.side)?galacticView.side:activeFaction();
 const galacticPair=(a,b)=>[a,b].sort().join(':');
-function galacticRelation(a,b){
+function galacticRelation(a,b,adjustment=0){
  if(a===b)return 100;
  const base=b==='bank'?bankingRelations(bankingRead())[a]:a==='bank'?bankingRelations(bankingRead())[b]:undefined;
  const hostile=['rep:sep','imp:reb'].includes(galacticPair(a,b));
  const shift=g.galactic?.relations?.[galacticPair(a,b)]||0;
- return C((base??(hostile?11:50))+shift,0,100);
+ return C((base??(hostile?11:50))+C(shift+adjustment,-100,100),0,100);
 }
 function galacticAdjustRelation(a,b,delta){
  const s=galacticState(),key=galacticPair(a,b);
@@ -23626,7 +23640,8 @@ function galacticPacts(a,b){
 function galacticNews(label,side,other,extra={}){
  const row={round:g.r,label,side,other,names:[galacticMeta(side).slice(1,3),galacticMeta(other).slice(1,3)],...extra},s=galacticState();
  s.news.push(row);if(s.news.length>75)s.news.shift();
- journalEntry('decisions',{title:label,answer:row.answer,secret:row.secret,territory:true,planetId:row.world},side);
+ journalEntry('decisions',{title:label,answer:row.answer,secret:row.secret,territory:true,planetId:row.world,
+  changes:row.changes,states:row.states},side);
  if(!row.secret)recordCampaign(tr('Galaktische Fraktionen','Galactic factions'),tr(...label));
 }
 function galacticDiplomaticQuote(side,target,kind,world=-1){
@@ -23653,7 +23668,22 @@ function galacticDiplomaticQuote(side,target,kind,world=-1){
  const credibility=galacticCommitmentKinds.has(kind)?galacticCredibility(side,target,galacticPactSecret(side,kind)):0;
  const cost=Math.round(baseCost*(1-credibility/100));
  if(fiscalModel(side).available<cost)return null;
- return {cost,world:needsWorld?world:-1};
+ const secret=galacticPactSecret(side,kind);
+ const relationDelta=secret?0:sanction?-14:5;
+ const crisis=galacticCrisis(side,target,secret),level=crisis?.level??0;
+ const nextLevel=sanction?galacticCrisisAfterIncrease(side,target,'sanctions',26,secret):level;
+ return {cost,world:needsWorld?world:-1,relationDelta,relation,nextRelation:galacticRelation(side,target,relationDelta),level,nextLevel};
+}
+function galacticDiplomaticChanges(relation,nextRelation,level,nextLevel){
+ return [
+  [['Diplomatische Beziehungen','Diplomatic relations'],relation,nextRelation],
+  [['Krisenstufe','Crisis level'],level,nextLevel]
+ ].filter(([,before,after])=>before!==after).map(([label,before,after])=>({label,before,after}));
+}
+function galacticDiplomaticForecast(quote){
+ const changes=galacticDiplomaticChanges(quote.relation,quote.nextRelation,quote.level,quote.nextLevel)
+  .map(({label,before,after})=>tr(...label)+' '+before+' → '+after);
+ return changes.length?changes.join(' · '):tr('Keine unmittelbare Änderung von Beziehungen oder Krisenstufe.','No immediate change in relations or crisis level.');
 }
 function galacticSign(side,target,kind,world){
  const quote=galacticDiplomaticQuote(side,target,kind,world);
@@ -23661,6 +23691,7 @@ function galacticSign(side,target,kind,world){
  const s=galacticState(),key=[side,target,kind,quote.world].join(':');
  if(!Object.hasOwn(s.pacts,key)&&Object.keys(s.pacts).length>=90)return false;
  const [pool,field]=pools()[side];
+ const before=ledgerStats();
  postWalletEffect(pool,field,-quote.cost,galacticPactLabels[kind]);
  const secret=galacticPactSecret(side,kind);
  if(kind==='vassal')galacticEndPact(s,[side,target,'protection',quote.world].join(':'),'interrupted');
@@ -23675,8 +23706,9 @@ function galacticSign(side,target,kind,world){
  if(kind==='intelligence')galacticReportSharing(side,target,quote.world,true);
  const sanction=['sanctions','credit','freeze'].includes(kind);
  if(sanction)galacticRaiseCrisis(side,target,'sanctions',26,secret);
- if(!secret)galacticAdjustRelation(side,target,sanction?-14:5);
- galacticNews(galacticPactLabels[kind],side,target,{world:quote.world>=0?quote.world:undefined,secret});
+ if(quote.relationDelta)galacticAdjustRelation(side,target,quote.relationDelta);
+ const states=galacticDiplomaticChanges(quote.relation,galacticRelation(side,target),quote.level,galacticCrisis(side,target,secret)?.level??0);
+ galacticNews(galacticPactLabels[kind],side,target,{world:quote.world>=0?quote.world:undefined,secret,changes:journalDiff(before),states});
  statsSnapshot('action');auto();
  return true;
 }
@@ -23706,13 +23738,24 @@ function galacticWarRestriction(o){
  const blocked=galacticPacts(o.faction,owner).some(p=>['pact','ceasefire','peace','secret'].includes(p.kind)||p.world===o.world&&['protection','vassal','dmz'].includes(p.kind));
  return blocked?tr('Ein galaktischer Vertrag schützt dieses System.','A galactic agreement protects this system.'):'';
 }
-function galacticRevoke(side,key){
+function galacticRevokeQuote(side,key){
  const p=g.galactic?.pacts?.[key];
- if(!p||['proxy','equipment','intelligence'].includes(p.kind)||p.a!==side||p.until<g.r||g.ov||timedGuideScreen()||!fiscalActive().includes(side))return false;
+ if(!p||['proxy','equipment','intelligence'].includes(p.kind)||p.a!==side||p.until<g.r||g.ov||timedGuideScreen()||!fiscalActive().includes(side))return null;
+ const relationDelta=p.secret?0:p.kind==='sanctions'?4:-12;
+ const escalates=['pact','ceasefire','peace','dmz','protection','vassal'].includes(p.kind);
+ const level=galacticCrisis(side,p.b,p.secret)?.level??0;
+ return {p,relationDelta,escalates,level,nextLevel:escalates?galacticCrisisAfterIncrease(side,p.b,'breach',32,p.secret):level,
+  relation:galacticRelation(side,p.b),nextRelation:galacticRelation(side,p.b,relationDelta)};
+}
+function galacticRevoke(side,key){
+ const quote=galacticRevokeQuote(side,key);
+ if(!quote)return false;
+ const {p,relationDelta,escalates,level,relation}=quote;
  galacticEndPact(g.galactic,key,'breached');
- if(!p.secret)galacticAdjustRelation(side,p.b,p.kind==='sanctions'?4:-12);
- if(['pact','ceasefire','peace','dmz','protection','vassal'].includes(p.kind))galacticRaiseCrisis(side,p.b,'breach',32,p.secret);
- galacticNews(['Galaktisches Abkommen aufgekündigt','Galactic agreement terminated'],side,p.b,{secret:p.secret});
+ if(relationDelta)galacticAdjustRelation(side,p.b,relationDelta);
+ if(escalates)galacticRaiseCrisis(side,p.b,'breach',32,p.secret);
+ galacticNews(['Galaktisches Abkommen aufgekündigt','Galactic agreement terminated'],side,p.b,{secret:p.secret,
+  states:galacticDiplomaticChanges(relation,galacticRelation(side,p.b),level,galacticCrisis(side,p.b,p.secret)?.level??0)});
  statsSnapshot('action');auto();return true;
 }
 const galacticWorldOrders={
@@ -24351,16 +24394,33 @@ const galacticCrisisReasons={
  provocation:['Militärische Provokation','Military provocation'],
  strategic:['Akute strategische Eskalation','Acute strategic escalation']
 };
-function galacticCrisis(a,b){
- return g.galactic?.crises?.[galacticPair(a,b)];
+const galacticPrivateCrisisKey=(a,b)=>galacticPair(a,b)+':private:'+a;
+function galacticCrisis(a,b,secret=null){
+ const crises=g.galactic?.crises;
+ const shared=crises?.[galacticPair(a,b)];
+ const privateCrisis=crises?.[galacticPrivateCrisisKey(a,b)]??(shared?.secret&&shared.a===a?shared:undefined);
+ const publicCrisis=shared?.secret?undefined:shared;
+ if(secret===true)return privateCrisis;
+ if(secret===false)return publicCrisis;
+ return (privateCrisis?.level??0)>(publicCrisis?.level??0)?privateCrisis:publicCrisis;
+}
+function galacticCrisisAfterIncrease(a,b,reason,points,secret){
+ const current=galacticCrisis(a,b,secret),level=current?.level??0;
+ if(current?.last===g.r&&current.reason===reason||!current&&Object.keys(g.galactic?.crises??{}).length>=50)return level;
+ return C(level+points,0,100);
 }
 function galacticRaiseCrisis(a,b,reason,points,secret=false){
  if(a===b||!galacticHasFaction(a)||!galacticHasFaction(b)||!Object.hasOwn(galacticCrisisReasons,reason))return;
- const s=galacticState(),key=galacticPair(a,b),crises=s.crises??={};
+ const level=galacticCrisisAfterIncrease(a,b,reason,points,secret);
+ const s=galacticState(),pair=galacticPair(a,b),key=secret?galacticPrivateCrisisKey(a,b):pair,crises=s.crises??={};
+ const legacy=crises[pair];
+ if(legacy?.secret){
+  crises[galacticPrivateCrisisKey(legacy.a,legacy.b)]??=legacy;
+  delete crises[pair];
+ }
  if(!crises[key]&&Object.keys(crises).length>=50)return;
  const prior=crises[key];
  if(prior?.last===g.r&&prior.reason===reason)return;
- const level=C((prior?.level||0)+points,0,100);
  crises[key]={a,b,reason,level,last:g.r,secret};
  if(level>=45&&(prior?.level||0)<45)galacticNews(['Diplomatische Krise eskaliert','Diplomatic crisis escalates'],a,b,{secret});
 }
@@ -24384,15 +24444,20 @@ function galacticCrisisQuote(side,target,option){
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!c||c.secret&&c.a!==side||c.last===g.r||
    !Object.hasOwn(galacticCrisisOptions,option)||option==='settle'&&galacticRelation(side,target)<35)return null;
  const cost=option==='mediate'?75:120;
- return fiscalModel(side).available>=cost?{cost}:null;
+ if(fiscalModel(side).available<cost)return null;
+ const reduction=Math.min(c.level,option==='mediate'?23:42),relationDelta=!c.secret&&side!=='sep'?(option==='mediate'?4:9):0;
+ return {cost,reduction,relationDelta,relation:galacticRelation(side,target),nextRelation:galacticRelation(side,target,relationDelta),
+  level:c.level,nextLevel:c.level-reduction};
 }
 function galacticAddressCrisis(side,target,option){
  const q=galacticCrisisQuote(side,target,option);if(!q)return false;
  const c=galacticCrisis(side,target),[pool,key]=pools()[side],words=galacticCrisisOptions[option];
+ const before=ledgerStats(),relations=galacticRelation(side,target),level=c.level;
  postWalletEffect(pool,key,-q.cost,words);
- c.level=Math.max(0,c.level-(option==='mediate'?23:42));c.last=g.r;
- if(!c.secret&&side!=='sep')galacticAdjustRelation(side,target,option==='mediate'?4:9);
- galacticNews(words,side,target,{secret:c.secret||side==='sep'});
+ c.level-=q.reduction;c.last=g.r;
+ if(q.relationDelta)galacticAdjustRelation(side,target,q.relationDelta);
+ galacticNews(words,side,target,{secret:c.secret||side==='sep',changes:journalDiff(before),
+  states:galacticDiplomaticChanges(relations,galacticRelation(side,target),level,c.level)});
  statsSnapshot('action');auto();return true;
 }
 function galacticCrisisTick(state){
@@ -24485,7 +24550,8 @@ function galacticDiplomacySaveValid(save){
  const factions=x=>galacticHasFaction(x,save);
  const rows=(v,max,test)=>v===undefined||v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length<=max&&Object.entries(v).every(test);
  const assigned=new Set(Object.values(state.sectorOffices||{}).map(o=>o.officer));
- return rows(state.crises,50,([key,c])=>c&&factions(c.a)&&factions(c.b)&&c.a!==c.b&&key===galacticPair(c.a,c.b)&&
+ return rows(state.crises,50,([key,c])=>c&&factions(c.a)&&factions(c.b)&&c.a!==c.b&&
+  (key===galacticPair(c.a,c.b)||c.secret&&key===galacticPrivateCrisisKey(c.a,c.b))&&
   Object.hasOwn(galacticCrisisReasons,c.reason)&&Number.isInteger(c.level)&&c.level>=0&&c.level<=100&&time(c.last)&&typeof c.secret==='boolean')&&
  rows(state.advisorMissions,30,([key,a])=>{
   if(!(a&&['rep','sep','imp'].includes(a.side)&&key===a.side+':'+a.world&&factions(a.target)&&
@@ -24834,8 +24900,8 @@ function galacticFactionThreat(side,target,worlds,operations=warMapIndex()){
  const hostility=Math.round((100-galacticRelation(side,target))*.4),
   posture=Math.min(32,active.reduce((a,o)=>a+(warTaking(o.type)?14:o.type==='blockade'?10:4),0)),
   economy=Math.min(12,Math.floor(galacticEconomyOf(worlds)/30)),proximity=Math.min(16,frontier*4);
- const corroborated=(g.galactic?.crises?.[galacticPair(side,target)]);
- const incidents=corroborated&&(!corroborated.secret||corroborated.a===side)?Math.floor(corroborated.level/10):0;
+ const corroborated=galacticCrisis(side,target);
+ const incidents=corroborated?Math.floor(corroborated.level/10):0;
  return {rating:C(hostility+posture+economy+proximity+incidents,0,100),hostility,posture,economy,proximity,incidents};
 }
 function galacticThreatEscalation(state){
@@ -25308,37 +25374,35 @@ function galacticFactionDesk(){
  };
  desk.onclick=e=>{
   const d=e.target.closest('button')?.dataset;if(!d)return;
+  const confirm=(title,cost,action,impact='')=>bankingConfirm(title,cost,null,action,side,false,impact,galacticFactionDesk);
   if(d.galacticSection){galacticView.section=d.galacticSection;galacticFactionDesk();}
   if(d.galacticWorld)galacticOpenWorld(Number(d.galacticWorld));
   if(d.galacticAdmin)warAdministration(Number(d.galacticAdmin),side);
-  if(d.galacticSeat)bankingConfirm(tr('Hauptsitz verlegen','Relocate faction seat'),140,null,()=>{
-   const result=galacticMoveSeat(side,Number(d.galacticSeat));if(result)galacticFactionDesk();return result;
-  },side);
+  if(d.galacticSeat)confirm(tr('Hauptsitz verlegen','Relocate faction seat'),140,()=>galacticMoveSeat(side,Number(d.galacticSeat)));
   if(Object.hasOwn(d,'galacticHistoryOpen')){galacticView.history=Math.max(0,galacticHistory().length-2);tab='map';go();}
-  if(d.galacticRevoke)bankingConfirm(tr('Abkommen kündigen','Terminate agreement'),0,null,()=>{
-   const result=galacticRevoke(side,d.galacticRevoke);if(result)galacticFactionDesk();return result;
-  },side);
+  if(d.galacticRevoke){
+   const quote=galacticRevokeQuote(side,d.galacticRevoke);
+   if(quote)confirm(tr('Abkommen kündigen','Terminate agreement'),0,()=>galacticRevoke(side,d.galacticRevoke),galacticDiplomaticForecast(quote));
+  }
   if(d.galacticPact){
    const world=Number(desk.querySelector('[name=galactic-world]').value),kind=d.galacticPact;
    const quote=galacticDiplomaticQuote(side,id,kind,world);
    if(!quote){desk.querySelector('[role=status]').textContent=tr('Voraussetzungen, Beziehungen oder Mittel reichen derzeit nicht aus.',
     'Requirements, relations or funds do not currently qualify.');return;}
-   bankingConfirm(tr(...galacticPactLabels[kind]),quote.cost,null,()=>{const result=galacticSign(side,id,kind,world);if(result)galacticFactionDesk();return result;},side);
+   confirm(tr(...galacticPactLabels[kind]),quote.cost,()=>galacticSign(side,id,kind,world),galacticDiplomaticForecast(quote));
   }
   if(d.sectorAppoint){
    const officer=e.target.closest('[data-sector-mandate]')?.querySelector('[data-sector-officer]')?.value,key=d.sectorAppoint;
-   if(typeof officer==='string'&&galacticSectorAppointment(side,key,officer))bankingConfirm(tr('Sektormandat bestätigen','Confirm sector mandate'),officer?210:0,null,
-    ()=>{const ok=galacticSeatSector(side,key,officer);if(ok)galacticFactionDesk();return ok;},side);
+   if(typeof officer==='string'&&galacticSectorAppointment(side,key,officer))confirm(tr('Sektormandat bestätigen','Confirm sector mandate'),officer?210:0,
+    ()=>galacticSeatSector(side,key,officer));
   }
   if(d.galacticCrisis){
    const kind=d.galacticCrisis,q=galacticCrisisQuote(side,id,kind);
-   if(q)bankingConfirm(tr(...galacticCrisisOptions[kind]),q.cost,null,
-    ()=>{const ok=galacticAddressCrisis(side,id,kind);if(ok)galacticFactionDesk();return ok;},side);
+   if(q)confirm(tr(...galacticCrisisOptions[kind]),q.cost,()=>galacticAddressCrisis(side,id,kind),galacticDiplomaticForecast(q));
   }
   if(d.galacticAdvisor){
    const officer=desk.querySelector('[name=galactic-advisor]')?.value,world=Number(d.galacticAdvisor);
-   if(galacticAdvisorQuote(side,id,world,officer))bankingConfirm(tr('Berater entsenden','Dispatch advisor'),140,null,
-    ()=>{const ok=galacticAdvisorDispatch(side,id,world,officer);if(ok)galacticFactionDesk();return ok;},side);
+   if(galacticAdvisorQuote(side,id,world,officer))confirm(tr('Berater entsenden','Dispatch advisor'),140,()=>galacticAdvisorDispatch(side,id,world,officer));
   }
  };
 }
