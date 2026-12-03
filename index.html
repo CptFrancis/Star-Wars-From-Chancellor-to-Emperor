@@ -1300,7 +1300,7 @@ function office(e){
  A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><div class="campaign-header-meta"><span>Runde ${g.r}</span>${difficultyHeader()}</div></div><div class="pan">${SC}<h2>${hierarchyStoryText(e.t)}</h2><p>${hierarchyStoryText(e.x)}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${hierarchyStoryText(c.t)}</button>`).join('')}</div>`;
  runCountdown(g.office.deadline,e.seconds,()=>pick(-1));
 }
-function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[];
+function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[],causes=roundCauseTrace(false);
  const ri=Math.round(R.wir*10+R.vol*2),si=Math.round(S.wirs*10+S.sys*2);
  bankingRound(finance);fiscalRegionalRound();galacticRound();
  const [rTerritory,sTerritory]=fiscalTerritoryRevenue();
@@ -1310,6 +1310,7 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,f
  g.st={inc:repBudget.income,exp:re,si:sepBudget.income,se:se};
  if(R.kas<0){ap('wir-'+debtDifficultyBase(d)+' sen-2');finance.push('Die Staatsschulden lähmen die Republik.')}
  if(S.res<0){ap('wirs-'+debtDifficultyBase(d)+' sys-2 fue-2');finance.push('Ressourcenmangel erschüttert die Separatisten.')}
+ causes.step('Abrechnung und Finanzlage');
  ap('mil'+sg((b[0]-1)*3)+' mils'+sg((b[1]-1)*3+(S.dro>65?1:S.dro<40?-1:0)));
  const df=Math.round((R.mil-S.mils)/10)+RI(3)-1;g.fro=C(g.fro+df,0,100);
  if(Math.abs(df)>=2)battle.push(`Schlacht um ${PL[RI(PL.length)]}: ${df>0?'Die Republik':'Die Separatisten'} gewinnen Boden.`);
@@ -1317,12 +1318,14 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,f
  const dooku=S.doo<35?['Dooku wird zunehmend eigenmächtig.']:[];
  let sn=d.sn;if(R.kas<0)sn-=2;if(R.vol<35)sn--;if(R.vol>65)sn++;if(g.fro>60)sn++;ap('sen'+sg(sn));
  if(R.jed<45)ap('ver+1');else if(R.jed>75&&g.ver>0)ap('ver-1');if(g.mis>10)ap('mis-1');
- const th0=thr();opp();mapr(border);chd(politics);characterTurn(politics);updateCastRound(politics);ivr(politics);if(thr()>=60&&th0<60)politics.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');
+ causes.step('Frontlage und politischer Rückhalt');
+ const th0=thr();opp();causes.step('Initiativen der Opposition');mapr(border);chd(politics);characterTurn(politics);updateCastRound(politics);ivr(politics);if(thr()>=60&&th0<60)politics.push('Padmé und Bail gewinnen im Senat deutlich an Boden.');
+ causes.step('Planetare Lage und persönliche Berichte');
  [...finance,...battle,...dooku,...border,...politics].forEach(note=>log(note));
  g.rep=roundReport('Lagebericht','Runde '+g.r,
   [['Frontlage',g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'],['Politische Bedrohung (Padmé &amp; Bail)',thr()+'/100']],
   [['Republik',g.st.inc,re,R.kas],['Separatisten',g.st.si,se,S.res]],
-  [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]]);g.m='rep';statCampaignData().republicBudget=[ri,g.st.inc-ri,si,g.st.si-si];statsSnapshot('end');if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
+  [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]],causes.rows);g.m='rep';statCampaignData().republicBudget=[ri,g.st.inc-ri,si,g.st.si-si];statsSnapshot('end');if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
@@ -3344,8 +3347,8 @@ function imperialRound(){
  if(!campaignCheck()){auto();go();}
 }
 function imperialEnd(){
- const c=g.im.c,m=g.im,finance=[],resistance=[],people=[],alerts=[];
- bankingRound(finance);fiscalRegionalRound();galacticRound();economyTurn(finance);fiscalLegacyRound();rebelTurn(resistance);fiscalRebelRound();characterTurnImperial(people);updateCastRound(people);
+ const c=g.im.c,m=g.im,finance=[],resistance=[],people=[],alerts=[],causes=roundCauseTrace(true);
+ bankingRound(finance);fiscalRegionalRound();galacticRound();economyTurn(finance);fiscalLegacyRound();causes.step('Abrechnung und Finanzlage');rebelTurn(resistance);fiscalRebelRound();causes.step('Aktivitäten des Widerstands');characterTurnImperial(people);updateCastRound(people);causes.step('Persönliche und institutionelle Entwicklungen');
  if(c.fear>69){ap('pl-2');ce('pub+2');}
  if(c.rebels.infiltration>60)ce('officers-2 corrupt+1');
  if(c.jedi===0)ce('sith+1');
@@ -3353,12 +3356,13 @@ function imperialEnd(){
  if(loyalWorlds<3)ce('auth-2');else if(loyalWorlds>=5&&m.pl>=55)ce('auth+1');
  if(c.senate&&c.authority>=55&&c.turn%4===0){ap('st+2');ce('politics-1');}
  updateEpoch();
+ causes.step('Regierungsfolgen und Epochenentwicklung');
  if(campaignCheck(true,alerts))return;
  [...finance,...resistance,...people,...alerts].forEach(note=>log(note));
  g.rep=roundReport('Imperialer Lagebericht',campaignDate(),
   [['Rebellenbedrohung',m.rb+'/100'],['Stabilität',m.st+'/100']],
   [['Imperium',m.i1,m.i2,m.ik]],
-  [['Warnungen',alerts],['Wirtschaft und Systeme',finance],['Widerstand',resistance],['Charaktere',people]]);
+  [['Warnungen',alerts],['Wirtschaft und Systeme',finance],['Widerstand',resistance],['Charaktere',people]],causes.rows);
  g.m='rep';VH='';statsSnapshot('end');auto();
 }
 function campaignThrone(){
@@ -5041,7 +5045,22 @@ englishGameText.push(
 );
 englishGameText.push(['Zurückgetreten','Resigned'],['Amedda warnt vor einem kritischen Tagesordnungspunkt.','Amedda warns about a critical agenda item.']);
 englishGameText.push(['Eine republikanische Garnison zur Prüfung vorschlagen.','Propose a Republic garrison for consideration.'],['Einen geheimen separatistischen Einsatz zur Prüfung vorschlagen.','Propose a covert Separatist operation for consideration.'],['Dooku empfiehlt neue Handelsgespräche.','Dooku recommends new trade talks.'],['Grievous beantragt die Verlegung der Flotte.','Grievous requests permission to redeploy the fleet.'],['Anakin bittet um Verstärkung für bedrängte Klone.','Anakin asks for reinforcements for clone troops under pressure.'],['Grievous meutert und führt einen Vernichtungsfeldzug auf eigene Rechnung.','Grievous mutinies and launches a campaign under his own command.'],['Tarkin empfiehlt strengere Kontrollen.','Tarkin recommends tighter controls.'],['Pryce fordert mehr Rohstoffe für ihren Sektor.','Pryce requests more raw materials for her sector.']);
-englishGameText.push(['Nicht geboren','Never born'],['Palpatine im Duell gefallen','Palpatine fell in the duel'],['Maul überlebt die Konfrontation. Palpatines Kampagne endet.','Maul survives the encounter. Palpatine’s campaign ends.']);
+englishGameText.push(
+  ['Änderungen beim Rundenabschluss','Changes during round settlement'],
+  ['Abrechnung und Finanzlage','Payments and financial conditions'],
+  ['Frontlage und politischer Rückhalt','Front conditions and political support'],
+  ['Initiativen der Opposition','Opposition initiatives'],
+  ['Planetare Lage und persönliche Berichte','Planetary conditions and personal reports'],
+  ['Aktivitäten des Widerstands','Resistance activity'],
+  ['Persönliche und institutionelle Entwicklungen','Character and institutional developments'],
+  ['Regierungsfolgen und Epochenentwicklung','Government effects and era development'],
+  ['Vertrauen von Count Dooku','Count Dooku’s trust'],
+  ['Senatsvertrauen','Senate confidence'],
+  ['Bedrohung durch Padmé und Bail','Threat from Padmé and Bail'],
+  ['Rebellenbedrohung','Rebel threat'],
+  ['Imperiale Stabilität','Imperial stability']
+ );
+ englishGameText.push(['Nicht geboren','Never born'],['Palpatine im Duell gefallen','Palpatine fell in the duel'],['Maul überlebt die Konfrontation. Palpatines Kampagne endet.','Maul survives the encounter. Palpatine’s campaign ends.']);
 const localizeText=(()=>{
  const exact=new Map(),templates=new Map();
  const marker='⟦~⟧',escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -7110,7 +7129,30 @@ launchOrder=trackAction(launchOrder,()=>({title:'Order 66',answer:['Ausführung 
 
 
 
-function roundReport(title,context,status,budgets,news){
+function roundCauseTrace(imperial){
+ const metrics=imperial?[
+  ['Imperiale Stabilität',()=>g.im.st],['Korruption',()=>g.im.c.corruption],['Rebellenbedrohung',()=>g.im.rb]
+ ]:[['Senatsvertrauen',()=>g.R.sen],['Vertrauen von Count Dooku',()=>g.S.doo],['Bedrohung durch Padmé und Bail',thr]];
+ const rows=metrics.map(([label,read])=>{
+  const before=read();
+  return {label,read,before,after:before,changes:[]};
+ });
+ return {rows,step(stage){
+  for(const row of rows){
+   const after=row.read(),delta=after-row.after;
+   if(delta!==0)row.changes.push([stage,delta]);
+   row.after=after;
+  }
+ }};
+}
+function roundCauseReport(rows){
+ const changed=rows.filter(row=>row.changes.length);
+ if(!changed.length)return '';
+ return '<section class="round-report-news"><h4>Änderungen beim Rundenabschluss</h4>'+changed.map(row=>
+  '<h5>'+row.label+'</h5><p>'+row.before+' → '+row.after+' · '+sg(row.after-row.before)+'</p><ul>'+
+  row.changes.map(([stage,delta])=>'<li><span>'+stage+'</span> <b>'+sg(delta)+'</b></li>').join('')+'</ul>').join('')+'</section>';
+}
+function roundReport(title,context,status,budgets,news,causes=[]){
  const metrics=rows=>`<dl>${rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
  const stories=([title,notes])=>`<section class="round-report-news"><h4>${title}</h4><ul>${notes.map(note=>`<li>${safeText(note)}</li>`).join('')}</ul></section>`;
  const [alerts,...updates]=news;
@@ -7118,6 +7160,7 @@ function roundReport(title,context,status,budgets,news){
  <header class="round-report-header"><h3>${safeText(title)}</h3><span>${safeText(context)}</span></header>
  ${alerts[1].length?`<div class="round-report-alerts">${stories(alerts)}</div>`:''}
  <div class="round-report-status">${metrics(status)}</div>
+ ${roundCauseReport(causes)}
  <section><h4>Finanzen</h4><div class="round-report-budgets">${budgets.map(([faction,income,expense,balance])=>`
  <div class="round-report-budget"><h5>${faction}</h5>${metrics([['Einnahmen',credit(income)],['Ausgaben',credit(expense)],['Staatskasse',credit(balance)]])}</div>`).join('')}</div></section>
  ${updates.some(([,notes])=>notes.length)?updates.filter(([,notes])=>notes.length).map(stories).join(''):
@@ -25066,10 +25109,28 @@ function galacticRegionalChanges(world,option,local){
   return {key,label:galacticRegionalLabels[key],before,after:C(before+delta,0,100)};
  });
 }
+function galacticMovementTrend(world,owner,w,pressure,autonomous){
+ const factors=[
+  [['Lokale Unruhen','Local unrest'],Math.max(0,w.unrest-42)*.32],
+  [['Instabilität','Instability'],Math.max(0,58-w.stability)*.3],
+  [['Geringe Loyalität','Low loyalty'],Math.max(0,42-w.loyalty)*.14],
+  [['Steuerzuschlag','Tax surcharge'],g.fiscal?.[owner]?.policy?.tax?4:0],
+  [['Getrennte zivile und militärische Verwaltung','Separate civilian and military administration'],galacticCivilianOwner(world)!==owner?4:0],
+  [['Autonomieregelung','Autonomy agreement'],autonomous?-12:0],
+  [['Rückgang ohne weiteren Druck','Decline under steady conditions'],-11]
+ ];
+ const stress=factors.slice(0,-1).reduce((total,[,effect])=>total+effect,0);
+ return {stress,pressure,forecast:C(Math.round(pressure+stress+factors.at(-1)[1]),0,100),factors};
+}
+function galacticMovementTrendLabel(trend){
+ return tr('Geschätzter Druck bei gleichbleibender Lage','Estimated pressure if conditions hold')+
+  ' '+trend.pressure+' → '+trend.forecast+'/100';
+}
 function galacticRegionalForecast(quote){
  const changes=galacticRegionalVisibleChanges(quote).map(row=>tr(...row.label)+' '+row.before+' → '+row.after);
  if(quote.foreign)changes.push(tr('Die örtliche Lage ist in dieser Perspektive nicht bestätigt.','Local conditions are unconfirmed from this perspective.'));
  if(quote.autonomy)changes.push(tr('Begrenzte Autonomie wird für dieses System eingetragen.','Limited autonomy is recorded for this system.'));
+ if(quote.movement)changes.push(galacticMovementTrendLabel(quote.movement));
  return changes.length?changes.join(' · '):tr('Die betroffenen Werte bleiben an ihrer Grenze.','Affected values remain at their limit.');
 }
 function galacticRegionalVisibleChanges(quote){
@@ -25130,7 +25191,12 @@ function galacticMovementQuote(side,world,option){
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!m||m.owner!==side||galacticOwnerId(world)!==side||m.action===g.r||
     !Object.hasOwn(galacticMovementOptions,option)||option==='autonomy'&&m.pressure<40||!w)return null;
  const cost={dialogue:70,recovery:115,autonomy:95}[option];
- return fiscalModel(side).available>=cost?{cost,autonomy:option==='autonomy',states:galacticRegionalChanges(world,option,{pressure:m.pressure})}:null;
+ if(!treasuryCanSpend(side,cost))return null;
+ const autonomy=option==='autonomy',states=galacticRegionalChanges(world,option,{pressure:m.pressure});
+ const expected={...w,pressure:m.pressure};
+ states.forEach(({key,after})=>{expected[key]=after;});
+ const movement=galacticMovementTrend(world,side,expected,expected.pressure,autonomy||g.galactic?.autonomies?.[world]?.side===side);
+ return {cost,autonomy,states,movement};
 }
 function galacticManageMovement(side,world,option){
  const q=galacticMovementQuote(side,world,option);if(!q)return false;
@@ -25156,16 +25222,16 @@ function galacticMovementTick(s){
   if(!fiscalActive().includes(owner)||world===0||world===shadowWorld()||bankingSiteByWorld.has(world)){
    delete movements[key];continue;
   }
-  const stress=Math.max(0,w.unrest-42)*.32+Math.max(0,58-w.stability)*.3+Math.max(0,42-w.loyalty)*.14+
-   (fiscalLedger(owner).policy.tax?4:0)+(galacticCivilianOwner(world)!==owner?4:0)-(s.autonomies?.[world]?12:0);
+  const autonomous=s.autonomies?.[world]?.side===owner;
   let m=movements[key];
   if(m&&m.owner!==owner){delete movements[key];m=undefined;}
+  const trend=galacticMovementTrend(world,owner,w,m?.pressure??10,autonomous);
   if(!m){
-   if(stress<10||Object.keys(movements).length>=50)continue;
+   if(trend.stress<10||Object.keys(movements).length>=50)continue;
    m=movements[key]={owner,pressure:10,started:g.r,action:-1};
   }
   const prior=m.pressure;
-  m.pressure=C(Math.round(m.pressure+stress-11),0,100);
+  m.pressure=trend.forecast;
   if(prior<60&&m.pressure>=60)galacticNews(['Örtliche Unabhängigkeitsbewegung organisiert sich','Local independence movement organizes'],owner,owner,{world,secret:owner==='sep'});
   if(!m.pressure)delete movements[key];
   if(!split&&g.r-m.started>=3&&m.pressure>=95&&galacticFoundPolity(world,owner)){
@@ -25472,6 +25538,8 @@ function galacticEvolutionSaveValid(save){
  map(state.vacua,30,([key,v])=>world(key)&&v&&galacticPolity(v.former,save)&&time(v.opened)&&v.until===v.opened+6&&
   map(v.claims,3,([f,n])=>side(f)&&Number.isInteger(n)&&n>=0&&n<=100)&&map(v.used,3,([f,n])=>side(f)&&time(n)));
 }
+
+
 
 
 
@@ -26204,9 +26272,15 @@ function galacticCrisisPanel(side,target,worlds){
 }
 function galacticMovementPanel(i,side){
  const m=g.galactic?.movements?.[i];
- if(!m||m.owner!==side)return '';
+ const w=warWorld(i);
+ if(!m||m.owner!==side||galacticOwnerId(i)!==side||!w)return '';
+ const trend=galacticMovementTrend(i,side,w,m.pressure,g.galactic.autonomies?.[i]?.side===side);
+ const number=new Intl.NumberFormat(gameLanguage,{maximumFractionDigits:2,signDisplay:'exceptZero'});
+ const factors=trend.factors.filter(([,effect])=>effect!==0).map(([label,effect])=>'<li>'+tr(...label)+' '+number.format(effect)+'</li>');
  return '<div class="pan" data-untranslated><p>'+tr(...galacticMovementStages[m.pressure>=75?2:m.pressure>=45?1:0])+' · '+m.pressure+
-  '/100</p><div class="bank-tabs">'+Object.entries(galacticMovementOptions).map(([key,l])=>galacticMovementQuote(side,i,key)?
+  '/100</p><p>'+galacticMovementTrendLabel(trend)+'</p><details><summary>'+tr('Einflussfaktoren','Contributing factors')+
+  '</summary><ul>'+factors.join('')+'</ul><p>'+tr('Bei 60 kann sich die Bewegung organisieren. Ab 95 kann bei erfüllten Voraussetzungen eine Abspaltung folgen.',
+   'At 60 the movement can organize. Secession is possible from 95 if the other conditions are met.')+'</p></details><div class="bank-tabs">'+Object.entries(galacticMovementOptions).map(([key,l])=>galacticMovementQuote(side,i,key)?
   '<button onclick="galacticConfirmMovement('+i+',\''+key+'\')">'+tr(...l)+'</button>':'').join('')+'</div></div>';
 }
 function galacticConfirmMovement(world,option){
@@ -26243,6 +26317,7 @@ function galacticSystemBoundary(x,y,spot,owner){
    ' L'+(x-radius)+' '+y+'Z" fill="none" stroke="'+color+'" stroke-width=".8" opacity=".8"/>';
  return '<circle class="galactic-boundary" cx="'+x+'" cy="'+y+'" r="'+radius+'" fill="none" stroke="'+color+'" stroke-width=".7" opacity=".65"/>';
 }
+
 
 
 const galacticEventTopics=[
