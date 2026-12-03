@@ -8516,10 +8516,11 @@ function statExportData(defs,range){
 function statDownload(format,defs,range,category='all'){
  const data=statExportData(defs,range);
  if(category==='all'||category==='territory')data.push(...statFactionTerritoryExport(range));
- const journal=['all','chronicle','decisions','sessions','finance','operations'].includes(category)?statJournalEntries(statView.faction).filter(row=>
+ const source=category==='operations'?statOperationData(range).rows.map(row=>({...row,category:'decisions'})):statJournalEntries(statView.faction);
+ const journal=['all','chronicle','decisions','sessions','finance','operations'].includes(category)?source.filter(row=>
   row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
   (statView.faction==='all'||row.faction===statView.faction||row.to===statView.faction)&&
-  (['all','chronicle'].includes(category)||category===row.category||category==='operations'&&row.category==='decisions'&&row.outcome!==undefined))
+  (['all','chronicle'].includes(category)||category===row.category||category==='operations'&&row.category==='decisions'))
   .map(row=>({id:row.id,category:row.category,round:row.round,epoch:row.era,time:row.time,faction:row.faction,to:row.to,title:row.title,
    outcome:row.outcome,amount:row.amount,fee:row.fee,received:row.received,changes:row.changes,actionId:row.actionId,result:row.result,
    questions:row.questions?.map(({time,responseMs,speaker,timedOut,changes})=>({time,responseMs,speaker,timedOut,changes}))})):[];
@@ -8653,6 +8654,13 @@ function statFavorites(defs){
   statFormat(statRead(def),def.unit)+'</p><div class="stat-actions">'+statButton('metric',tr('Diagramm','Chart'),def.id)+statButton('favorite',tr('Entfernen','Remove'),def.id)+
   statButton('favorite-up','↑',def.id)+statButton('favorite-down','↓',def.id)+'</div></section>').join('')+'</div>':statMissing();
 }
+function statLegacyWarOutcome(row,operations){
+ const op=operations.get(row.operationId),labels=op&&warResults[op.result];
+ if(!labels||op.ended!==row.round||!Array.isArray(row.answer)||row.answer.length!==labels.length)return undefined;
+ if(op.faction!==row.faction&&(row.opponent!==op.faction||row.faction!==op.previousOwner))return undefined;
+ return labels.every((label,index)=>typeof row.answer[index]==='string'&&
+  (row.answer[index]===label||row.answer[index].startsWith(label+' · ')))?warResultStatus[op.status]:undefined;
+}
 function statOperationData(range,scope='all'){
  const visible=journalPerspective(statView.faction);
  const eligible=row=>visible(row)&&row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
@@ -8664,7 +8672,24 @@ function statOperationData(range,scope='all'){
   if(scope==='evidence'&&id?.startsWith('imperial.'))return ['isb','intel','inq'].includes(missions[Number(id.slice(9))]?.[0]);
   return false;
  };
- const rows=g.journal.decisions.filter(row=>eligible(row)&&(row.operationId||row.outcome!==undefined||knownTitles.has(row.title))&&scopeMatches(row.operationId||knownTitles.get(row.title)));
+ const commands=new Set(),results=new Set();
+ const operations=new Map((g.warfare?.operations||[]).map(op=>['war.'+op.id,op]));
+ const rows=g.journal.decisions.flatMap(row=>{
+  if(!visible(row)||!(row.operationId||row.outcome!==undefined||knownTitles.has(row.title)))return [];
+  if(!scopeMatches(row.operationId||knownTitles.get(row.title)))return [];
+  if(row.operationId?.startsWith('war.')){
+   const outcome=row.outcome??statLegacyWarOutcome(row,operations);
+   if(outcome!==undefined){
+    const key=row.operationId+'@'+row.faction;
+    if(results.has(key)||!eligible(row))return [];
+    results.add(key);
+    return [{...row,outcome}];
+   }
+   if(!row.playerDecision||!row.actionId||commands.has(row.actionId))return [];
+   commands.add(row.actionId);
+  }
+  return eligible(row)?[row]:[];
+ });
  const paid=new Map();
  for(const row of g.journal.credits){
   if(!eligible(row)||row.to||!row.actionId||!Number.isFinite(row.amount))continue;
@@ -8672,10 +8697,10 @@ function statOperationData(range,scope='all'){
   entry.push(row.amount);paid.set(row.actionId,entry);
  }
  const groups=new Map(),paidActions=new Set();
- const classify=value=>value===true||value==='success'?'success':value===false||value==='failure'?'failure':value==='cancelled'?'cancelled':'assigned';
+ const classify=value=>value===true||value==='success'?'success':value===false||value==='failure'?'failure':value==='cancelled'?'cancelled':value==='partial'?'partial':'assigned';
  for(const row of rows){
   const key=row.operationId||knownTitles.get(row.title)||row.title,name=journalTextPlain(row.title);
-  const group=groups.get(key)||{name,success:0,failure:0,cancelled:0,assigned:0,paid:0,cost:0,largest:0};
+  const group=groups.get(key)||{name,success:0,failure:0,partial:0,cancelled:0,assigned:0,paid:0,cost:0,largest:0};
   group[classify(row.outcome)]++;
   if(!paidActions.has(row.actionId)&&paid.has(row.actionId)){
    paidActions.add(row.actionId);
@@ -8688,13 +8713,16 @@ function statOperationData(range,scope='all'){
 }
 function statOperations(range,scope){
  const {rows,groups,classify}=statOperationData(range,scope);
- const labels={success:tr('Erfolgreich','Successful'),failure:tr('Fehlgeschlagen','Failed'),cancelled:tr('Abgebrochen','Cancelled'),assigned:tr('Beauftragt','Assigned')};
- const summary=[...groups.values()].reduce((acc,row)=>{for(const key of Object.keys(acc))acc[key]+=row[key];return acc;},{success:0,failure:0,cancelled:0,assigned:0,cost:0});
- const rate=row=>row.success+row.failure?statFormat(100*row.success/(row.success+row.failure),'percent'):'—';
- return statGrid([...['assigned','success','failure','cancelled'].map(key=>[labels[key],summary[key]]),[tr('Erfasste Kosten','Recorded cost'),statFormat(summary.cost,'credits')],[tr('Erfolgsquote','Success rate'),rate(summary)]])+
-  statTable([tr('Operationsart','Operation type'),labels.assigned,labels.success,labels.failure,labels.cancelled,
+ const labels={success:tr('Erfolgreich','Successful'),failure:tr('Fehlgeschlagen','Failed'),partial:tr('Teilerfolg','Partial success'),cancelled:tr('Abgebrochen','Cancelled'),assigned:tr('Beauftragt','Assigned')};
+ const summary=[...groups.values()].reduce((acc,row)=>{for(const key of Object.keys(acc))acc[key]+=row[key];return acc;},{success:0,failure:0,partial:0,cancelled:0,assigned:0,cost:0});
+ const rate=row=>{
+  const resolved=row.success+row.failure+row.partial;
+  return resolved?statFormat(100*row.success/resolved,'percent'):'—';
+ };
+ return statGrid([...['assigned','success','failure','partial','cancelled'].map(key=>[labels[key],summary[key]]),[tr('Erfasste Kosten','Recorded cost'),statFormat(summary.cost,'credits')],[tr('Erfolgsquote','Success rate'),rate(summary)]])+
+  statTable([tr('Operationsart','Operation type'),labels.assigned,labels.success,labels.failure,labels.partial,labels.cancelled,
    tr('Erfolgsquote','Success rate'),tr('Kosten','Cost'),tr('Ø Kosten','Avg. cost'),tr('Teuerster Auftrag','Most expensive order')],
-   [...groups.values()].sort((a,b)=>b.assigned-a.assigned||b.cost-a.cost).map(row=>[safeText(row.name),row.assigned,row.success,row.failure,row.cancelled,
+   [...groups.values()].sort((a,b)=>b.assigned-a.assigned||b.cost-a.cost).map(row=>[safeText(row.name),row.assigned,row.success,row.failure,row.partial,row.cancelled,
     rate(row),row.paid?statFormat(row.cost,'credits'):'—',row.paid?statFormat(row.cost/row.paid,'credits'):'—',row.paid?statFormat(row.largest,'credits'):'—']))+
   statTable([tr('Runde','Round'),tr('Auftrag','Operation'),tr('Ergebnis','Outcome')],rows.slice(-75).reverse().map(row=>[row.round,journalText(row.title),labels[classify(row.outcome)]]));
 }
@@ -11085,7 +11113,8 @@ function warHostileReported(o){
  return o.reportedToDefender??g.journal.decisions.some(entry=>entry.operationId==='war.'+o.id&&entry.opponent===o.faction);
 }
 const warActionId=o=>o.commandRecorded?'war-command-'+o.id:undefined;
-function warLog(o,detail,level='info',changes,playerDecision,states){
+const warResultStatus={won:'success',lost:'failure',partial:'partial',canceled:'cancelled'};
+function warLog(o,detail,level='info',changes,playerDecision,states,outcome){
  const title=warTitle(o), message=Array.isArray(detail)?detail:[String(detail),String(detail)];
  o.messages??=[];
  const entry={round:g.r,level,text:message};
@@ -11098,7 +11127,7 @@ function warLog(o,detail,level='info',changes,playerDecision,states){
    (!shadowConquest(o)||shadowConquestVisible(o,defender));
   if(terminal?(reported||o.status==='won'):!reported&&detected){
    const outcome=terminal?message:['Feindliche Offensive gemeldet.','Enemy offensive reported.'];
-   journalEntry('decisions',{title,answer:outcome,operationId:'war.'+o.id,summary:PD[o.world][0],opponent:o.faction},
+   journalEntry('decisions',{title,answer:outcome,operationId:'war.'+o.id,summary:PD[o.world][0],opponent:o.faction,outcome:terminal?warResultStatus[o.status]:undefined},
     warSides().includes(defender)?defender:activeFaction());
    if(!reported)o.reportedAt=g.r;
    o.reportedToDefender=true;
@@ -11106,7 +11135,7 @@ function warLog(o,detail,level='info',changes,playerDecision,states){
   return;
  }
  journalEntry('decisions',{title,answer:message,operationId:'war.'+o.id,actors:warTeam(o).map(characterTitle),
-   summary:PD[o.world][0],planetId:o.world,changes,states,playerDecision,decisionArea:playerDecision?'military':undefined,
+   summary:PD[o.world][0],planetId:o.world,changes,states,playerDecision,outcome,decisionArea:playerDecision?'military':undefined,
   actionId:warActionId(o),stage:o.commandRecorded&&!playerDecision?true:undefined,secret:o.faction==='sep'},o.faction);
 }
 function warRecord(o,status){
@@ -11379,7 +11408,7 @@ function warFinish(o,status,result,{era=false}={}){
  const summary=warResults[result].map((label,index)=>[label,...effects.map(text=>text[index])].join(' · '));
  const territory=o.newOwner?[{label:['Planetare Kontrolle','Planetary control'],
   before:galacticMeta(custody).slice(1,3),after:galacticMeta(o.newOwner).slice(1,3)}]:[];
- warLog(o,summary,status==='lost'?'critical':'info',journalDiff(before),false,territory);
+ warLog(o,summary,status==='lost'?'critical':'info',journalDiff(before),false,territory,warResultStatus[status]);
  return true;
 }
 function warDecision(o,kind){
@@ -24859,6 +24888,18 @@ function galacticNews(label,side,other,extra={}){
   changes:row.changes,states:row.states,actionId:row.actionId,stage:row.stage,party:row.actionId?row.names[1]:undefined,playerDecision:row.playerDecision,decisionArea:row.decisionArea},side);
  if(!row.secret)recordCampaign(tr('Galaktische Fraktionen','Galactic factions'),tr(...label));
 }
+function galacticMilitaryLeverage(side,target){
+ const engaged=new Set();
+ for(const order of g.warfare?.operations||[]){
+  if(order.faction!==side||order.previousOwner!==target||!warTaking(order.type)||
+     !['orbit','ground','execute','secure'].includes(order.status)||order.supply<warSupplyThresholds.slow||
+     order.fleet+order.ground<8||galacticOwnerId(order.world)!==target)continue;
+  if(!galacticCanSeeOperation(order,target))continue;
+  engaged.add(order.world);
+  if(engaged.size===3)break;
+ }
+ return engaged.size*2;
+}
 function galacticDiplomaticQuote(side,target,kind,world=-1){
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!galacticHasFaction(target)||target===side||target==='contested'||
     !galacticKnown(target)||!Object.hasOwn(galacticPactLabels,kind))return null;
@@ -24884,13 +24925,14 @@ function galacticDiplomaticQuote(side,target,kind,world=-1){
  const civil=['recognition','trade','protection','peace','pact','ceasefire','vassal'].includes(kind);
  const mediation=civil?hierarchyOfficeSupport(side,'civil'):0;
  const focus=civil?fiscalStrategicSupport(side,'diplomacy'):0;
- const cost=Math.round(baseCost*(1-(credibility+mediation+focus)/100));
+ const leverage=['ceasefire','peace'].includes(kind)?galacticMilitaryLeverage(side,target):0;
+ const cost=Math.round(baseCost*(1-(credibility+mediation+focus+leverage)/100));
  if(fiscalModel(side).available<cost)return null;
  const secret=galacticPactSecret(side,kind);
  const relationDelta=secret?0:sanction?-14:5;
  const crisis=galacticCrisis(side,target,secret),level=crisis?.level??0;
  const nextLevel=sanction?galacticCrisisAfterIncrease(side,target,'sanctions',26,secret):level;
- return {cost,mediation,focus,world:needsWorld?world:-1,relationDelta,relation,nextRelation:galacticRelation(side,target,relationDelta),level,nextLevel};
+ return {cost,mediation,focus,leverage,world:needsWorld?world:-1,relationDelta,relation,nextRelation:galacticRelation(side,target,relationDelta),level,nextLevel};
 }
 function galacticDiplomaticChanges(relation,nextRelation,level,nextLevel){
  return [
@@ -24903,6 +24945,7 @@ function galacticDiplomaticForecast(quote){
   .map(({label,before,after})=>tr(...label)+' '+before+' → '+after);
  if(quote.mediation)changes.push(tr('Zivile Koordination','Civil coordination')+' −'+quote.mediation+' %');
  if(quote.focus)changes.push(tr('Finanzierter diplomatischer Dienst','Funded diplomatic service')+' −'+quote.focus+' %');
+ if(quote.leverage)changes.push(tr('Bestätigter Druck auf gegnerische Stellungen','Confirmed pressure on opposing positions')+' −'+quote.leverage+' %');
  return changes.length?changes.join(' · '):tr('Keine unmittelbare Änderung von Beziehungen oder Krisenstufe.','No immediate change in relations or crisis level.');
 }
 function galacticSign(side,target,kind,world){
