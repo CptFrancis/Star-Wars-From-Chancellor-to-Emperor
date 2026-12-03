@@ -6990,7 +6990,7 @@ go=function(){
 pick=trackAction(pick,i=>{
  if(g.m!=='ev'||!g.q[g.qi])return null;
  const e=ev(g.q[g.qi]);
- if(!e?.ch||e.id==='warDispatch'||e.territorial)return null;
+ if(!e?.ch||e.id==='warDispatch'||e.id===fiscalSeparatistId||e.territorial)return null;
  if(e.expansionSubject)return expansionDecisionRecord(e,i);
  const timeout=e.seconds&&(i<0||g.office?.deadline<=Date.now());
  const answer=timeout?'Keine Antwort vor Ablauf der Frist':e.ch[i]?.t;
@@ -13956,7 +13956,7 @@ function fiscalModel(f,s=g){
 }
 function fiscalRecord(f,title,details={}){
  if(!g.journal)return;
- journalEntry('decisions',{title,actionId:details.fiscalId||'fiscal-'+f+'-'+g.r+'-'+(++fiscalLedger(f).sequence),stage:true,...details},f);
+ journalEntry('decisions',{title,actionId:details.fiscalId||'fiscal-'+f+'-'+g.r+'-'+(++fiscalLedger(f).sequence),stage:true,secret:f==='sep',...details},f);
 }
 function fiscalObligation(f,amount,category,cap,creditor=category,source=null){
  const [pool,key]=pools()[f],a=fiscalLedger(f);
@@ -14047,7 +14047,7 @@ function fiscalAdvisor(f){
 function fiscalCrisisNotice(f,stage){
  const title=fiscalStages[stage];
  fiscalRecord(f,title,{severity:stage});
- if(stage>=2){
+ if(stage>=2&&f!=='sep'){
   const [de,en]=title;
   recordCampaign(factionText(f),tr(de,en));
  }
@@ -14921,10 +14921,13 @@ EVM[fiscalSeparatistId]={
 };
 function fiscalSeparatistAnswer(i){
  if(g.im.on||g.q[g.qi]!==fiscalSeparatistId||g.m!=='ev'||![0,1,2,3].includes(i))return;
+ if(!fiscalHearingDue('sep'))return nextEvent();
  const event=fiscalHearingQuestion('sep');
+ const before=ledgerStats();
  fiscalLedger('sep').hearingRound=g.r;
  const result=fiscalHearingApply('sep',i);
- recordCampaign(event.title,event.q[i].label);
+ fiscalRecord('sep',fiscalHearingTitle.sep,{answer:fiscalNames[event.q[i].id],changes:journalDiff(before),hearing:true});
+ g.n++;
  g.m='fx';
  g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+result+'</p><button class="ch" onclick="nx()">'+tr('Weiter','Continue')+'</button>';
  statsSnapshot('action');auto();view(g.fx);
@@ -19131,7 +19134,11 @@ function expansionBrief(){
  const order=[[0,1,2],[1,0,2],[0,2,1],[2,0,1]][(slot-1)%4];
  const priority=order.find(level=>eligible.some(card=>expansionStoryPriority(card)===level));
  const choices=eligible.filter(card=>expansionStoryPriority(card)===priority);
- const pick=priority===2?choices[(slot*17)%choices.length]:choices[0];
+ const nextPhase=g.im.on?Math.floor((g.im.c.turn+7)/3):g.r+7;
+ const urgent=eligible.filter(card=>(expansionCareerRules.get(card.id)?.until??Infinity)<nextPhase)
+  .sort((a,b)=>expansionCareerRules.get(a.id).until-expansionCareerRules.get(b.id).until||
+   expansionStoryPriority(a)-expansionStoryPriority(b));
+ const pick=urgent[0]??(priority===2?choices[(slot*17)%choices.length]:choices.find(card=>card.previous)??choices[0]);
  if(!pick)return null;
  expansionState().last=g.r;
  return pick;
@@ -24107,16 +24114,19 @@ function galacticValidSave(save){
  const state=save.galactic;if(state===undefined)return true;
  const id=x=>galacticHasFaction(x,save),round=x=>Number.isSafeInteger(x)&&x>=0&&x<=save.r;
  const map=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const followup=row=>row&&galacticEventIndex.has(row.id)&&['rep','sep','imp'].includes(row.side)&&
+  Number.isSafeInteger(row.after)&&Number.isSafeInteger(row.until)&&row.after>=2&&
+  (row.world===undefined||Number.isInteger(row.world)&&row.world>=0&&row.world<PD.length&&id(row.target))&&
+  row.until===row.after+8&&row.until<=save.r+10;
  return state&&state.version===1&&galacticPolitiesValid(save,round)&&galacticDiplomacySaveValid(save)&&galacticEvolutionSaveValid(save)&&galacticReviewsValid(save)&&galacticCommitmentsValid(state,id,round)&&
   galacticTerritoryLedgerValid(save)&&galacticSettlementsValid(save)&&
   (state.last===-1||round(state.last))&&Array.isArray(state.history)&&state.history.length<=85&&galacticArchiveValid(save)&&
   (state.offer===undefined||state.offer&&galacticEventIndex.has(state.offer.id)&&['rep','sep','imp'].includes(state.offer.side)&&
    id(state.offer.target)&&Number.isInteger(state.offer.world)&&state.offer.world>=0&&state.offer.world<PD.length&&
    state.offer.round===save.r&&save.q.includes(state.offer.id))&&
-  (state.followup===undefined||state.followup&&galacticEventIndex.has(state.followup.id)&&['rep','sep','imp'].includes(state.followup.side)&&
-   Number.isInteger(state.followup.after)&&Number.isInteger(state.followup.until)&&state.followup.after>=2&&
-   (state.followup.world===undefined||Number.isInteger(state.followup.world)&&state.followup.world>=0&&state.followup.world<PD.length&&id(state.followup.target))&&
-   state.followup.until===state.followup.after+8&&state.followup.until<=save.r+10)&&
+  (state.followup===undefined||followup(state.followup))&&
+  (state.followups===undefined||Array.isArray(state.followups)&&state.followups.length<=Object.keys(galacticEventFollowups).length&&
+   state.followups.every(followup)&&new Set(state.followups.map(row=>row.id)).size===state.followups.length)&&
   (state.seats===undefined||map(state.seats)&&Object.entries(state.seats).every(([side,i])=>
    ['rep','sep','imp'].includes(side)&&Number.isInteger(i)&&i>=0&&i<PD.length))&&
   (state.affiliation===undefined||map(state.affiliation)&&Object.entries(state.affiliation).every(([key,a])=>
@@ -26256,11 +26266,12 @@ const galacticEventId=i=>'galactic-territory-'+(i+1);
 const galacticEventIndex=new Map(galacticEventTopics.map((_,i)=>[galacticEventId(i),i]));
 const galacticEventFollowups={1:6,12:16,21:29,25:34,42:50,51:58,62:63,71:80,82:86,93:98};
 const galacticRouteSystems=new Set(atlasRoutes.flatMap(row=>row[2]).map(name=>atlasSystemIds.get(atlasNameKey(name))).filter(Number.isInteger));
-function galacticEventContext(index,side,presence=galacticPresence(),opIndex=warMapIndex()){
+function galacticEventContext(index,side,presence=galacticPresence(),opIndex=warMapIndex(),linked=null){
  const [,,theme]=galacticEventTopics[index],era=g.campaign.epoch;
  if(index>=80&&(index<90?era<3:era<4))return null;
  const owned=presence[side]||[];
- const select=(candidates,owner)=>candidates.length?{world:candidates[(g.r+index)%candidates.length],target:owner}:null;
+ const select=(candidates,owner)=>candidates.length?
+  {world:candidates.includes(linked?.world)?linked.world:candidates[(g.r+index)%candidates.length],target:owner}:null;
  const local=(test)=>select(owned.filter(i=>test(g.pn[i],warWorld(i),i)),side);
  const sideTarget=galacticFactionIds().filter(id=>id!==side&&galacticKinds[id]&&galacticKnown(id));
  const activePacts=Object.values(g.galactic?.pacts||{}).filter(p=>(!p.secret||p.a===side)&&p.until>=g.r&&(p.a===side||p.b===side));
@@ -26281,12 +26292,13 @@ function galacticEventContext(index,side,presence=galacticPresence(),opIndex=war
  if(theme==='rebel')return galacticKnown('reb')?select(presence.reb.length?presence.reb:owned,'reb'):null;
  if(theme==='era')return g.im.on&&era>=3?local(()=>true):null;
  if(theme==='rival'||theme==='calm'){
-  const matches=sideTarget.filter(id=>theme==='rival'?galacticRelation(side,id)<28:galacticRelation(side,id)>=42);
+  const matches=sideTarget.filter(id=>(!linked?.target||id===linked.target)&&(theme==='rival'?galacticRelation(side,id)<28:galacticRelation(side,id)>=42));
   const target=matches[(index+g.r)%matches.length];
   return target?select(presence[target].length?presence[target]:owned,target):null;
  }
  if(['treaty','secret','sanction'].includes(theme)){
-  const matches=activePacts.filter(p=>theme==='treaty'||(theme==='secret'?p.secret:p.kind==='sanctions'));
+  const matches=activePacts.filter(p=>(!linked?.target||[p.a,p.b].includes(linked.target))&&
+   (theme==='treaty'||(theme==='secret'?p.secret:p.kind==='sanctions')));
   const p=matches[(index+g.r)%matches.length];
   if(!p)return null;
   const target=p.a===side?p.b:p.a;
@@ -26319,6 +26331,14 @@ function galacticEventContext(index,side,presence=galacticPresence(),opIndex=war
  if(theme==='sector')return local((p,w,i)=>galacticSectors.get(galacticSectorKey(i)).filter(j=>galacticOwnerId(j)===side).length>=3);
  return local((p,w,i)=>PD[i][4]>=(theme==='assets'?6:8));
 }
+function galacticPendingFollowups(state){
+ const queue=state.followups??[];
+ if(state.followup){
+  if(!queue.some(row=>row.id===state.followup.id))queue.push(state.followup);
+  delete state.followup;
+ }
+ return queue.filter(row=>row.until>=g.r&&fiscalActive().includes(row.side)&&!Object.hasOwn(g.u,row.id));
+}
 function galacticQueueEvent(){
  const prepared=g.galactic?.offer;
  if(prepared?.round===g.r&&!Object.hasOwn(g.u,prepared.id)&&fiscalActive().includes(prepared.side))return prepared.id;
@@ -26326,15 +26346,17 @@ function galacticQueueEvent(){
  if(g.r<4||g.r%4!==0)return '';
  const state=galacticState(),sides=fiscalActive(),presence=galacticPresence(),operations=warMapIndex();
  delete state.offer;
- const follow=state.followup;
- if(follow&&(follow.until<g.r||!sides.includes(follow.side)||Object.hasOwn(g.u,follow.id)))delete state.followup;
- else if(follow&&follow.after<=g.r){
-  const index=galacticEventIndex.get(follow.id),context=galacticEventContext(index,follow.side,presence,operations);
-  if(context&&(follow.world===undefined||context.world===follow.world||context.target===follow.target)){
-   state.offer={id:follow.id,side:follow.side,...context,round:g.r};
-   delete state.followup;
-   return follow.id;
-  }
+ const followups=galacticPendingFollowups(state).sort((a,b)=>a.until-b.until);
+ if(followups.length)state.followups=followups;
+ else delete state.followups;
+ for(const follow of followups){
+  if(follow.after>g.r)continue;
+  const index=galacticEventIndex.get(follow.id),context=galacticEventContext(index,follow.side,presence,operations,follow);
+  if(!context||follow.world!==undefined&&context.world!==follow.world&&context.target!==follow.target)continue;
+  state.offer={id:follow.id,side:follow.side,...context,round:g.r};
+  state.followups=followups.filter(row=>row!==follow);
+  if(!state.followups.length)delete state.followups;
+  return follow.id;
  }
  const side=sides[Math.floor(g.r/4)%sides.length],start=(Math.floor(g.r/4)*17)%100;
  for(let n=0;n<galacticEventTopics.length;n++){
@@ -26374,8 +26396,11 @@ function galacticEventAnswer(choice){
  if(side==='sep')g.n++;
  galacticScheduleReview(o,choice);
  const linked=galacticEventFollowups[index+1];
- if(choice<2&&linked&&!g.galactic.followup&&!Object.hasOwn(g.u,galacticEventId(linked-1))){
-  g.galactic.followup={id:galacticEventId(linked-1),side,world,target,after:g.r+2,until:g.r+10};
+ if(choice<2&&linked){
+  const id=galacticEventId(linked-1),queue=galacticPendingFollowups(g.galactic);
+  if(!Object.hasOwn(g.u,id)&&!queue.some(row=>row.id===id))queue.push({id,side,world,target,after:g.r+2,until:g.r+10});
+  if(queue.length)g.galactic.followups=queue;
+  else delete g.galactic.followups;
  }
  galacticNews(title,side,target,{world,answer,secret:side==='sep',changes:journalDiff(before),states:plan.states});
  g.m='fx';g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+galacticEscape(PD[world][0])+' · '+galacticEscape(galacticEventSummary(plan.states))+(cost?' · '+fiscalCredits(-cost):'')+
