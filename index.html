@@ -1328,8 +1328,10 @@ function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,f
   [['Frontlage',g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'],['Politische Bedrohung (Padmé &amp; Bail)',thr()+'/100']],
   [['Republik',g.st.inc,re,R.kas],['Separatisten',g.st.si,se,S.res]],
   [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]],causes.rows);g.m='rep';statCampaignData().republicBudget=[ri,g.st.inc-ri,si,g.st.si-si];statsSnapshot('end');if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
+const chancellorControlLimits={confidence:0,opposition:95,oppositionConfidence:30,loyalty:0,identity:100};
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
- if(R.sen<=0||(thr()>=95&&R.sen<30))k='abs';else if(S.doo<=0)k='dok';else if(g.ver>=100)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
+ const limit=chancellorControlLimits;
+ if(R.sen<=limit.confidence||(thr()>=limit.opposition&&R.sen<limit.oppositionConfidence))k='abs';else if(S.doo<=limit.loyalty)k='dok';else if(g.ver>=limit.identity)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
 function over(){clearInterval(debateTimer);recordFinalStatistics();const autosave=playSaveKey('a',g.testMode);if(!statSaveFailed&&activeSaveKey!==statArchiveViewKey&&activeSaveKey!==statFinalKey(g.testMode)&&(saveData(autosave)?.saveId===g.saveId||statExtendedWrites.get(autosave)?.saveId===g.saveId))clearStatGameSlot(autosave);inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
  A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3>${difficultyCampaignBadge(g.d)}<p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="finalStatistics()">Kampagnenstatistik</button> <button onclick="home()">Hauptmenü</button></div>`}
@@ -8190,6 +8192,17 @@ function statAvailable(def,view,history=true){
  const matches=!view.search||guideNormalize(statMetric(def)+' '+statText(def.category)).includes(guideNormalize(view.search));
  return matches&&(statRead(def)!==null||history&&g.analytics?.keys?.includes(def.id));
 }
+function statThresholdHelp(id){
+ const limit=chancellorControlLimits;
+ if(id==='rep.sen'||id==='rep.threat')return tr(
+  `Die Absetzung droht bei Senatsvertrauen ${limit.confidence} oder bei Bedrohung ab ${limit.opposition} % und Senatsvertrauen unter ${limit.oppositionConfidence}.`,
+  `Removal occurs at Senate confidence ${limit.confidence}, or when the threat reaches ${limit.opposition}% and Senate confidence is below ${limit.oppositionConfidence}.`);
+ if(id==='sep.doo')return tr(`Bei Vertrauen ${limit.loyalty} bricht Dooku mit dir.`,`Dooku breaks with you at trust ${limit.loyalty}.`);
+ if(id==='rep.ver')return tr(
+  `Erreicht der Verdacht der Jedi ${limit.identity}, wird deine Sith-Identität aufgedeckt.`,
+  `If Jedi suspicion reaches ${limit.identity}, your Sith identity is exposed.`);
+ return '';
+}
 const statMetricHelp={
  'rep.kas':['Der Saldo der republikanischen Staatskasse. Einnahmen und Transfers erhöhen den Saldo. Käufe, Kriegsausgaben und ausgehende Überweisungen belasten ihn. Ein negativer Saldo steht für Schulden.','The balance of the Republic treasury. Revenue and incoming transfers raise it. Purchases, military spending, and outgoing transfers reduce it. A negative balance indicates debt.'],
  'sep.res':['Der Saldo der separatistischen Staatskasse. Einnahmen und Transfers erhöhen den Saldo. Käufe, Kriegsausgaben und ausgehende Überweisungen belasten ihn. Ein negativer Saldo steht für Schulden.','The balance of the Separatist treasury. Revenue and incoming transfers raise it. Purchases, military spending, and outgoing transfers reduce it. A negative balance indicates debt.'],
@@ -8224,7 +8237,7 @@ function statExplanation(def,firstRound){
  const detail=statMetricHelp[def.id];
  const first=firstRound===undefined?tr('Bisher kein historischer Messpunkt.','No historical observation yet.'):
   tr('Erster Messpunkt in Runde','First observation in round')+' '+firstRound+'.';
- return [detail?tr(...detail):source,unit,impact,first].join(' ');
+ return [detail?tr(...detail):source,unit,impact,statThresholdHelp(def.id),first].filter(Boolean).join(' ');
 }
 function statMetricInfo(def,firstRound){
  const name=safeText(statMetric(def)),text=safeText(statExplanation(def,firstRound));
@@ -10536,7 +10549,8 @@ function warPerson(id){
 }
 function warRolesFor(id){
  if(id==='ahsoka-tano'&&g?.im.on&&g.expansion?.answers['exp.career.ahsoka-accord']===0&&expansionSide(id)==='imp')return ['intel','defense'];
- return [...new Set([...(warDomains[castProfiles[id]?.[1]]||[]),...Object.keys(warSpecial[id]||{})])];
+ const specialties=Object.entries(expansionIndividualSpecialties[id]||{}).filter(([,points])=>points>0).map(([role])=>role);
+ return [...new Set([...(warDomains[castProfiles[id]?.[1]]||[]),...Object.keys(warSpecial[id]||{}),...specialties])];
 }
 function warAllegiance(id){
  if(galacticCouncilOffice(id))return 'other';
@@ -11148,6 +11162,8 @@ function warReleaseUnavailableAssistant(o,id){
  }
  auto();tabv();return true;
 }
+const warSupplyThresholds={halt:27,slow:24};
+const warIsBattle=o=>warTaking(o.type)&&o.plan!=='diplomacy'||['defend','fleet','base','blockade','unrest','jedi','raid'].includes(o.type);
 function warAdvance(o){
  if(!warActive(o)||o.started>=g.r||o.last>=g.r)return;
  o.last=g.r;
@@ -11185,7 +11201,7 @@ function warAdvance(o){
  if(o.counted<=o.prep+1+distance){warPhase(o,'travel');o.progress=Math.min(24,o.progress+10);return;}
  for(const id of warTeam(o))warPerson(id).world=o.world;
  if(o.type==='redeploy'){warFinish(o,'won','strategic');return;}
- const taking=warTaking(o.type),oldStatus=o.status,battle=taking&&o.plan!=='diplomacy'||['defend','fleet','base','blockade','unrest','jedi','raid'].includes(o.type);
+ const taking=warTaking(o.type),oldStatus=o.status,battle=warIsBattle(o);
  const plan=warPlans[o.plan],rules=warRules[o.rules];
  o.supply=C(o.supply-warSupplyFactors(o).total,0,100);
  const chance=warEstimate(o,true).value;
@@ -11212,11 +11228,11 @@ function warAdvance(o){
    }
   }
  }
- const growth=Math.max(5,(100-18)/Math.max(1,o.duration-o.prep-distance-1))*(.63+chance/135)*(o.supply<24?.68:1);
+ const growth=Math.max(5,(100-18)/Math.max(1,o.duration-o.prep-distance-1))*(.63+chance/135)*(o.supply<warSupplyThresholds.slow?.68:1);
  o.progress=C(Math.round(o.progress+growth),0,100);
  warPhase(o,taking&&o.progress>=80?'secure':taking&&battle?(o.progress<52?'orbit':'ground'):'execute');
  if(!warHostile(o)&&battle&&!o.lowBudget&&o.reserve<charge*2){o.lowBudget=true;warLog(o,['Das bewilligte Budget ist fast erschöpft.','The authorized budget is nearly exhausted.'],'warning');}
- if(!warHostile(o)&&battle&&o.supply<27&&!o.warned){o.warned=true;warDecision(o,'supply');return;}
+ if(!warHostile(o)&&battle&&o.supply<warSupplyThresholds.halt&&!o.warned){o.warned=true;warDecision(o,'supply');return;}
  if(!warHostile(o)&&taking&&o.talkAt&&g.r>=o.talkAt){delete o.talkAt;o.offer=warRandom(o)<.5?'truce':'surrender';warDecision(o,'terms');return;}
  if(!warHostile(o)&&taking&&!o.offered&&o.progress>=70&&chance>=45&&warRandom(o)<.45){
   o.offered=true;
@@ -11540,9 +11556,10 @@ function warStrategicReserves(f){
  }
  return [Math.min(12,fleet),Math.min(12,ground)];
 }
+const galacticIndustryThresholds={stability:52,infrastructure:45};
 function galacticStrategicReady(i){
  const world=warWorld(i);
- return Boolean(world&&!g.pn[i].b&&world.stability>=52&&world.infrastructure>=45);
+ return Boolean(world&&!g.pn[i].b&&world.stability>=galacticIndustryThresholds.stability&&world.infrastructure>=galacticIndustryThresholds.infrastructure);
 }
 
 const warFleetYardNames=new Set(['Kuat','Mon Cala','Corellia','Lothal','Fondor','Bilbringi']);
@@ -11819,6 +11836,12 @@ function warSupplyInfo(o){
  const known=warOwner(o.world)===o.faction&&PD[o.from]&&warOwner(o.from)===o.faction;
  const {baseDemand,logistics,budget,corruption,route,total}=warSupplyFactors(o,known);
  const stock=Number.isFinite(o.supply)?o.supply:warInitialSupply(o);
+ const slowdown=warSupplyThresholds.slow,halt=warSupplyThresholds.halt;
+ const threshold=tr(
+  `Unter ${slowdown} % Vorrat sinkt der Fortschritt.`,`Progress slows below ${slowdown}% supply.`)+
+  (warIsBattle(o)&&!warHostile(o)?' '+tr(
+   `Unter ${halt} % kann ein laufendes Gefecht einmalig eine Entscheidung über die Versorgung erfordern.`,
+   `Below ${halt}%, an active battle can require a one-time decision about supply.`):'');
  const factors=[
   ['Auftragsbedarf','Operation demand',baseDemand],['Logistik durch Einsatzpersonal','Logistics staff support',logistics],['Offener Militär- oder Versorgungshaushalt','Unfunded military or supply spending',budget],
   ['Nachschubverlust durch Korruption','Supply loss due to corruption',corruption],
@@ -11834,7 +11857,7 @@ function warSupplyInfo(o){
   (known?warL('Geschätzter Abzug pro Einsatzrunde','Estimated cost per execution round'):
    warL('Bekannter Abzug vor Routenfaktoren','Known cost before route factors'))+' '+total+' '+warL('Prozentpunkte','percentage points')+
   '</p><ul>'+factors.filter(([, ,value])=>value!==0).map(([de,en,value])=>'<li>'+warL(de,en)+' '+sg(value)+'</li>').join('')+'</ul>'+
-  '<p>'+warL('Berechnet aus der aktuellen Lage. Die Routenlage kann sich bis zur Ausführung ändern.','Based on current conditions. Routes may change before execution.')+'</p>'+
+  '<p>'+threshold+'</p><p>'+warL('Berechnet aus der aktuellen Lage. Die Routenlage kann sich bis zur Ausführung ändern.','Based on current conditions. Routes may change before execution.')+'</p>'+
   (!known?'<p>'+warL('Routenfaktoren außerhalb eigener Systeme werden in dieser Vorschau ausgeblendet.','This preview omits route factors outside controlled systems.')+'</p>':'')+'</details>';
 }
 function warInfo(o){
@@ -14369,6 +14392,7 @@ function fiscalLedger(f,s=g){
 }
 function fiscalArrears(a){return Object.values(a.arrears).reduce((sum,n)=>sum+fiscalAmount(n),0)}
 function fiscalPrincipal(a){return a.loans.reduce((sum,d)=>sum+fiscalAmount(d.principal),0)}
+const fiscalCrisisThresholds={severe:2,insolvency:4,collapse:7,collapseStability:25};
 function fiscalModel(f,s=g){
  const a=fiscalLedger(f,s),cash=f==='rep'?s.R.kas:f==='sep'?s.S.res:f==='imp'?s.im.ik:a.cash||0;
  const overdraft=Math.max(0,-cash),principal=fiscalPrincipal(a),arrears=fiscalArrears(a),debt=overdraft+principal+arrears;
@@ -14388,9 +14412,9 @@ function fiscalModel(f,s=g){
  const headroom=a.insolvency?.status==='open'?0:Math.max(0,limit-debt);
  let stage=cash<=0?2:cash<Math.max(100,revenue*.25)||expenses>revenue*1.1?1:0;
  if(debt>0)stage=Math.max(stage,3);
- if(a.pressure>=2&&(arrears>0||debt>revenue||cash<=0))stage=Math.max(stage,4);
- if(a.pressure>=4&&arrears>0&&cash<=0)stage=5;
- if(a.pressure>=7&&stage===5&&stability<=25)stage=6;
+ if(a.pressure>=fiscalCrisisThresholds.severe&&(arrears>0||debt>revenue||cash<=0))stage=Math.max(stage,4);
+ if(a.pressure>=fiscalCrisisThresholds.insolvency&&arrears>0&&cash<=0)stage=5;
+ if(a.pressure>=fiscalCrisisThresholds.collapse&&stage===5&&stability<=fiscalCrisisThresholds.collapseStability)stage=6;
  if(a.recovery>0&&a.recovery<3&&stage<4)stage=Math.max(stage,1);
  return {cash,available:Math.max(0,cash),overdraft,principal,arrears,debt,revenue,expenses,stability,score,rating,ratingFactors,limit,headroom,stage};
 }
@@ -15180,6 +15204,15 @@ function fiscalLoanDetails(d,f){
  return '<li><details><summary>'+guideEscape(d.id)+' · '+tr(...fiscalNames[d.kind])+' · '+fiscalCredits(d.principal)+' · '+(d.rate*100).toFixed(2)+' % · '+state+
   '</summary><dl class="fiscal-values">'+rows.map(([de,en,v])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+fiscalContractProjection(d)+'</details></li>';
 }
+function fiscalThresholdDetails(a){
+ const t=fiscalCrisisThresholds;
+ return '<details data-fiscal-thresholds><summary>'+tr('Schwellen der Finanzkrise','Financial crisis thresholds')+'</summary><p>'+
+  tr('Aktueller Finanzdruck','Current fiscal pressure')+' '+a.pressure+' · '+tr(
+   `Ab ${t.severe} kann eine ungelöste Finanzierungslücke zur schweren Krise werden.`,
+   `From ${t.severe}, unresolved funding pressure can become a severe crisis.`)+'</p><p>'+tr(
+   `Ab ${t.insolvency} entsteht Zahlungsunfähigkeit, wenn Rückstände und eine leere Staatskasse zusammenkommen. Gefährlich wird sie ab ${t.collapse}, wenn die Stabilität höchstens ${t.collapseStability} beträgt.`,
+   `From ${t.insolvency}, arrears and an empty treasury cause insolvency. At ${t.collapse}, insolvency threatens collapse if stability is ${t.collapseStability} or lower.`)+'</p></details>';
+}
 function fiscalCard(f){
  const a=fiscalLedger(f),m=fiscalModel(f),p=fiscalForecast(f);
  const values=[
@@ -15206,7 +15239,7 @@ function fiscalCard(f){
  const oversight=a.insolvency?.status==='open'?'<p class="dn">'+tr('Haushalt unter Insolvenzaufsicht','Treasury under insolvency supervision')+
   ' · '+tr('Seit Runde','Since round')+' '+a.insolvency.opened+' · '+tr('Zusätzlich getilgt','Extra debt repaid')+' '+fiscalCredits(a.insolvency.paid)+'</p>':'';
  return '<article class="pan"><h4>'+factionText(f)+'</h4><p><strong class="'+(m.stage>=4?'dn':'ch')+'">'+state+'</strong> · '+tr('Rating','Rating')+' <b>'+m.rating+'</b> ('+m.score+'/100)</p>'+
- notice+oversight+recovery+list(values)+fiscalClaims(a)+'<details><summary>'+tr('Kreditwürdigkeit und laufende Verträge','Credit rating and active contracts')+'</summary>'+
+ notice+oversight+recovery+list(values)+fiscalThresholdDetails(a)+fiscalClaims(a)+'<details><summary>'+tr('Kreditwürdigkeit und laufende Verträge','Credit rating and active contracts')+'</summary>'+
  '<p>'+tr('Wirtschaft, Stabilität, verfügbare Mittel, laufende Bilanz, Schulden und die Dauer der Krise beeinflussen das Rating. Der Schwierigkeitsgrad beeinflusst das Kreditlimit.','The economy, stability, liquidity, budget balance, total debt and crisis duration determine the rating. Difficulty affects the credit limit.')+'</p>'+
  '<p>'+tr('Finanzierung','Financing')+' · '+tr('Intergalaktischer Bankenclan','InterGalactic Banking Clan')+'</p>'+
  (advisor?'<p>'+tr('Finanzberatung','Financial adviser')+' · '+guideEscape(characterTitle(advisor.id))+'</p>':'')+
