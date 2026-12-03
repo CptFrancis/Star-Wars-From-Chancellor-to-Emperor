@@ -861,6 +861,7 @@ html[data-command-profile=classic] .command-dashboard:has([data-command-custom])
 .galactic-comparison meter{width:3.2rem}
 @media(max-width:600px){.galactic-tools label{min-width:0;flex:1 1 43%}.galactic-comparison th,.galactic-comparison td{padding:.35rem}}
 
+.territorial-event-impact{display:block;margin-top:.35em;opacity:.85}
 
 /* The menu palette is independent of the command profile. Typography scale is shared. */
 .cinematic-menu{
@@ -25959,49 +25960,51 @@ function galacticEventDecision(index,choice){
  const code=galacticEventStories[index][2][choice];
  return {code,spec:galacticEventDecisions[code],cost:choice===0?galacticEventCosts[Math.floor(index/10)]+(index%5)*5:0};
 }
-function galacticContextOutcome(offer,decision){
+const galacticEventMetrics={
+ ...galacticRegionalLabels,
+ fort:['Sicherung','Security'],relay:['Kommunikation','Communications'],supply:['Versorgung','Supply']
+};
+function galacticEventPlan(offer,decision){
  const {side,world,target}=offer,{code,spec}=decision;
  const [,metric,amount,delta,escalation]=spec,own=galacticOwnerId(world)===side;
- const counterpart=target===side?null:target;
- const changes=[];
+ const counterpart=target===side||code==='silence'?null:target,secret=side==='sep';
+ const effects=[];
+ let order=null,pressure=null,diplomacy=null;
  if(own){
-  const w=warDevelop(world);
+  const w=g.warfare?.worlds?.[world]??warWorldDefaults(world);
   const localMetric=metric==='supply'?'infrastructure':metric;
-  const order=metric==='supply'?warData().operations.find(o=>o.faction===side&&o.world===world&&warActive(o)):null;
-  const bound={fort:24,relay:28}[localMetric]??100;
-  const actualMetric=metric==='fort'&&galacticDMZ(side,world)?'stability':localMetric;
-  const labels={political:['Politischer Rückhalt','Political support'],stability:['Stabilität','Stability'],
-   infrastructure:['Infrastruktur','Infrastructure'],unrest:['Unruhen','Unrest'],fort:['Sicherung','Security'],
-   loyalty:['Loyalität','Loyalty'],relay:['Kommunikation','Communications']};
-  if(order){
-   const before=order.supply;order.supply=C(before+amount,0,100);
-   changes.push(tr('Versorgung','Supply')+' '+sg(order.supply-before));
-  }else{
-   const before=w[actualMetric]??0,change=metric==='fort'&&actualMetric!=='fort'?1:amount;
-   w[actualMetric]=C(before+change,0,actualMetric!==localMetric?100:bound);
-   changes.push(tr(...labels[actualMetric])+' '+sg(w[actualMetric]-before));
-  }
-  if(['mediateLocal','reform','relief'].includes(code)&&g.galactic?.movements?.[world]){
-   const m=g.galactic.movements[world],before=m.pressure;
-   m.pressure=Math.max(0,before-5);
-   changes.push(tr('Unabhängigkeitsdruck','Independence pressure')+' '+sg(m.pressure-before));
-  }
+  order=metric==='supply'?g.warfare?.operations.find(o=>o.faction===side&&o.world===world&&warActive(o)):null;
+  const key=order?'supply':metric==='fort'&&galacticDMZ(side,world)?'stability':localMetric;
+  const before=order?.supply??w[key]??0;
+  effects.push({key,label:galacticEventMetrics[key],before,after:C(before+(metric==='fort'&&key!=='fort'?1:amount),0,{fort:24,relay:28}[key]??100)});
+  pressure=['mediateLocal','reform','relief'].includes(code)?g.galactic?.movements?.[world]:null;
+  if(pressure)effects.push({key:'pressure',label:galacticEventMetrics.pressure,before:pressure.pressure,after:Math.max(0,pressure.pressure-5)});
  }
- if(counterpart&&code!=='silence'){
-  const before=galacticRelation(side,counterpart),existing=galacticCrisis(side,counterpart),beforeCrisis=existing?.level||0;
-  if(delta)galacticAdjustRelation(side,counterpart,delta);
-  if(escalation>0)galacticRaiseCrisis(side,counterpart,'provocation',escalation,side==='sep');
-  if(escalation<0&&existing&&(!existing.secret||existing.a===side)){
-   existing.level=Math.max(0,existing.level+escalation);
-   existing.last=g.r;
-  }
-  changes.push(tr('Beziehung','Relations')+' '+sg(galacticRelation(side,counterpart)-before));
-  const crisis=galacticCrisis(side,counterpart);
-  if(crisis&&(!crisis.secret||crisis.a===side)&&crisis.level!==beforeCrisis)
-   changes.push(tr('Eskalation','Escalation')+' '+sg(crisis.level-beforeCrisis));
+ if(counterpart){
+  const relation=galacticRelation(side,counterpart),relationDelta=secret?0:delta;
+  const crisis=galacticCrisis(side,counterpart,secret),level=crisis?.level??0;
+  const nextLevel=escalation>0?galacticCrisisAfterIncrease(side,counterpart,'provocation',escalation,secret):Math.max(0,level+escalation);
+  diplomacy={counterpart,secret,relationDelta,escalation,crisis,nextLevel,
+   states:galacticDiplomaticChanges(relation,galacticRelation(side,counterpart,relationDelta),level,nextLevel)};
  }
- if(!changes.length)changes.push(tr('Bericht im Protokoll erfasst','Report entered in the log'));
- return changes;
+ return {effects,order,pressure,diplomacy,
+  states:[...effects.filter(row=>row.before!==row.after).map(({label,before,after})=>({label,before,after})),...(diplomacy?.states??[])]};
+}
+function galacticApplyEventPlan(offer,plan){
+ const {side,world}=offer;
+ for(const effect of plan.effects){
+  const record=effect.key==='pressure'?plan.pressure:effect.key==='supply'?plan.order:warDevelop(world);
+  record[effect.key]=effect.after;
+ }
+ const d=plan.diplomacy;
+ if(!d)return;
+ if(d.relationDelta)galacticAdjustRelation(side,d.counterpart,d.relationDelta);
+ if(d.escalation>0)galacticRaiseCrisis(side,d.counterpart,'provocation',d.escalation,d.secret);
+ if(d.escalation<0&&d.crisis){d.crisis.level=d.nextLevel;d.crisis.last=g.r;}
+}
+function galacticEventSummary(states){
+ return states.length?states.map(row=>tr(...row.label)+' '+row.before+' → '+row.after).join(' · '):
+  tr('Keine unmittelbare Änderung der bekannten Lagewerte.','No immediate change in known conditions.');
 }
 
 
@@ -26133,12 +26136,16 @@ function galacticReviewTick(state){
   const stable=baseline.own===current.own&&baseline.order===current.order&&baseline.source===current.source;
   const local=stable&&baseline.local!==null&&current.local!==null?(current.local-baseline.local)*baseline.metric:0;
   const diplomacy=baseline.relations===null||current.relations===null?0:current.relations-baseline.relations;
+  const states=[];
+  if(local)states.push({label:galacticEventMetrics[baseline.source],before:baseline.local,after:current.local});
+  if(diplomacy)states.push(...galacticDiplomaticChanges(baseline.relations,current.relations,0,0));
   const status=!stable?['Die örtliche Zuständigkeit oder die Operation hat sich geändert.','Local jurisdiction or the operation has changed.']:
+   local*diplomacy<0?['Die erfassten Werte haben sich unterschiedlich entwickelt.','The monitored values moved in different directions.']:
    local+diplomacy>0?['Die erfasste Lage hat sich seit der Entscheidung verbessert.','Recorded conditions have improved since the decision.']:
    local+diplomacy<0?['Die erfasste Lage hat sich seit der Entscheidung verschlechtert.','Recorded conditions have worsened since the decision.']:
    ['Die geprüften Werte sind seit der Entscheidung stabil geblieben.','The monitored values remained stable after the decision.'];
   galacticNews(galacticEventTopics[index].slice(0,2).map((title,i)=>['Nachbericht','Follow-up report'][i]+' · '+title),
-   side,target,{world,secret:side==='sep',answer:galacticEventReviews[index].map((line,i)=>line+' '+status[i])});
+   side,target,{world,secret:side==='sep',answer:galacticEventReviews[index].map((line,i)=>line+' '+status[i]),states});
  }
 }
 function galacticReviewsValid(save){
@@ -26225,6 +26232,8 @@ function galacticEventContext(index,side,presence=galacticPresence(),opIndex=war
  return local((p,w,i)=>PD[i][4]>=(theme==='assets'?6:8));
 }
 function galacticQueueEvent(){
+ const prepared=g.galactic?.offer;
+ if(prepared?.round===g.r&&!Object.hasOwn(g.u,prepared.id)&&fiscalActive().includes(prepared.side))return prepared.id;
  if(g.galactic?.offer&&g.galactic.offer.round!==g.r)delete g.galactic.offer;
  if(g.r<4||g.r%4!==0)return '';
  const state=galacticState(),sides=fiscalActive(),presence=galacticPresence(),operations=warMapIndex();
@@ -26252,7 +26261,8 @@ function galacticQueueEvent(){
 }
 function galacticOffer(){
  const id=g.q[g.qi],index=galacticEventIndex.get(id),offer=g.galactic?.offer;
- if(g.m!=='ev'||offer?.id!==id||index===undefined||offer.round!==g.r||Object.hasOwn(g.u,id))return null;
+ if(g.m!=='ev'||offer?.id!==id||index===undefined||offer.round!==g.r||Object.hasOwn(g.u,id)||
+    !fiscalActive().includes(offer.side)||!expansionCampaignWorld(offer.world))return null;
  return {...offer,index};
 }
 function galacticEventLabel(index,choice){
@@ -26266,19 +26276,20 @@ function galacticEventAnswer(choice){
  const decision=galacticEventDecision(index,choice),{cost}=decision;
  if(cost>fiscalModel(side).available)return false;
  const title=galacticEventTopics[index].slice(0,2),answer=galacticEventLabel(index,choice);
+ const plan=galacticEventPlan(o,decision),before=ledgerStats();
  if(cost){
   const [pool,field]=pools()[side];
   postWalletEffect(pool,field,-cost,answer);
  }
- const result=galacticContextOutcome(o,decision).join(' · ');
+ galacticApplyEventPlan(o,plan);
  g.u[id]=g.r;delete g.galactic.offer;g.n++;
  galacticScheduleReview(o,choice);
  const linked=galacticEventFollowups[index+1];
  if(choice<2&&linked&&!g.galactic.followup&&!Object.hasOwn(g.u,galacticEventId(linked-1))){
   g.galactic.followup={id:galacticEventId(linked-1),side,world,target,after:g.r+2,until:g.r+10};
  }
- galacticNews(title,side,target,{world,answer,secret:side==='sep'});
- g.m='fx';g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+galacticEscape(PD[world][0])+' · '+galacticEscape(result)+(cost?' · '+fiscalCredits(-cost):'')+
+ galacticNews(title,side,target,{world,answer,secret:side==='sep',changes:journalDiff(before),states:plan.states});
+ g.m='fx';g.fx='<h3>'+tr('Folgen','Consequences')+'</h3><p>'+galacticEscape(PD[world][0])+' · '+galacticEscape(galacticEventSummary(plan.states))+(cost?' · '+fiscalCredits(-cost):'')+
   '</p><button class="ch" onclick="nx()">'+tr('Weiter','Continue')+'</button>';
  statsSnapshot('action');auto();view(g.fx);return true;
 }
@@ -26288,8 +26299,12 @@ function galacticEventView(){
  view('<section data-untranslated><p>'+tr('Galaktische Lage','Galactic affairs')+' · '+galacticName(o.side)+(o.side==='sep'?' · '+tr('Vertraulich','Classified'):'')+
   '</p><h3>'+tr(...title)+'</h3><p>'+galacticEscape(PD[o.world][0])+' · '+galacticEscape(localizeText(where.region))+' · '+galacticName(o.target)+'</p>'+
   '<p>'+tr(story[0],story[1])+'</p>'+
-  story[2].map((key,i)=>'<button class="ch" onclick="galacticEventAnswer('+i+')" '+(i===0&&fiscalModel(o.side).available<cost?'disabled':'')+'>'+
-   'ABCD'[i]+' · '+tr(...galacticEventDecisions[key][0])+(i===0?' · '+fiscalCredits(cost):'')+'</button>').join('')+'</section>');
+  story[2].map((key,i)=>{
+   const plan=galacticEventPlan(o,galacticEventDecision(o.index,i));
+   return '<button class="ch" onclick="galacticEventAnswer('+i+')" '+(i===0&&fiscalModel(o.side).available<cost?'disabled':'')+'>'+
+    'ABCD'[i]+' · '+tr(...galacticEventDecisions[key][0])+(i===0?' · '+fiscalCredits(cost):'')+
+    '<small class="territorial-event-impact">'+galacticEscape(galacticEventSummary(plan.states))+'</small></button>';
+  }).join('')+'</section>');
 }
 for(const [id,index] of galacticEventIndex)EVM[id]={id,territorial:true,get t(){return tr(...galacticEventTopics[index].slice(0,2));},
  get ch(){return [0,1,2,3].map(i=>({t:tr(...galacticEventLabel(index,i)),e:''}));}};
