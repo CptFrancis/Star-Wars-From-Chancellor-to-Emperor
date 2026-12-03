@@ -1232,7 +1232,7 @@ function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k
 function neu(withTutorial=false){menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);galacticResetView();galacticCaptureHistory();if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  hierarchyRound();expansionProgramsRound(g.nt);shadowRound(g.nt);warRound(g.nt);holoRound();
- g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=hierarchyStoryText(x.l||'Alte Entscheidungen holen dich ein.');journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
+ g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=hierarchyStoryText(x.l||'Alte Entscheidungen holen dich ein.');journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors,secret:x.secret??x.faction==='sep'}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
  resolveOperations();
  const available=EV.filter(e=>!e.im&&shadowStoryAllowed(e)&&!Object.hasOwn(g.u,e.id)&&(!e.w||e.w(g)));
  const q=[],priority=available.filter(e=>e.pr);
@@ -1282,7 +1282,7 @@ function pick(i){
  const storyTitle=hierarchyStoryText(PP(e.t)),storyAnswer=hierarchyStoryText(PP(c.t));
  const s0=fiscalBeforeLoan||snap();let fx=c.e,t='';
  if(c.p!=null&&Math.random()>c.p){fx=c.f;t='<p class="dn">Dein Plan scheitert – die Lage verschärft sich.</p>'}else if(c.k)g.f[c.k]=1;
- ap(fx);if(c.h&&!t)c.h();if(c.d&&!t)g.p.push({t:g.r+c.d[0],e:c.d[1],l:c.d[2],actionId:journalContext?.id,faction:journalContext?.faction,title:PP(e.t),actors:peopleForText(e.t,e.x,c.t)});
+ ap(fx);if(c.h&&!t)c.h();if(c.d&&!t)g.p.push({t:g.r+c.d[0],e:c.d[1],l:c.d[2],actionId:journalContext?.id,faction:journalContext?.faction,secret:journalContext?.secret,title:PP(e.t),actors:peopleForText(e.t,e.x,c.t)});
  g.h.push({r:g.r,e:storyTitle,c:storyAnswer});if(g.h.length>100)g.h.shift();g.n++;log(storyTitle+' → '+storyAnswer);rememberEvent(e.id,storyTitle+' · '+storyAnswer);
  if(c.z=='imp')return chancellorCoup();if(c.z){g.ov=c.z;return over()}
  g.m='fx';g.fx=`<h3>Folgen</h3>${t}${dif(s0)}<button class="ch" onclick="nx()">Weiter</button>`;
@@ -2138,7 +2138,7 @@ function resolveOperations(){
    const result=operationResult(k,ok,found);
    if(g.im.on)ap(found?'rb+3 st-1':ok?'pk+2':'rb+1');
    return result;
-  },result=>({summary:a.t,answer:result,operationId:'covert.'+k,outcome:ok?'success':'failure',actors:peopleForText(a.n,a.t)}),g.im.on?'imp':operation.source||(a.cs?'sep':'rep'),operation.actionId);
+  },result=>({summary:a.t,answer:result,operationId:'covert.'+k,outcome:ok?'success':'failure',secret:operation.secret??campaignActionClassified(k),actors:peopleForText(a.n,a.t)}),operation.source||(g.im.on?'imp':a.cs?'sep':'rep'),operation.actionId);
   g.nt.push(note);log(note);
   return false;
  });
@@ -2152,7 +2152,7 @@ function startOperation(k){
   const duration=covertDurations[k],chance=operationChance(a),risk=g.im.on?0:dr(a);
   postWalletEffect(pool,key,-a.c,a.n);g.ac[k]=g.r;g.n++;
   if(duration){
-   g.operations.push({k,due:g.r+duration,chance,risk,source:g.im.on?'imp':key==='res'?'sep':'rep',actionId:journalContext?.id});
+   g.operations.push({k,due:g.r+duration,chance,risk,source:g.im.on?'imp':key==='res'?'sep':'rep',actionId:journalContext?.id,secret:journalContext?.secret});
    MS=a.n+' begonnen. Abschluss in Runde '+(g.r+duration)+'.';MC='up';log(MS);
   }else{
    const before=snap(),ok=Math.random()<chance;
@@ -3142,14 +3142,14 @@ function missionsTurn(L){
   if(job.due>c.turn)return true;
   const row=missions[job.i];
   if(job.i===13&&characterPlayerAccess('vader'))holoReturn('vader',job.world??holoLocation('vader'));
-  if(row[8]&&!row[8]()){const answer=row[1]+': Auftrag gegenstandslos.';L.push(answer);journalEntry('decisions',{title:row[1],answer,stage:true,outcome:'cancelled',operationId:'imperial.'+job.i,actionId:job.actionId},'imp');return false;}
+  if(row[8]&&!row[8]()){const answer=row[1]+': Auftrag gegenstandslos.';L.push(answer);journalEntry('decisions',{title:row[1],answer,stage:true,secret:true,outcome:'cancelled',operationId:'imperial.'+job.i,actionId:job.actionId},'imp');return false;}
   const win=RI(100)<job.chance,exposed=RI(100)<job.risk;
   const note=row[1]+': '+(win?'Erfolg':'Fehlschlag')+(exposed?' · bekannt geworden':'');
   journalStage(row[1],()=>{
    ce(win?row[5]:row[6]);
    if(win&&row[7])row[7]();
    if(exposed)ce('infiltration+4 stealth+3 pub+2');
-  },()=>({answer:note,operationId:'imperial.'+job.i,outcome:win?'success':'failure',actors:peopleForText(row[1])}),'imp',job.actionId);
+  },()=>({answer:note,operationId:'imperial.'+job.i,secret:true,outcome:win?'success':'failure',actors:peopleForText(row[1])}),'imp',job.actionId);
   recordCampaign('Missionsbericht',note);holoAgencyReport(job,win,exposed);L.push(note);return false;
  });
 }
@@ -3378,7 +3378,7 @@ function imperialRound(){
   journalStage(job.title||job.l||'Nachwirkung',()=>{
    if(job.campaign||/^(?:fl|pl|gv|st|rb|iw|pk|ss|ik)[+-]/.test(job.e))ce(job.e);
    else{ce('intel+2');if(/(?:oi|inv|ver)[+]/.test(job.e))ce('infiltration+3');}
-  },()=>({answer:hierarchyStoryText(job.l),actors:job.actors}),'imp',job.actionId);
+  },()=>({answer:hierarchyStoryText(job.l),actors:job.actors,secret:job.secret??job.faction==='sep'}),job.faction||'imp',job.actionId);
   if(job.l)g.nt.push(hierarchyStoryText(job.l));
   return false;
  });
@@ -3446,7 +3446,7 @@ function empirePick(i,e){
  const before=ledgerStats();
  const storyTitle=hierarchyStoryText(PP(e.t)),storyAnswer=hierarchyStoryText(PP(ch.t)),storyResult=hierarchyStoryText(ch.result);
  ce(ch.e);if(ch.h)ch.h();
- if(ch.d)g.p.push({t:g.r+ch.d[0],e:ch.d[1],l:ch.d[2],campaign:true,actionId:journalContext?.id,title:PP(e.t),actors:peopleForText(e.t,e.x,ch.t)});
+ if(ch.d)g.p.push({t:g.r+ch.d[0],e:ch.d[1],l:ch.d[2],campaign:true,actionId:journalContext?.id,faction:journalContext?.faction,secret:journalContext?.secret,title:PP(e.t),actors:peopleForText(e.t,e.x,ch.t)});
  if(e.actor)figureMemory(e.actor,storyAnswer);
  recordCampaign(storyTitle,storyAnswer);g.m='fx';
  g.fx=`<h3>Folgen</h3><p>${storyResult||'Die Entscheidung ist in den Lage- und Strategieberichten berücksichtigt.'}</p><ul>${journalChanges(journalDiff(before))}</ul><button class="ch" onclick="nx()">Weiter</button>`;
@@ -5920,16 +5920,16 @@ function trackAction(fn,describe){
   const detail=describe(...args);
   if(!detail)return Reflect.apply(fn,this,args);
   const previous=g,stats=ledgerStats(),faction=detail.faction||activeFaction(),round=g.r,era=g.campaign.epoch,n=g.n,history=g.h.at(-1),past=g.campaign.history.at(-1);
+  const secret=Boolean(detail.secret||(!g.im.on&&faction==='sep'));
   const observed=detail.observe?.(),state=detail.captureStates?detail.captureStates():campaignStates();
   activeJournalAction=true;
   let context,result;
-  try{result=withJournalContext(detail,scope=>{context=scope;return Reflect.apply(fn,this,args);});}finally{activeJournalAction=false;}
+  try{result=withJournalContext({...detail,faction,secret},scope=>{context=scope;return Reflect.apply(fn,this,args);});}finally{activeJournalAction=false;}
   if(g!==previous)return result;
   const changes=journalDiff(stats),states=detail.captureStates?journalStateDiff(state,detail.captureStates()):stateChanges(state),after=g.campaign.history.at(-1);
   if(context.postings.length||Object.keys(changes).length||states.length||n!==g.n||history!==g.h.at(-1)||past!==after||observed!==detail.observe?.()){
    const {session,timedOut,observe,display,captureStates,...captured}=detail;
    const entry={...captured,...display};
-   const secret=Boolean(entry.secret||(!g.im.on&&faction==='sep'));
    const characterReactions=captureStates?undefined:castDecisionReaction({...captured,secret,faction},changes);
    if(session){
     journalQuestion(session,entry.title,entry.summary,entry.actor,entry.summary,entry.answer,timedOut,stats,context.postings);
@@ -7172,10 +7172,11 @@ orderDecision=trackAction(orderDecision,(choice,step)=>{
  const row=orderStageAt(step),answer=row?.[2][choice]?.[0];
  return answer?{title:row[0],summary:row[1],answer,actors:peopleForText(row[0],row[1],answer),faction:'rep'}:null;
 });
+const campaignActionClassified=key=>AC[key]?.g==='im'?['iv','iq'].includes(key):key!=='bk';
 startOperation=trackAction(startOperation,k=>{
  const action=AC[k];
  if(!action)return null;
- const secret=action.g!=='im'?k!=='bk':['iv','iq'].includes(k);
+ const secret=campaignActionClassified(k);
  return {title:action.n,summary:action.t,operationId:'covert.'+k,secret,decisionArea:secret?'secrecy':undefined,
   faction:g.im.on?'imp':(chosenFunding||(action.cs?'sep':'rep'))};
 });
@@ -7193,7 +7194,7 @@ vaderAction=trackAction(vaderAction,i=>vaderActions[i]?{title:vaderActions[i][0]
 familyAction=trackAction(familyAction,(id,i)=>skyOffers[i]?{title:skyOffers[i][0],actor:g.im.c.figures[id]?.name}:null);
 traceSky=trackAction(traceSky,id=>({title:tr('Nachforschungen','Trace'),actor:g.im.c.figures[id]?.name}));
 captureSky=trackAction(captureSky,id=>({title:tr('Gefangennahme','Capture'),actor:g.im.c.figures[id]?.name}));
-assignMission=trackAction(assignMission,i=>missions[i]?{title:missions[i][1],operationId:'imperial.'+i}:null);
+assignMission=trackAction(assignMission,i=>missions[i]?{title:missions[i][1],operationId:'imperial.'+i,secret:true,decisionArea:'secrecy'}:null);
 takeAgencyTraining=trackAction(takeAgencyTraining,()=>({title:'Personal ausbilden'}));
 deathBuild=trackAction(deathBuild,()=>deathProgram[g.im.c.death.phase]?{title:deathProgram[g.im.c.death.phase][0]}:null);
 deathRepair=trackAction(deathRepair,()=>({title:'Instand setzen'}));
