@@ -2169,7 +2169,8 @@ function imperialWorlds(L){
   worldCount++;
   if(world.control==='Imperium'){
    world.uprising=C(world.uprising+(world.loyalty<40?4:1)+(g.im.rb>60?2:0)-(p.t>=50?3:0),0,100);
-   world.loyalty=C(world.loyalty+(world.governor?0:-2)-(world.uprising>=65?3:0),0,100);
+   const governor=warWorld(i)?.governor?warGovernorPresent(i):world.governor;
+   world.loyalty=C(world.loyalty+(governor?0:-2)-(world.uprising>=65?3:0),0,100);
    if(world.uprising>=85){
     world.control=g.im.c.rebels.organized?'Rebellenallianz':'umkämpft';world.governor='';world.presence=24;p.t=Math.max(15,p.t-22);
     L.push(PD[i][0]+' fällt an den Widerstand.');
@@ -2592,16 +2593,24 @@ function buildUnit(i){
  if(!d)return;
  const [k,n,cost,quantity,ore,,turns,level,yards]=d;
  if(c.used.production===g.r||c.raw<ore||c.units[k]>=45||c.builds.length>=4||c.research<level||c.units.shipyard<yards||!spendEmpire(cost))return;
- c.raw-=ore;c.used.production=g.r;c.builds.push({k,quantity,due:c.turn+turns});
+ const {yard,duration}=warProductionQuote(k,turns);
+ c.raw-=ore;c.used.production=g.r;
+ const job={k,quantity,due:c.turn+duration};
+ if(yard!==undefined)job.yard=yard;
+ c.builds.push(job);
  recordCampaign('Imperiale Produktion',n+' in Auftrag gegeben');afterImperialChange();
 }
 function militaryPanel(){
  const c=g.im.c;
  if(warMilitaryFleetView())return imperialFleetPanel();
  Q2(warMilitaryNavigation()+warDesk()+`<h3>Imperiales Militär und Werften</h3><p>Rohstoffe: ${c.raw}. Forschung: ${c.research}. Produktionsplätze: ${c.builds.length}/4.</p><p>Verbliebene Klonkohorten: ${c.cloneCohorts}. Die alternden Kohorten werden nach und nach durch Sturmtruppen ersetzt.</p>
+ <p>${tr('Einsatzbereite strategische Werften','Operational strategic shipyards')} · ${warFleetYards('imp').length}. ${tr('Eine freie Werft beschleunigt geeignete Schiffsaufträge um eine Runde. Blockaden, geringe Stabilität und beschädigte Infrastruktur können den Bonus aufheben.','An available shipyard shortens eligible ship orders by one round. Blockades, low stability and damaged infrastructure can remove the bonus.')}</p>
  <button onclick="retireClones()" ${!c.cloneCohorts||c.used.clones===g.r?'disabled':''}>Klonkohorte ablösen und Rekruten versorgen (240)</button>
- <ul>${c.builds.map(order=>`<li>${unitPlans.find(d=>d[0]===order.k)[1]} · fertig in ${order.due-c.turn} Runden</li>`).join('')}</ul>
- ${unitPlans.map(([k,n,cost,q,ore,,turns,level,yards],i)=>`<button class="ch" onclick="buildUnit(${i})" ${c.used.production===g.r||c.raw<ore||g.im.ik<cost||c.research<level||c.units.shipyard<yards||c.builds.length>=4||c.units[k]>=45?'disabled':''}>${n} · Bestand ${c.units[k]} · +${q} in ${turns} Rd. für ${credit(cost)} Credits / ${ore} Rohstoffe${level||yards?' · Forschung '+level+', Werften '+yards:''}</button>`).join('')}`);
+ <ul>${c.builds.map(order=>`<li>${unitPlans.find(d=>d[0]===order.k)[1]} · fertig in ${order.due-c.turn} Runden${order.yard===undefined?'':` · ${PD[order.yard][0]}`}</li>`).join('')}</ul>
+ ${unitPlans.map(([k,n,cost,q,ore,,turns,level,yards],i)=>{
+  const {yard,duration}=warProductionQuote(k,turns);
+  return `<button class="ch" onclick="buildUnit(${i})" ${c.used.production===g.r||c.raw<ore||g.im.ik<cost||c.research<level||c.units.shipyard<yards||c.builds.length>=4||c.units[k]>=45?'disabled':''}>${n} · Bestand ${c.units[k]} · +${q} in ${duration} Rd. für ${credit(cost)} Credits / ${ore} Rohstoffe${level||yards?' · Forschung '+level+', Werften '+yards:''}${yard===undefined?'':` · ${tr('Werftbonus','Shipyard bonus')} · ${PD[yard][0]}`}</button>`;
+ }).join('')}`);
 }
 function retireClones(){
  const c=g.im.c;
@@ -2612,6 +2621,11 @@ function productionTurn(L){
  const c=g.im.c;
  if(c.cloneCohorts>0&&c.turn%8===0){c.cloneCohorts--;ap('ss-2');L.push('Eine alternde Klonkohorte scheidet aus dem Dienst aus.');}
  c.builds=c.builds.filter(job=>{
+  if(job.yard!==undefined&&!warFleetYardReady(job.yard,'imp')){
+   L.push(warYardDelayNote(job.yard));
+   delete job.yard;
+   job.due++;
+  }
   if(job.due>c.turn)return true;
   c.units[job.k]=Math.min(48,c.units[job.k]+job.quantity);
   const name=unitPlans.find(d=>d[0]===job.k)[1];
@@ -3420,7 +3434,7 @@ function readSaveText(text,limit=statSaveLimit){
   const c=x.im.c;
   if(!Number.isInteger(c.turn)||c.turn<0||![0,1,2].includes(c.tax)||![0,1,2].includes(c.defense)||!c.rebels||!Array.isArray(c.rebels.cells)||!Array.isArray(c.rebels.bases)||!c.figures||!c.death||!c.units||!Array.isArray(c.missions)||!Array.isArray(c.builds)||
     figureRoster.some(([id])=>!c.figures[id]||typeof c.figures[id].status!=='string'||!Array.isArray(c.figures[id].past))||
-    [...c.rebels.cells,...c.rebels.bases].some(item=>!item||!PD[item.world])||c.missions.some(item=>!item||!missions[item.i])||
+    [...c.rebels.cells,...c.rebels.bases].some(item=>!item||!PD[item.world])||c.missions.some(item=>!item||!missions[item.i])||!warProductionYardsValid(c.builds)||
     !x.pn?.every(p=>p.imperial&&(worldNames.includes(p.imperial.control)||['Shadow Collective','Crimson Dawn'].includes(p.imperial.control))))throw Error('Unvollständiges Imperium');
   if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
  }
@@ -10034,13 +10048,18 @@ function warValidSave(save){
  if(w.fleetShips!=null){
   if(!Array.isArray(w.fleetShips)||w.fleetShips.length>360||!counter(w.nextVessel)||w.nextVessel<1)return false;
   const vessels=new Set(),counts=new Map(),imperial=save.im?.c;
-  const cloneCounts={rep:0,sep:0};
+  const cloneCounts={rep:0,sep:0},building=new Set();
   for(const ship of w.fleetShips){
    if(!object(ship))return false;
    const faction=warShipSide(ship);
    if(!counter(ship.id)||ship.id<1||ship.id>=w.nextVessel||vessels.has(ship.id)||!warVesselKind(faction,ship.kind)||
     ![-1,0,1,2].includes(ship.formation)||typeof ship.name!=='string'||!ship.name.length||ship.name.length>48||
     !counter(ship.damage)||ship.damage>=100||!counter(ship.repairAt))return false;
+   if(ship.yard!==undefined){
+    if(faction==='imp'||save.im?.on||!index(ship.yard)||!warIsFleetYard(ship.yard)||ship.damage||
+       ship.formation!==-1||ship.repairAt<=save.r||building.has(faction))return false;
+    building.add(faction);
+   }
    vessels.add(ship.id);
    if(faction!=='imp'){
     if(!w.cloneFleetOpened?.[faction]||++cloneCounts[faction]>60)return false;
@@ -10227,7 +10246,7 @@ function warStrategic(i){
  if(name==='Mygeeto')return ['Industrie und Finanzierung','Industry and finance','trade'];
  if(name==='Mandalore')return ['Regionale Verwaltung und Sicherheitsmandate','Regional administration and security mandates','politics'];
  if(name==='Scarif'&&g.im.on&&g.campaign.epoch>=4)return ['Imperiale Logistik und Infrastruktur','Imperial logistics and infrastructure','supply'];
- if(['Kuat','Mon Cala','Corellia','Lothal','Fondor','Bilbringi'].includes(name))return ['Werften und Industrie','Shipyards and industry','fleet'];
+ if(warFleetYardNames.has(name))return ['Werften und Industrie','Shipyards and industry','fleet'];
  if(name==='Kamino'&&!g.im.on)return ['Klonproduktion','Clone production','ground'];
  if(name==='Geonosis'&&!g.im.on)return ['Droidenproduktion','Droid production','ground'];
  if(['Geonosis','Mustafar','Utapau'].includes(name))return ['Militärproduktion','Military production','ground'];
@@ -10256,11 +10275,11 @@ function warIntel(o){
  return {found,age,exact:warOwner(o.world)===o.faction, fresh:age<=8};
 }
 function warDefenseLead(o){
- const owner=warOwner(o.world), w=warWorld(o.world);
+ const owner=warOwner(o.world);
  const current=warData().operations.find(d=>d.world===o.world&&d.faction===owner&&d.type==='defend'&&warActive(d)&&d.progress>=25);
  if(current?.lead)return current.lead;
- const stationed=w?.governor;
- if(stationed&&characterActive(stationed)&&warAllegiance(stationed)===owner)return stationed;
+ const stationed=warGovernorPresent(o.world);
+ if(stationed)return stationed;
  if(owner===o.faction||owner==='other'||owner==='bank')return '';
  return warRoster(owner,'defense').find(id=>{
   const location=warData().people[id]?.world;
@@ -10756,19 +10775,46 @@ function warAdvance(o){
   warFinish(o,'lost',margin<-38?'disaster':'loss');
  }
 }
+function warGovernorPresent(i){
+ const id=warWorld(i)?.governor;
+ if(!id||!characterActive(id)||warAllegiance(id)!==warOwner(i))return '';
+ const person=warData().people[id];
+ return !person||(!person.status&&person.until<=g.r&&person.destination==null&&person.world===i)?id:'';
+}
+function warGovernorEffects(i,id=warGovernorPresent(i)){
+ const empty={loyalty:0,stability:0,political:0,security:0,revenue:0};
+ if(!id)return empty;
+ const roles=warRolesFor(id);
+ const skill=role=>roles.includes(role)?warSkill(id,role,'strategic'):0;
+ const administration=skill('government');
+ if(administration<=0)return empty;
+ const diplomacy=skill('diplomacy'),logistics=skill('supply');
+ const security=Math.max(skill('occupation'),skill('defense'));
+ const corruption=g.im.on?g.im.c.corruption:0;
+ const revenue=g.pn[i].b?0:Math.round((2+C(Math.floor(logistics/2),0,5))*(1-corruption/160));
+ return {
+  loyalty:C(Math.ceil(administration/6),1,3),
+  stability:administration>=7?1:0,
+  political:diplomacy>=9?2:administration>=5?1:0,
+  security:security>=10?2:security>=5?1:0,
+  revenue
+ };
+}
 function warGovernance(){
  for(const [key,w] of Object.entries(warData().worlds)){
   const i=+key,f=warOwner(i),p=g.pn[i];
-  if(w.governor&&(!characterActive(w.governor)||warAllegiance(w.governor)!==f))w.governor='';
-  const governor=w.governor&&warPerson(w.governor).until<=g.r?warSkill(w.governor,'government','strategic'):0;
-  if(governor){const p=warPerson(w.governor);p.world=i;delete p.destination;}
+  if(w.governor&&(!characterActive(w.governor)||warAllegiance(w.governor)!==f)){
+   if(p.imperial?.governor===characterName(w.governor))p.imperial.governor='';
+   w.governor='';
+  }
   if(!['rep','sep','imp'].includes(f))continue;
+  const governor=warGovernorEffects(i);
   const guard=w.station>0||p.t>=49;
-  w.loyalty=C(w.loyalty+(governor>0?Math.ceil(governor/6):w.unrest>=37?-1:0),0,100);
-  w.stability=C(w.stability+(guard?1:0)+(governor>0?1:0)-(w.infrastructure<45?2:0)-(w.unrest>=55?2:0),0,100);
+  w.loyalty=C(w.loyalty+(governor.loyalty||(w.unrest>=37?-1:0)),0,100);
+  w.stability=C(w.stability+(guard?1:0)+governor.stability-(w.infrastructure<45?2:0)-(w.unrest>=55?2:0),0,100);
   const politicalCenter=warStrategic(i)[2]==='politics'&&w.stability>=52&&w.infrastructure>=45&&!p.b;
-  w.political=C((w.political??55)+(w.loyalty>=60?1:w.unrest>=55?-1:0)+(governor>0?1:0)+(politicalCenter?1:0),0,100);
-  w.unrest=C(w.unrest+(w.loyalty<45?2:-1)+(guard?-2:0)+(w.stability<35?2:0)-(w.political>=70?1:0),0,100);
+  w.political=C((w.political??55)+(w.loyalty>=60?1:w.unrest>=55?-1:0)+governor.political+(politicalCenter?1:0),0,100);
+  w.unrest=C(w.unrest+(w.loyalty<45?2:-1)+(guard?-2:0)+(w.stability<35?2:0)-(w.political>=70?1:0)-governor.security,0,100);
   if(p.imperial){p.imperial.loyalty=C(Math.round((p.imperial.loyalty*3+w.loyalty)/4),0,100);
    p.imperial.uprising=C(Math.round((p.imperial.uprising*3+w.unrest)/4),0,100);}
  }
@@ -10888,13 +10934,32 @@ function warRound(notes){
  const w=warData();
  if(w.last>=g.r)return;
  w.last=g.r;
+ for(const ship of w.fleetShips??[]){
+  if(ship.yard===undefined)continue;
+  if(!warFleetYardReady(ship.yard,warShipSide(ship))){
+   notes.push(warYardDelayNote(ship.yard));
+   ship.repairAt++;
+   delete ship.yard;
+  }else if(ship.repairAt<=g.r)delete ship.yard;
+ }
  for(const [formation,ship] of Object.entries(w.flagships??{})){
   if(ship.damage>0&&ship.damage<100&&ship.repairAt<=g.r&&!warFormationBusy(+formation))ship.damage=0;
  }
- if(w.fleetShips?.some(ship=>ship.damage>0&&ship.repairAt<=g.r)){
+ if(w.fleetShips?.some(ship=>ship.damage>0&&ship.repairAt<=g.r+1)){
   const committed=warCommittedVessels();
-  for(const ship of w.fleetShips)if(warSides().includes(warShipSide(ship))&&ship.damage>0&&ship.repairAt<=g.r&&
-   (ship.formation<0?!committed.has(ship.id):!warFormationBusy(ship.formation,warShipSide(ship))))ship.damage=0;
+  const sides=warSides(),earlyRepairs=new Map();
+  for(const ship of w.fleetShips){
+   const side=warShipSide(ship);
+   if(!sides.includes(side)||!(ship.damage>0&&ship.repairAt<=g.r+1)||
+      (ship.formation<0?committed.has(ship.id):warFormationBusy(ship.formation,side)))continue;
+   if(ship.repairAt>g.r){
+    if(!earlyRepairs.has(side))earlyRepairs.set(side,warFleetYards(side).length);
+    if(!earlyRepairs.get(side))continue;
+    earlyRepairs.set(side,earlyRepairs.get(side)-1);
+    ship.repairAt=g.r;
+   }
+   ship.damage=0;
+  }
  }
  w.recovery=w.recovery.filter(r=>r.until>g.r);
  for(const p of Object.values(w.people))if(p.until<=g.r){
@@ -10922,6 +10987,7 @@ function warTransfer(){
   else if(['planned','pending'].includes(o.status)){o.status='canceled';o.result='era';o.ended=g.r;warLog(o,warResults.era);}
  }
  w.recovery=[];
+ for(const ship of w.fleetShips??[])delete ship.yard;
  for(const p of Object.values(w.worlds)){p.station=0;p.governor='';}
 }
 
@@ -10956,7 +11022,7 @@ function warPlanetRevenue(i){
  const modifier=galacticTradeFactor(i);
  if(!w)return modifier;
  const commerce=warStrategic(i)[2]==='trade'&&galacticStrategicReady(i)?1.05:1;
- return modifier*C((.68+w.infrastructure*.003+w.stability*.0017)*(w.unrest>=70?.8:1)*(w.governor?1.04:1)*commerce,.43,1.22);
+ return modifier*C((.68+w.infrastructure*.003+w.stability*.0017)*(w.unrest>=70?.8:1)*(1+warGovernorEffects(i).revenue/100)*commerce,.43,1.22);
 }
 function warStrategicReserves(f){
  let fleet=0,ground=0;
@@ -10972,6 +11038,39 @@ function warStrategicReserves(f){
 function galacticStrategicReady(i){
  const world=warWorld(i);
  return Boolean(world&&!g.pn[i].b&&world.stability>=52&&world.infrastructure>=45);
+}
+
+const warFleetYardNames=new Set(['Kuat','Mon Cala','Corellia','Lothal','Fondor','Bilbringi']);
+const warIsFleetYard=i=>warFleetYardNames.has(PD[i]?.[0]);
+function warFleetYardReady(i,side){
+ return warIsFleetYard(i)&&Boolean(g.pn[i])&&warOwner(i)===side&&galacticStrategicReady(i);
+}
+function warFleetYards(side){
+ return Object.keys(g.warfare?.worlds??{}).map(Number)
+  .filter(i=>warFleetYardReady(i,side))
+  .sort((a,b)=>PD[b][4]-PD[a][4]||a-b);
+}
+function warProductionQuote(kind,turns){
+ if(turns<=1||!fleetUnits.includes(kind))return {duration:turns};
+ const booked=new Set(g.im.c.builds.map(job=>job.yard));
+ const yard=warFleetYards('imp').find(i=>!booked.has(i));
+ return {yard,duration:yard===undefined?turns:turns-1};
+}
+function warYardDelayNote(i){
+ const name=PD[i][0];
+ return tr(`Werft ${name} ausgefallen. Der Auftrag wechselt in die reguläre Produktion und dauert eine Runde länger.`,
+  `The ${name} shipyard is unavailable. The order moves to standard production and takes one extra round.`);
+}
+function warProductionYardsValid(jobs){
+ const booked=new Set();
+ for(const job of jobs){
+  if(!job||!unitPlans.some(plan=>plan[0]===job.k)||!Number.isInteger(job.quantity)||job.quantity<1||job.quantity>48||
+     !Number.isInteger(job.due)||job.due<0)return false;
+  if(job.yard===undefined)continue;
+  if(!Number.isInteger(job.yard)||!warIsFleetYard(job.yard)||!fleetUnits.includes(job.k)||booked.has(job.yard))return false;
+  booked.add(job.yard);
+ }
+ return true;
 }
 
 function warFormationBonus(o,actual){
@@ -11111,7 +11210,9 @@ function warBuildCloneVessel(faction,kind){
   'Schiff für '+type[3]+' Credits in Auftrag geben?','Order a ship for '+type[3]+' credits?'))return false;
  warPay(faction,type[3],type.slice(0,2));
  const ship=warRegisterVessel(kind,-1,undefined,undefined,faction);
- ship.repairAt=g.r+3;
+ const yard=warFleetYards(faction)[0];
+ ship.repairAt=g.r+(yard===undefined?3:2);
+ if(yard!==undefined)ship.yard=yard;
  journalEntry('decisions',{title:['Schiff in Auftrag gegeben','Ship ordered'],summary:ship.name},faction);
  auto();
  return true;
@@ -11557,7 +11658,8 @@ function warAdministration(i,f){
  if(w?.governor)officers.unshift([w.governor,warOfficer(w.governor)]);
  ui.innerHTML='<header><h2>'+warName(i)+'</h2><button type="button" data-close>×</button></header>'+
   '<p>'+warL('Gouverneur','Governor')+' · '+(w?.governor?warOfficer(w.governor):guideEscape(legacy||'—'))+'</p><label>'+warL('Gouverneur auswählen','Select governor')+' '+
-  warSelect('officer',[['',warL('Stelle unbesetzt','Vacant')],...officers],w?.governor||(legacy?'legacy':''))+'</label><div class="war-actions">'+
+  warSelect('officer',[['',warL('Stelle unbesetzt','Vacant')],...officers],w?.governor||(legacy?'legacy':''))+'</label>'+
+  '<p data-governor-effects role="status"></p><div class="war-actions">'+
   '<button data-relay>'+warL('Kommunikationsrelais ausbauen','Expand communications relay')+' ('+credit(170)+')</button>'+
   '<button data-shield>'+warL('Schutzschild ausbauen','Expand shield')+' ('+credit(240)+')</button>'+
   (w?.governor?'<button data-warn>'+warL('Gouverneur verwarnen','Warn governor')+'</button><label>'+warL('Versetzungsziel','Transfer destination')+' '+warSelect('destination',PD.map((_,j)=>j).filter(j=>j!==i&&warOwner(j)===f).map(j=>[j,warName(j)]),-1)+'</label><button data-transfer>'+warL('Gouverneur versetzen','Transfer governor')+'</button>':'')+
@@ -11565,8 +11667,23 @@ function warAdministration(i,f){
   '<button data-garrison>'+warL('Garnison stationieren','Station a garrison')+' ('+credit(150)+')</button>'+
   '<button data-release '+(w?.station?'':'disabled')+'>'+warL('Garnison abziehen','Withdraw garrison')+'</button></div>';
  ui.querySelector('[data-close]').onclick=()=>ui.close();
+ const select=ui.querySelector('[name=officer]'),preview=ui.querySelector('[data-governor-effects]');
+ const showEffects=()=>{
+  const id=select.value;
+  if(!id||id==='legacy'){
+   preview.textContent=warL('Kein Gouverneur mit individuellen Wirkungen ausgewählt.','No governor with individual effects selected.');
+   return;
+  }
+  const {loyalty,stability,political,security,revenue}=warGovernorEffects(i,id);
+  const present=warGovernorPresent(i)===id;
+  preview.textContent=tr(
+   `${present?'Zusätzliche Wirkung pro Runde':'Voraussichtliche Wirkung pro Runde nach Ankunft'} · Loyalität +${loyalty}, Stabilität +${stability}, politischer Rückhalt +${political}, Unruhen ${security?-security:0}, lokaler Ertragsfaktor +${revenue} %.`,
+   `${present?'Additional effects per round':'Estimated effects per round after arrival'} · Loyalty +${loyalty}, stability +${stability}, political support +${political}, unrest ${security?-security:0}, local revenue factor +${revenue}%.`);
+ };
+ select.addEventListener('change',showEffects);
+ showEffects();
  ui.querySelector('[data-appoint]').onclick=()=>{
-  const officer=ui.querySelector('select').value;
+  const officer=select.value;
   if(warOwner(i)!==f||officer===(w?.governor||(legacy?'legacy':''))||officer==='legacy'||officer&&(!warAvailable(officer,f,'government')||warFunds(f)<190)||!warConfirm(officer?'Gouverneur für 190 Credits ernennen?':'Gouverneur abberufen?',officer?'Appoint governor for 190 credits?':'Remove governor?'))return;
   const local=warDevelop(i);
   if(local.governor){const previous=warPerson(local.governor);previous.until=g.r+2;delete previous.destination;}
@@ -11798,11 +11915,13 @@ function warShipRegister(division,faction='imp'){
   const title=clone?(faction==='rep'?warL('Große Armee der Republik','Grand Army of the Republic'):warL('Separatistische Flotte','Separatist fleet'))+
    (division>=0?' · '+divisionTitle:''):divisionTitle;
   const building=inventory.some(ship=>ship.repairAt>g.r&&!ship.damage);
+  const yard=clone&&!archive?warFleetYards(faction)[0]:undefined;
   ui.innerHTML='<header><h2>'+warL('Schiffsregister','Ship register')+' · '+title+'</h2><button type="button" data-close>×</button></header>'+
    (clone?archive?'<p>'+warL('Historischer Bestand zum Ende der Klonkriege','Historical inventory at the end of the Clone Wars')+'</p>':
     '<div class="war-actions"><label>'+warL('Schiffsklasse','Ship class')+' '+warSelect('new-vessel',Object.entries(warCloneFleets[faction]).map(([kind,type])=>
      [kind,warL(...type.slice(0,2))+' · '+type[3]+' '+warL('Credits','credits')]),'')+'</label>'+
-     '<button type="button" data-build-vessel '+(building||inventory.length>=60?'disabled':'')+'>'+warL('Schiff bauen · 3 Runden','Build ship · 3 rounds')+'</button></div>':'')+
+     '<button type="button" data-build-vessel '+(building||inventory.length>=60?'disabled':'')+'>'+
+     (yard===undefined?warL('Schiff bauen · 3 Runden','Build ship · 3 rounds'):warL('Schiff bauen · 2 Runden','Build ship · 2 rounds')+' · '+warName(yard))+'</button></div>':'')+
    (division>=0?'<div class="war-actions"><button type="button" data-fleet aria-pressed="'+!reserve+'">'+warL('Einheiten der Formation','Assigned ships')+'</button>'+
     '<button type="button" data-reserve aria-pressed="'+reserve+'">'+warL('Reserve','Reserve')+'</button></div>':'')+
    (!reserve&&flag?'<p>'+warL('Flaggschiff','Flagship')+' · '+guideEscape(flag.name)+' · '+(flag.damage?flag.damage+' % '+warL('Schaden','damage'):warL('Einsatzbereit','Operational'))+'</p>':'')+
@@ -11814,7 +11933,7 @@ function warShipRegister(division,faction='imp'){
     return '<div class="war-card" data-vessel="'+ship.id+'">'+
     '<label>'+label+'<input aria-label="'+warL('Schiffsname','Ship name')+'" maxlength="48" value="'+guideEscape(ship.name)+'" '+(archive||deployed?'disabled':'')+'></label>'+
     '<p>'+(archive?ship.damage?warL('Schaden','Damage')+' '+ship.damage+' %':warL('Historischer Bestand','Historical inventory'):
-     queued?warL('Im Bau bis Runde','Under construction through round')+' '+ship.repairAt:
+     queued?warL('Im Bau bis Runde','Under construction through round')+' '+ship.repairAt+(ship.yard===undefined?'':' · '+warName(ship.yard)):
      !ship.damage?deployed?warL('Im Einsatz','Deployed'):warL('Einsatzbereit','Operational'):warL('Schaden','Damage')+' '+ship.damage+' % · '+(deployed?
      warL('Reparatur nach Einsatz','Repairs after deployment'):warL('Reparatur bis Runde','Repairs through round')+' '+ship.repairAt))+'</p>'+
     (archive?'':'<div class="war-actions"><button type="button" data-name '+(deployed?'disabled':'')+'>'+warL('Namen speichern','Save name')+'</button>'+
@@ -23238,6 +23357,39 @@ const galacticPactLabels={
  secret:['Geheimes Bündnis','Secret alliance'],proxy:['Verdeckte Finanzhilfe','Covert financial aid'],
  equipment:['Ausrüstungshilfe','Equipment aid'],intelligence:['Aufklärungsbericht weitergeben','Share intelligence report']
 };
+const galacticCommitmentKinds=new Set(['pact','dmz','trade','protection','vassal','ceasefire','peace','secret']);
+const galacticCommitmentLabels={
+ fulfilled:['Eingehalten','Honored'],breached:['Gebrochen','Broken'],interrupted:['Durch Lageänderung beendet','Ended by changed circumstances']
+};
+const galacticPactSecret=(side,kind)=>side==='sep'||['secret','proxy','intelligence'].includes(kind);
+function galacticCommitmentHistory(side,target,privateTalk=false){
+ return (g.galactic?.commitments??[]).filter(row=>row.a===side&&row.b===target&&(privateTalk||!row.secret));
+}
+function galacticCredibility(side,target,privateTalk=false){
+ return C(galacticCommitmentHistory(side,target,privateTalk).filter(row=>row.result!=='interrupted').slice(-6)
+  .reduce((score,row)=>score+(row.result==='fulfilled'?3:-7),0),-15,12);
+}
+function galacticEndPact(state,key,result){
+ const pact=state.pacts[key];
+ if(!pact)return;
+ galacticReleaseFreeze(pact);
+ delete state.pacts[key];
+ if(pact.signed===undefined)return;
+ const history=state.commitments??=[];
+ const {a,b,kind,world,signed,until,secret}=pact;
+ history.push({a,b,kind,world,signed,until,secret,result,ended:g.r});
+ if(history.length>90)history.shift();
+}
+function galacticCommitmentsValid(state,id,round){
+ const rows=state.commitments;
+ if(rows===undefined)return true;
+ return Array.isArray(rows)&&rows.length<=90&&rows.every((row,i)=>row&&id(row.a)&&id(row.b)&&row.a!==row.b&&
+  ['rep','sep','imp'].includes(row.a)&&galacticCommitmentKinds.has(row.kind)&&round(row.signed)&&round(row.ended)&&
+  row.ended>=row.signed&&row.ended>=(rows[i-1]?.ended??0)&&row.until===row.signed+6&&
+  typeof row.secret==='boolean'&&row.secret===galacticPactSecret(row.a,row.kind)&&
+  (['dmz','protection','vassal'].includes(row.kind)?Number.isInteger(row.world)&&row.world>=0&&row.world<PD.length:row.world===-1)&&
+  Object.hasOwn(galacticCommitmentLabels,row.result)&&(row.result==='fulfilled'?row.ended>row.until:row.ended<=row.until));
+}
 function galacticPacts(a,b){
  return Object.values(g.galactic?.pacts||{}).filter(p=>p.until>=g.r&&galacticPair(p.a,p.b)===galacticPair(a,b));
 }
@@ -23250,7 +23402,7 @@ function galacticNews(label,side,other,extra={}){
 function galacticDiplomaticQuote(side,target,kind,world=-1){
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!galacticHasFaction(target)||target===side||target==='contested'||
     !galacticKnown(target)||!Object.hasOwn(galacticPactLabels,kind))return null;
- const pair=galacticPacts(side,target),relation=galacticRelation(side,target);
+ const pair=galacticPacts(side,target).filter(p=>!p.secret||p.a===side),relation=galacticRelation(side,target);
  const needsWorld=['dmz','protection','vassal','equipment','intelligence'].includes(kind);
  if(needsWorld&&(!PD[world]||galacticOwnerId(world)!==target||world===shadowWorld()))return null;
  if(pair.some(p=>p.kind===kind&&p.world===(needsWorld?world:-1)))return null;
@@ -23265,9 +23417,11 @@ function galacticDiplomaticQuote(side,target,kind,world=-1){
  if(kind==='proxy'&&(side==='rep'||!galacticRecipient(target)||!pair.some(p=>['secret','protection','recognition'].includes(p.kind))))return null;
  if(kind==='equipment'&&(!pair.some(p=>['secret','protection','vassal'].includes(p.kind))||!galacticTransferEquipment(side,target,world)))return null;
  if(kind==='intelligence'&&(!pair.some(p=>['secret','protection','vassal'].includes(p.kind))||!galacticReportSharing(side,target,world)))return null;
- const cost={pact:90,dmz:100,trade:80,sanctions:75,protection:155,recognition:65,vassal:185,secret:120,proxy:160,
+ const baseCost={pact:90,dmz:100,trade:80,sanctions:75,protection:155,recognition:65,vassal:185,secret:120,proxy:160,
   ceasefire:85,peace:125,credit:85,freeze:95,equipment:125,intelligence:60}[kind]+
   (['recognition','trade','protection','peace','pact','credit'].includes(kind)?galacticGovernmentTreatyCost(target,kind,needsWorld?world:-1):0);
+ const credibility=galacticCommitmentKinds.has(kind)?galacticCredibility(side,target,galacticPactSecret(side,kind)):0;
+ const cost=Math.round(baseCost*(1-credibility/100));
  if(fiscalModel(side).available<cost)return null;
  return {cost,world:needsWorld?world:-1};
 }
@@ -23278,9 +23432,11 @@ function galacticSign(side,target,kind,world){
  if(!Object.hasOwn(s.pacts,key)&&Object.keys(s.pacts).length>=90)return false;
  const [pool,field]=pools()[side];
  postWalletEffect(pool,field,-quote.cost,galacticPactLabels[kind]);
- const secret=['secret','proxy','intelligence'].includes(kind)||side==='sep';
- if(kind==='vassal')delete s.pacts[[side,target,'protection',quote.world].join(':')];
- s.pacts[key]={a:side,b:target,kind,world:quote.world,until:g.r+6,secret};
+ const secret=galacticPactSecret(side,kind);
+ if(kind==='vassal')galacticEndPact(s,[side,target,'protection',quote.world].join(':'),'interrupted');
+ const pact={a:side,b:target,kind,world:quote.world,until:g.r+6,secret};
+ if(galacticCommitmentKinds.has(kind))pact.signed=g.r;
+ s.pacts[key]=pact;
  if(kind==='proxy'){
   const [account,field]=galacticRecipient(target,true);
   account[field]+=130;
@@ -23323,9 +23479,8 @@ function galacticWarRestriction(o){
 function galacticRevoke(side,key){
  const p=g.galactic?.pacts?.[key];
  if(!p||['proxy','equipment','intelligence'].includes(p.kind)||p.a!==side||p.until<g.r||g.ov||timedGuideScreen()||!fiscalActive().includes(side))return false;
- galacticReleaseFreeze(p);
- delete g.galactic.pacts[key];
- galacticAdjustRelation(side,p.b,p.kind==='sanctions'?4:-12);
+ galacticEndPact(g.galactic,key,'breached');
+ if(!p.secret)galacticAdjustRelation(side,p.b,p.kind==='sanctions'?4:-12);
  if(['pact','ceasefire','peace','dmz','protection','vassal'].includes(p.kind))galacticRaiseCrisis(side,p.b,'breach',32,p.secret);
  galacticNews(['Galaktisches Abkommen aufgekündigt','Galactic agreement terminated'],side,p.b,{secret:p.secret});
  statsSnapshot('action');auto();return true;
@@ -23487,7 +23642,10 @@ function galacticRound(){
  if(s.last===g.r)return;
  s.last=g.r;
  for(const [key,p] of Object.entries(s.pacts)){
-  if(p.until<g.r){galacticReleaseFreeze(p);delete s.pacts[key];continue;}
+  if(p.until<g.r){galacticEndPact(s,key,'fulfilled');continue;}
+  if(p.signed!==undefined&&(!fiscalActive().includes(p.a)||p.world>=0&&galacticOwnerId(p.world)!==p.b)){
+   galacticEndPact(s,key,'interrupted');continue;
+  }
   if(['trade','protection','vassal'].includes(p.kind)){
    const regional={hutt:'hutt',mandalore:bankingPartnerRegion('mandalore'),independent:'local',neutral:'neutral',autonomous:'neutral'}[p.b];
    const account=galacticPolity(p.b)||(p.b==='bank'?g.banking:g.fiscalRegions?.[regional]);
@@ -23536,7 +23694,7 @@ function galacticRound(){
      galacticRecordTerritoryCause('surrender',i,c.side,c.owner);
     }
     for(const [pactId,pact] of Object.entries(s.pacts))if(pact.a===c.owner||pact.b===c.owner){
-     galacticReleaseFreeze(pact);delete s.pacts[pactId];
+     galacticEndPact(s,pactId,'interrupted');
     }
    }
    if((kind==='surrender'||kind==='partialSurrender')&&galacticPolity(c.owner)){
@@ -23544,7 +23702,7 @@ function galacticRound(){
     const remaining=galacticPolityWorlds(polity).filter(i=>i!==world&&galacticPolityOwner(i)===c.owner);
     if(kind==='surrender')for(const [pactId,pact] of Object.entries(s.pacts)){
      if(pact.a!==c.owner&&pact.b!==c.owner)continue;
-     galacticReleaseFreeze(pact);delete s.pacts[pactId];
+     galacticEndPact(s,pactId,'interrupted');
     }
     const assets=kind==='surrender'?polity.cash:Math.floor(polity.cash/(remaining.length+1));
     pool[key]+=assets;polity.cash-=assets;
@@ -23581,7 +23739,7 @@ function galacticValidSave(save){
  const state=save.galactic;if(state===undefined)return true;
  const id=x=>galacticHasFaction(x,save),round=x=>Number.isSafeInteger(x)&&x>=0&&x<=save.r;
  const map=x=>x&&typeof x==='object'&&!Array.isArray(x);
- return state&&state.version===1&&galacticPolitiesValid(save,round)&&galacticDiplomacySaveValid(save)&&galacticEvolutionSaveValid(save)&&galacticReviewsValid(save)&&
+ return state&&state.version===1&&galacticPolitiesValid(save,round)&&galacticDiplomacySaveValid(save)&&galacticEvolutionSaveValid(save)&&galacticReviewsValid(save)&&galacticCommitmentsValid(state,id,round)&&
   galacticTerritoryLedgerValid(save)&&galacticSettlementsValid(save)&&
   (state.last===-1||round(state.last))&&Array.isArray(state.history)&&state.history.length<=85&&galacticArchiveValid(save)&&
   (state.offer===undefined||state.offer&&galacticEventIndex.has(state.offer.id)&&['rep','sep','imp'].includes(state.offer.side)&&
@@ -23602,6 +23760,8 @@ function galacticValidSave(save){
    (r.seats===undefined||map(r.seats)&&Object.entries(r.seats).every(([f,i])=>id(f)&&Number.isInteger(i)&&i>=0&&i<PD.length)))&&
   map(state.pacts)&&Object.keys(state.pacts).length<=90&&Object.entries(state.pacts).every(([key,p])=>p&&id(p.a)&&id(p.b)&&p.a!==p.b&&
    Object.hasOwn(galacticPactLabels,p.kind)&&key===[p.a,p.b,p.kind,p.world].join(':')&&typeof p.secret==='boolean'&&
+   (p.signed===undefined||['rep','sep','imp'].includes(p.a)&&galacticCommitmentKinds.has(p.kind)&&round(p.signed)&&p.until===p.signed+6&&
+    p.secret===galacticPactSecret(p.a,p.kind)&&(['dmz','protection','vassal'].includes(p.kind)?p.world>=0:p.world===-1))&&
    (p.frozen===undefined||p.kind==='freeze'&&Number.isSafeInteger(p.frozen)&&p.frozen>=0&&p.frozen<=350)&&
    (p.frozenRegion===undefined||p.kind==='freeze'&&['hutt','neutral','local'].includes(p.frozenRegion))&&
    Number.isInteger(p.until)&&p.until>=0&&p.until<=save.r+6&&(p.world===-1||Number.isInteger(p.world)&&p.world>=0&&p.world<PD.length))&&
@@ -23987,7 +24147,7 @@ function galacticAddressCrisis(side,target,option){
  const c=galacticCrisis(side,target),[pool,key]=pools()[side],words=galacticCrisisOptions[option];
  postWalletEffect(pool,key,-q.cost,words);
  c.level=Math.max(0,c.level-(option==='mediate'?23:42));c.last=g.r;
- galacticAdjustRelation(side,target,option==='mediate'?4:9);
+ if(!c.secret&&side!=='sep')galacticAdjustRelation(side,target,option==='mediate'?4:9);
  galacticNews(words,side,target,{secret:c.secret||side==='sep'});
  statsSnapshot('action');auto();return true;
 }
@@ -24854,10 +25014,17 @@ function galacticFactionDesk(){
    .map(i=>'<button data-galactic-world="'+i+'">'+galacticEscape(PD[i][0])+' · '+galacticEscape(localizeText(atlasLocations[i].region))+'</button>').join('')+'</div>';
  if(section==='diplomacy'){
   const pacts=Object.entries(g.galactic?.pacts||{}).filter(([,p])=>p.until>=g.r&&galacticPair(p.a,p.b)===galacticPair(side,id)&&(!p.secret||p.a===side));
+  const privateTalk=side==='sep',credibility=galacticCredibility(side,id,privateTalk);
+  const commitments=galacticCommitmentHistory(side,id,privateTalk).slice(-8).reverse();
   content=galacticProfile(id,rows)+'<ul>'+pacts.map(([key,p])=>'<li>'+tr(...galacticPactLabels[p.kind])+' · '+tr('Bis Runde','Through round')+
    ' '+p.until+(p.world>=0?' · '+galacticEscape(PD[p.world][0]):'')+(p.frozen?' · '+tr('Eingefroren','Frozen')+' '+fiscalCredits(p.frozen):'')+
    (p.a===side&&!['proxy','equipment','intelligence'].includes(p.kind)?' <button type="button" data-galactic-revoke="'+
     galacticEscape(key)+'">'+tr('Kündigen','Terminate')+'</button>':'')+'</li>').join('')+'</ul>'+
+   '<p>'+tr('Verlässlichkeit bei diesem Partner','Reliability with this partner')+' · '+tr('Kostenänderung bei neuen Zusagen','Cost adjustment for new commitments')+
+   ' '+(credibility<0?'+':'')+(credibility===0?0:-credibility)+' %</p>'+
+   (commitments.length?'<details><summary>'+tr('Abgeschlossene Zusagen','Past commitments')+'</summary><ul>'+commitments.map(row=>
+    '<li>'+tr(...galacticPactLabels[row.kind])+' · '+tr(...galacticCommitmentLabels[row.result])+' · '+tr('Runde','Round')+' '+row.ended+
+    (row.world>=0?' · '+galacticEscape(PD[row.world][0]):'')+'</li>').join('')+'</ul></details>':'')+
    '<p><label>'+tr('Zielsystem','Target system')+' <select name="galactic-world"><option value="-1">—</option>'+
    rows.map(i=>'<option value="'+i+'">'+galacticEscape(PD[i][0])+'</option>').join('')+'</select></label></p>'+
    galacticCrisisPanel(side,id,rows)+'<div class="bank-tabs">'+Object.entries(galacticPactLabels).filter(([k])=>(k!=='secret'||side==='sep')&&(k!=='proxy'||side!=='rep'))
