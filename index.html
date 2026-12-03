@@ -10049,6 +10049,14 @@ const warVesselKind=(f,kind)=>f==='imp'?fleetUnits.includes(kind):Object.hasOwn(
 const warShipSide=ship=>ship.faction??'imp';
 const warActive=o=>!warTerminal.has(o.status)&&!['planned','pending'].includes(o.status);
 const warTaking=t=>t==='capture'||t==='retake';
+const warPublicBattles=new Set(['capture','retake','defend','blockade','fleet','base']);
+const warLossMandates={
+ rep:['R','sen','Senatsvertrauen','Senate confidence'],
+ sep:['S','sys','Rückhalt der Mitgliedssysteme','Member system support'],
+ imp:['im','pl','Öffentliche Loyalität','Public loyalty']
+};
+const warLossPressureLimit=4;
+const warLossPressureMinCasualties=5,warLossPressureMinShare=.3;
 const warText=(table,id)=>tr(...table[id].slice(0,2));
 const warFaction=f=>warRegionalFaction(f)?galacticName(f):f==='reb'?tr('Rebellenallianz','Rebel Alliance'):f==='bank'?tr(...bankingTitle):factionText(f);
 const warSides=()=>g.im.on?['imp']:['rep','sep'];
@@ -10066,7 +10074,7 @@ function warValidSave(save){
  const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
  if(!object(w)||w.version!==1||!counter(w.next)||!counter(w.last)||w.last>save.r||
   !Array.isArray(w.operations)||!Array.isArray(w.recovery)||!['worlds','people','intel','spent','casualties'].every(key=>object(w[key])))return false;
- const ids=new Map();
+ const ids=new Map(),lossPressureByRound=new Map();
  if(!w.operations.every(o=>{
   if(!object(o)||!counter(o.id)||o.id===0||o.id>=w.next||ids.has(o.id)||!index(o.world)||
    !['rep','sep','imp','reb'].includes(o.faction)&&!warRegionalFaction(o.faction,save)||
@@ -10096,6 +10104,14 @@ function warValidSave(save){
    o.exchange!=null&&(o.type!=='exchange'||!Array.isArray(o.exchange)||o.exchange.length!==2||(o.exchange[0]&&o.exchange[0]===o.exchange[1])||
     o.exchange.some(id=>id!==''&&!Object.hasOwn(castProfiles,id))))return false;
   ids.set(o.id,o);
+  if(o.lossPressure!==undefined){
+   if(!Object.hasOwn(warLossMandates,o.faction)||!warPublicBattles.has(o.type)||!warTerminal.has(o.status)||
+      !counter(o.ended)||o.ended>save.r||!counter(o.lossPressure)||o.lossPressure<1)return false;
+   const key=o.faction+':'+o.ended;
+   const total=(lossPressureByRound.get(key)||0)+o.lossPressure;
+   if(total>warLossPressureLimit)return false;
+   lossPressureByRound.set(key,total);
+  }
   return !warActive(o)||o.ended==null&&['started','last','progress','counted','reserve','cost','lossFleet','lossGround','seed','duration','supply'].every(k=>counter(o[k]))&&
    o.started<=o.last&&o.last<=save.r&&o.progress<=100&&o.supply<=100&&o.reserve+o.cost<=o.budget&&
    (o.status!=='choice'||['terms','budget','officer','supply','stalemate'].includes(o.decision));
@@ -10192,7 +10208,7 @@ function warDevelop(i){
   unrest:g.pn[i].imperial?.uprising??12,political:55,fort:0,station:0,governor:'',contested:0,history:[]};
 }
 function warPerson(id){
- return warData().people[id]??={world:warOrigin(id,warAllegiance(id)),until:0,xp:0,rep:0,rank:0,honors:0,status:''};
+ return warData().people[id]??={world:warOrigin(id,warAllegiance(id)),until:0,xp:0,rep:0,honors:0,status:''};
 }
 function warRolesFor(id){
  if(id==='ahsoka-tano'&&g?.im.on&&g.expansion?.answers['exp.career.ahsoka-accord']===0&&expansionSide(id)==='imp')return ['intel','defense'];
@@ -10602,6 +10618,21 @@ function warLoss(o,fleet,ground){
  else if(!warHostile(o)){const [state,key]=o.faction==='sep'?[g.S,'mils']:[g.R,'mil'];state[key]=C(state[key]-Math.ceil((f+n)*.58),0,100);}
  if(f>0&&warHasShipRegistry(o.faction))warDamageFleetShip(o,f);
 }
+function warPoliticalLoss(o){
+ const mandate=warLossMandates[o.faction];
+ if(!mandate||!warPublicBattles.has(o.type))return null;
+ const losses=o.lossFleet+o.lossGround;
+ const deployed=Math.max(losses,o.initialFleet+o.initialGround);
+ if(!Number.isFinite(deployed)||losses<warLossPressureMinCasualties||losses/deployed<warLossPressureMinShare)return null;
+ const used=warData().operations.reduce((sum,order)=>
+  sum+(order.ended===g.r&&order.faction===o.faction?(order.lossPressure||0):0),0);
+ const [pool,key,de,en]=mandate;
+ const pressure=Math.min(warLossPressureLimit-used,Math.floor(losses/warLossPressureMinCasualties)+(o.status==='lost'?1:0),g[pool][key]);
+ if(pressure<=0)return null;
+ g[pool][key]-=pressure;
+ o.lossPressure=pressure;
+ return [de+' −'+pressure+' durch gemeldete Verluste.',en+' −'+pressure+' from reported losses.'];
+}
 function warCapture(o){
  const p=g.pn[o.world],w=warDevelop(o.world);
  const former=galacticCivilianOwner(o.world);
@@ -10747,7 +10778,9 @@ function warFinish(o,status,result,{era=false}={}){
  if(!era&&['won','lost','partial'].includes(status)&&o.faction==='imp'&&o.lead==='thrawn'&&o.formation>=0&&['fleet','base'].includes(o.type))
   thrawnFleetResult(o.formation,status==='won',o.type==='fleet'?0:1);
  if(o.lead)for(const [id] of warAssistants(o))changeCharacterLink(o.lead,id,status==='won'?2:-1);
- warLog(o,warResults[result],status==='lost'?'critical':'info',journalDiff(before));
+ const fallout=era?null:warPoliticalLoss(o);
+ const summary=fallout?warResults[result].map((label,index)=>label+' · '+fallout[index]):warResults[result];
+ warLog(o,summary,status==='lost'?'critical':'info',journalDiff(before));
  return true;
 }
 function warDecision(o,kind){
@@ -11095,7 +11128,7 @@ function warMapIndex(){
 }
 function warPlanetRevenueFactors(i){
  const w=warWorld(i);
- const trade=galacticTradeFactors(i),modifier=trade.sanctions*trade.government*trade.corridor;
+ const trade=galacticTradeFactors(i),modifier=galacticTradeFactor(i,trade);
  if(!w)return {trade,development:1,unrest:1,governor:1,commerce:1,local:1,total:modifier};
  const commerce=warStrategic(i)[2]==='trade'&&galacticStrategicReady(i)?1.05:1;
  const development=.68+w.infrastructure*.003+w.stability*.0017,unrest=w.unrest>=70?.8:1,governor=1+warGovernorEffects(i).revenue/100;
@@ -11115,7 +11148,7 @@ function warSupplyFactors(o,includeRoute=true){
  const demand=Math.max(3,Math.round((5+(o.fleet+o.ground)/12)*(o.plan==='siege'?1.2:1)-(warLogistics(o)?3:0)));
  const budget=fiscalSupplyPenalty(o.faction);
  const route=includeRoute?galacticSupplyFactors(o):null;
- const total=demand+budget+(route?Object.values(route).reduce((sum,value)=>sum+value,0):0);
+ const total=demand+budget+(route?galacticSupplyPenalty(o,route):0);
  return {demand,budget,route,total};
 }
 function warStrategicReserves(f){
@@ -11429,6 +11462,11 @@ function warInfo(o){
   return '<p>'+warL('Anreise','Travel')+' · '+rounds+' '+warL('Runden','rounds')+' · '+warL('Geschätzte Kosten','Estimated cost')+' '+credit(warPrice(o))+'</p>';
  }
  const e=warEstimate(o), d=warDuration(o);
+ const mandate=warLossMandates[o.faction];
+ const publicRisk=mandate&&warPublicBattles.has(o.type)?'<p>'+warL(
+  `Politisches Risiko. Ab ${warLossPressureMinCasualties} Verlusten und mindestens ${warLossPressureMinShare*100} % der eingesetzten Kräfte kann ${mandate[2]} sinken. Je Fraktion und Runde sind bis zu ${warLossPressureLimit} Punkte möglich.`,
+  `Political risk. Losses of at least ${warLossPressureMinCasualties} units and ${warLossPressureMinShare*100}% of deployed forces can reduce ${mandate[3].toLowerCase()}. The effect is capped at ${warLossPressureLimit} points per faction and round.`)+
+  '</p>':'';
  const factors={strength:['Streitkräfte','Forces'],command:['Kommando','Command'],defense:['Verteidigung','Defense'],
   planning:['Planung und Doktrin','Planning and doctrine'],situation:['Versorgung und Lage','Supply and situation']};
  return '<div class="war-metrics"><span>'+warL('Erfolg','Success')+' <b>'+e.low+'–'+e.high+' %</b></span><span>'+warL('Dauer','Duration')+' <b>'+d+'–'+(d+2)+'</b></span>'+
@@ -11436,7 +11474,7 @@ function warInfo(o){
   Math.round((100-e.high)*warPlans[o.plan][5]*warRules[o.rules][5]*.36)+'–'+Math.round((100-e.low)*warPlans[o.plan][5]*warRules[o.rules][5]*.48)+' %</b></span></div>'+
   '<p>'+(e.known?warL('Bestätigte Verteidigung','Confirmed defense')+' '+e.defense+' / 120'+(e.defender?' · '+warOfficer(e.defender):''):warIntel(o).found?warL('Veraltete Aufklärung','Outdated intelligence'):warL('Aktuelle Aufklärung fehlt.','Current intelligence is unavailable.'))+'</p>'+
   '<details><summary>'+warL('Einflussfaktoren','Contributing factors')+'</summary><ul>'+Object.entries(e.factors).map(([k,v])=>'<li>'+guideEscape(tr(...factors[k]))+' '+(v>0?'+':'')+v+'</li>').join('')+'</ul>'+
-  '<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p></details>'+warSupplyInfo(o);
+  '<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p>'+publicRisk+'</details>'+warSupplyInfo(o);
 }
 function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,preferred='',onAuthorized){ 
  if(warBlocked()||!PD[world]||!warSides().includes(faction)||!Object.hasOwn(warTypes,type)||type==='raid')return;
@@ -23748,8 +23786,7 @@ function galacticTradeFactors(i){
  return {sanctions:sanctions.length?.85:1,sanctionsVisible:sanctions.some(p=>!p.secret),
   government:galacticGovernmentTrade(i),corridor:commerce&&galacticStrategicReady(i)?1.05:1};
 }
-function galacticTradeFactor(i){
- const {sanctions,government,corridor}=galacticTradeFactors(i);
+function galacticTradeFactor(i,{sanctions,government,corridor}=galacticTradeFactors(i)){
  return sanctions*government*corridor;
 }
 function galacticSeat(id,worlds,classified=true){
@@ -23800,8 +23837,8 @@ function galacticSupplyFactors(o){
   route:path.isolated&&!p.b&&!g.pn[o.from]?.b?3:path.detour?1:path.connected?-1:0,
   congestion:congested?2:0,depot:-depot};
 }
-function galacticSupplyPenalty(o){
- return Object.values(galacticSupplyFactors(o)).reduce((sum,value)=>sum+value,0);
+function galacticSupplyPenalty(o,factors=galacticSupplyFactors(o)){
+ return Object.values(factors).reduce((sum,value)=>sum+value,0);
 }
 function galacticStatus(i,side,operations=warMapIndex().get(i)??[]){
  const p=g.pn[i],w=warWorld(i),owner=galacticOwnerId(i),own=owner===side;
