@@ -24702,32 +24702,59 @@ function galacticReportSharing(side,target,world,commit=false){
 function galacticAdvisorBusy(id){
  return Object.values(g.galactic?.advisorMissions||{}).some(c=>c.officer===id&&c.until>=g.r);
 }
+const galacticAdvisorCost=140;
+const galacticAdvisorTerm=6;
+const galacticAdvisorEffectLabels={stability:['Stabilität','Stability'],unrest:['Unruhen','Unrest']};
+function galacticAdvisorMandate(side,target,world){
+ return galacticPacts(side,target).some(p=>p.a===side&&p.b===target&&
+  (p.kind==='secret'||['protection','vassal'].includes(p.kind)&&p.world===world));
+}
+function galacticAdvisorEffects(officer){
+ const administration=warSkill(officer,'government','strategic');
+ const diplomacy=warRolesFor(officer).includes('diplomacy')?warSkill(officer,'diplomacy','strategic'):0;
+ return {stability:1+Number(administration>=8),unrest:-(1+Number(diplomacy>=9))};
+}
+function galacticAdvisorForecast(quote){
+ return Object.entries(quote.effects).map(([key,value])=>tr(...galacticAdvisorEffectLabels[key])+' '+sg(value)).join(' · ')+
+  ' '+tr('je Bericht. Das Mandat läuft bis zu sechs Runden mit einem Bericht alle zwei Runden.','per report. The mandate runs up to six turns with a report every two turns.');
+}
 function galacticAdvisorQuote(side,target,world,officer){
  const p=galacticPolity(target);
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!p||p.status!=='active'||galacticPolityOwner(world)!==target||
-    !galacticPacts(side,target).some(a=>['protection','vassal','secret'].includes(a.kind))||
-    g.galactic?.advisorMissions?.[side+':'+world]||!warAvailable(officer,side,'government')||
-    fiscalModel(side).available<140)return false;
- return true;
+    !galacticAdvisorMandate(side,target,world)||g.galactic?.advisorMissions?.[side+':'+world]||
+    Object.keys(g.galactic?.advisorMissions??{}).length>=30||!warAvailable(officer,side,'government')||
+    fiscalModel(side).available<galacticAdvisorCost)return null;
+ return {cost:galacticAdvisorCost,effects:galacticAdvisorEffects(officer)};
 }
 function galacticAdvisorDispatch(side,target,world,officer){
- if(!galacticAdvisorQuote(side,target,world,officer))return false;
+ const quote=galacticAdvisorQuote(side,target,world,officer);
+ if(!quote)return false;
  const [pool,key]=pools()[side],s=galacticState(),title=['Beratermandat entsandt','Advisor mission dispatched'];
- postWalletEffect(pool,key,-140,title);
- (s.advisorMissions??={})[side+':'+world]={side,target,world,officer,until:g.r+6};
- galacticNews(title,side,target,{world,secret:side==='sep'});
+ const before=ledgerStats();
+ postWalletEffect(pool,key,-quote.cost,title);
+ (s.advisorMissions??={})[side+':'+world]={side,target,world,officer,until:g.r+galacticAdvisorTerm};
+ galacticNews(title,side,target,{world,secret:side==='sep',changes:journalDiff(before)});
  statsSnapshot('action');auto();return true;
 }
 function galacticAdvisorTick(s){
  for(const [key,a] of Object.entries(s.advisorMissions||{})){
-  if(a.until<g.r||!fiscalActive().includes(a.side)||!characterActive(a.officer)||warAllegiance(a.officer)!==a.side||galacticOwnerId(a.world)!==a.target){
+  const person=g.warfare?.people?.[a.officer];
+  if(a.until<g.r||!fiscalActive().includes(a.side)||!characterActive(a.officer)||warAllegiance(a.officer)!==a.side||
+     ['captured','missing','dead'].includes(person?.status)||galacticOwnerId(a.world)!==a.target||
+     !galacticAdvisorMandate(a.side,a.target,a.world)){
    delete s.advisorMissions[key];continue;
   }
-  if(g.r%2===0&&warWorld(a.world)){
-   const w=warWorld(a.world);
-   w.stability=Math.min(100,w.stability+1);
-   w.unrest=Math.max(0,w.unrest-1);
+  const w=warWorld(a.world);
+  if(a.last===g.r||g.r%2!==0||g.r<=a.until-galacticAdvisorTerm||!w||person?.until>g.r||person?.status==='injured')continue;
+  a.last=g.r;
+  const states=[];
+  for(const [metric,delta] of Object.entries(galacticAdvisorEffects(a.officer))){
+   const before=w[metric],after=C(before+delta,0,100);
+   w[metric]=after;
+   if(after!==before)states.push({label:galacticAdvisorEffectLabels[metric],before,after});
   }
+  if(states.length)journalEntry('decisions',{title:['Bericht zum Beratermandat','Advisory mandate report'],summary:PD[a.world][0],
+   characterId:a.officer,planetId:a.world,states,stage:true,secret:a.side==='sep'},a.side);
  }
 }
 function galacticDiplomacySaveValid(save){
@@ -24743,7 +24770,8 @@ function galacticDiplomacySaveValid(save){
  rows(state.advisorMissions,30,([key,a])=>{
   if(!(a&&['rep','sep','imp'].includes(a.side)&&key===a.side+':'+a.world&&factions(a.target)&&
    Number.isInteger(a.world)&&expansionCampaignWorld(a.world)&&typeof a.officer==='string'&&castNames.has(a.officer)&&
-   Number.isInteger(a.until)&&a.until>=0&&a.until<=save.r+6)||assigned.has(a.officer))return false;
+   Number.isInteger(a.until)&&a.until>=0&&a.until<=save.r+galacticAdvisorTerm&&
+   (a.last===undefined||time(a.last)&&a.last>a.until-galacticAdvisorTerm&&a.last<=a.until&&a.last%2===0))||assigned.has(a.officer))return false;
   assigned.add(a.officer);return true;
  });
 }
@@ -25592,10 +25620,23 @@ function galacticFactionDesk(){
   '<nav class="bank-tabs">'+Object.entries(galacticSections).map(([key,name])=>'<button type="button" data-galactic-section="'+key+
    '" aria-pressed="'+(section===key)+'">'+tr(...name)+'</button>').join('')+'</nav><div>'+content+'</div></section>');
  const desk=document.querySelector('.galactic-desk');
+ function advisorSelection(){
+  const officer=desk.querySelector('[name=galactic-advisor]')?.value;
+  const world=Number(desk.querySelector('[name=galactic-advisor-world]')?.value);
+  return {officer,world,quote:officer?galacticAdvisorQuote(side,id,world,officer):null};
+ }
+ function refreshAdvisor(){
+  const output=desk.querySelector('[data-advisor-forecast]');
+  if(!output)return;
+  const {quote}=advisorSelection();
+  desk.querySelector('[data-galactic-advisor]').disabled=!quote;
+  output.textContent=quote?galacticAdvisorForecast(quote):tr('Berater, Mittel oder ein freies Mandat fehlen.','An adviser, funding or an open mandate is unavailable.');
+ }
+ refreshAdvisor();
  desk.onchange=e=>{
   if(e.target.name==='galactic-side')galacticView.side=e.target.value;
   else if(e.target.name==='galactic-faction')galacticView.selected=e.target.value;
-  else return;
+  else{if(['galactic-advisor','galactic-advisor-world'].includes(e.target.name))refreshAdvisor();return;}
   galacticFactionDesk();
  };
  desk.onclick=e=>{
@@ -25627,8 +25668,8 @@ function galacticFactionDesk(){
    if(q)confirm(tr(...galacticCrisisOptions[kind]),q.cost,()=>galacticAddressCrisis(side,id,kind,secret),galacticDiplomaticForecast(q));
   }
   if(d.galacticAdvisor){
-   const officer=desk.querySelector('[name=galactic-advisor]')?.value,world=Number(d.galacticAdvisor);
-   if(galacticAdvisorQuote(side,id,world,officer))confirm(tr('Berater entsenden','Dispatch advisor'),140,()=>galacticAdvisorDispatch(side,id,world,officer));
+   const {officer,world,quote}=advisorSelection();
+   if(quote)confirm(tr('Berater entsenden','Dispatch advisor'),quote.cost,()=>galacticAdvisorDispatch(side,id,world,officer),galacticAdvisorForecast(quote));
   }
  };
 }
@@ -25855,14 +25896,18 @@ function galacticFactionThreatBoard(side,presence){
 }
 function galacticCrisisPanel(side,target,worlds){
  const crises=[galacticCrisis(side,target,false),galacticCrisis(side,target,true)].filter(Boolean);
- const roster=warRoster(side,'government'),p=galacticPolity(target);
+ const p=galacticPolity(target);
+ const assignedWorlds=p?.status==='active'?worlds.filter(world=>galacticAdvisorMandate(side,target,world)):[];
+ const roster=assignedWorlds.length?warRoster(side,'government'):[];
  return crises.map(crisis=>'<section class="pan"><h4>'+(crisis.secret?tr('Vertrauliche diplomatische Lage','Confidential diplomatic situation'):tr('Öffentliche diplomatische Lage','Public diplomatic situation'))+' · '+
   tr(...galacticCrisisStages[crisis.level>=70?3:crisis.level>=45?2:crisis.level?1:0])+' '+crisis.level+'/100</h4><p>'+
   tr(...galacticCrisisReasons[crisis.reason])+'</p><div class="bank-tabs">'+Object.entries(galacticCrisisOptions).map(([k,l])=>
    '<button data-galactic-crisis="'+k+'" data-crisis-scope="'+(crisis.secret?'private':'public')+'" '+(galacticCrisisQuote(side,target,k,crisis.secret)?'':'disabled')+'>'+tr(...l)+'</button>').join('')+
-   '</div></section>').join('')+(p?.status==='active'&&worlds.includes(p.world)?'<section class="pan"><label>'+tr('Berater','Advisor')+
+   '</div></section>').join('')+(assignedWorlds.length?'<section class="pan"><label>'+tr('Mandatsort','Mandate location')+
+   ' <select name="galactic-advisor-world">'+assignedWorlds.map(world=>'<option value="'+world+'">'+galacticEscape(PD[world][0])+'</option>').join('')+
+   '</select></label> <label>'+tr('Berater','Advisor')+
    ' <select name="galactic-advisor">'+roster.map(id=>'<option value="'+galacticEscape(id)+'">'+galacticEscape(characterTitle(id))+'</option>').join('')+
-   '</select></label> <button data-galactic-advisor="'+p.world+'">'+tr('Berater entsenden','Dispatch advisor')+'</button></section>':'');
+   '</select></label> <p data-advisor-forecast role="status"></p><button data-galactic-advisor="1">'+tr('Berater entsenden','Dispatch advisor')+'</button></section>':'');
 }
 function galacticMovementPanel(i,side){
  const m=g.galactic?.movements?.[i];
