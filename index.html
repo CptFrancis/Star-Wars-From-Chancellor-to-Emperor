@@ -6137,13 +6137,23 @@ function journalDecisionTimeline(item,chains){
  return '<details><summary>'+tr('Erfasste Nachwirkungen','Recorded follow-ups')+' · '+follows.length+'</summary><ul>'+
   follows.slice(-6).map(entry=>'<li>'+related(entry)+(entry.operationId&&entry.answer?' · '+journalText(entry.answer):'')+'</li>').join('')+'</ul></details>';
 }
+function journalPerspective(faction){
+ const owners=new Map();
+ for(const row of g.journal.decisions){
+  if(row.secret&&!row.stage&&row.actionId&&!owners.has(row.actionId))owners.set(row.actionId,row.faction);
+ }
+ return row=>{
+  const owner=row.secret?row.faction:owners.get(row.actionId);
+  return !owner||owner===faction;
+ };
+}
 function journalPanel(){
  const {type,filters,limit}=journalUI;
  const options=g.im.on?['all','imp','rep','sep']:['all','rep','sep'];
  const filter=options.includes(filters[type])?filters[type]:'all';
  const old=type==='decisions'?(g.journal.legacy||[]).map(row=>({round:row.r,title:row.title,answer:row.answer})):[]; 
  const source=type==='communications'?holoJournalItems(g.journal.decisions.filter(item=>item.communicationId)):g.journal[type];
- const entries=[...old,...source].filter(item=>filter==='all'||item.faction===filter);
+ const entries=[...old,...source].filter(journalPerspective(filter)).filter(item=>filter==='all'||item.faction===filter);
  const visible=entries.slice(-limit).reverse();
  const chains=type==='decisions'?journalDecisionChains(entries,visible):new Map();
  const creditStats=type==='credits'?`<p>${tr('Gesamtausgaben','Total spending')}: ${credit(entries.reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))} · ${tr('Buchungen','Transactions')}: ${entries.length}</p><p>${options.filter(id=>id!=='all'&&(filter==='all'||id===filter)).map(id=>factionText(id)+': '+credit(entries.filter(e=>e.faction===id).reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))).join(' · ')}</p>`:'';
@@ -8043,10 +8053,10 @@ function statRecords(points){
  }
  return {min,max,mean:sum/values.length,gain,loss,above,below,tied,upBest,downBest,first:values[0],last:values.at(-1),count:values.length};
 }
-function statJournalEntries(){
- const rows=[];
+function statJournalEntries(faction){
+ const rows=[],visible=faction?journalPerspective(faction):()=>true;
  for(const [category,items] of [['decisions',g.journal.decisions],['sessions',g.journal.sessions],['finance',g.journal.credits]]){
-  for(const item of items)rows.push({...item,category});
+  for(const item of items)if(visible(item))rows.push({...item,category});
  }
  for(const item of g.campaign.timeline)rows.push({category:'era',round:item.r,era:item.epoch,title:statEpoch(item.epoch),summary:item.date});
  return rows;
@@ -8054,7 +8064,8 @@ function statJournalEntries(){
 function statFinancials(faction,range){
  const expenses=new Map(),income=new Map(),totals=new Map(),transfers=[];
  const inRange=x=>(!range.phase||x.era===range.phase)&&x.round>=range.start&&x.round<=range.end;
- const matches=x=>inRange(x)&&(faction==='all'||x.faction===faction||x.to===faction);
+ const visible=journalPerspective(faction);
+ const matches=x=>visible(x)&&inRange(x)&&(faction==='all'||x.faction===faction||x.to===faction);
  const add=(map,key,amount)=>{
   if(!Number.isFinite(amount)||amount<=0)return;
   const entry=map.get(key)||{sum:0,count:0,largest:0};
@@ -8076,12 +8087,12 @@ function statFinancials(faction,range){
   const sourceRounds=new Set(sources.filter(def=>def.faction===id).flatMap(def=>data[def.id].filter(point=>Number.isFinite(point.value)).map(point=>point.round)));
   for(const point of revenues)if(!sourceRounds.has(point.round))add(income,statFaction(id)+' · '+tr('Nicht weiter aufgeschlüsselte Rundenabrechnung','Undivided round budget'),point.value);
  }
- for(const entry of g.journal.decisions.filter(inRange)){
+ for(const entry of g.journal.decisions.filter(x=>visible(x)&&inRange(x))){
   const transfer=transferActions.has(entry.actionId);
   if(transfer)continue;
   for(const p of entry.postings||[])if(p.delta>0&&(faction==='all'||p.faction===faction))add(income,journalTextPlain(entry.title),p.delta);
  }
- for(const entry of g.journal.sessions.filter(inRange))for(const question of entry.questions||[])
+ for(const entry of g.journal.sessions.filter(x=>visible(x)&&inRange(x)))for(const question of entry.questions||[])
   for(const p of question.postings||[])if(p.delta>0&&(faction==='all'||p.faction===faction))add(income,journalTextPlain(entry.title),p.delta);
  return {expenses,income,totals,transfers};
 }
@@ -8426,13 +8437,13 @@ function statPower(range){
 }
 function statJournal(range,category){
  const view=statView;
- const rows=statJournalEntries().filter(x=>(!range.phase||x.era===range.phase)&&x.round>=range.start&&x.round<=range.end&&
+ const rows=statJournalEntries(view.faction).filter(x=>(!range.phase||x.era===range.phase)&&x.round>=range.start&&x.round<=range.end&&
   (view.faction==='all'||x.faction===view.faction||x.to===view.faction)&&
   (category==='chronicle'?(!view.journalKind||view.journalKind==='all'||x.category===view.journalKind):x.category===category)&&(!view.search||guideNormalize(journalTextPlain(x.title)).includes(guideNormalize(view.search))));
  rows.sort((a,b)=>b.round-a.round||(b.time||0)-(a.time||0));
  const slice=rows.slice(view.page*35,view.page*35+35);
  const summary=category==='sessions'?statSessionSummary(rows):null;
- return (category==='chronicle'?statChronicleFilter()+statCampaignIdentity(rows,view.faction):category==='decisions'?statDecisionMix(rows):'')+
+ return (category==='chronicle'?statChronicleFilter()+(view.faction==='all'?'<p class="stat-note">'+tr('Vertrauliche Einträge sind in der Ansicht ihrer Fraktion verfügbar.','Classified entries are available in their faction’s view.')+'</p>':'')+statCampaignIdentity(rows,view.faction):category==='decisions'?statDecisionMix(rows):'')+
   (summary?statGrid([[tr('Abgeschlossene Sitzungen','Completed sessions'),summary.done],[tr('Fragen','Questions'),summary.questions],
   [tr('Antworten','Answers'),summary.answered],[tr('Zeitüberschreitungen','Timeouts'),summary.timed],
   [tr('Gewonnene / ausgewertete Abstimmungen','Won / recorded votes'),summary.votes?summary.positives+' / '+summary.votes:'—'],
@@ -8505,7 +8516,7 @@ function statExportData(defs,range){
 function statDownload(format,defs,range,category='all'){
  const data=statExportData(defs,range);
  if(category==='all'||category==='territory')data.push(...statFactionTerritoryExport(range));
- const journal=['all','chronicle','decisions','sessions','finance','operations'].includes(category)?statJournalEntries().filter(row=>
+ const journal=['all','chronicle','decisions','sessions','finance','operations'].includes(category)?statJournalEntries(statView.faction).filter(row=>
   row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
   (statView.faction==='all'||row.faction===statView.faction||row.to===statView.faction)&&
   (['all','chronicle'].includes(category)||category===row.category||category==='operations'&&row.category==='decisions'&&row.outcome!==undefined))
@@ -8568,7 +8579,7 @@ function statConnectChart(root,view,defs,range){
  const selected=defs.find(d=>d.id===view.metric)||defs[0],legend=[...root.querySelectorAll('[data-stat-series]')],ids=legend.map(input=>input.dataset.statSeries);
  const data=statSeries(ids,range),markers=new Map();
  if(view.markers){
-  for(const entry of statJournalEntries()){
+  for(const entry of statJournalEntries(statView.faction)){
    if(entry.round<range.start||entry.round>range.end||range.phase&&entry.era!==range.phase||entry.category==='finance')continue;
    if(view.faction!=='all'&&entry.faction&&entry.faction!==view.faction)continue;
    const values=markers.get(entry.round)||[];
@@ -8643,7 +8654,8 @@ function statFavorites(defs){
   statButton('favorite-up','↑',def.id)+statButton('favorite-down','↓',def.id)+'</div></section>').join('')+'</div>':statMissing();
 }
 function statOperationData(range,scope='all'){
- const eligible=row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
+ const visible=journalPerspective(statView.faction);
+ const eligible=row=>visible(row)&&row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
   (statView.faction==='all'||row.faction===statView.faction);
  const knownTitles=new Map([...Object.entries(AC).map(([id,action])=>[action.n,'covert.'+id]),...missions.map((row,index)=>[row[1],'imperial.'+index])]);
  const scopeMatches=id=>{
@@ -9034,7 +9046,8 @@ function statOverviewWidgets(campaign,warnings,pins,range){
  const factions=imperial?['imp','reb']:['rep','sep'],funds=imperial?['imp']:factions;
  const visible=id=>view.faction==='all'||view.faction===id;
  const power=historic?null:controlBalance();
- const recent=g.journal.decisions.filter(row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&visible(row.faction)).slice(-5).reverse();
+ const authorized=journalPerspective(view.faction);
+ const recent=g.journal.decisions.filter(row=>authorized(row)&&row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&visible(row.faction)).slice(-5).reverse();
  const progress=imperial?campaignGoals():orderEligibility();
  const cards={
   campaign,
@@ -9120,7 +9133,8 @@ function statPersonView(definitions,category,range){
    return [name,statFormat(current,def.unit),record?statFormat(record.min.value,def.unit)+' / '+statFormat(record.max.value,def.unit):'—',
     record?statFormat(record.mean,def.unit):'—',statDelta(def,points.at(-1)?.value,points.at(-2)?.value)];
   }));
- const events=g.journal.decisions.filter(row=>row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
+ const visible=journalPerspective(view.faction);
+ const events=g.journal.decisions.filter(row=>visible(row)&&row.round>=range.start&&row.round<=range.end&&(!range.phase||row.era===range.phase)&&
   (row.actor===entry.name||row.actors?.includes(entry.name)||row.states?.some(state=>state.label===entry.name)||row.characterReactions?.some(reaction=>reaction.name===entry.name)));
  return {definitions:defs,html:controls+records+'<h4>'+tr('Protokollierte Entwicklungen','Recorded developments')+'</h4>'+
   statTable([tr('Runde','Round'),tr('Ereignis','Event'),tr('Folgen','Effects')],events.slice(-40).reverse().map(row=>[row.round,journalText(row.title),journalText(row.answer)]))};
@@ -9152,8 +9166,10 @@ const campaignIdentityFactionKeys={
  imp:new Set(Object.keys(journalImperialMetrics))
 };
 function statCampaignIdentity(rows,faction){
- const areas=campaignIdentityAreas.map(([id,label,keys])=>({id,label,keys,choices:0,changes:new Map(),latest:null}));
+ const visible=journalPerspective(faction),causes=new Map();
+ const areas=campaignIdentityAreas.map(([id,label,keys])=>({id,label,keys,choices:0,changes:new Map(),latest:null,followUps:0,latestFollowUp:null}));
  for(const row of rows){
+  if(!visible(row))continue;
   if(row.category!=='decisions'&&row.category!=='sessions'||row.stage||row.secret&&faction!==row.faction)continue;
   const allowed=campaignIdentityFactionKeys[row.faction];
   if(!allowed||row.faction==='sep'&&faction!=='sep')continue;
@@ -9166,6 +9182,11 @@ function statCampaignIdentity(rows,faction){
     const direct=row.category==='decisions'&&(area.id===row.decisionArea||area.id==='secrecy'&&row.secret&&row.operationId?.startsWith('covert.'));
     if(!changes.length&&!direct)continue;
     area.choices++;
+    if(row.category==='decisions'&&row.actionId){
+     const origins=causes.get(row.actionId)??new Map();
+     if(!origins.has(area)||row.round<origins.get(area))origins.set(area,row.round);
+     causes.set(row.actionId,origins);
+    }
     for(const key of changes)area.changes.set(key,(area.changes.get(key)||0)+entry.changes[key]);
     const time=entry.time||row.time||0;
     if(!area.latest||row.round>area.latest.round||row.round===area.latest.round&&time>area.latest.time)
@@ -9173,18 +9194,29 @@ function statCampaignIdentity(rows,faction){
    }
   }
  }
- const summary=areas.filter(area=>area.choices).map(({label,choices,changes,latest})=>[
+ for(const row of rows){
+  if(!row.stage||!visible(row)||!row.states?.length&&!Object.values(row.changes||{}).some(value=>Number.isFinite(value)&&value!==0)&&row.outcome===undefined)continue;
+  for(const [area,round] of causes.get(row.actionId)||[]){
+   if(row.round<=round)continue;
+   area.followUps++;
+   const last=area.latestFollowUp;
+   if(!last||row.round>last.round||row.round===last.round&&row.time>last.time)area.latestFollowUp=row;
+  }
+ }
+ const summary=areas.filter(area=>area.choices).map(({label,choices,changes,latest,followUps,latestFollowUp})=>[
   tr(...label),choices,[...changes].map(([key,value])=>safeText(journalMetricLabel(key))+': '+
    (['kas','res','ik'].includes(key)?credit(sg(value)):sg(value))).join('<br>')||'—',
   latest.round+' · '+(Array.isArray(latest.title)?journalText(latest.title):safeText(localizeText(latest.title||'')))+
-   (latest.answer?'<br>'+(Array.isArray(latest.answer)?journalText(latest.answer):safeText(localizeText(latest.answer))):'')
+   (latest.answer?'<br>'+(Array.isArray(latest.answer)?journalText(latest.answer):safeText(localizeText(latest.answer))):''),
+  latestFollowUp?followUps+' · '+tr('Runde','Round')+' '+latestFollowUp.round+'<br>'+journalText(latestFollowUp.title)+
+   (latestFollowUp.answer?'<br>'+journalText(latestFollowUp.answer):''):'—'
  ]);
  if(!summary.length)return '';
  return '<details class="stat-log" data-campaign-identity><summary>'+tr('Kampagnenprofil aus Entscheidungen','Campaign profile from decisions')+
-  '</summary><p>'+tr('Berücksichtigt protokollierte eigene Entscheidungen und ihre unmittelbaren Folgen im gewählten Zeitraum.',
-   'Uses recorded player decisions and their immediate effects within the selected period.')+'</p>'+
+  '</summary><p>'+tr('Berücksichtigt eigene Entscheidungen, unmittelbare Änderungen und belegte Nachwirkungen im gewählten Zeitraum.',
+   'Uses recorded player decisions, immediate changes and verified follow-ups within the selected period.')+'</p>'+
   statTable([tr('Bereich','Area'),tr('Entscheidungen','Decisions'),tr('Erfasste Änderung','Recorded change'),
-   tr('Jüngste Entscheidung','Latest decision')],summary)+'</details>';
+   tr('Jüngste Entscheidung','Latest decision'),tr('Spätere Folgen','Later effects')],summary)+'</details>';
 }
 
 function statChronicleFilter(){
@@ -14877,12 +14909,13 @@ function fiscalCrisisNotice(f,stage){
   if(advisor?.remote)holoEnqueue(advisor,'economic','urgent',0);
  }
 }
+const fiscalLogisticsCategories=['military','occupation','supply'];
 function fiscalSupplyFunding(f){
  const a=g.fiscal?.[f];
  if(!a||!fiscalActive().includes(f))return {planned:0,unfunded:0,penalty:0};
  let planned=0,unfunded=0,legacySuspension=false;
  for(const line of a.last?.lines??[]){
-  if(!['military','occupation','supply'].includes(line.id))continue;
+  if(!fiscalLogisticsCategories.includes(line.id))continue;
   const obligation=line.planned??line.assessed;
   planned+=obligation;
   unfunded+=Math.max(0,obligation-line.paid);
@@ -15020,7 +15053,7 @@ function fiscalSettle(f,baseIncome,items,notes,territory=0,corruptionBasis=null)
   const effects={rep:'wir-2 sen-2 vol-1',sep:'wirs-2 sys-2 fue-1',imp:'iw-2 st-2 pl-1'};
   ap(effects[f]);
   if(f==='imp')ce('officers-2');
-  if(stage>=5&&result.lines.some(line=>['military','supply','occupation'].includes(line.id)&&(line.paid<line.assessed||line.suspended)))
+  if(stage>=5&&result.lines.some(line=>fiscalLogisticsCategories.includes(line.id)&&(line.paid<line.assessed||line.suspended)))
    ap({rep:'mil-1',sep:'mils-1',imp:'fl-1'}[f]);
   notes.push(factionText(f)+' · '+tr(...fiscalStages[stage]));
  }
@@ -15650,13 +15683,28 @@ const fiscalImpacts={
  legacyRelease:['Nach Begleichung aller Ansprüche kann die verbleibende Reserve ausdrücklich an die imperiale Kasse übertragen werden.','Once all claims are settled, the remaining reserve can be transferred to the Imperial treasury with explicit approval.'],
  budget:['Die Vorlage verändert die laufenden Ausgaben. Militärische und wirtschaftliche Schwerpunkte erhöhen bei voller Finanzierung alle drei Runden die zugehörige Stärke.','The template changes recurring costs. Military and economic focuses increase the relevant strength every three rounds when fully funded.']
 };
+function fiscalEmergencyLogisticsPriority(f,ledger){
+ if(!fiscalSupplyFunding(f).penalty||!ledger.last)return null;
+ const shortfall=forecast=>[...forecast.shortfalls,...forecast.suspended].reduce((sum,[id,amount])=>
+  sum+(fiscalLogisticsCategories.includes(id)?amount:0),0);
+ let selected=null,unfunded=shortfall(fiscalForecast(f));
+ for(const id of fiscalLogisticsCategories){
+  if(!fiscalQuote(f,'priority',id)||!ledger.last.lines.some(line=>line.id===id&&line.paid<(line.planned??line.assessed)))continue;
+  const projected=shortfall(fiscalForecast(f,'priority',id));
+  if(projected>=unfunded)continue;
+  selected=id;unfunded=projected;
+ }
+ return selected;
+}
 function fiscalEmergencyOptions(f){
  if(!fiscalActive().includes(f)||g.ov)return [];
  const model=fiscalModel(f);
  if(model.stage<4)return [];
  const ledger=fiscalLedger(f),credit=Math.min(200,model.headroom);
+ const logisticsPriority=fiscalEmergencyLogisticsPriority(f,ledger);
  const candidates=[
-  ['release',Math.min(200,ledger.reserve)],['cut'],['tax'],
+  ['release',Math.min(200,ledger.reserve)],
+  ...(logisticsPriority?[['priority',logisticsPriority]]:[]),['cut'],['tax'],
   ['budget','emergency'],['insolvency'],
   ...Object.keys(fiscalSaleAssets).map(asset=>['sell',asset]),
   ['priority','supply'],['defer'],['loan',credit],['bond',credit]
@@ -15666,7 +15714,9 @@ function fiscalEmergencyOptions(f){
   if(choices.some(entry=>entry.action===action)||!fiscalQuote(f,action,amount))continue;
   const detail=action==='budget'?fiscalTemplates[amount].label:
    action==='sell'?fiscalSaleAssets[amount].label:action==='priority'?fiscalCategories[amount]:null;
-  choices.push({action,amount,label:tr(...fiscalNames[action])+(detail?' · '+tr(...detail):'')});
+  const reason=action==='priority'&&amount===logisticsPriority?
+   ' · '+tr('Weniger ungedeckte Militärausgaben erwartet','Lower military funding shortfall projected'):'';
+  choices.push({action,amount,label:tr(...fiscalNames[action])+(detail?' · '+tr(...detail):'')+reason});
   if(choices.length===3)break;
  }
  return choices;
