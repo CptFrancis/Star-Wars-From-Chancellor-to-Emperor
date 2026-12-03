@@ -10373,6 +10373,7 @@ function warValidSave(save){
    o.reportRanks!=null&&(!object(o.reportRanks)||!Object.entries(o.reportRanks).every(([id,rank])=>
     Object.hasOwn(castProfiles,id)&&hierarchyRanks.has(rank)&&
     (warTeam(o).includes(id)||o.formerLeaders?.includes(id)||Array.isArray(o.exchange)&&o.exchange.includes(id))))||
+   o.reportedToDefender!==undefined&&(!warHostile(o)||typeof o.reportedToDefender!=='boolean')||
    o.initialDefenderRank!=null&&(!o.initial?.known||!Object.hasOwn(castProfiles,o.initial.defender)||!hierarchyRanks.has(o.initialDefenderRank))||
    o.exchange!=null&&(o.type!=='exchange'||!Array.isArray(o.exchange)||o.exchange.length!==2||(o.exchange[0]&&o.exchange[0]===o.exchange[1])||
     o.exchange.some(id=>id!==''&&!Object.hasOwn(castProfiles,id))))return false;
@@ -10820,6 +10821,9 @@ function warDraft(world,faction,type,lead='',options={}){
  o.budget=warPrice(o);
  return o;
 }
+function warHostileReported(o){
+ return o.reportedToDefender??g.journal.decisions.some(entry=>entry.operationId==='war.'+o.id&&entry.opponent===o.faction);
+}
 function warLog(o,detail,level='info',changes,playerDecision){
  const title=warTitle(o), message=Array.isArray(detail)?detail:[String(detail),String(detail)];
  o.messages??=[];
@@ -10827,10 +10831,15 @@ function warLog(o,detail,level='info',changes,playerDecision){
  o.messages.push(entry);
  if(o.messages.length>40)o.messages.shift();
  if(warHostile(o)){
-  if((o.started===g.r&&o.messages.length===1||o.ended===g.r)&&(!shadowConquest(o)||shadowConquestVisible(o))){
-   const outcome=o.ended===g.r?message:['Feindliche Offensive gemeldet.','Enemy offensive reported.'];
+  const defender=o.previousOwner,terminal=o.ended===g.r;
+  const reported=warHostileReported(o);
+  const detected=warSides().includes(defender)&&galacticCanSeeOperation(o,defender)&&
+   (!shadowConquest(o)||shadowConquestVisible(o,defender));
+  if(terminal?(reported||o.status==='won'):!reported&&detected){
+   const outcome=terminal?message:['Feindliche Offensive gemeldet.','Enemy offensive reported.'];
    journalEntry('decisions',{title,answer:outcome,operationId:'war.'+o.id,summary:PD[o.world][0],opponent:o.faction},
-    warSides().includes(o.previousOwner)?o.previousOwner:activeFaction());
+    warSides().includes(defender)?defender:activeFaction());
+   o.reportedToDefender=true;
   }
   return;
  }
@@ -10856,6 +10865,7 @@ function warAuthorize(draft,id=0,enemy=false){
  if(draft.type==='exchange')order.exchange=draft.exchange.slice();
  const contractCharge=draft.contract?expansionContractPrice(draft.contract):0;
  const o=row?Object.assign(row,order):warRecord(order,'approved');
+ if(enemy)o.reportedToDefender=false;
  o.from=shadowConquest(o)?draft.from:o.type==='raid'?warRaidOrigin(o.faction):warOrigin(o.lead,o.faction);
  o.supportFrom=warOrigin(o.support,o.faction);o.supportFrom2=warOrigin(o.support2,o.faction);o.supportFrom3=warOrigin(o.support3,o.faction);
  Object.assign(o,{status:'approved',started:g.r,last:g.r,progress:0,cost:contractCharge,lossFleet:0,lossGround:0,
@@ -11000,7 +11010,7 @@ function warFinish(o,status,result,{era=false}={}){
  const before=ledgerStats(),enemy=g.im.c?.rebels,custody=warOwner(o.world);
  const visibleEnemy=o.faction==='imp'&&['fleet','base'].includes(o.type)?[enemy.fleet,enemy.forces]:null;
  o.status=status;o.result=result;o.ended=g.r;o.decision='';delete o.handover;
- if(status==='lost'&&warTaking(o.type)&&(!shadowConquest(o)||shadowConquestVisible(o)))
+ if(status==='lost'&&warTaking(o.type)&&(!warHostile(o)||warHostileReported(o)))
   galacticRecordTerritoryCause('failed',o.world,o.faction,galacticPublicOwner(o.world),o.faction==='sep');
  if(o.reserve>0&&!era)warPay(o.faction,-o.reserve,warTitle(o),o.id);
  if(era)o.cost+=o.reserve;
@@ -11228,9 +11238,9 @@ function warRecommend(f){
  if(pending.length>=2)return;
  const active=warData().operations.filter(o=>warActive(o)&&o.faction===f);
  const targets=atlasLandmarkNames;
- const threatening=warData().operations.find(o=>o.faction!==f&&warActive(o)&&warOwner(o.world)===f&&(warTaking(o.type)||o.type==='raid')&&!active.some(a=>a.world===o.world));
- const lost=warData().operations.findLast(o=>o.newOwner&&o.previousOwner===f&&warOwner(o.world)!==f);
- const candidates=PD.map((d,i)=>[d,i]).filter(([d,i])=>targets.has(d[0])&&warOwner(i)!==f&&!active.some(o=>o.world===i)&&!pending.some(o=>o.world===i));
+ const threatening=warData().operations.find(o=>o.faction!==f&&warActive(o)&&warOwner(o.world)===f&&(warTaking(o.type)||o.type==='raid')&&galacticCanSeeOperation(o,f)&&!active.some(a=>a.world===o.world));
+ const lost=warData().operations.findLast(o=>o.newOwner&&o.previousOwner===f&&galacticPublicOwner(o.world)!==f);
+ const candidates=PD.map((d,i)=>[d,i]).filter(([d,i])=>targets.has(d[0])&&galacticPublicOwner(i)!==f&&!active.some(o=>o.world===i)&&!pending.some(o=>o.world===i));
  candidates.sort(([a],[b])=>b[4]*3+b[3]-(a[4]*3+a[3]));
  const local=Object.entries(warData().worlds).find(([i,w])=>warOwner(+i)===f&&w.unrest>=58&&!active.some(o=>o.world===+i)&&!pending.some(o=>o.world===+i));
  const exchangeWorld=g.r%8===0&&candidates.find(([,world])=>warExchangeOptions(world,f).every(list=>list.length))?.[1];
@@ -24499,9 +24509,9 @@ function galacticThreat(i,side,active){
 }
 function galacticCanSeeOperation(o,side=galacticPerspective()){
  if(o.faction===side)return true;
- if(['covert','jedi','recon','rescue'].includes(o.type))return false;
+ if(['covert','jedi','recon','rescue'].includes(o.type)||['planned','pending','approved','prep','travel'].includes(o.status))return false;
  const intel=g.warfare?.intel?.[side]?.[o.world];
- return Boolean(intel&&g.r-intel.round<=8||o.previousOwner===side&&['orbit','ground','execute','secure','choice'].includes(o.status));
+ return Boolean(intel&&intel.round>=o.started&&g.r-intel.round<=8||o.previousOwner===side&&['orbit','ground','execute','secure','choice'].includes(o.status));
 }
 function galacticSupplyFactors(o){
  const p=g.pn[o.world];
@@ -24946,13 +24956,14 @@ function galacticSectorOfficeForecast(officer){
 function galacticSectorTick(s){
  for(const [id,office] of Object.entries(s.sectorOffices||{})){
   if(!galacticSectorOfficeJurisdiction(office)){delete s.sectorOffices[id];continue;}
-  if(!characterCanActInRound(office.officer)||office.since>=g.r||g.r%3!==0)continue;
+  if(!characterCanActInRound(office.officer)||office.since>=g.r||office.last===g.r||g.r%3!==0)continue;
   const developed=galacticSectors.get(office.key).filter(i=>galacticOwnerId(i)===office.side&&!g.pn[i].b&&warWorld(i)&&!warWorld(i).governor)
    .sort((a,b)=>warWorld(a).stability-warWorld(b).stability);
-  if(developed.length){
-   const target=warWorld(developed[0]);
-   target.stability=Math.min(100,target.stability+galacticSectorOfficeSupport(office.officer).stability);
-  }
+  if(!developed.length)continue;
+  office.last=g.r;
+  const target=warWorld(developed[0]),before=target.stability;
+  target.stability=Math.min(100,before+galacticSectorOfficeSupport(office.officer).stability);
+  if(target.stability>before)changeCharacter(office.officer,{expertise:1,note:['Lage im Sektor stabilisiert','Improved sector stability']});
  }
 }
 function galacticTerritoryBudget(side){
@@ -24978,7 +24989,8 @@ function galacticSectorSaveValid(save){
  const officers=new Set();
  return Object.entries(entries).every(([id,o])=>{
   if(!o||id!==o.side+':'+o.key||!['rep','sep','imp'].includes(o.side)||!galacticSectors.has(o.key)||
-    typeof o.officer!=='string'||!castNames.has(o.officer)||officers.has(o.officer)||!Number.isInteger(o.since)||o.since<0||o.since>save.r)return false;
+    typeof o.officer!=='string'||!castNames.has(o.officer)||officers.has(o.officer)||!Number.isInteger(o.since)||o.since<0||o.since>save.r||
+    o.last!==undefined&&(!Number.isSafeInteger(o.last)||o.last<=o.since||o.last>save.r||o.last%3!==0))return false;
   officers.add(o.officer);return true;
  });
 }
@@ -25236,8 +25248,14 @@ function galacticAdvisorTick(s){
    w[metric]=after;
    if(after!==before)states.push({label:galacticAdvisorEffectLabels[metric],before,after});
   }
-  if(states.length)journalEntry('decisions',{title:['Bericht zum Beratermandat','Advisory mandate report'],summary:PD[a.world][0],
-   characterId:a.officer,planetId:a.world,states,stage:true,secret:a.side==='sep'},a.side);
+  if(!states.length)continue;
+  const title=['Bericht zum Beratermandat','Advisory mandate report'];
+  const before=characterState(a.officer)?.expertise??0;
+  changeCharacter(a.officer,{expertise:1,note:title});
+  const after=characterState(a.officer).expertise;
+  if(after>before)states.push({label:['Erfahrung','Experience'],before,after});
+  journalEntry('decisions',{title,summary:PD[a.world][0],characterId:a.officer,planetId:a.world,
+   states,stage:true,secret:a.side==='sep'},a.side);
  }
 }
 function galacticDiplomacySaveValid(save){
