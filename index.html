@@ -9217,6 +9217,17 @@ function characterVisible(id){
  if(characterBaseActive(id))return true;
  return Boolean(g?.im.on&&p&&p.since<=imperialAge(g)&&!['Unbekannt','Noch nicht aktiv','Nicht geboren'].includes(p.status));
 }
+function characterCommandStanding(id){
+ const figure=g.im.on?g.im.c?.figures?.[id]:null;
+ const index=castRepublic.get(id);
+ const bank=bankingCharacter(id);
+ let loyalty,trust;
+ if(figure){loyalty=figure.loyal;trust=figure.trust;}
+ else if(expansionNew.has(id))({loyalty,trust}=expansionRatings(id));
+ else if(!g.im.on&&index!=null)[loyalty,trust]=CD[index].v(g);
+ else if(bank)trust=bankingRead().people[bank.key].trust;
+ return {loyalty:Number.isFinite(loyalty)?C(loyalty,0,100):null,trust:Number.isFinite(trust)?C(trust,0,100):null};
+}
 function characterPlayerAccess(id,includeOffDuty=false){
  if(!(includeOffDuty?characterBaseActive(id):characterActive(id))||id==='palpatine')return false;
  if(expansionNew.has(id))return warSides().includes(expansionSide(id));
@@ -9904,8 +9915,8 @@ function castCareerAvailable(id,step){
  if(step===-1)return stage>0;
  if(step!==1||stage>=3||g.r<4||(row?.expertise??0)<(stage+1)*6||(row?.favor??0)<stage*2)return false;
  if(g.im.on){
-  const figure=g.im.c.figures[id];
-  if(figure.loyal<45+stage*5||figure.trust<38+stage*5)return false;
+  const {loyalty,trust}=characterCommandStanding(id);
+  if(loyalty===null||trust===null||loyalty<45+stage*5||trust<38+stage*5)return false;
  }
  const current=[...castNames.keys()].filter(other=>castCareerEligible(other)&&castCareerStage(other)>=stage+1).length;
  return current<[8,4,2][stage];
@@ -10404,16 +10415,16 @@ function warDefenseLead(o){
   return owner==='reb'?o.world===atlasSystemIds.get(atlasNameKey('Mon Cala')):o.world===(owner==='sep'?4:0);
  })||'';
 }
+function warStandingModifier({loyalty,trust}){
+ return ((loyalty??55)+(trust??55)-110)/27;
+}
 function warSkill(id,role,plan){
  if(!id)return 0;
- const p=warData().people[id], memory=characterState(id), index=castRepublic.get(id);
- const figure=g.im.c?.figures[id];
- const rating=expansionNew.has(id)?expansionRatings(id):null;
- const [loyal,trust]=rating?[rating.loyalty,rating.trust]:figure?[figure.loyal,figure.trust]:index!=null?CD[index].v(g):[55,55];
+ const p=warData().people[id], memory=characterState(id);
  const specialty=warSpecial[id]?.[role]??expansionSpecialty(id,role)??(warRolesFor(id).includes(role)?3:0);
  const approach=(id==='thrawn'&&['strategic','blockade'].includes(plan)||['anakin','grievous','vader'].includes(id)&&['frontal','surprise'].includes(plan)||['obi','dooku'].includes(id)&&plan==='diplomacy')?4:0;
  return C(specialty+approach+Math.min(5,(p?.xp??0)/10+(memory?.expertise??0)/38) +hierarchyReputation(id)+
-  ((loyal??55)+(trust??55)-110)/27+(memory?.favor??0)/10-(memory?.pressure??0)/22,-8,22);
+  warStandingModifier(characterCommandStanding(id))+(memory?.favor??0)/10-(memory?.pressure??0)/22,-8,22);
 }
 function warEstimate(o,actual=false){
  const [fleet,ground]=warMetrics(o.faction),type=o.type, plan=warPlans[o.plan], rules=warRules[o.rules];
@@ -11496,12 +11507,15 @@ function warInfo(o){
   '</p>':'';
  const factors={strength:['Streitkräfte','Forces'],command:['Kommando','Command'],defense:['Verteidigung','Defense'],
   planning:['Planung und Doktrin','Planning and doctrine'],situation:['Versorgung und Lage','Supply and situation']};
+ const standing=o.lead&&characterPlayerAccess(o.lead)&&warAllegiance(o.lead)===o.faction?characterCommandStanding(o.lead):null;
+ const commandNote=standing&&(standing.loyalty!==null||standing.trust!==null)?
+  '<p>'+warL('Beiträge zur Kommandoleistung','Contributions to command effectiveness')+hierarchyStandingText(standing)+'</p>':'';
  return '<div class="war-metrics"><span>'+warL('Erfolg','Success')+' <b>'+e.low+'–'+e.high+' %</b></span><span>'+warL('Dauer','Duration')+' <b>'+d+'–'+(d+2)+'</b></span>'+
   '<span>'+warL('Geschätzte Kosten','Estimated cost')+' <b>'+credit(warPrice(o))+'</b></span><span>'+warL('Verlustrisiko','Estimated losses')+' <b>'+
   Math.round((100-e.high)*warPlans[o.plan][5]*warRules[o.rules][5]*.36)+'–'+Math.round((100-e.low)*warPlans[o.plan][5]*warRules[o.rules][5]*.48)+' %</b></span></div>'+
   '<p>'+(e.known?warL('Bestätigte Verteidigung','Confirmed defense')+' '+e.defense+' / 120'+(e.defender?' · '+warOfficer(e.defender):''):warIntel(o).found?warL('Veraltete Aufklärung','Outdated intelligence'):warL('Aktuelle Aufklärung fehlt.','Current intelligence is unavailable.'))+'</p>'+
   '<details><summary>'+warL('Einflussfaktoren','Contributing factors')+'</summary><ul>'+Object.entries(e.factors).map(([k,v])=>'<li>'+guideEscape(tr(...factors[k]))+' '+(v>0?'+':'')+v+'</li>').join('')+'</ul>'+
-  '<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p>'+publicRisk+'</details>'+warSupplyInfo(o);
+  commandNote+'<p>'+guideEscape(tr(...warStrategic(o.world).slice(0,2)))+' · '+warL('Tempo','Speed')+' ×'+warPlans[o.plan][2]+' · '+warL('Kosten','Cost')+' ×'+warPlans[o.plan][4]+' · '+warL('Verluste','Losses')+' ×'+warPlans[o.plan][5]+'</p>'+publicRisk+'</details>'+warSupplyInfo(o);
 }
 function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,preferred='',onAuthorized){ 
  if(warBlocked()||!PD[world]||!warSides().includes(faction)||!Object.hasOwn(warTypes,type)||type==='raid')return;
@@ -16897,11 +16911,12 @@ function hierarchyPay(f){
 function hierarchyCandidates(f,office){
  return [...castNames.keys()].filter(id=>hierarchyFaction(id)===f&&hierarchyPlan(id,'appoint',office)).map(id=>{
   const row=hierarchyRecord(id),p=g.im.c?.figures?.[id];
+  const standing=characterCommandStanding(id);
   const rivals=castLinks.filter(([a,b])=>(id===a&&characterActive(b)||id===b&&characterActive(a))&&getCharacterLink(a,b)?.type==='rivalry').length;
   const doctrine=warRolesFor(id).includes(office==='fleet'?'fleet':office==='operations'?'ground':office==='security'?'intel':'government')?6:0;
-  const score=Math.round(hierarchyExperience(id)+hierarchyMerit(id)*2+Math.min(25,g.r-row.since)+((p?.loyal??50)+(p?.trust??50))*.16+
+  const score=Math.round(hierarchyExperience(id)+hierarchyMerit(id)*2+Math.min(25,g.r-row.since)+((standing.loyalty??50)+(standing.trust??50))*.16+
    (p?.ambition??0)*.05+doctrine-rivals*2);
-  return {id,score};
+  return {id,score,standing};
  }).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
 }
 function hierarchyBankChair(kind='npc'){
@@ -17213,7 +17228,8 @@ function hierarchyDesk(){
    (acting?' · '+tr('Kommissarisch','Acting')+' '+guideEscape(hierarchyTitle(acting)):
     approved?' · '+tr('Genehmigte Stellvertretung','Authorized deputy')+' '+guideEscape(hierarchyTitle(approved.id)):'')+
    (candidates.length?'<details><summary>'+tr('Kandidaturen vergleichen','Compare candidates')+'</summary><ol>'+
-    candidates.map(({id,score})=>'<li>'+guideEscape(hierarchyTitle(id))+' · '+tr('Eignung','Suitability')+' '+score+
+    candidates.map(({id,score,standing})=>'<li>'+guideEscape(hierarchyTitle(id))+' · '+tr('Eignung','Suitability')+' '+score+
+     hierarchyStandingText(standing)+
      ' <button type="button" onclick="hierarchyConfirm(\''+id+'\',\'appoint\',\''+key+'\')">'+tr('Ernennung prüfen','Review appointment')+'</button></li>').join('')+'</ol></details>':'')+'</li>';
  }).join('')+'</ul>').join('');
  Q2('<section data-untranslated class="hierarchy-desk"><h3>'+tr(...hierarchyHeading)+'</h3><p><button onclick="openHandbook(\'hierarchy\')">'+
@@ -17229,6 +17245,10 @@ function hierarchyDesk(){
   hierarchyFilter[key]=event.target.value;hierarchyRenderList();
  });
  hierarchyRenderList();
+}
+function hierarchyStandingText({loyalty,trust}){
+ return (loyalty===null?'':' · '+tr('Loyalität','Loyalty')+' '+Math.round(loyalty))+
+  (trust===null?'':' · '+tr('Vertrauen','Trust')+' '+Math.round(trust));
 }
 function hierarchyGuide(reading){
  reading.dataset.untranslated='';
