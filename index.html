@@ -2183,7 +2183,6 @@ function restorePlanets(game){
   if(i>=atlasCoreCount){
    w.presence??=p.s===0?Math.max(35,p.t):12;
    w.ore??=Math.round((PD[i][3]+PD[i][4])/3)+2;
-   w.stock??=0;
    w.industry??=1;
   }
  });
@@ -2539,7 +2538,6 @@ function initImperiumCampaign(x){
   w.control=w.control==='Widerstand'?(m.c.turn>=30?'Rebellenallianz':'umkämpft'):w.control;
   w.presence=p.s===0?Math.max(35,p.t):12;
   w.ore=Math.round((PD[i][3]+PD[i][4])/3)+2;
-  w.stock=p.route>0?2:0;
   w.industry=capitalIndexes.includes(i)?2:1;
  }
  for(const [id,name,status,note] of [
@@ -6192,9 +6190,9 @@ const separatistInvestments=[
  [['Handelsföderation unterstützen','Support the Trade Federation'],220,'cn+6 wirs+3'],
  [['Geheime Droidenforschung fördern','Fund covert droid research'],270,'dro+4 wirs+3 ver+1']
 ];
-function marginalImprovement(base,current){
- const room=base>0?100-current:current;
- return Math.sign(base)*Math.ceil(Math.abs(base)*C(room/30,0,1));
+function marginalImprovement(base,current,maximum=100){
+ const room=base>0?maximum-current:current;
+ return Math.sign(base)*Math.ceil(Math.abs(base)*C(room/(maximum*.3),0,1));
 }
 function separatistInvestmentQuote(i){
  const row=separatistInvestments[i];
@@ -11268,13 +11266,19 @@ function warStoreReconnaissance(faction,world){
  data[world]={round:g.r,defense:warDefense(world),defender,rating:warSkill(defender,'defense','strategic')*.72,
   outpost:PD[world][4]>=8||(warWorld(world)?.fort??0)>=8};
 }
-const warCivilEffects={aid:{infrastructure:24,stability:12,loyalty:9},outreach:{political:11,loyalty:6,unrest:-16}};
+const warCivilEffects={
+ aid:{infrastructure:24,stability:12,loyalty:9},outreach:{political:11,loyalty:6,unrest:-16},
+ council:{political:21,loyalty:4},diplomacy:{loyalty:12,stability:8},unrest:{unrest:-24},
+ defend:{garrison:12,fort:6,unrest:-8}
+};
 function warCivilEffect(o){
  const policy=warCivilEffects[o.type];
  if(!policy)return [];
  const world=warWorld(o.world)??warWorldDefaults(o.world);
  return Object.entries(policy).map(([field,amount])=>{
-  const before=world[field]??55,after=C(before+marginalImprovement(amount,before),0,100);
+  const before=field==='garrison'?g.pn[o.world].t:world[field]??55;
+  const maximum=field==='fort'?24:100;
+  const after=C(before+marginalImprovement(amount,before,maximum),0,maximum);
   return {field,before,after};
  });
 }
@@ -11285,7 +11289,7 @@ function warVictory(o){
   warStoreReconnaissance(o.faction,o.world);
   if(crisisOperationRecon(o))warLog(o,['Ein örtliches Unterweltdossier wurde aktualisiert.','A local underworld dossier was updated.']);
  }
- if(o.type==='defend'){p.t=C(p.t+12,0,100);w.fort=C(w.fort+6,0,24);w.unrest=C(w.unrest-8,0,100);
+ if(o.type==='defend'){
   const hostile=warData().operations.find(n=>n.world===o.world&&n.faction!==o.faction&&(warTaking(n.type)||n.type==='raid')&&warActive(n));
   if(hostile){hostile.momentum-=18;hostile.progress=Math.max(5,hostile.progress-14);}}
  if(o.type==='blockade'){p.b=Math.max(4,p.b??0);if(intel)ce('supply-10 pub+3');}
@@ -11294,11 +11298,16 @@ function warVictory(o){
   w.infrastructure-=o.damage;w.stability=C(w.stability-7,0,100);w.unrest=C(w.unrest+9,0,100);
   galacticRaiseCrisis(o.faction,o.previousOwner,'occupation',18);
  }
- for(const {field,after} of warCivilEffect(o))w[field]=after;
+ for(const {field,after} of warCivilEffect(o)){
+  if(field==='garrison')p.t=after;
+  else w[field]=after;
+ }
  if(o.type==='aid'){
-  if(p.imperial){p.imperial.industry=Math.min(6,p.imperial.industry+1);adjustImperialWorld(p,9,-7);}p.route=Math.max(p.route||0,4);}
+  if(p.imperial){
+   p.imperial.industry=Math.min(6,p.imperial.industry+1);
+   adjustImperialWorld(p,marginalImprovement(9,p.imperial.loyalty),marginalImprovement(-7,p.imperial.uprising));
+  }p.route=Math.max(p.route||0,4);}
  if(o.type==='trade'){p.atlasTrade={kind:['rep','sep','imp'].indexOf(o.faction),until:g.r+9};p.atlasManaged=true;}
- if(o.type==='council'){w.political=C((w.political??55)+21,0,100);w.loyalty=C(w.loyalty+4,0,100);}
  if(o.type==='exchange'){
   const [ours,theirs]=o.exchange;
   warReleasePrisoner(ours,o.from);warReleasePrisoner(theirs,o.world);
@@ -11308,8 +11317,8 @@ function warVictory(o){
   const agreement=w.treaties??={};agreement[o.faction]=g.r+7;
   for(const other of warData().operations)if(other!==o&&warActive(other)&&other.world===o.world&&warTaking(other.type)&&[o.faction,warOwner(o.world)].includes(other.faction))warFinish(other,'partial','stalemate');
  }
- if(o.type==='diplomacy'){p.route=Math.max(p.route||0,4);p.atlasManaged=true;w.loyalty=C(w.loyalty+12,0,100);w.stability=C(w.stability+8,0,100);}
- if(o.type==='unrest'){w.unrest=C(w.unrest-24,0,100);if(p.imperial)adjustImperialWorld(p,-3,-23);}
+ if(o.type==='diplomacy'){p.route=Math.max(p.route||0,4);p.atlasManaged=true;}
+ if(o.type==='unrest'&&p.imperial)adjustImperialWorld(p,-3,marginalImprovement(-23,p.imperial.uprising));
  if(o.type==='covert'){if(intel)ce('intel+5 supply-3');else ap(o.faction==='sep'?'einf+3 ver+1':'inf+3 ij-2');}
  if(o.type==='jedi')ce('jedi-1 intel+3');
  if(o.type==='fleet'){
@@ -25958,6 +25967,7 @@ const galacticMovementStages=[
 ];
 const galacticVacuumOptions={relief:['Übergangsversorgung finanzieren','Fund transitional supplies'],council:['Zivilen Übergangsrat unterstützen','Support a civilian interim council']};
 const galacticRegionalLabels={
+ garrison:['Garnison','Garrison'],fort:['Befestigungen','Fortifications'],
  political:['Politischer Rückhalt vor Ort','Local political support'],stability:['Planetare Stabilität','Planetary stability'],
  unrest:['Unruhen','Unrest'],infrastructure:['Infrastruktur','Infrastructure'],loyalty:['Planetare Loyalität','Planetary loyalty'],
  pressure:['Druck der Unabhängigkeitsbewegung','Independence movement pressure'],claim:['Eigener Einfluss im Übergangsrat','Own influence in the interim council']
