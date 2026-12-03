@@ -1213,7 +1213,20 @@ const SC=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" aria-labe
 
 /* ===== SPIELLOGIK ===== */
 const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(cfg.a)writeCampaignSave()},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
-function ap(s){const difficulty=DF[g.d];String(s||'').replace(/([a-z]+)([+-]\d+)/g,(_,k,v)=>{v=+v;const t=k in g.R?g.R:k in g.S?g.S:k in g.o?g.o:k in g.im?g.im:k in g.cv?g.cv:g,w=(k=='ver'||k=='mis'||k=='rb'||k in g.o)?v>0:(v<0&&k!='fro');if(w)v=scaledDifficultyEffect(v,difficulty);if(Object.hasOwn(walletIds,k))postWalletEffect(t,k,v);else t[k]=C(t[k]+v,0,100);return''})}
+function campaignEffectPool(key){
+ return key in g.R?g.R:key in g.S?g.S:key in g.o?g.o:key in g.im?g.im:key in g.cv?g.cv:g;
+}
+function campaignEffectAmount(key,amount,difficulty=DF[g.d]){
+ const scales=['ver','mis','rb'].includes(key)||key in g.o?amount>0:amount<0&&key!=='fro';
+ return scales?scaledDifficultyEffect(amount,difficulty):amount;
+}
+function ap(s){
+ const difficulty=DF[g.d];
+ for(const [,key,value] of String(s||'').matchAll(/([a-z]+)([+-]\d+)/g)){
+  const t=campaignEffectPool(key),k=key,v=campaignEffectAmount(key,Number(value),difficulty);
+  if(Object.hasOwn(walletIds,k))postWalletEffect(t,k,v);else t[k]=C(t[k]+v,0,100);
+ }
+}
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
 function neu(withTutorial=false){menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};mig(g);galacticResetView();galacticCaptureHistory();if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
@@ -5726,13 +5739,13 @@ const journalImperialMetrics={
  inq:['Inquisitorius','Inquisitorius'],jedi:['Jedi-Netzwerke','Jedi networks'],corrupt:['Korruption','Corruption'],
  pub:['Öffentlicher Rückhalt der Rebellion','Public support for the Rebellion']
 };
-const journalMetricKeys=[...Object.keys(LB),...Object.keys(journalImperialMetrics)];
+const journalMetricKeys=[...Object.keys(LB),'mis',...Object.keys(journalImperialMetrics)];
 function treasuryCanSpend(id,cost){
  return Object.hasOwn(factions,id)&&Number.isSafeInteger(cost)&&
   (cost===0||cost>0&&balance(id)>=cost);
 }
 const ledgerStats=()=>{
- const x=snap(),c=g.im.c;
+ const x={...snap(),mis:g.mis},c=g.im.c;
  if(c)Object.assign(x,{authority:c.authority,officers:c.officers,intel:c.intel,raw:c.raw,
   isb:c.isb,inq:c.inq,jedi:c.jedi,corrupt:c.corruption,pub:c.rebels?.public});
  return Object.fromEntries(Object.entries(x).filter(([,value])=>Number.isFinite(value)));
@@ -5867,12 +5880,13 @@ function journalMeta(item,type){
  return `<small>${safeText(journalDate(item.time))} · ${tr('Runde','Round')} ${item.round} · ${phase} · ${item.faction?factionText(item.faction):tr('Fraktion nicht erfasst','Faction not recorded')} · ${journalLabel(type,item.faction==='imp'||item.era>=3)}${item.secret?' · '+tr('Vertraulich','Classified'):''}</small>`;
 }
 function journalMetricLabel(key){
+ if(key==='mis')return tr('Separatistisches Misstrauen','Separatist suspicion');
  return Object.hasOwn(journalImperialMetrics,key)?tr(...journalImperialMetrics[key]):Object.hasOwn(LB,key)?localizeText(LB[key]):'';
 }
 function journalChanges(changes){
  return Object.entries(changes||{}).filter(([k,v])=>Number.isFinite(v)&&journalMetricKeys.includes(k)).map(([k,v])=>{
   const label=journalMetricLabel(k);
-  const good=(['ver','th','rb','corrupt','pub','jedi'].includes(k)||k in g.o)?v<0:v>0;
+  const good=(['ver','mis','th','rb','corrupt','pub','jedi'].includes(k)||k in g.o)?v<0:v>0;
   return `<li class="${good?'up':'dn'}">${label}: ${['kas','res','ik'].includes(k)?credit(sg(v)):sg(v)}</li>`;
  }).join('');
 }
@@ -5936,17 +5950,38 @@ const separatistInvestments=[
  [['Handelsföderation unterstützen','Support the Trade Federation'],220,'cn+6 wirs+3'],
  [['Geheime Droidenforschung fördern','Fund covert droid research'],270,'dro+4 wirs+3 ver+1']
 ];
-function investSeparatists(i){
+function separatistInvestmentQuote(i){
  const row=separatistInvestments[i];
- if(!row||g.im.on||g.financedAt===g.r||!treasuryCanSpend('sep',row[1]))return;
- const before=balance('sep'),stats=ledgerStats();
- g.S.res-=row[1];ap(row[2]);g.financedAt=g.r;
- const title=row[0];
+ if(!Number.isInteger(i)||!row||g.im.on||g.ov)return null;
+ const [title,cost,effects]=row;
+ const projected=[...effects.matchAll(/([a-z]+)([+-]\d+)/g)].map(([,key,value])=>{
+  const current=campaignEffectPool(key)[key];
+  const base=Number(value);
+  // Greater attention can expose the program. It is a cost of the decision.
+  const beneficial=key!=='ver';
+  const room=base>0?100-current:current;
+  const amount=beneficial?Math.sign(base)*Math.ceil(Math.abs(base)*C(room/30,0,1)):base;
+  const change=C(current+campaignEffectAmount(key,amount),0,100)-current;
+  return {key,amount,change,beneficial};
+ });
+ const hasBenefit=projected.some(effect=>effect.beneficial&&effect.change!==0);
+ const reason=!hasBenefit?tr('Die Maßnahme verbessert derzeit keinen Wert.','This investment currently offers no improvement.'):
+  g.financedAt===g.r?tr('In dieser Runde wurde bereits investiert.','An investment has already been made this round.'):
+  !treasuryCanSpend('sep',cost)?tr('Die separatistische Staatskasse reicht dafür nicht aus.','The Separatist treasury cannot cover this investment.'):'';
+ return {title,cost,projected,reason};
+}
+function investSeparatists(i){
+ const quote=separatistInvestmentQuote(i);
+ if(!quote||quote.reason)return false;
+ const before=balance('sep'),stats=ledgerStats(),{title,cost,projected}=quote;
+ g.S.res-=cost;
+ ap(projected.filter(effect=>effect.amount!==0).map(({key,amount})=>key+sg(amount)).join(' '));
+ g.financedAt=g.r;
  const actionId=createSaveId();
  recordSpending(title,'sep',before,balance('sep'),{actionId});
  journalEntry('decisions',{title,actionId,changes:journalDiff(stats)},'sep');
  statsSnapshot('action',actionId);
- auto();tabv();
+ auto();tabv();return true;
 }
 function transferFunds(){
  const dialog=managementDialog('funds-transfer',tr('Geheimer Geldtransfer','Covert transfer'));
@@ -6137,7 +6172,13 @@ function refreshCredits(){
 function addSeparatistInvestments(){
  if(g.im.on||tab!=='wirt'||!$('#mn')||$('#separatist-investments'))return;
  const element=document.createElement('section');element.id='separatist-investments';element.className='pan';
- element.innerHTML=`<h3>${tr('Separatistische Investitionen','Separatist investments')}</h3>${separatistInvestments.map(([title,cost],i)=>`<button onclick="investSeparatists(${i})" ${g.financedAt===g.r||g.S.res<cost?'disabled':''}>${tr(...title)} · ${credit(cost)}</button>`).join('')}<button onclick="transferFunds()" ${g.lastTransfer===g.r?'disabled':''}>${tr('Geheimer Geldtransfer','Covert transfer')}</button>`;
+ element.innerHTML=`<h3>${tr('Separatistische Investitionen','Separatist investments')}</h3>${separatistInvestments.map((_,i)=>{
+  const {title,cost,projected,reason}=separatistInvestmentQuote(i);
+  const changes=projected.filter(effect=>effect.change!==0)
+   .map(({key,change})=>safeText(journalMetricLabel(key))+': '+sg(change)).join(' · ');
+  return `<div><button onclick="investSeparatists(${i})" ${reason?'disabled':''}>${tr(...title)} · ${credit(cost)}</button>
+   <small>${changes}${changes&&reason?' · ':''}${safeText(reason)}</small></div>`;
+ }).join('')}<button onclick="transferFunds()" ${g.lastTransfer===g.r?'disabled':''}>${tr('Geheimer Geldtransfer','Covert transfer')}</button>`;
  $('#mn').append(element);
 }
 
