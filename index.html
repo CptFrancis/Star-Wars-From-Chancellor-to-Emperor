@@ -10856,8 +10856,9 @@ function warAdvance(o){
  for(const id of warTeam(o))warPerson(id).world=o.world;
  if(o.type==='redeploy'){warFinish(o,'won','strategic');return;}
  const taking=warTaking(o.type),oldStatus=o.status,battle=taking&&o.plan!=='diplomacy'||['defend','fleet','base','blockade','unrest','jedi','raid'].includes(o.type);
- const plan=warPlans[o.plan],rules=warRules[o.rules],chance=warEstimate(o,true).value;
+ const plan=warPlans[o.plan],rules=warRules[o.rules];
  o.supply=C(o.supply-warSupplyFactors(o).total,0,100);
+ const chance=warEstimate(o,true).value;
  if(o.faction==='reb'&&g.im.c.rebels.commandNeutral){warFinish(o,'canceled','recall');return;}
  if(battle){
   const roll=warRandom(o);
@@ -11471,7 +11472,7 @@ function warSupplyInfo(o){
   ...(route?[
    ['Blockade am Ziel','Blockade at the destination',route.destination],['Blockade am Abflugort','Blockade at the origin',route.origin],
    ['Hyperraumverbindung','Hyperspace connection',route.route],['Auslastung','Congestion',route.congestion],
-   ['Versorgungsdepot','Supply depot',route.depot]
+   ['Versorgungsdepot','Supply depot',route.depot],['Versorgung durch eine Werft','Shipyard supply support',route.yard]
   ]:[])
  ];
  return '<details data-war-supply><summary>'+warL('Nachschub und Verbrauch','Supply and consumption')+'</summary><p>'+
@@ -14056,11 +14057,21 @@ function fiscalCrisisNotice(f,stage){
   if(advisor?.remote)holoEnqueue(advisor,'economic','urgent',0);
  }
 }
-function fiscalSupplyPenalty(f){
- if(!g.fiscal?.[f]||!fiscalActive().includes(f))return 0;
- const a=fiscalLedger(f),military=a.last?.lines?.filter(l=>['military','occupation','supply'].includes(l.id))||[];
- return a.pressure>=2&&military.some(l=>l.suspended||l.paid<l.assessed)?2:0;
+function fiscalSupplyFunding(f){
+ const a=g.fiscal?.[f];
+ if(!a||!fiscalActive().includes(f))return {planned:0,unfunded:0,penalty:0};
+ let planned=0,unfunded=0,legacySuspension=false;
+ for(const line of a.last?.lines??[]){
+  if(!['military','occupation','supply'].includes(line.id))continue;
+  const obligation=line.planned??line.assessed;
+  planned+=obligation;
+  unfunded+=Math.max(0,obligation-line.paid);
+  if(line.suspended&&!obligation)legacySuspension=true;
+ }
+ const penalty=a.pressure<2?0:Math.max(legacySuspension?2:0,planned?C(Math.ceil(4*unfunded/planned),0,4):0);
+ return {planned,unfunded,penalty};
 }
+const fiscalSupplyPenalty=f=>fiscalSupplyFunding(f).penalty;
 function fiscalPersonalReaction(id,topic){
  const named=fiscalNamedReactions[id];
  if(named)return named;
@@ -14607,8 +14618,11 @@ function fiscalPlanet(i){
 }
 function fiscalMilitary(f,operations){
  const reserved=operations.filter(o=>o.faction===f&&warActive(o)).reduce((sum,o)=>sum+o.reserve,0);
+ const {planned,unfunded,penalty}=fiscalSupplyFunding(f);
  return '<p>'+tr('Verbindlich reservierte Operationsbudgets','Committed operation budgets')+' '+fiscalCredits(reserved)+
-  (fiscalSupplyPenalty(f)?' · <strong class="dn">'+tr('Unterfinanzierung belastet die Versorgung','Underfunding is straining supply')+'</strong>':'')+'</p>';
+  (penalty?' · <strong class="dn">'+tr('Ungedeckter Militär- und Versorgungshaushalt','Unfunded military and supply budget')+
+   (planned?' '+fiscalCredits(unfunded)+' / '+fiscalCredits(planned):'')+' · +'+penalty+' '+
+   tr('Prozentpunkte Verbrauch je Einsatzrunde','percentage points of consumption per execution round')+'</strong>':'')+'</p>';
 }
 function fiscalCharacterAdvice(id){
  if(!characterPlayerAccess(id))return '';
@@ -23989,9 +24003,10 @@ function galacticSupplyFactors(o){
  });
  const depot=PD[o.from]&&warStrategic(o.from)[2]==='supply'&&
   galacticOwnerId(o.from)===o.faction&&galacticStrategicReady(o.from)?1:0;
+ const yard=o.fleet>0&&warFleetYardReady(o.from,o.faction)?1:0;
  return {destination:p.b?3:0,origin:g.pn[o.from]?.b?2:0,
   route:path.isolated&&!p.b&&!g.pn[o.from]?.b?3:path.detour?1:path.connected?-1:0,
-  congestion:congested?2:0,depot:-depot};
+  congestion:congested?2:0,depot:-depot,yard:-yard};
 }
 function galacticSupplyPenalty(o,factors=galacticSupplyFactors(o)){
  return Object.values(factors).reduce((sum,value)=>sum+value,0);
