@@ -23974,7 +23974,7 @@ function galacticAccession(world,side){
 }
 function galacticTradeFactors(i){
  const owner=galacticOwnerId(i);
- const pacts=Object.values(g.galactic?.pacts||{}).filter(p=>p.b===owner&&p.until>=g.r);
+ const pacts=Object.values(g.galactic?.pacts||{}).filter(p=>p.b===owner&&p.until>=g.r&&!galacticPactFromFormerEra(p));
  const sanctions=pacts.filter(p=>p.kind==='sanctions');
  const commerce=PD[i][0]==='Ryloth'||PD[i][0]==='Eriadu';
  return {sanctions:sanctions.length?.85:1,sanctionsVisible:sanctions.some(p=>!p.secret),
@@ -24060,23 +24060,7 @@ function galacticRound(){
   if(p.signed!==undefined&&(!fiscalActive().includes(p.a)||p.world>=0&&galacticOwnerId(p.world)!==p.b)){
    galacticEndPact(s,key,'interrupted');continue;
   }
-  if(['trade','protection','vassal'].includes(p.kind)){
-   const regional={hutt:'hutt',mandalore:bankingPartnerRegion('mandalore'),independent:'local',neutral:'neutral',autonomous:'neutral'}[p.b];
-   const account=galacticPolity(p.b)||(p.b==='bank'?g.banking:g.fiscalRegions?.[regional]);
-   const fee=p.kind==='trade'?8:p.kind==='vassal'?6:4;
-   if(account?.cash>=fee&&fiscalActive().includes(p.a)&&
-      (p.kind==='trade'||galacticOwnerId(p.world)===p.b)){
-    const escrow=galacticPacts(p.a,p.b).find(a=>a.a===p.a&&a.b===p.b&&a.kind==='freeze');
-    if(escrow?.frozenRegion&&escrow.frozenRegion!==regional)continue;
-    account.cash-=fee;
-    if(escrow){
-     escrow.frozen=(escrow.frozen||0)+fee;
-     if(regional&&p.b!=='bank'&&!galacticPolity(p.b))escrow.frozenRegion=regional;
-    }else{
-     const [pool,field]=pools()[p.a];pool[field]+=fee;
-    }
-   }
-  }
+  if(Object.hasOwn(galacticClearingFees,p.kind))galacticSettleClearing(p);
  }
  for(const [key,c] of Object.entries(s.claims))if(c.until<g.r)delete s.claims[key];
  for(const [key,c] of Object.entries(s.charters)){
@@ -24179,7 +24163,8 @@ function galacticValidSave(save){
    Object.hasOwn(galacticPactLabels,p.kind)&&key===[p.a,p.b,p.kind,p.world].join(':')&&typeof p.secret==='boolean'&&
    (p.signed===undefined||['rep','sep','imp'].includes(p.a)&&galacticCommitmentKinds.has(p.kind)&&round(p.signed)&&p.until===p.signed+6&&
     p.secret===galacticPactSecret(p.a,p.kind)&&(['dmz','protection','vassal'].includes(p.kind)?p.world>=0:p.world===-1))&&
-   (p.frozen===undefined||p.kind==='freeze'&&Number.isSafeInteger(p.frozen)&&p.frozen>=0&&p.frozen<=350)&&
+   (p.frozen===undefined||p.kind==='freeze'&&Number.isSafeInteger(p.frozen)&&p.frozen>=0&&p.frozen<=galacticEscrowLimit)&&
+   galacticClearingValid(p,round)&&
    (p.frozenRegion===undefined||p.kind==='freeze'&&['hutt','neutral','local'].includes(p.frozenRegion))&&
    Number.isInteger(p.until)&&p.until>=0&&p.until<=save.r+6&&(p.world===-1||Number.isInteger(p.world)&&p.world>=0&&p.world<PD.length))&&
   map(state.relations)&&Object.keys(state.relations).length<=300&&Object.entries(state.relations).every(([key,n])=>
@@ -24619,13 +24604,54 @@ function galacticBankCreditEmbargo(borrower){
  const supervisor=g.banking?.controller;
  return Boolean(supervisor&&supervisor!==borrower&&galacticSanctionActive(supervisor,borrower,'credit'));
 }
+const galacticClearingFees={trade:8,protection:4,vassal:6};
+const galacticEscrowLimit=350;
+const galacticClearingLabels={
+ paid:['An die begünstigte Staatskasse gezahlt','Paid to the beneficiary treasury'],
+ held:['Auf das Sperrkonto gebucht','Transferred to escrow'],
+ unfunded:['Deckung des Partners fehlt','Partner funds unavailable'],
+ capacity:['Sperrkonto voll','Escrow limit reached'],
+ unavailable:['Abrechnung ausgesetzt','Clearing suspended']
+};
+const galacticClearingRegion=target=>target==='mandalore'?bankingPartnerRegion(target):
+ ({hutt:'hutt',neutral:'neutral',independent:'local',autonomous:'neutral'})[target];
 function galacticFreezeAccount(target){
  const local=galacticPolity(target);
  if(local)return [local,'cash'];
  if(target==='bank'&&g.banking)return [g.banking,'cash'];
- const key=({hutt:'hutt',mandalore:bankingPartnerRegion('mandalore'),neutral:'neutral',independent:'local',autonomous:'neutral'})[target];
+ const key=galacticClearingRegion(target);
  const wallet=g.fiscalRegions?.[key];
  return wallet?[wallet,'cash']:null;
+}
+function galacticSettleClearing(p){
+ const fee=galacticClearingFees[p.kind];
+ const entry={round:g.r,amount:0,status:'unavailable'};
+ p.clearing=entry;
+ if(!fiscalActive().includes(p.a)||p.kind!=='trade'&&galacticOwnerId(p.world)!==p.b)return;
+ const account=galacticFreezeAccount(p.b);
+ if(!account)return;
+ const [wallet,field]=account;
+ if(wallet[field]<fee){entry.status='unfunded';return;}
+ const escrow=galacticPacts(p.a,p.b).find(row=>row.a===p.a&&row.b===p.b&&row.kind==='freeze');
+ const region=p.b==='bank'||galacticPolity(p.b)?undefined:galacticClearingRegion(p.b);
+ if(escrow?.frozenRegion&&escrow.frozenRegion!==region)return;
+ if(escrow&&(escrow.frozen||0)+fee>galacticEscrowLimit){entry.status='capacity';return;}
+ wallet[field]-=fee;
+ entry.amount=fee;
+ if(escrow){
+  escrow.frozen=(escrow.frozen||0)+fee;
+  if(region)escrow.frozenRegion=region;
+  entry.status='held';
+ }else{
+  const [pool,key]=pools()[p.a];
+  pool[key]+=fee;
+  entry.status='paid';
+ }
+}
+function galacticClearingValid(p,round){
+ const c=p.clearing,fee=galacticClearingFees[p.kind];
+ return c===undefined||Boolean(fee&&c&&round(c.round)&&c.round>=(p.signed??0)&&c.round<=p.until&&
+  Object.hasOwn(galacticClearingLabels,c.status)&&c.amount===(['paid','held'].includes(c.status)?fee:0));
 }
 function galacticReleaseFreeze(p){
  if(!p.frozen)return;
@@ -25524,6 +25550,8 @@ function galacticFactionDesk(){
   const commitments=galacticCommitmentHistory(side,id,privateTalk).slice(-8).reverse();
   content=galacticProfile(id,rows)+'<ul>'+pacts.map(([key,p])=>'<li>'+tr(...galacticPactLabels[p.kind])+' · '+tr('Bis Runde','Through round')+
    ' '+p.until+(p.world>=0?' · '+galacticEscape(PD[p.world][0]):'')+(p.frozen?' · '+tr('Eingefroren','Frozen')+' '+fiscalCredits(p.frozen):'')+
+   (p.clearing?' · '+tr('Abrechnung in Runde','Clearing in round')+' '+p.clearing.round+' · '+tr(...galacticClearingLabels[p.clearing.status])+
+    (p.clearing.amount?' '+fiscalCredits(p.clearing.amount):''):'')+
    (p.a===side&&!['proxy','equipment','intelligence'].includes(p.kind)?' <button type="button" data-galactic-revoke="'+
     galacticEscape(key)+'">'+tr('Kündigen','Terminate')+'</button>':'')+'</li>').join('')+'</ul>'+
    '<p>'+tr('Verlässlichkeit bei diesem Partner','Reliability with this partner')+' · '+tr('Kostenänderung bei neuen Zusagen','Cost adjustment for new commitments')+
