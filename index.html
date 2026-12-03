@@ -1257,7 +1257,7 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  {const id=galacticQueueEvent();if(id)q.push(EVM[id]);}
  if(bankingQueueBrief())q.push(EVM[bankingBriefId]);
  if(warQueueBrief())q.push(EVM.warDispatch);
- g.q=q.map(e=>e.id);tab='lage';if(chkEnd())return;auto();go()}
+ g.q=briefingOrder(q.map(e=>e.id));tab='lage';if(chkEnd())return;auto();go()}
 function show(){if(g.ov)return over();if(galacticEventIndex.has(g.q[g.qi]))return galacticEventView();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(!shadowStoryAllowed(e)){g.office=null;return nextEvent();}if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${hierarchyStoryText(PP(e.t))}</h2><p>${e.narrative?e.narrative.map(part=>hierarchyStoryText(part)).join(' '):hierarchyStoryText(PP(e.x))}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})"><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(PP(c.t))}</button>`).join(''))}
 function pick(i){
@@ -3429,7 +3429,7 @@ function imperialRound(){
  {const id=galacticQueueEvent();if(id)queue.push(id);}
  if(bankingQueueBrief())queue.push(bankingBriefId);
  if(warQueueBrief())queue.push('warDispatch');
- g.q=queue;
+ g.q=briefingOrder(queue);
  if(!campaignCheck()){auto();go();}
 }
 function imperialEnd(){
@@ -4910,16 +4910,38 @@ const briefingCards=[republicDossiers,imperialDossiers].map((dossiers,era)=>{
  });
 });
 for(const era of briefingCards)for(const card of era)EVM[card.id]=card;
+function briefingOrder(ids){
+ const imperial=Boolean(g.im.on);
+ const phase=expansionPhase(g);
+ return ids.map(id=>{
+  const card=EVM[id],career=expansionCareerRules.get(id);
+  let score=0;
+  if(id===(imperial?'caudience':'deb'))score=100;
+  else if(id==='warDispatch'||id===fiscalSeparatistId)score=90;
+  else if(career?.until!=null&&career.until<=phase+(imperial?2:6))score=80;
+  else if(g.galactic?.offer?.id===id&&g.galactic.offer.sourceActionId)score=70;
+  else if(card?.pr||imperial&&card?.epoch===g.campaign.epoch)score=65;
+  else if(card&&card.motif==null&&!card.quiet)score=30;
+  return {id,score};
+ }).sort((a,b)=>b.score-a.score).map(row=>row.id);
+}
+function briefingRelevantCategory(era){
+ const side=era?'imp':'rep';
+ if(fiscalModel(side).stage>=3)return 0;
+ if(g.warfare?.operations.some(o=>o.faction===side&&o.status==='choice'&&!o.briefed))return 2;
+ if(era?g.im.st<45:thr()>=48)return 1;
+ return -1;
+}
 function selectBriefing(era,excluded=[]){
  const cards=briefingCards[era];
  const used=Array(25).fill(0);
  for(const card of cards)if(Object.hasOwn(g.u,card.id)||excluded.includes(card.id))used[card.motif]++;
  const available=cards.filter(card=>shadowStoryAllowed(card)&&!Object.hasOwn(g.u,card.id)&&!excluded.includes(card.id));
  if(!available.length)return null;
- const last=g.lastBriefing?.[era];
+ const last=g.lastBriefing?.[era],relevant=briefingRelevantCategory(era);
  let choice=null,lowest=Infinity;
  for(const card of available){
-  const rank=used[card.motif]*5+(card.c===last?2:0)+Math.random();
+  const rank=used[card.motif]*5+(card.c===last?2:0)+Math.random()-(Math.floor(card.motif/5)===relevant?2:0);
   if(rank<lowest){lowest=rank;choice=card;}
  }
  return choice;
@@ -12841,7 +12863,14 @@ function warCurrentBrief(){
 }
 function warQueueBrief(){
  const w=warData();
- const row=w.operations.find(o=>o.status==='choice'&&!o.briefed&&warSides().includes(o.faction));
+ const decisions={supply:3,terms:3,officer:2,budget:2,stalemate:1};
+ const sides=warSides();
+ const priority=o=>g.r-(o.messages.at(-1)?.round??g.r)+(decisions[o.decision]??0);
+ let row;
+ for(const operation of w.operations){
+  if(operation.status!=='choice'||operation.briefed||!sides.includes(operation.faction))continue;
+  if(!row||priority(operation)>priority(row))row=operation;
+ }
  w.brief=row?.id??0;
  if(row)row.briefed=true;
  return Boolean(row);
@@ -19811,7 +19840,18 @@ function expansionResolve(card,i){
  return true;
 }
 function expansionBrief(){
- if(g.r<4||g.r%7!==0||g.expansion?.last===g.r)return null;
+ if(g.r<4||g.expansion?.last===g.r)return null;
+ const imperial=Boolean(g.im.on), regularly=g.r%7===0;
+ if(!regularly){
+  const beforeNextBrief=expansionPhase(g)+(imperial?1:2);
+  const due=[...expansionCareerRules].filter(([,rule])=>rule.until<beforeNextBrief)
+   .sort((a,b)=>a[1].until-b[1].until)
+   .map(([id])=>expansionCards.get(id))
+   .find(card=>card&&shadowStoryAllowed(card)&&expansionCardOpen(card));
+  if(!due)return null;
+  expansionState().last=g.r;
+  return due;
+ }
  const eligible=[...expansionCards.values()].filter(card=>shadowStoryAllowed(card)&&expansionCardOpen(card));
  const slot=Math.floor(g.r/7);
  const order=[[0,1,2],[1,0,2],[0,2,1],[2,0,1]][(slot-1)%4];
