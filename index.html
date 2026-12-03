@@ -1258,12 +1258,13 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(bankingQueueBrief())q.push(EVM[bankingBriefId]);
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=briefingOrder(q.map(e=>e.id));tab='lage';if(chkEnd())return;auto();go()}
-function show(){if(g.ov)return over();if(galacticEventIndex.has(g.q[g.qi]))return galacticEventView();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch'&&!warCurrentBrief())return nextEvent();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(!shadowStoryAllowed(e)||e.w&&!e.w(g)){g.office=null;return nextEvent();}if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
+function show(){if(g.ov)return over();if(galacticEventIndex.has(g.q[g.qi]))return galacticEventView();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch')return warDispatchView();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(!shadowStoryAllowed(e)||e.w&&!e.w(g)){g.office=null;return nextEvent();}if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${hierarchyStoryText(PP(e.t))}</h2><p>${e.narrative?e.narrative.map(part=>hierarchyStoryText(part)).join(' '):hierarchyStoryText(PP(e.x))}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})"><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(PP(c.t))}</button>`).join(''))}
 function pick(i){
  if(galacticEventIndex.has(g.q[g.qi]))return galacticEventAnswer(i);
  if(g.m!=='ev')return;
  const e=ev(g.q[g.qi]);
+ if(e?.id==='warDispatch')return warDispatchAnswer(i);
  if(!e||e.deb||e.special||e.quiet)return;
  if(!shadowStoryAllowed(e)||e.w&&!e.w(g)){g.office=null;clearInterval(debateTimer);return nextEvent();}
  if(expansionCards.has(e.id)&&!expansionCardOpen(e))return nextEvent();
@@ -1291,6 +1292,7 @@ function pick(i){
 }
 function nx(){if(g.m==='fx')nextEvent();}
 function nextEvent(){
+ if(!g||g.ov||!['ev','fx'].includes(g.m))return;
  g.qi++;g.m='ev';g.fx='';VH='';tab='lage';
  if(g.qi<g.q.length){auto();go();return;}
  g.m='rep';endRound();if(!g.ov)go();
@@ -1300,7 +1302,10 @@ function office(e){
  A.innerHTML=campaignToolBar()+`<div class="top"><b>Kanzlerbüro · Persönliche Konfrontation</b><div class="campaign-header-meta"><span>Runde ${g.r}</span>${difficultyHeader()}</div></div><div class="pan">${SC}<h2>${hierarchyStoryText(e.t)}</h2><p>${hierarchyStoryText(e.x)}</p>${countdownMarkup(e.seconds)}${e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})">${hierarchyStoryText(c.t)}</button>`).join('')}</div>`;
  runCountdown(g.office.deadline,e.seconds,()=>pick(-1));
 }
-function endRound(){if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[],causes=roundCauseTrace(false);
+function endRound(){
+ if(!g||g.ov||g.lastReportRound===g.r)return;
+ g.lastReportRound=g.r;
+ if(g.im.on)return iEnd();const R=g.R,S=g.S,d=DF[g.d],b=g.b,finance=[],battle=[],border=[],politics=[],causes=roundCauseTrace(false);
  const ri=Math.round(R.wir*10+R.vol*2),si=Math.round(S.wirs*10+S.sys*2);
  bankingRound(finance);fiscalRegionalRound();galacticRound();
  const [rTerritory,sTerritory]=fiscalTerritoryRevenue();
@@ -2810,8 +2815,50 @@ function rebelRefreshReconnaissance(targets){
  const construction=g.im.c.death;
  if(target.world===scarif&&(construction.phase>=2||construction.task?.phase>=2))r.stationIntel={number:construction.number,round:g.r};
 }
+function rebelSupplyRoute(){
+ const r=g.im.c.rebels;
+ if(r.supplyRun||r.commandNeutral||r.funds<4)return null;
+ const contacts=new Set([...r.cells,...r.bases].map(row=>row.world));
+ const destinations=r.bases.length?r.bases:r.cells;
+ const budget=g.fiscal?.reb?.cash??r.funds*8;
+ let best=null;
+ for(const {world:to} of destinations){
+  if(g.pn[to].b)continue;
+  for(const from of [to,...(galacticSupplyNetwork.get(to)??[])]){
+   if(!contacts.has(from)||g.pn[from].b)continue;
+   const distant=from!==to;
+   const cargo=Math.min(14,(distant?5:3)+PD[from][3]*2);
+   const cost=18+cargo*2+(distant?6:0);
+   if(cost>budget)continue;
+   const score=cargo*4-cost*.25+(distant?3:0);
+   if(!best||score>best.score)best={from,to,cargo,cost,score};
+  }
+ }
+ return best;
+}
+function rebelSendSupply(route){
+ if(!route||g.im.c.rebels.supplyRun)return false;
+ const active=rebelSupplyRoute();
+ if(!active||active.from!==route.from||active.to!==route.to)return false;
+ const wallet=fiscalRebelWallet(),r=g.im.c.rebels;
+ wallet.cash-=active.cost;
+ ce('funds-4');
+ r.supplyRun={from:active.from,to:active.to,cargo:active.cargo,eta:g.r+(active.from===active.to?2:3)};
+ return true;
+}
+function rebelReceiveSupply(notes){
+ const r=g.im.c.rebels,run=r.supplyRun;
+ if(!run||run.eta>g.r)return false;
+ delete r.supplyRun;
+ if(r.commandNeutral||g.pn[run.to].b||![...r.cells,...r.bases].some(row=>row.world===run.to))return false;
+ ce('supply+'+run.cargo);
+ notes.push(tr('Die Rebellen erhalten Nachschub aus verdeckten Handelskanälen.',
+  'The Rebels receive supplies through covert trade routes.'));
+ return true;
+}
 function rebelTurn(L){
  const c=g.im.c,r=c.rebels;
+ rebelReceiveSupply(L);
  const pressure=Math.round((r.forces+r.fleet+r.public+r.morale)/4);
  g.im.rb=C(Math.round(g.im.rb*.52+pressure*.38+r.cells.length*2+r.bases.length*2),0,100);
  const targets=rebelStrategicTargets();
@@ -2842,11 +2889,11 @@ function rebelTurn(L){
  if(c.turn%2!==0)return;
  const {world}=targets[0],p=g.pn[world],w=p.imperial;
  if(disarmed&&!r.cells.length&&!r.bases.length){ce('forces-2 rf-2');return;}
- const defense=rebelDefenseTarget(),station=rebelStationIntel();
+ const defense=rebelDefenseTarget(),station=rebelStationIntel(),route=rebelSupplyRoute();
  const candidates=[
   ['Systemverteidigung',!disarmed&&defense&&r.supply>=20&&r.forces>=22?34+defense.incidents*13+(defense.underAttack?28:0)+r.forces*.55:-Infinity,()=>warEnemy(defense.world,'defend')],
   ['Rekrutierung',70-r.members,()=>{ce('members+8 forces+4 morale+2 funds-4');}],
-  ['Nachschub und Schmuggel',72-r.supply+(c.tax===2?14:0),()=>{ce('funds+8 supply+14');if(!disarmed&&r.funds>=30&&r.cells.length>=2)addBase(safe);}],
+  ['Nachschub und Schmuggel',route?68-r.supply+route.cargo+(c.tax===2?8:0):-Infinity,()=>rebelSendSupply(route)],
   ['Sabotage',r.supply>=6&&r.cells.length?r.cells.length*9+(r.infiltration>=55&&station?16:0)-12:-Infinity,()=>{ce('supply-6 infiltration+5 morale+3');postWalletEffect(g.im,'ik',-Math.min(95,Math.max(0,g.im.ik)),['Sabotage des Widerstands','Resistance sabotage']);if(station&&c.death.phase>=2&&c.death.phase<8&&c.death.damage<100)c.death.damage=C(c.death.damage+8,0,100);}],
   ['Politische Verbündete',80-r.politics+c.fear*.2,()=>{ce('politics+9 pub+6');w.uprising=C(w.uprising+8,0,100);if(!disarmed&&r.members>=23)addCell(safe);}],
   ['Offensive',offensive&&r.supply>=20?r.fleet*.7+r.forces*.5+(offensive.unrest>=52?22:0)-offensive.defense*.18:-Infinity,()=>{
@@ -3539,7 +3586,7 @@ function saveTransfer(){
 function readSaveText(text,limit=statSaveLimit){
  if(typeof text!=='string'||!text.trim()||text.length>limit)throw Error('Ungültiger Export');
  const x=JSON.parse(text,(k,v)=>k==='__proto__'||k==='constructor'||k==='prototype'?undefined:v);
- if(!x||![0,1,2].includes(x.d)||!Number.isInteger(x.r)||x.r<1||![undefined,1,2,3,4,5].includes(x.v)||!['ev','fx','rep'].includes(x.m)||!x.R||!x.S||!x.st||
+ if(!x||![0,1,2].includes(x.d)||!Number.isInteger(x.r)||x.r<1||x.lastReportRound!==undefined&&(!Number.isSafeInteger(x.lastReportRound)||x.lastReportRound<1||x.lastReportRound>x.r)||![undefined,1,2,3,4,5].includes(x.v)||!['ev','fx','rep'].includes(x.m)||!x.R||!x.S||!x.st||
   !Number.isFinite(x.ver)||!Number.isFinite(x.fro)||!Number.isFinite(x.R.kas)||!Number.isFinite(x.S.res)||RS.some(([k])=>!Number.isFinite(x.R[k]))||SS.some(([k])=>!Number.isFinite(x.S[k]))||
   !Array.isArray(x.b)||x.b.length!==2||x.b.some(level=>![0,1,2].includes(level))||!Array.isArray(x.lg)||!Array.isArray(x.h)||!Array.isArray(x.p)||!x.f||!x.u||!Array.isArray(x.q)||!Number.isInteger(x.qi)||
   x.q.some(id=>typeof id!=='string'||!Object.hasOwn(EVM,id)&&!(/^g\d+$/.test(id)&&Number(id.slice(1))<GN))||
@@ -3553,6 +3600,11 @@ function readSaveText(text,limit=statSaveLimit){
     figureRoster.some(([id])=>!c.figures[id]||typeof c.figures[id].status!=='string'||!Array.isArray(c.figures[id].past))||
     [...c.rebels.cells,...c.rebels.bases].some(item=>!item||!PD[item.world])||c.missions.some(item=>!item||!missions[item.i])||!warProductionYardsValid(c.builds)||
     !x.pn?.every(p=>p.imperial&&(worldNames.includes(p.imperial.control)||['Shadow Collective','Crimson Dawn'].includes(p.imperial.control))))throw Error('Unvollständiges Imperium');
+  const supplyRun=c.rebels.supplyRun;
+  if(supplyRun!==undefined&&(!supplyRun||![supplyRun.from,supplyRun.to].every(world=>Number.isSafeInteger(world)&&PD[world])||
+   (supplyRun.from!==supplyRun.to&&!galacticSupplyNetwork.get(supplyRun.to)?.has(supplyRun.from))||
+   !Number.isSafeInteger(supplyRun.cargo)||supplyRun.cargo<1||supplyRun.cargo>14||
+   !Number.isSafeInteger(supplyRun.eta)||supplyRun.eta<x.r||supplyRun.eta>x.r+3))throw Error(tr('Ungültiger Nachschubtransport','Invalid supply shipment'));
   if(c.rebels.stationIntel!==undefined&&(!c.rebels.stationIntel||![1,2].includes(c.rebels.stationIntel.number)||
    !Number.isSafeInteger(c.rebels.stationIntel.round)||c.rebels.stationIntel.round<0||c.rebels.stationIntel.round>x.r))throw Error(tr('Ungültiger Geheimdienstbericht','Invalid intelligence report'));
   if(c.audience&&(c.audience.id!==fiscalHearingId&&!hearingById(c.audience.id)||c.audience.followUp&&!hearingById(c.audience.followUp)))throw Error('Ungültige Audienz');
@@ -4892,6 +4944,11 @@ const imperialDevelopments=[
  ['Die nächste Verbindung zur Sektorhauptstadt fällt laut Flugplan aus.','The next scheduled service to the sector capital has been canceled.','Beauftrage ein örtliches Team mit einer vorläufigen Lösung.','Appoint a local team to put a temporary solution in place.','gv+2 ik-50'],
  ['Ein Ratsschreiber schlägt eine befristete Ausnahme mit festem Prüfungstermin vor.','A council clerk proposes a temporary exemption with a scheduled review.','Genehmige die befristete Ausnahme und verlange einen Abschlussbericht.','Approve the temporary exemption and require a final report.','st+2 auth-1']
 ];
+function briefingEffectSignature(effect){
+ const totals={};
+ for(const [,key,value] of effect.matchAll(/([a-z]+)([+-]\d+)/g))totals[key]=(totals[key]??0)+Number(value);
+ return Object.keys(totals).sort().filter(key=>totals[key]).map(key=>key+'='+totals[key]).join(',');
+}
 const briefingSize=1000;
 const briefingCards=[republicDossiers,imperialDossiers].map((dossiers,era)=>{
  const briefs=era?imperialBriefs:republicBriefs;
@@ -4902,10 +4959,17 @@ const briefingCards=[republicDossiers,imperialDossiers].map((dossiers,era)=>{
   const places=campaignWorlds[category],world=places[(index%40+motif*7)%places.length];
   const strategies=effects.split('|'),replies=answers.split('|');
   const [detail,,alternative,,alternateEffect]=(era?imperialDevelopments:republicDevelopments)[index%10];
-  if(index%3!==0){replies[3]=alternative;strategies[3]=alternateEffect;}
+  const bonusFor=(effect,i)=>effect+(i===(index+motif)%4?' '+bonus:'');
+  const choices=replies.map((t,i)=>({t,e:bonusFor(strategies[i],i)}));
+  if(index%3!==0){
+   const variation=bonusFor(alternateEffect,3),signature=briefingEffectSignature(variation);
+   if(choices.slice(0,3).every(choice=>briefingEffectSignature(choice.e)!==signature)){
+    choices[3]={t:alternative,e:variation};
+   }
+  }
   return {
    id:(era?'empire-case-':'republic-case-')+index, im:era, motif,c,t:title+' · '+world, x:situation+' '+detail+' '+question, parts:[situation,detail,question],
-   ch:replies.map((t,i)=>({t,e:strategies[i]+(i===(index+motif)%4?' '+bonus:'')}))
+   ch:choices
   };
  });
 });
@@ -6118,6 +6182,10 @@ const separatistInvestments=[
  [['Handelsföderation unterstützen','Support the Trade Federation'],220,'cn+6 wirs+3'],
  [['Geheime Droidenforschung fördern','Fund covert droid research'],270,'dro+4 wirs+3 ver+1']
 ];
+function marginalImprovement(base,current){
+ const room=base>0?100-current:current;
+ return Math.sign(base)*Math.ceil(Math.abs(base)*C(room/30,0,1));
+}
 function separatistInvestmentQuote(i){
  const row=separatistInvestments[i];
  if(!Number.isInteger(i)||!row||g.im.on||g.ov)return null;
@@ -6127,8 +6195,7 @@ function separatistInvestmentQuote(i){
   const base=Number(value);
   // Greater attention can expose the program. It is a cost of the decision.
   const beneficial=key!=='ver';
-  const room=base>0?100-current:current;
-  const amount=beneficial?Math.sign(base)*Math.ceil(Math.abs(base)*C(room/30,0,1)):base;
+  const amount=beneficial?marginalImprovement(base,current):base;
   const change=C(current+campaignEffectAmount(key,amount),0,100)-current;
   return {key,amount,change,beneficial};
  });
@@ -10486,6 +10553,8 @@ function warValidSave(save){
    o.reportedToDefender!==undefined&&(!warHostile(o)||typeof o.reportedToDefender!=='boolean')||
    o.reportedAt!==undefined&&(!o.reportedToDefender||!counter(o.reportedAt)||o.reportedAt>save.r)||
    ['staffConflictReported','staffMediated','fundingLossReported','commandRecorded'].some(key=>o[key]!==undefined&&typeof o[key]!=='boolean')||
+   o.resupply!==undefined&&(!object(o.resupply)||!warActive(o)||warHostile(o)||!counter(o.resupply.eta)||
+    o.resupply.eta<save.r||o.resupply.eta>save.r+3||!counter(o.resupply.amount)||o.resupply.amount<1||o.resupply.amount>30||typeof o.resupply.resume!=='boolean')||
    o.initialDefenderRank!=null&&(!o.initial?.known||!Object.hasOwn(castProfiles,o.initial.defender)||!hierarchyRanks.has(o.initialDefenderRank))||
    o.exchange!=null&&(o.type!=='exchange'||!Array.isArray(o.exchange)||o.exchange.length!==2||(o.exchange[0]&&o.exchange[0]===o.exchange[1])||
     o.exchange.some(id=>id!==''&&!Object.hasOwn(castProfiles,id))))return false;
@@ -11138,6 +11207,16 @@ function warStoreReconnaissance(faction,world){
  data[world]={round:g.r,defense:warDefense(world),defender,rating:warSkill(defender,'defense','strategic')*.72,
   outpost:PD[world][4]>=8||(warWorld(world)?.fort??0)>=8};
 }
+const warCivilEffects={aid:{infrastructure:24,stability:12,loyalty:9},outreach:{political:11,loyalty:6,unrest:-16}};
+function warCivilEffect(o){
+ const policy=warCivilEffects[o.type];
+ if(!policy)return [];
+ const world=warWorld(o.world)??warWorldDefaults(o.world);
+ return Object.entries(policy).map(([field,amount])=>{
+  const before=world[field]??55,after=C(before+marginalImprovement(amount,before),0,100);
+  return {field,before,after};
+ });
+}
 function warVictory(o){
  const p=g.pn[o.world],w=warDevelop(o.world), intel=g.im.c?.rebels;
  if(warTaking(o.type)&&warOwner(o.world)!==o.faction)warCapture(o);
@@ -11154,11 +11233,11 @@ function warVictory(o){
   w.infrastructure-=o.damage;w.stability=C(w.stability-7,0,100);w.unrest=C(w.unrest+9,0,100);
   galacticRaiseCrisis(o.faction,o.previousOwner,'occupation',18);
  }
- if(o.type==='aid'){w.infrastructure=C(w.infrastructure+24,0,100);w.stability=C(w.stability+12,0,100);w.loyalty=C(w.loyalty+9,0,100);
+ for(const {field,after} of warCivilEffect(o))w[field]=after;
+ if(o.type==='aid'){
   if(p.imperial){p.imperial.industry=Math.min(6,p.imperial.industry+1);adjustImperialWorld(p,9,-7);}p.route=Math.max(p.route||0,4);}
  if(o.type==='trade'){p.atlasTrade={kind:['rep','sep','imp'].indexOf(o.faction),until:g.r+9};p.atlasManaged=true;}
  if(o.type==='council'){w.political=C((w.political??55)+21,0,100);w.loyalty=C(w.loyalty+4,0,100);}
- if(o.type==='outreach'){w.political=C((w.political??55)+11,0,100);w.loyalty=C(w.loyalty+6,0,100);w.unrest=C(w.unrest-16,0,100);}
  if(o.type==='exchange'){
   const [ours,theirs]=o.exchange;
   warReleasePrisoner(ours,o.from);warReleasePrisoner(theirs,o.world);
@@ -11205,7 +11284,7 @@ function warFinish(o,status,result,{era=false}={}){
  if(status==='won'&&warTaking(o.type)&&(g.r<o.started+4||o.counted<4||o.progress<100||warTargetOwner(o)!==o.previousOwner))return false;
  const before=ledgerStats(),enemy=g.im.c?.rebels,custody=warOwner(o.world);
  const visibleEnemy=o.faction==='imp'&&['fleet','base'].includes(o.type)?[enemy.fleet,enemy.forces]:null;
- o.status=status;o.result=result;o.ended=g.r;o.decision='';delete o.handover;
+ o.status=status;o.result=result;o.ended=g.r;o.decision='';delete o.handover;delete o.resupply;
  if(status==='lost'&&warTaking(o.type)&&(!warHostile(o)||warHostileReported(o)))
   galacticRecordTerritoryCause('failed',o.world,o.faction,galacticPublicOwner(o.world),o.faction==='sep');
  if(o.reserve>0&&!era)warPay(o.faction,-o.reserve,warTitle(o),o.id);
@@ -11300,6 +11379,31 @@ function warFundingAttrition(stock,budgetPenalty){
  return stock<warSupplyThresholds.slow?budgetPenalty*.025:0;
 }
 const warIsBattle=o=>warTaking(o.type)&&o.plan!=='diplomacy'||['defend','fleet','base','blockade','unrest','jedi','raid'].includes(o.type);
+function warResupplyQuote(o){
+ if(!warActive(o)||warHostile(o)||o.resupply||o.handover||o.status==='retreat'||o.supply>=85||
+    !warIsBattle(o)||!warSides().includes(o.faction))return null;
+ const amount=Math.min(30,100-o.supply),cost=65+amount*3;
+ const eta=g.r+(warRouteDistance(o)>325?3:2);
+ return {amount,cost,eta,resume:o.status==='choice'&&o.decision==='supply'};
+}
+function warDeliverResupply(o){
+ const delivery=o.resupply;
+ if(!delivery||delivery.eta>g.r)return false;
+ delete o.resupply;
+ if(o.status==='retreat')return false;
+ const blocked=Boolean(g.pn[o.from]?.b||g.pn[o.world]?.b);
+ const delivered=Math.min(100-o.supply,blocked?Math.floor(delivery.amount/2):delivery.amount);
+ o.supply+=delivered;
+ warLog(o,blocked?['Die Blockade mindert die genehmigte Nachschublieferung. Vorrat +'+delivered+'.',
+  'The blockade reduces the authorized supply delivery. Stock +'+delivered+'.']:
+  ['Genehmigter Nachschub angekommen. Vorrat +'+delivered+'.','Authorized supplies have arrived. Stock +'+delivered+'.'],'info');
+ if(delivery.resume&&o.status==='choice'&&o.decision==='supply'&&o.supply>=warSupplyThresholds.halt&&
+    !warTeam(o).some(id=>warMemberUnavailable(o,id))){
+  o.decision='';warPhase(o,'execute');
+  return true;
+ }
+ return false;
+}
 function warAdvance(o){
  if(!warActive(o)||o.started>=g.r||o.last>=g.r)return;
  o.last=g.r;
@@ -11309,6 +11413,7 @@ function warAdvance(o){
    galacticPacts(o.faction,o.previousOwner).some(p=>['peace','pact','ceasefire'].includes(p.kind)))){
   warFinish(o,'canceled','displaced');return;
  }
+ if(warDeliverResupply(o))return;
  if(o.handover){
   if(o.handover.until>g.r)return;
   delete o.handover;
@@ -12085,13 +12190,31 @@ function warAdviserPlans(order,plans,ignoring=0){
   return {id,...best,confidence:confidence>=.76?'high':confidence>=.43?'medium':'low'};
  });
 }
+function warCivilForecast(o){
+ if(warOwner(o.world)!==o.faction||!warCivilEffects[o.type])return '';
+ const effects=warCivilEffect(o).filter(({before,after})=>before!==after);
+ return '<p>'+warL('Bei erfolgreichem Abschluss','On successful completion')+' · '+(effects.map(({field,before,after})=>
+  warL(...galacticRegionalLabels[field])+' '+before+' → '+after).join(' · ')||
+  warL('Die abgebildeten örtlichen Werte sind ausgeschöpft.','The displayed local values are already at their limits.'))+'</p>';
+}
+function warAuthorizationPreview(o){
+ const nextFunds=warFunds(o.faction)-o.budget;
+ return '<details open data-war-authorization><summary>'+warL('Bei Genehmigung','On authorization')+'</summary><ul>'+
+  '<li>'+warL('Sofort gebundener Betrag','Immediately reserved')+' '+credit(o.budget)+' · '+
+    warL('Verbleibende verfügbare Credits','Credits still available')+' '+credit(nextFunds)+'</li>'+
+  '<li>'+warL('Gebundene Flottenstärke / Bodentruppen','Committed fleet strength / ground forces')+' '+o.fleet+' / '+o.ground+'</li>'+
+  (o.lead?'<li>'+warL('Bis zur Rückkehr gebundenes Personal','Personnel committed until return')+' · '+warTeam(o).map(warOfficer).join(', ')+'</li>':'')+
+  '</ul>'+warCivilForecast(o)+'<p>'+warL('Die Schätzung berücksichtigt die bekannte Lage. Gegnerische Verstärkungen und der endgültige Ausgang können sich während des Einsatzes ergeben.',
+   'Estimates reflect the known situation. Opposing reinforcements and the final outcome can emerge as the operation unfolds.')+'</p>'+
+  '<p>'+warL('Nicht verbrauchtes Budget wird beim regulären Abschluss freigegeben.','Unspent funds are released at regular closure.')+'</p></details>';
+}
 function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,preferred='',onAuthorized,initialForces){ 
  if(warBlocked()||!PD[world]||!warSides().includes(faction)||!Object.hasOwn(warTypes,type)||type==='raid')return;
  const training=practice?currentTutorial():null;
  if(practice&&(training?.state.status!=='active'||!training.steps[training.state.step].warPractice))return;
  const existing=planId&&warData().operations.find(o=>o.id===planId&&o.faction===faction&&['planned','pending'].includes(o.status));
  if(planId&&!existing)return;
- const d=existing||warDraft(world,faction,type,formation>=0?warFleetCommander(faction,formation)||'':preferred,{formation,...initialForces});
+ const d=existing?{...existing}:warDraft(world,faction,type,formation>=0?warFleetCommander(faction,formation)||'':preferred,{formation,...initialForces});
  const fixedCommander=d.formation>=0&&faction!=='imp';
  if(fixedCommander)d.lead=warFleetCommander(faction,d.formation)||'';
  const role=warTypes[type][2],cap=warCapacity(faction).free;
@@ -12155,7 +12278,7 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,pref
   const roleForces=o.plan==='diplomacy'&&warTaking(type)?'diplomacy':role;
   const limits=hierarchyForceLimits(o.lead,roleForces);
   const chain=o.lead?hierarchyCommandLine(o.lead,faction,d.formation,roleForces):[];
-  ui.querySelector('[data-preview]').innerHTML=warInfo(o)+(o.lead?'<p>'+warL('Befehlsweg','Chain of command')+' · '+chain.join(' → ')+
+  ui.querySelector('[data-preview]').innerHTML=(!error&&!practice?warAuthorizationPreview(o):'')+warInfo(o)+(o.lead?'<p>'+warL('Befehlsweg','Chain of command')+' · '+chain.join(' → ')+
    (Number.isFinite(limits[0])?' · '+warL('Verbandsgrenze (Flotte / Boden)','Force limit (fleet / ground)')+' '+limits.join(' / '):'')+'</p>':'');
   ui.querySelector('[data-error]').textContent=error?tr(...error):'';
   ui.querySelector('[type=submit]').disabled=Boolean(error);
@@ -12200,11 +12323,23 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,pref
  modal.open();
 }
 
-function warEdit(id,action,argument){
+function warOrderResupply(o,refresh=true){
+ const quote=warResupplyQuote(o);
+ if(warBlocked()||!quote||quote.cost>warFunds(o.faction))return false;
+ if(!warConfirm('Nachschub für '+quote.cost+' Credits bewilligen?'+(quote.resume?' Bei ausreichender Lieferung wird der Auftrag fortgesetzt.':''),
+  'Authorize resupply for '+quote.cost+' credits?'+(quote.resume?' A sufficient delivery will resume the operation.':'')))return false;
+ const {cost,...delivery}=quote;
+ warPay(o.faction,cost,warTitle(o),o.id,warActionId(o));o.budget+=cost;o.cost+=cost;o.resupply=delivery;
+ warLog(o,['Nachschub ausdrücklich genehmigt.','Resupply explicitly authorized.'],'info',undefined,true);
+ if(refresh){auto();tabv();}
+ return true;
+}
+function warEdit(id,action,argument,refresh=true){
  const o=warData().operations.find(row=>row.id===id);
  if(warBlocked()||!o||!warSides().includes(o.faction)||warTerminal.has(o.status))return;
  if(action==='replace'){warReplaceLeader(o,argument);return;}
  if(action==='detach'){warReleaseUnavailableAssistant(o,argument);return;}
+ if(action==='resupply'){warOrderResupply(o,refresh);return;}
  if(action==='mediate'){
   const rival=warStaffConflict(o);
   if(!rival||!o.staffConflictReported||o.staffMediated||
@@ -12273,7 +12408,7 @@ function warEdit(id,action,argument){
  if(action==='rules'){o.rules=argument;o.duration=warDuration(o);}
  if(action==='pause'&&o.decision!=='terms')warPhase(o,'pause');
  if(action==='continue')o.decision='',warPhase(o,'execute');
- if(['retreat','recall','cancel'].includes(action)){o.returnAt=g.r+(o.counted>o.prep?2+Math.min(3,Math.floor(warRouteDistance(o)/260)):1);o.decision='';delete o.handover;warPhase(o,'retreat');}
+ if(['retreat','recall','cancel'].includes(action)){o.returnAt=g.r+(o.counted>o.prep?2+Math.min(3,Math.floor(warRouteDistance(o)/260)):1);o.decision='';delete o.handover;delete o.resupply;warPhase(o,'retreat');}
  if(action==='accept'){
   if(o.offer==='truce'||o.offer==='prisoners'){
    if(o.offer==='prisoners')for(const [id,p] of Object.entries(warData().people))if(p.status==='captured'&&p.world===o.world&&warAllegiance(id)===o.faction)warReleasePrisoner(id,o.from);
@@ -12289,10 +12424,11 @@ function warEdit(id,action,argument){
   if(action==='settle')o.talkAt=g.r+1;
   warPhase(o,'execute');
  }
- warLog(o,labels[action],'info',undefined,true);auto();tabv();
+ warLog(o,labels[action],'info',undefined,true);
+ if(refresh){auto();tabv();}
 }
-function warAction(id,action,de,en){
- return '<button type="button" onclick="warEdit('+id+',\''+action+'\')">'+warL(de,en)+'</button>';
+function warAction(id,action,de,en,disabled=false){
+ return '<button type="button"'+(disabled?' disabled':'')+' onclick="warEdit('+id+',\''+action+'\')">'+warL(de,en)+'</button>';
 }
 function warBriefOptions(o){
  const sets={
@@ -12300,13 +12436,14 @@ function warBriefOptions(o){
   stalemate:[['push','Offensive fortsetzen','Resume the offensive'],['settle','Verhandlungen aufnehmen','Open negotiations'],['endStalemate','Einsatz als Patt abschließen','Close as a stalemate'],['retreat','Rückzug befehlen','Order withdrawal']],
   budget:[['budget','Budget erhöhen','Increase budget'],['information','Lage prüfen','Review situation'],['pause','Unterbrechen','Suspend'],['retreat','Rückzug','Withdraw']],
   officer:[['information','Bericht prüfen','Review report'],['recall','Kommandanten zurückrufen','Recall officers'],['pause','Unterbrechen','Suspend'],['retreat','Rückzug','Withdraw']],
-  supply:[['reinforce','Verstärkung und Nachschub genehmigen','Authorize reinforcements and supplies'],['continue','Mit vorhandenen Mitteln fortsetzen','Proceed with existing resources'],['pause','Unterbrechen','Suspend'],['retreat','Rückzug','Withdraw']]
+  supply:[['resupply','Nachschub ohne Verstärkung genehmigen','Authorize resupply without reinforcements'],['continue','Mit vorhandenen Mitteln fortsetzen','Proceed with existing resources'],['pause','Unterbrechen','Suspend'],['retreat','Rückzug','Withdraw']]
  };
  return sets[o.decision];
 }
 function warChoices(o){
+ const resupply=warResupplyQuote(o);
  return '<fieldset class="war-actions"><legend>'+warL('Deine Entscheidung','Your decision')+'</legend>'+
-  warBriefOptions(o).map(([action,de,en],i)=>warAction(o.id,action,'ABCD'[i]+' · '+de,'ABCD'[i]+' · '+en)).join('')+'</fieldset>';
+  warBriefOptions(o).map(([action,de,en],i)=>warAction(o.id,action,'ABCD'[i]+' · '+de,'ABCD'[i]+' · '+en,action==='resupply'&&(!resupply||resupply.cost>warFunds(o.faction)))).join('')+'</fieldset>';
 }
 function warCard(o){
  const current=warActive(o),draft=['planned','pending'].includes(o.status),own=!warHostile(o);
@@ -12321,6 +12458,9 @@ function warCard(o){
   controls=warAction(o.id,'reinforce','Verstärken','Reinforce')+warAction(o.id,'budget','Budget erhöhen (+200)','Increase budget (+200)')+warAction(o.id,'information','Bericht anfordern','Request report')+
    (o.status==='pause'?warAction(o.id,'continue','Fortsetzen','Resume'):o.status==='choice'?'':warAction(o.id,'pause','Unterbrechen','Suspend'))+
    warAction(o.id,'recall','Zurückrufen','Recall')+warAction(o.id,'cancel','Abbrechen','Cancel')+warAction(o.id,'retreat','Rückzug','Withdraw');
+  const resupply=warResupplyQuote(o);
+  if(o.resupply)controls+='<p>'+warL('Nachschub unterwegs bis Runde','Supplies in transit until round')+' '+o.resupply.eta+'</p>';
+  else if(resupply)controls+=warAction(o.id,'resupply','Nachschub genehmigen','Authorize resupply',resupply.cost>warFunds(o.faction));
   if(o.staffConflictReported&&!o.staffMediated&&warStaffConflict(o))
    controls+=warAction(o.id,'mediate','Im Stab vermitteln','Mediate staff dispute');
   for(const [name,de,en,table] of [['strategy','Strategie ändern','Change strategy',warPlans],['rules','Einsatzregeln ändern','Change rules of engagement',warRules]])
@@ -12926,6 +13066,40 @@ function warQueueBrief(){
  if(row)row.briefed=true;
  return Boolean(row);
 }
+function warDispatchAvailable(o,action){
+ if(action==='resupply'){
+  const quote=warResupplyQuote(o);
+  return Boolean(quote&&quote.cost<=warFunds(o.faction));
+ }
+ if(action==='budget')return warFunds(o.faction)>=200;
+ return true;
+}
+function warDispatchView(){
+ const operation=warCurrentBrief();
+ if(!operation)return nextEvent();
+ const buttons=warBriefOptions(operation).map(([action,de,en],i)=>
+  '<button class="ch" type="button" onclick="pick('+i+')" '+(warDispatchAvailable(operation,action)?'':'disabled')+'>'+
+  'ABCD'[i]+') '+warL(de,en)+'</button>').join('');
+ view('<div class="cat">'+EVM.warDispatch.c+'</div><h3>'+guideEscape(EVM.warDispatch.t)+'</h3><p>'+
+  guideEscape(EVM.warDispatch.x)+'</p>'+buttons+'<button type="button" onclick="pick(4)">'+
+  warL('Später im Militär prüfen','Review later in Military')+'</button>');
+}
+function warDispatchAnswer(i){
+ if(g.m!=='ev'||g.q[g.qi]!=='warDispatch'||warBlocked())return false;
+ const operation=warCurrentBrief();
+ if(!operation||i===4){nextEvent();return true;}
+ const action=warBriefOptions(operation)[i]?.[0];
+ if(!action||!warDispatchAvailable(operation,action))return false;
+ const decisions=g.journal.decisions.length,before=ledgerStats();
+ warEdit(operation.id,action,undefined,false);
+ if(g.journal.decisions.length===decisions)return false;
+ g.n++;g.m='fx';
+ const message=g.journal.decisions.at(-1)?.answer??warStatus[operation.status];
+ g.fx='<h3>'+warL('Folgen','Consequences')+'</h3><p>'+journalText(message)+'</p><ul>'+
+  journalChanges(journalDiff(before))+'</ul><button class="ch" onclick="nx()">'+warL('Weiter','Continue')+'</button>';
+ auto();if(g.im.on)campaignThrone();else view(g.fx);
+ return true;
+}
 EVM.warDispatch={
  id:'warDispatch',im:1,
  get c(){return tr('Militärisches Oberkommando','Military High Command');},
@@ -12935,7 +13109,7 @@ EVM.warDispatch={
  get ch(){
   const o=warCurrentBrief();
   if(!o)return [];
-  return warBriefOptions(o).map(([action,de,en])=>({t:tr(de,en),e:'',h:()=>warEdit(o.id,action)}));
+  return warBriefOptions(o).map(([action,de,en])=>({t:tr(de,en),e:'',available:warDispatchAvailable(o,action),h:()=>warEdit(o.id,action)}));
  }
 };
 
@@ -19457,8 +19631,6 @@ function expansionAuthorize(id,world,type){
  if(!warConfirm(tr(...t.name)+' · '+draft.budget+' '+tr('Credits ausgeben?','credits to authorize?')))return null;
  const o=warAuthorize(draft);
  if(o){
-  journalEntry('decisions',{title:t.name,operationId:'war.'+o.id,actors:warTeam(o).map(characterTitle),
-   summary:PD[world][0],answer:['Einsatz genehmigt','Deployment authorized']},o.faction);
   statsSnapshot('action');auto();
  }
  return o;
@@ -24541,9 +24713,18 @@ const galacticPactSecret=(side,kind)=>side==='sep'||['secret','proxy','intellige
 function galacticCommitmentHistory(side,target,privateTalk=false){
  return (g.galactic?.commitments??[]).filter(row=>row.a===side&&row.b===target&&(privateTalk||!row.secret));
 }
+function galacticDeliveredSupport(side,target,privateTalk=false){
+ const recent=g.journal?.decisions??[],rounds=new Set();
+ for(let i=recent.length-1;i>=0&&rounds.size<3;i--){
+  const entry=recent[i];
+  if(entry.round<g.r-18)break;
+  if(entry.advisorTarget===target&&entry.faction===side&&entry.stage&&(!entry.secret||privateTalk)&&entry.round<=g.r)rounds.add(entry.round);
+ }
+ return Math.min(3,rounds.size);
+}
 function galacticCredibility(side,target,privateTalk=false){
  return C(galacticCommitmentHistory(side,target,privateTalk).filter(row=>row.result!=='interrupted').slice(-6)
-  .reduce((score,row)=>score+(row.result==='fulfilled'?3:-7),0),-15,12);
+  .reduce((score,row)=>score+(row.result==='fulfilled'?3:-7),0)+galacticDeliveredSupport(side,target,privateTalk),-15,12);
 }
 function galacticCommitmentChanges(pact,previous){
  if(!pact.actionId)return [];
@@ -25627,7 +25808,7 @@ function galacticAdvisorTick(s){
   const after=characterState(a.officer).expertise;
   if(after>before)states.push({label:['Erfahrung','Experience'],before,after});
   journalEntry('decisions',{title,summary:PD[a.world][0],characterId:a.officer,planetId:a.world,
-   states,stage:true,secret:a.side==='sep'},a.side);
+   states,stage:true,advisorTarget:a.target,secret:a.side==='sep'},a.side);
  }
 }
 function galacticDiplomacySaveValid(save){
@@ -26653,7 +26834,7 @@ function galacticFactionDesk(){
    .map(i=>'<button data-galactic-world="'+i+'">'+galacticEscape(PD[i][0])+' · '+galacticEscape(localizeText(atlasLocations[i].region))+'</button>').join('')+'</div>';
  if(section==='diplomacy'){
   const pacts=Object.entries(g.galactic?.pacts||{}).filter(([,p])=>p.until>=g.r&&galacticPair(p.a,p.b)===galacticPair(side,id)&&(!p.secret||p.a===side));
-  const privateTalk=side==='sep',credibility=galacticCredibility(side,id,privateTalk);
+  const privateTalk=side==='sep',credibility=galacticCredibility(side,id,privateTalk),aid=galacticDeliveredSupport(side,id,privateTalk);
   const commitments=galacticCommitmentHistory(side,id,privateTalk).slice(-8).reverse();
   content=galacticProfile(id,rows)+'<ul>'+pacts.map(([key,p])=>'<li>'+tr(...galacticPactLabels[p.kind])+' · '+tr('Bis Runde','Through round')+
    ' '+p.until+(p.world>=0?' · '+galacticEscape(PD[p.world][0]):'')+(p.frozen?' · '+tr('Eingefroren','Frozen')+' '+fiscalCredits(p.frozen):'')+
@@ -26663,6 +26844,7 @@ function galacticFactionDesk(){
     galacticEscape(key)+'">'+tr('Kündigen','Terminate')+'</button>':'')+'</li>').join('')+'</ul>'+
    '<p>'+tr('Verlässlichkeit bei diesem Partner','Reliability with this partner')+' · '+tr('Kostenänderung bei neuen Zusagen','Cost adjustment for new commitments')+
    ' '+(credibility<0?'+':'')+(credibility===0?0:-credibility)+' %</p>'+
+   (aid?'<p>'+tr('Kürzlich geleistete Unterstützung','Recent support delivered')+' · +'+aid+' '+tr('Punkte Verlässlichkeit','reliability points')+'</p>':'')+
    (commitments.length?'<details><summary>'+tr('Abgeschlossene Zusagen','Past commitments')+'</summary><ul>'+commitments.map(row=>
     '<li>'+tr(...galacticPactLabels[row.kind])+' · '+tr(...galacticCommitmentLabels[row.result])+' · '+tr('Runde','Round')+' '+row.ended+
     (row.world>=0?' · '+galacticEscape(PD[row.world][0]):'')+'</li>').join('')+'</ul></details>':'')+
