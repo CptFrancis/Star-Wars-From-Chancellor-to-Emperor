@@ -1441,13 +1441,21 @@ dialog.settings-window .settings-nav button[aria-current=page]{background:#30291
 .cc-person-warnings{display:flex;flex-wrap:wrap;gap:.45rem;list-style:none;padding:0;margin:.65rem 0}
 .cc-person-warnings li{border:1px solid #bc8352;border-radius:.28rem;padding:.2rem .48rem;color:#ffc687;background:#30251e}
 .cc-person-radar{margin:.5rem 0;color:var(--text)}
-.cc-person-radar svg{display:block;width:100%;height:auto;overflow:visible}
+.cc-person-radar svg{display:block;width:100%;height:auto;max-height:16rem;overflow:visible;background:transparent}
 .cc-person-radar text{fill:currentColor;font:10px system-ui}
 .cc-radar-rings{fill:none;stroke:currentColor;opacity:.24}
 .cc-radar-team-0{fill:#4acaac35;stroke:#4acaac;stroke-width:2}
 .cc-radar-team-1{fill:#739dfb35;stroke:#739dfb;stroke-width:2;stroke-dasharray:4 2}
 .cc-person-radar figcaption{display:flex;flex-wrap:wrap;gap:.45rem .8rem}
 .cc-person-radar small{flex-basis:100%}
+.cc-comparison-table{min-inline-size:0}
+.cc-comparison-table :is(th,td){vertical-align:top;overflow-wrap:anywhere;hyphens:auto}
+.cc-comparison-table th[scope=row]{inline-size:31%}
+.cc-comparison-table td small{display:block;color:var(--cc-muted,#a6b6c8)}
+.cc-comparison-table td ul{margin:0;padding-inline-start:1.15em}
+.cc-comparison-table caption{text-align:start;color:var(--cc-muted,#a6b6c8);padding-block:.65rem .3rem}
+.cc-comparison-table tbody+tbody tr:first-child th{padding-block-start:.9rem}
+.cc-person-skill-unavailable{color:var(--cc-muted,#a6b6c8)}
 .cc-radar-key-0,.cc-radar-key-1{border-inline-start:.2rem solid #4acaac;padding-inline-start:.35rem}
 .cc-radar-key-1{border-inline-start-color:#739dfb;border-inline-start-style:dashed}
  .cc-relationship-history{margin-block:.22rem .5rem}
@@ -1697,7 +1705,7 @@ function ap(s){
 }
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
 function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
-function neu(withTutorial=false){menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};expansionState(g).personaRevision=6;mig(g);galacticResetView();galacticCaptureHistory();if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
+function neu(withTutorial=false){menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};expansionState(g).personaRevision=8;mig(g);galacticResetView();galacticCaptureHistory();if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  hierarchyRound();expansionProgramsRound(g.nt);shadowRound(g.nt);warRound(g.nt);holoRound();
  g.p=g.p.filter(x=>{if(x.t>g.r)return 1;const l=hierarchyStoryText(x.l||'Alte Entscheidungen holen dich ein.');journalStage(x.title||l,()=>ap(x.e),()=>({answer:l,actors:x.actors,secret:x.secret??x.faction==='sep'}),x.faction||effectFaction(x.e),x.actionId);g.nt.push(l);log('Nachwirkung: '+l);return 0});
@@ -3445,6 +3453,7 @@ function figureActive(f){return alive(f)&&!['Noch nicht aktiv','Unbekannt','Gefa
 function archiveFigure(id,status,reason){
  const f=g.im.c.figures[id];
  if(!alive(f))return;
+ if(status==='Verstorben')characterRecordPersonalLoss(id);
  f.status=status;
  g.campaign.archive[id]=[characterTitle(id),status,reason];
  figureMemory(id,reason);
@@ -4104,6 +4113,7 @@ function readSaveText(text,limit=statSaveLimit){
  }
  if(!holoValidSave(x))throw Error(tr('Ungültige Kommunikationsdaten','Invalid communication data'));
  if(!characterRelationshipSaveValid(x))throw Error(tr('Ungültige Beziehungsdaten','Invalid character relationships'));
+ if(!characterPersonalLossesValid(x))throw Error(tr('Ungültige Verlustchronik','Invalid personal loss history'));
  if(!shadowValid(x))throw Error(tr('Ungültige Shadow-Collective-Daten','Invalid Shadow Collective data'));
  if(!expansionValid(x))throw Error(tr('Ungültige Verbandsdaten','Invalid unit data'));
  if(!hierarchyValidSave(x))throw Error(tr('Ungültige Laufbahndaten','Invalid career data'));
@@ -7024,6 +7034,105 @@ function characterRosterProfile(entry){
 }
 // Campaign interpretations of established positions and existing character dossiers.
 const characterPersonalityAnchors={
+ "kassius-konstantine":{bond:"institutional",stress:28,promotion:1,imperial:{"fl":2,"officers":1},
+  principle:["Für die Flotte muss klar sein, wer einen Einsatz ändern darf.","The fleet needs to know who can change an assignment."],
+  aversion:["Widersprüchliche Weisungen während eines laufenden Einsatzes.","Conflicting orders during an operation."]},
+ "captain-brunson":{bond:"institutional",stress:25,promotion:1,imperial:{"fl":2,"authority":1},
+  principle:["Ein kurzer Vorteil muss genutzt werden, solange das Ziel noch erreichbar ist.","Exploit a brief advantage while the target is still within reach."],
+  aversion:["Eine Verfolgung ohne klare Entscheidung über die verfügbaren Schiffe.","A pursuit without clarity on which ships can be committed."]},
+ "ciena-ree":{bond:"institutional",stress:31,promotion:1,imperial:{"fl":1,"officers":2},
+  principle:["Aus Verantwortung für die Besatzung verbindliche Zusagen einhalten.","Keep commitments out of a sense of responsibility to the crew."],
+  aversion:["Ein Befehl, der persönliche Bindungen als Druckmittel benutzt.","Orders that use personal ties as leverage."]},
+ "thane-kyrell":{bond:"ideological",stress:29,promotion:1,imperial:{"pl":1,"authority":-2,"rb":1},
+  principle:["Den Erfolg eines Befehls auch an seinen Folgen für andere messen.","Judge an order by its consequences for other people as well."],
+  aversion:["Gefolgschaft verlangen, ohne über die Folgen eines Einsatzes zu sprechen.","Demanding obedience without addressing a mission’s consequences."]},
+ "wedge-antilles":{bond:"personal",stress:34,promotion:1,imperial:{"fl":-1,"rb":2},
+  principle:["Fluggerät und Kameraden müssen vor dem Start einsatzbereit sein.","Aircraft and wingmen must be ready before launch."],
+  aversion:["Einen Anflug fortsetzen, wenn die Staffel keine Deckung mehr geben kann.","Continuing an approach once the squadron can no longer provide cover."]},
+ "jon-dutch-vander":{bond:"ideological",stress:31,promotion:1,imperial:{"rb":2,"authority":-1},
+  principle:["Für einen Einsatz müssen Ziel und Rückweg vor dem Start feststehen.","A mission needs a defined target and return route before launch."],
+  aversion:["Angriffe auf bewohnte Gebiete ohne militärischen Grund.","Attacks on populated areas without a military objective."]},
+ "nien-nunb":{bond:"personal",stress:32,promotion:1,imperial:{"rb":1,"pl":1},
+  principle:["Die Besatzung braucht auch auf ungewohnten Routen klare Absprachen.","The crew needs clear coordination even on unfamiliar routes."],
+  aversion:["Unklare Verantwortung im Cockpit.","Unclear responsibilities in the cockpit."]},
+ "bodhi-rook":{bond:"ideological",stress:22,promotion:0,imperial:{"intel":-1,"pl":1,"authority":-2},
+  principle:["Eine Meldung muss ankommen, wenn Menschen von ihr abhängen.","A message has to get through when others are counting on it."],
+  aversion:["Entscheidende Berichte aus Angst zurückhalten.","Withholding crucial reports out of fear."]},
+ "syril-karn":{bond:"institutional",stress:22,promotion:0,imperial:{"intel":2,"authority":1,"pl":-1},
+  principle:["Eine belegte Spur sollte auch bei Widerstand des Vorgesetzten geprüft werden.","A substantiated lead should be investigated even when a superior objects."],
+  aversion:["Vorfälle ablegen, ohne die verfügbaren Belege zu prüfen.","Filing an incident without examining the available evidence."]},
+ "gideon-hask":{bond:"institutional",stress:32,promotion:1,imperial:{"officers":2,"authority":1,"isb":1},
+  principle:["Dienstliche Verantwortung bedeutet auch Rückhalt für die Einheit.","Duty includes standing by the unit."],
+  aversion:["Absprachen, die die Zugehörigkeit zur Einheit infrage stellen.","Arrangements that call allegiance to the unit into question."]},
+ "almec":{bond:"political",stress:25,promotion:0,republic:{"vol":1,"wir":2},imperial:{"authority":1,"raw":1},
+  principle:["Wer die Versorgung sichert, soll an den Entscheidungen beteiligt bleiben.","Those who keep supplies moving should have a say in policy."],
+  aversion:["Eine öffentliche Prüfung der eigenen Lieferverträge.","Public scrutiny of his supply agreements."]},
+ "tiber-saxon":{bond:"political",stress:29,promotion:1,imperial:{"authority":2,"officers":1},
+  principle:["Ein Mandat hat nur Bestand, wenn seine Durchsetzung abgesichert ist.","A mandate lasts only if it can be enforced."],
+  aversion:["Rivalisierende Befehlsstellen außerhalb imperialer Aufsicht.","Rival centers of command outside Imperial oversight."]},
+ "rook-kast":{bond:"personal",stress:34,promotion:1,republic:{"mil":-1,"vol":-1},imperial:{"authority":-1,"rb":1},
+  principle:["Bindung an die eigene Truppe hat Vorrang vor fremden Weisungen.","Loyalty to her own troops takes priority over outside orders."],
+  aversion:["Eine Trennung loyaler Verbände ohne abgestimmten Auftrag.","Splitting loyal units without coordinating their orders."]},
+ "ursa-wren":{bond:"personal",stress:33,promotion:1,imperial:{"rb":1,"authority":-2},
+  principle:["Ein Bündnis soll Clan Wren schützen und ihm eigene Entscheidungen lassen.","An alliance should protect Clan Wren and preserve its own decisions."],
+  aversion:["Mitglieder ihrer Familie als Sicherheit für ein Bündnis einsetzen.","Using members of her family as security for an alliance."]},
+ "tristan-wren":{bond:"personal",stress:26,promotion:0,imperial:{"rb":1,"authority":-1},
+  principle:["Der Zusammenhalt der Familie darf in einem Machtkampf nicht leichtfertig aufgegeben werden.","Family ties should not be given up lightly in a struggle for power."],
+  aversion:["Befehle, die ihn ohne Vermittlung gegen seine Familie stellen.","Orders that pit him against his family without mediation."]},
+ "dak-ralter":{bond:"personal",stress:23,promotion:0,imperial:{"rb":1,"fl":-1},
+  principle:["Piloten und Schützen müssen beim Anflug in Verbindung bleiben.","Pilots and gunners need to stay in contact during the approach."],
+  aversion:["Einen Einsatz ohne überprüfte Ausrüstung beginnen.","Starting a mission without checking the equipment."]},
+ "biggs-darklighter":{bond:"personal",stress:29,promotion:1,imperial:{"rb":2,"authority":-1},
+  principle:["Die Aufgabe eines Rottenpartners hört am Ziel nicht auf.","A wingman’s duty does not end at the target."],
+  aversion:["Einen Kameraden bei einem gedeckten Anflug allein lassen.","Leaving a fellow pilot alone during a covered approach."]},
+ "shara-bey":{bond:"personal",stress:32,promotion:1,imperial:{"rb":1,"pl":1,"fl":-1},
+  principle:["Bei einer Eskorte setzt das langsamste Schiff das Tempo.","The slowest ship sets the pace on an escort mission."],
+  aversion:["Die Eskorte für ein zweitrangiges Ziel auflösen.","Breaking up the escort to pursue a secondary objective."]},
+ "lama-su":{bond:"political",stress:31,promotion:0,republic:{"wir":1,"vol":1},imperial:{"authority":-1,"raw":1},
+  principle:["Kamino muss über seine Lieferzusagen mitbestimmen.","Kamino should have a say in its commitments."],
+  aversion:["Aufträge ohne Zusagen für Kamino.","Orders that guarantee Kamino nothing in return."]},
+ "taun-we":{bond:"institutional",stress:26,promotion:0,republic:{"wir":1,"vol":1},
+  principle:["Diplomatische Besuche brauchen eine klare Zuständigkeit.","Diplomatic visits need a clear point of contact."],
+  aversion:["Überraschende Ansprüche unter Berufung auf unklare Vollmachten.","Unexpected demands backed by unclear credentials."]},
+ "nala-se":{bond:"personal",stress:30,promotion:0,republic:{"klo":1,"vol":1},imperial:{"ss":1,"authority":-2},
+  principle:["Über die Versorgung ihrer Patienten selbst entscheiden.","Retain control over her patients’ care."],
+  aversion:["Patienten als Druckmittel einsetzen.","Using patients as leverage."]},
+ "dr-royce-hemlock":{bond:"institutional",stress:34,promotion:1,imperial:{"intel":2,"authority":1,"raw":1},
+  principle:["Über Personal und Prioritäten seiner Abteilung selbst entscheiden.","Retain control over his division’s staff and priorities."],
+  aversion:["Externe Eingriffe in die Leitung seiner Projekte.","Outside intervention in his projects."]},
+ "emerie-karr":{bond:"personal",stress:24,promotion:0,imperial:{"ss":1,"pub":1,"authority":-1},
+  principle:["Medizinische Befunde und das Befinden der Patienten ernst nehmen.","Take medical findings and patient welfare seriously."],
+  aversion:["Politische Ziele über die Versorgung stellen.","Putting political objectives ahead of care."]},
+ "rampart":{bond:"institutional",stress:27,promotion:1,imperial:{"fl":2,"officers":1,"authority":1},
+  principle:["Die Flotte soll neue Verbände ausbilden und ausrüsten können.","The fleet should be able to train and equip new units."],
+  aversion:["Vorhaben ohne Rückendeckung der Flottenführung.","Initiatives without fleet command’s backing."]},
+ "kalani":{bond:"institutional",stress:38,promotion:0,republic:{"mils":1,"sys":1},imperial:{"rb":-1},
+  principle:["Weitere Mittel nur binden, wenn das Ziel erreichbar bleibt.","Commit additional resources only while the objective remains attainable."],
+  aversion:["Fortsetzung einer Operation ohne strategischen Nutzen.","Continuing an operation with no strategic benefit."]},
+ "sanjay-rash":{bond:"political",stress:25,promotion:0,republic:{"einf":2,"sys":1,"vol":-1},
+  principle:["Ein Bündnis muss die eigene Regierung handlungsfähig halten.","An alliance should keep his government in a position to act."],
+  aversion:["Eine Rückkehr zu Dendups Neutralitätspolitik.","A return to Dendup’s policy of neutrality."]},
+ "admiral-raddus":{bond:"ideological",stress:36,promotion:1,republic:{"mil":1,"vol":1},imperial:{"fl":-2,"rb":2},
+  principle:["Eine zugesagte Flotte muss auch rechtzeitig einsatzbereit sein.","A promised fleet must actually be ready on time."],
+  aversion:["Lange Beratungen ohne Zusage von Schiffen.","Lengthy deliberations without a commitment of ships."]},
+ "antoc-merrick":{bond:"personal",stress:33,promotion:1,republic:{"mil":1,"vol":1},imperial:{"fl":-1,"rb":2},
+  principle:["Eine Staffel ist nur so stark wie ihre Zusammenarbeit.","A squadron is only as strong as its teamwork."],
+  aversion:["Einsätze ohne gegenseitige Deckung.","Missions without mutual cover."]},
+ "garven-dreis":{bond:"personal",stress:31,promotion:1,imperial:{"fl":-1,"rb":2},
+  principle:["Jeder Anflug braucht Piloten, die einander decken.","Every approach needs pilots who cover each other."],
+  aversion:["Kameraden ohne Deckung zurücklassen.","Leaving fellow pilots without cover."]},
+ "cham-syndulla":{bond:"ideological",stress:35,promotion:1,republic:{"vol":2,"th":-1},imperial:{"rb":2,"authority":-2},
+  principle:["Bündnisse sind sinnvoll, wenn Ryloth selbstbestimmt bleibt.","Alliances are worthwhile while Ryloth retains self-government."],
+  aversion:["Korruption und fremde Verwaltung auf Ryloth.","Corruption and imposed rule on Ryloth."]},
+ "fenn-rau":{bond:"personal",stress:35,promotion:1,republic:{"mil":1,"vol":1},imperial:{"authority":-1,"rb":2},
+  principle:["Abkommen müssen seine Leute schützen.","Agreements must protect his people."],
+  aversion:["Versprechen, die seine Einheit entbehrlich machen.","Promises that treat his unit as expendable."]},
+ "gar-saxon":{bond:"political",stress:31,promotion:1,republic:{"th":1,"vol":-1},imperial:{"authority":2,"officers":1},
+  principle:["Erwartet ein klares Mandat für die ihm unterstellten Kräfte.","Expects a clear mandate for the forces under him."],
+  aversion:["Duldung bewaffneter Rivalen neben seiner eigenen Truppe.","Tolerating armed rivals alongside his own force."]},
+ "brom-titus":{bond:"institutional",stress:23,promotion:0,imperial:{"fl":2,"officers":1},
+  principle:["Technischer Vorsprung soll gegnerische Rückzüge verhindern.","Technological superiority should prevent enemy withdrawal."],
+  aversion:["Einsatzpläne, die seinen Abfangverband umgehen.","Operational plans that bypass his interdiction force."]},
  'farr':{bond:'personal',stress:24,promotion:0,agenda:{"relief":1,"order":-1},republic:{"vol":2,"sen":1},
   principle:["Rodias Versorgung auch in einer politischen Krise sichern.","Keep Rodia supplied during a political crisis."],
   aversion:["Die Notlage seines Heimatplaneten bei Verhandlungen ausnutzen.","Exploiting his homeworld’s hardship in negotiations."]},
@@ -7401,8 +7510,8 @@ function characterCenterLocation(contact){
  return tr('Aufenthaltsort','Location')+' · '+guideEscape(holoLocationText(contact))+
   (destination!=null&&destination!==holoKnownWorld(contact)?' · '+tr('Ziel','Destination')+' '+guideEscape(warName(destination)):'');
 }
-function characterCenterCommitments(id,contact){
- if(holoLocationPrivate(contact))return '';
+function characterCenterCommitmentFacts(id,contact){
+ if(holoLocationPrivate(contact))return [];
  const list=[];
  if(contact.operation||contact.job){
   let detail=holoOperation(contact);
@@ -7421,6 +7530,10 @@ function characterCenterCommitments(id,contact){
   if(advisory)list.push([['Diplomatisches Beratermandat','Diplomatic advisory mandate'],
    warName(advisory.world)+' · '+tr('Bis Runde','Through round')+' '+advisory.until]);
  }
+ return list;
+}
+function characterCenterCommitments(id,contact){
+ const list=characterCenterCommitmentFacts(id,contact);
  return list.length?'<dl class="cc-person-facts cc-person-commitments">'+list.map(([label,value])=>
   '<div><dt>'+tr(...label)+'</dt><dd>'+guideEscape(value)+'</dd></div>').join('')+'</dl>':'';
 }
@@ -7482,6 +7595,10 @@ function characterCenterBiography(entry){
  if(entry.archive?.[2])return localizeText(entry.archive[2]);
  return castProfiles[entry.id]?tr(...castProfiles[entry.id].slice(4,6)):'';
 }
+function characterCenterFocusText(id,values,index){
+ return tr(...(id==='crosshair'&&!g.im.on&&index===1?['Abstimmung mit Kloneinheit 99','Coordination with Clone Force 99']:
+  values.slice(index*2,index*2+2)));
+}
 function characterCenterPersonality(entry){
  const profile=castProfiles[entry.id],member=entry.dossier?.id===entry.id?entry.dossier:null;
  const identity=characterPersonalityAnchor(entry.id);
@@ -7493,8 +7610,7 @@ function characterCenterPersonality(entry){
  const labels=individual?[['Stärke','Strength'],['Herausforderung','Challenge'],['Motivation','Motivation']]:
   [['Rollenschwerpunkt','Role focus'],['Grenzen der Rolle','Role limitations'],['Auftrag der Rolle','Role mandate']];
  const traits=values?'<dl class="cc-person-facts">'+labels.map((label,i)=>'<div><dt>'+tr(...label)+'</dt><dd>'+
-  guideEscape(tr(...(member.id==='crosshair'&&!g.im.on&&i===1?['Abstimmung mit Kloneinheit 99','Coordination with Clone Force 99']:
-   values.slice(i*2,i*2+2))))+'</dd></div>').join('')+'</dl>':'';
+  guideEscape(characterCenterFocusText(member.id,values,i))+'</dd></div>').join('')+'</dl>':'';
  const disposition=!expansionNew.has(entry.id)&&profile?profile.slice(2,4):member&&expansionDispositions[member.role];
  const motivations=identity?[
   [['Überzeugung','Conviction'],tr(...identity.principle)],
@@ -7546,8 +7662,13 @@ function characterCenterWarnings(entry,contact){
  return warnings.length?'<ul class="cc-person-warnings" aria-label="'+tr('Warnungen','Warnings')+'">'+
   warnings.map(warning=>'<li>'+guideEscape(warning)+'</li>').join('')+'</ul>':'';
 }
+const characterSkillStatusLabels={
+ unknown:['Unbekannt','Unknown'],inapplicable:['Nicht anwendbar','Not applicable'],
+ unqualified:['Keine Rangfreigabe','Rank does not qualify']
+};
 const characterCenterSkillFactorLabels={
  specialty:['Fachliche Eignung','Role aptitude'],approach:['Gewählte Taktik','Selected approach'],
+ debrief:['Lehre aus einem Einsatzbericht','Lesson from an operation report'],
  experience:['Praxis und Fachwissen','Practice and expertise'],reputation:['Militärischer Ruf','Military reputation'],
  standing:['Loyalität und Vertrauen','Loyalty and trust'],cooperation:['Zusammenarbeit','Cooperation'],
  strain:['Belastung','Strain'],limit:['Grenze des Spielwerts','Game value limit']
@@ -7556,7 +7677,7 @@ function characterCenterSigned(value){
  return (value>0?'+':'')+value.toLocaleString(gameLanguage,{maximumFractionDigits:2});
 }
 function characterCenterSkillSummary(skills){
- const practical=skills.filter(skill=>skill.authorized).sort((a,b)=>b.value-a.value);
+ const practical=skills.filter(skill=>Number.isFinite(skill.value)).sort((a,b)=>b.value-a.value);
  if(practical.length<2||practical[0].value===practical.at(-1).value)return '';
  const high=practical[0],low=practical.at(-1);
  return '<dl class="cc-person-facts cc-person-skill-summary">'+
@@ -7579,7 +7700,7 @@ function characterCenterAbilities(entry,plan='strategic'){
  if(!characterCenterCanReadSkills(entry.id))return '<p class="ui-empty">'+
   tr('Die Einsatzwerte dieses Charakters sind derzeit nicht einsehbar.',
    'This character’s operational ratings are currently unavailable.')+'</p>';
- const skills=roles.map(role=>({role,authorized:hierarchyCanCommand(entry.id,role),...warSkillBreakdown(entry.id,role,plan)}));
+ const skills=roles.map(role=>({role,...(hierarchyCanCommand(entry.id,role)?warSkillBreakdown(entry.id,role,plan):{})}));
  const options=Object.entries(warPlans).map(([id,label])=>'<option value="'+id+'" '+(id===plan?'selected':'')+'>'+tr(...label.slice(0,2))+'</option>').join('');
  return '<label class="cc-person-plan">'+tr('Einsatztaktik','Operation approach')+
   '<select data-character-approach>'+options+'</select></label>'+
@@ -7588,6 +7709,8 @@ function characterCenterAbilities(entry,plan='strategic'){
   characterCenterSkillSummary(skills)+
   '<dl class="cc-person-facts cc-person-ability-meters">'+skills.map(({role,value,factors})=>{
    const label=guideEscape(warText(warRoles,role));
+   if(value===undefined)return '<div><dt>'+label+'</dt><dd class="cc-person-skill-unavailable">'+
+    tr(...characterSkillStatusLabels.unqualified)+'</dd></div>';
    const breakdown='<dd class="cc-person-skill-detail"><details><summary>'+
     tr('Berechnung','Calculation')+' · '+label+'</summary><ul>'+Object.entries(factors).filter(([,delta])=>delta!==0).map(([key,delta])=>
      '<li><span>'+tr(...characterCenterSkillFactorLabels[key])+'</span><strong>'+
@@ -7621,8 +7744,11 @@ function characterCenterAssignments(entry,contact){
   (blocked?'<p>'+guideEscape(blocked)+'</p>':'<p>'+tr('Kosten je Beratung','Cost per consultation')+' · '+credit(characterActionCost(id))+'</p>'+
    (affected?'<ul>'+affected+'</ul>':'<p>'+tr('Die vorgesehenen Spielwerte stehen bereits an ihrer Grenze.','The affected game values are already at their limits.')+'</p>')+
    '<button type="button" data-cc-consult>'+tr('Beratung beauftragen','Commission consultation')+'</button>'):'';
+ const debrief=holoCareerCase(id);
+ const report=debrief&&expansionServiceCareerRules.has(debrief.id)?
+  '<button type="button" data-cc-debrief>'+tr('Einsatz auswerten','Review operation')+'</button>':'';
  return '<section class="cc-person-assignments"><h4>'+tr('Einsatzbefugnisse und Auftragswirkung','Assignment authority and effects')+'</h4>'+
-  '<p>'+assignmentText+'</p>'+roleRestrictions+administration+advisory+'</section>';
+  '<p>'+assignmentText+'</p>'+roleRestrictions+administration+advisory+report+'</section>';
 }
 function characterCenterNoData(){
  return '<p class="ui-empty">'+tr('Für diesen Charakter sind hier keine Angaben verfügbar.','No information is available here for this character.')+'</p>';
@@ -7786,7 +7912,7 @@ function characterList(title,entries,render){
    const knownStatus=characterPlayerAccess(id,true)&&['held','missing','injured','inactive'].includes(characterCenterStatus(id,contact));
    if(readable||knownStatus)knownAvailability.set(id,hierarchyDutyAvailable(id)?'ready':'busy');
    if(!readable)continue;
-   const roles=warRolesFor(id);
+   const roles=warRolesFor(id).filter(role=>hierarchyCanCommand(id,role));
    if(!roles.length)continue;
    abilities.set(id,roles);
    const plan=warApproachPreference(id);
@@ -7964,6 +8090,9 @@ function characterList(title,entries,render){
    const contact=characterCenterContact(selection),kind=button.dataset.ccContact;
    if(!holoLocationPrivate(contact)&&((kind==='holo'&&contact.remote)||(kind==='personal'&&contact.personal)))
     holoOpen(selection,kind);
+  }else if(button.hasAttribute('data-cc-debrief')){
+   const debrief=holoCareerCase(selection);
+   if(debrief&&expansionServiceCareerRules.has(debrief.id)&&!holoLocationPrivate(characterCenterContact(selection)))expansionStoryDialog(debrief.id);
   }else if(button.hasAttribute('data-cc-consult')){
    const contact=characterCenterContact(selection);
    if(!holoLocationPrivate(contact)&&canCharacterPlan(selection))runCharacterPlan(selection);
@@ -8195,7 +8324,7 @@ const encyclopediaSourceRecords={
  "General Kleeve":{"status":"unconfirmed","url":null},
  "Kraken":{"status":"unconfirmed","url":null},
  "Tikkes":{"status":"unconfirmed","url":null},
- "Sanjay Rash":{"status":"identity","url":"https://www.starwars.com/databank/king-sanjay-rash"},
+ "Sanjay Rash":{"status":"detail","url":"https://www.starwars.com/databank/king-sanjay-rash"},
  "EV-A4-D":{"status":"identity","url":"https://www.starwars.com/databank/ev-a4-d"},
  "TF-1726":{"status":"unconfirmed","url":null},
  "Sun Fac":{"status":"unconfirmed","url":null},
@@ -8210,13 +8339,13 @@ const encyclopediaSourceRecords={
  "San Hill":{"status":"detail","url":"https://www.starwars.com/databank/san-hill"},
  "Rush Clovis":{"status":"detail","url":"https://www.starwars.com/databank/rush-clovis"},
  "Nix Card":{"status":"detail","url":"https://www.starwars.com/databank/nix-card"},
- "Lama Su":{"status":"identity","url":"https://www.starwars.com/databank/lama-su"},
+ "Lama Su":{"status":"detail","url":"https://www.starwars.com/databank/lama-su"},
  "Nala Se":{"status":"detail","url":"https://www.starwars.com/databank/nala-se"},
- "Taun We":{"status":"identity","url":"https://www.starwars.com/databank/taun-we"},
+ "Taun We":{"status":"detail","url":"https://www.starwars.com/databank/taun-we"},
  "Jango Fett":{"status":"detail","url":"https://www.starwars.com/databank/jango-fett"},
  "Boba Fett":{"status":"identity","url":"https://www.starwars.com/databank/boba-fett"},
- "Dr. Royce Hemlock":{"status":"identity","url":"https://www.starwars.com/databank/dr-royce-hemlock"},
- "Emerie Karr":{"status":"identity","url":"https://www.starwars.com/databank/dr-emerie-karr"},
+ "Dr. Royce Hemlock":{"status":"detail","url":"https://www.starwars.com/databank/dr-royce-hemlock"},
+ "Emerie Karr":{"status":"detail","url":"https://www.starwars.com/databank/dr-emerie-karr"},
  "Arihnda Pryce":{"status":"detail","url":"https://www.starwars.com/databank/governor-pryce"},
  "Tiaan Jerjerrod":{"status":"detail","url":"https://www.starwars.com/databank/moff-jerjerrod"},
  "Moff Mors":{"status":"unconfirmed","url":null},
@@ -8283,10 +8412,10 @@ const encyclopediaSourceRecords={
  "Lio Partagaz":{"status":"detail","url":"https://www.starwars.com/databank/major-partagaz"},
  "Iden Versio":{"status":"detail","url":"https://www.starwars.com/databank/commander-iden-versio"},
  "Del Meeko":{"status":"identity","url":"https://www.starwars.com/databank/agent-del-meeko"},
- "Gideon Hask":{"status":"identity","url":"https://www.starwars.com/databank/agent-gideon-hask"},
+ "Gideon Hask":{"status":"detail","url":"https://www.starwars.com/databank/agent-gideon-hask"},
  "Seyn Marana":{"status":"detail","url":"https://www.starwars.com/news/meet-the-empires-best-christie-golden-on-battlefront-ii-inferno-squad"},
  "Agent Tierny":{"status":"identity","url":"https://www.starwars.com/databank/agent-tierny"},
- "Syril Karn":{"status":"identity","url":"https://www.starwars.com/databank/syril-karn"},
+ "Syril Karn":{"status":"detail","url":"https://www.starwars.com/databank/syril-karn"},
  "Linus Mosk":{"status":"unconfirmed","url":null},
  "Mara Jade":{"status":"unconfirmed","url":null},
  "Armand Isard":{"status":"unconfirmed","url":null},
@@ -8322,7 +8451,7 @@ const encyclopediaSourceRecords={
  "Crix Madine":{"status":"detail","url":"https://www.starwars.com/databank/general-madine"},
  "Hera Syndulla":{"status":"identity","url":"https://www.starwars.com/databank/hera-syndulla"},
  "Saw Gerrera":{"status":"identity","url":"https://www.starwars.com/databank/saw-gerrera"},
- "Admiral Raddus":{"status":"identity","url":"https://www.starwars.com/databank/admiral-raddus"},
+ "Admiral Raddus":{"status":"detail","url":"https://www.starwars.com/databank/admiral-raddus"},
  "Davits Draven":{"status":"identity","url":"https://www.starwars.com/databank/general-draven"},
  "Antoc Merrick":{"status":"detail","url":"https://www.starwars.com/databank/general-merrick"},
  "Airen Cracken":{"status":"unconfirmed","url":null},
@@ -8339,21 +8468,21 @@ const encyclopediaSourceRecords={
  "Han Solo":{"status":"detail","url":"https://www.starwars.com/databank/han-solo"},
  "Chewbacca":{"status":"detail","url":"https://www.starwars.com/databank/chewbacca"},
  "Lando Calrissian":{"status":"detail","url":"https://www.starwars.com/databank/lando-calrissian"},
- "Wedge Antilles":{"status":"identity","url":"https://www.starwars.com/databank/wedge-antilles"},
- "Biggs Darklighter":{"status":"identity","url":"https://www.starwars.com/databank/biggs-darklighter"},
+ "Wedge Antilles":{"status":"detail","url":"https://www.starwars.com/databank/wedge-antilles"},
+ "Biggs Darklighter":{"status":"detail","url":"https://www.starwars.com/databank/biggs-darklighter"},
  "Nien Nunb":{"status":"detail","url":"https://www.starwars.com/databank/nien-nunb"},
- "Garven Dreis":{"status":"identity","url":"https://www.starwars.com/databank/garven-dreis"},
- "Jon „Dutch“ Vander":{"status":"identity","url":"https://www.starwars.com/databank/jon-dutch-vander"},
+ "Garven Dreis":{"status":"detail","url":"https://www.starwars.com/databank/garven-dreis"},
+ "Jon „Dutch“ Vander":{"status":"detail","url":"https://www.starwars.com/databank/jon-dutch-vander"},
  "Jek Tono Porkins":{"status":"identity","url":"https://www.starwars.com/databank/jek-porkins"},
  "Wes Janson":{"status":"identity","url":"https://www.starwars.com/databank/wes-janson"},
  "Derek „Hobbie“ Klivian":{"status":"identity","url":"https://www.starwars.com/databank/derek-hobbie-klivian"},
  "Tycho Celchu":{"status":"unconfirmed","url":null},
  "Corran Horn":{"status":"unconfirmed","url":null},
  "Thane Kyrell":{"status":"detail","url":"https://www.starwars.com/news/yusaku-komiyama-lost-stars-manga"},
- "Shara Bey":{"status":"unconfirmed","url":null},
+ "Shara Bey":{"status":"detail","url":"https://www.starwars.com/news/the-end-of-the-beginning-in-star-wars-shattered-empire-4-exclusive-preview"},
  "Evaan Verlaine":{"status":"unconfirmed","url":null},
  "Zev Senesca":{"status":"identity","url":"https://www.starwars.com/databank/zev-senesca"},
- "Dak Ralter":{"status":"identity","url":"https://www.starwars.com/databank/dak-ralter"},
+ "Dak Ralter":{"status":"detail","url":"https://www.starwars.com/databank/dak-ralter"},
  "Cassian Andor":{"status":"identity","url":"https://www.starwars.com/databank/cassian-andor"},
  "Jyn Erso":{"status":"detail","url":"https://www.starwars.com/databank/jyn-erso"},
  "Bodhi Rook":{"status":"detail","url":"https://www.starwars.com/databank/bodhi-rook"},
@@ -8401,7 +8530,7 @@ const encyclopediaSourceRecords={
  "Marg Krim":{"status":"identity","url":"https://www.starwars.com/databank/marg-krim"},
  "Fife":{"status":"identity","url":"https://www.starwars.com/databank/fife"},
  "Ziton Moj":{"status":"identity","url":"https://www.starwars.com/databank/ziton-moj"},
- "Almec":{"status":"identity","url":"https://www.starwars.com/databank/prime-minister-almec"},
+ "Almec":{"status":"detail","url":"https://www.starwars.com/databank/prime-minister-almec"},
  "Rafa Martez":{"status":"unconfirmed","url":null},
  "Trace Martez":{"status":"unconfirmed","url":null},
  "Tobias Beckett":{"status":"identity","url":"https://www.starwars.com/databank/tobias-beckett"},
@@ -8410,8 +8539,8 @@ const encyclopediaSourceRecords={
  "Bo-Katan Kryze":{"status":"identity","url":"https://www.starwars.com/databank/bo-katan-kryze"},
  "Pre Vizsla":{"status":"identity","url":"https://www.starwars.com/databank/pre-vizsla"},
  "Gar Saxon":{"status":"detail","url":"https://www.starwars.com/databank/gar-saxon"},
- "Tiber Saxon":{"status":"identity","url":"https://www.starwars.com/databank/tiber-saxon"},
- "Rook Kast":{"status":"identity","url":"https://www.starwars.com/databank/rook-kast"},
+ "Tiber Saxon":{"status":"detail","url":"https://www.starwars.com/databank/tiber-saxon"},
+ "Rook Kast":{"status":"detail","url":"https://www.starwars.com/databank/rook-kast"},
  "Fenn Rau":{"status":"detail","url":"https://www.starwars.com/databank/fenn-rau"},
  "Ursa Wren":{"status":"detail","url":"https://www.starwars.com/databank/ursa-wren"},
  "Tristan Wren":{"status":"detail","url":"https://www.starwars.com/databank/tristan-wren"},
@@ -8425,7 +8554,7 @@ const encyclopediaSourceRecords={
  "Greez Dritus":{"status":"detail","url":"https://www.starwars.com/databank/greez"},
  "Bendu":{"status":"identity","url":"https://www.starwars.com/databank/bendu"},
  "Grogu":{"status":"detail","url":"https://www.starwars.com/databank/grogu"},
- "Shmi Skywalker":{"status":"detail","url":"https://www.starwars.com/databank/anakin-skywalker"},
+ "Shmi Skywalker":{"status":"detail","url":"https://www.starwars.com/databank/shmi-skywalker-lars"},
  "R2-D2":{"status":"identity","url":"https://www.starwars.com/databank/r2-d2"},
  "C-3PO":{"status":"identity","url":"https://www.starwars.com/databank/c-3po"},
  "Chopper":{"status":"detail","url":"https://www.starwars.com/databank/chopper"},
@@ -8513,9 +8642,10 @@ function encyclopediaEntries(){
   add('bank-'+id,name,tr(...position),'rep','bank',bankingPlaces[id],tr(...description));
  const catalogFaction=(p,side)=>({reb:'alliance',other:'neutral',rep:p.group==='jedi'?'jedi':'rep',imp:'imp',sep:'sep',bank:'bank'})[side]||'neutral';
  for(const p of expansionPeople.values()){
-  const imperialSide=p.later||p.side;
+  const reviewed=expansionReviewedPersona(p.id,8);
+  const imperialSide=reviewed?.imperialSide||p.later||p.side;
   const phases=p.historical?[['ref',p.side]]:[
-   ...(!p.imperialOnly&&!['imp','reb'].includes(p.side)?[['rep',p.side]]:[]),
+   ...(!p.imperialOnly&&!reviewed?.imperialOnly&&!['imp','reb'].includes(p.side)?[['rep',p.side]]:[]),
    ...(!p.lastRound&&p.end!==2&&!['rep','sep','bank'].includes(imperialSide)?[['imp',imperialSide]]:[])
   ];
   if(!phases.length)phases.push(['imp',imperialSide]);
@@ -11079,11 +11209,25 @@ function characterName(id){
 function characterRank(){return g&&hierarchyThrawnTier()?hierarchyLabel(hierarchyRank('thrawn').id):tr('Noch nicht eingeführt','Not yet introduced')}
 function characterTitle(id){return hierarchyTitle(id)}
 const characterFieldLinkLimit=128;
+const characterRevisionSevenLinks=[
+ ['lama-su','taun-we',67,'professional'],['lama-su','nala-se',60,'professional'],
+ ['gar-saxon','fenn-rau',22,'rivalry'],['antoc-merrick','garven-dreis',75,'personal']
+];
+const characterRevisionEightLinks=[
+ ['biggs-darklighter','luke',84,'personal'],['wedge-antilles','biggs-darklighter',61,'professional'],
+ ['almec','satine-kryze',52,'professional'],['syril-karn','linus-mosk',64,'professional'],
+ ['kassius-konstantine','grand',56,'professional']
+];
+function characterSeededLinks(save=g){
+ const revision=save?.expansion?.personaRevision??0;
+ if(revision>=8)return [...castLinks,...characterRevisionSevenLinks,...characterRevisionEightLinks];
+ return revision>=7?[...castLinks,...characterRevisionSevenLinks]:castLinks;
+}
 function characterRelationshipPairs(){
- return [...castLinks,...Object.keys(g.characterSystem?.fieldLinks??{}).map(key=>key.split('.'))];
+ return [...characterSeededLinks(),...Object.keys(g.characterSystem?.fieldLinks??{}).map(key=>key.split('.'))];
 }
 function characterLinkDefinition(a,b){
- return castLinks.find(([x,y])=>x===a&&y===b||x===b&&y===a)||
+ return characterSeededLinks().find(([x,y])=>x===a&&y===b||x===b&&y===a)||
   (Object.hasOwn(g.characterSystem?.fieldLinks??{},linkKey(a,b))?[a,b,50,'professional']:null);
 }
 function getCharacterLink(a,b,publicView=false){
@@ -11141,7 +11285,7 @@ function characterRelationshipSaveValid(save){
  const dictionaries=[field,known,history];
  if(dictionaries.some(value=>!value||typeof value!=='object'||Array.isArray(value)))return false;
  const validNumber=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max;
- const seeded=new Set(castLinks.map(([a,b])=>linkKey(a,b)));
+ const seeded=new Set(characterSeededLinks(save).map(([a,b])=>linkKey(a,b)));
  const keys=Object.keys(field);
  if(keys.length>characterFieldLinkLimit)return false;
  for(const key of keys){
@@ -11194,6 +11338,29 @@ function changeCharacter(id,{favor=0,expertise=0,pressure=0,action=false,note=nu
   ...(choice?{choice}:{}),...(sourceId?{sourceId}:{}),...(classified?{secret:true}:{}),
   ...(Object.keys(changes).length?{changes}:{})});
  row.notes.length=Math.min(14,row.notes.length);
+}
+function characterPersonalLossesValid(save){
+ const losses=save.characterSystem?.confirmedLosses;
+ if(losses===undefined)return true;
+ return losses!==null&&typeof losses==='object'&&!Array.isArray(losses)&&
+  Object.entries(losses).every(([id,round])=>castNames.has(id)&&!expansionDroidIds.has(id)&&
+   Number.isSafeInteger(round)&&round>=1&&round<=save.r);
+}
+function characterRecordPersonalLoss(id){
+ const state=g.characterSystem;
+ if(!state||!castNames.has(id)||expansionDroidIds.has(id)||journalContext?.secret||
+    journalContext?.faction==='sep'||Object.hasOwn(state.confirmedLosses??{},id))return;
+ (state.confirmedLosses??={})[id]=g.r;
+ for(const {other,value,type} of characterLinks(id)){
+  if(!characterBaseActive(other)||!castProfiles[other]||
+     ['dead','missing','captured'].includes(g.warfare?.people?.[other]?.status))continue;
+  const close=type==='personal'||type==='mentor';
+  if(value<(close?35:70)||!close&&type!=='alliance')continue;
+  const pressure=Math.round(2+value/14+(close?2:0)+(characterPersonalityAnchor(other)?.bond==='personal'?2:0));
+  const person=characterName(id);
+  changeCharacter(other,{pressure,note:['Bestätigter persönlicher Verlust: '+person,'Confirmed personal loss: '+person],
+   source:{id:'personal-loss.'+id,title:['Persönlicher Verlust','Personal loss']}});
+ }
 }
 const characterPledgeWorld=rule=>atlasSystemIds.get(atlasNameKey(rule.planet));
 const characterPledgeLabels={
@@ -11362,14 +11529,23 @@ function updateCastRound(notes){
  const id=ranked[0][0],profile=castProfiles[id],opposed=imperial?g.im.c.figures[id]?.faction!=='Imperium':['padme','bail','mon'].includes(id)&&thr()>35;
  const domain=profile[1],rebelEffect={politics:'politics+1',civic:'pub+1',fleet:'rf+1',finance:'supply+1',intel:'infiltration+1',force:'intel-1'};
  const effects=opposed?(imperial?g.im.c.figures[id]?.faction==='Unabhängig'?'':rebelEffect[domain]:'al+1'):(imperial?profile[9]:profile[8]);
- const note=[characterName(id)+' meldet eine eigene Initiative. '+profile[4],characterName(id)+' reports an initiative of their own. '+profile[5]];
+ const advisory=characterPlayerAccess(id)&&!opposed;
+ const note=advisory?
+  [characterName(id)+' hat eine Empfehlung für die nächste Beratung. '+profile[4],
+   characterName(id)+' has a recommendation for the next consultation. '+profile[5]]:
+  [characterName(id)+' meldet eine eigene Initiative. '+profile[4],characterName(id)+' reports an initiative of their own. '+profile[5]];
+ const side=imperial?'imp':['dooku','grievous','gunray'].includes(id)?'sep':'rep';
  journalStage(note,()=>{
+  if(advisory){
+   changeCharacter(id,{action:true,note,secret:side==='sep'});
+   return;
+  }
   if(effects)(imperial?ce:ap)(effects);
   changeCharacter(id,{pressure:-4,expertise:2,action:true,note});
-  const link=castLinks.find(([a,b])=>(a===id&&characterActive(b))||(b===id&&characterActive(a)));
+  const link=characterSeededLinks().find(([a,b])=>(a===id&&characterActive(b))||(b===id&&characterActive(a)));
   if(link)changeCharacterLink(link[0],link[1],link[3]==='rivalry'?-1:1);
- },()=>({characterId:id,actors:[characterName(id)],characterKind:'initiative'}),imperial?'imp':['dooku','grievous','gunray'].includes(id)?'sep':'rep');
- notes.push(localizeText(tr(...note)));
+ },()=>({characterId:id,actors:[characterName(id)],characterKind:advisory?'recommendation':'initiative',secret:side==='sep'}),side);
+ notes.push(side==='sep'?tr('Ein neuer Bericht liegt im vertraulichen Kanal der Separatisten vor.','A new report is available on the confidential Separatist channel.'):localizeText(tr(...note)));
 }
 
 
@@ -11533,7 +11709,7 @@ function registerDynamicCast(){
     ch:effects.map((e,i)=>({t:'',e,h:()=>{
      g.u[eventId]=g.r;
      changeCharacter(id,{favor:[3,1,1,-2][i],expertise:i===0?2:1,pressure:[-3,-1,-1,3][i],action:true});
-     const tie=castLinks.find(([a,b])=>a===id&&characterActive(b)||b===id&&characterActive(a));
+     const tie=characterSeededLinks().find(([a,b])=>a===id&&characterActive(b)||b===id&&characterActive(a));
      if(i===2&&tie)changeCharacterLink(tie[0],tie[1],3);
     }}))};
    EVM[eventId]=event;castCardIds.set(eventId,event);
@@ -11747,7 +11923,7 @@ function registerCharacterStatistics(){
   statRegister('imp.person.thrawn.'+key,'people','imp','Thrawn · '+de,'Thrawn · '+en,'count',
    ()=>characterVisible('thrawn')?(key==='rank'?hierarchyThrawnTier():thrawnState()[key]):null,0,'character');
  }
- for(const [a,b] of castLinks){
+ for(const [a,b] of characterSeededLinks()){
   if(characterPrivateLinks.has(linkKey(a,b)))continue;
   for(const phase of ['rep','imp']){
    const category=phase==='imp'&&[a,b].some(id=>['luke','leia','vader'].includes(id))?'sky':'people';
@@ -11901,7 +12077,7 @@ function castAgendaResponse(id,policy){
  const reaction=characterPolicyResponse(id,policy);
  changeCharacter(id,{favor:response[0]+reaction,expertise:response[1],pressure:response[2]-reaction,action:true});
  if(policy==='mediate'||policy==='order'){
-  const tie=castLinks.find(([a,b])=>a===id&&characterActive(b)||b===id&&characterActive(a));
+  const tie=characterSeededLinks().find(([a,b])=>a===id&&characterActive(b)||b===id&&characterActive(a));
   if(tie)changeCharacterLink(tie[0],tie[1],policy==='mediate'?3:-2);
  }
 }
@@ -11922,6 +12098,7 @@ function makeCastAgenda(id,name,imperial,agenda){
  return row;
 }
 function prepareCastAgenda(event){
+ if(expansionServiceCareerRules.has(event.id))event.x=tr(...expansionCareerPrompt(event));
  if(!event.textFor)return;
  const fields=event.textFor(gameLanguage),id=event.characterId,domain=castProfiles[id][1];
  const data=g.im.on?{politics:['Autorität','Authority',g.im.c.authority],civic:['Öffentliche Loyalität','Public loyalty',g.im.pl],
@@ -12010,7 +12187,7 @@ function changeCastCareer(id,step,automatic=false){
    figure.trust=C(figure.trust+step,0,100);
    figure.influence=C(figure.influence+step*2,0,100);
   }
-  const link=castLinks.find(([a,b,,type])=>type==='rivalry'&&(a===id&&characterActive(b)||b===id&&characterActive(a)));
+  const link=characterSeededLinks().find(([a,b,,type])=>type==='rivalry'&&(a===id&&characterActive(b)||b===id&&characterActive(a)));
   if(link)changeCharacterLink(link[0],link[1],step>0?-2:1);
  },()=>({characterId:id,characterKind:step>0?'promotion':'demotion',actors:[characterName(id)],answer:note}),activeFaction());
  return true;
@@ -12389,8 +12566,9 @@ function warRolesFor(id){
  if(id==='ahsoka-tano'&&g?.im.on&&g.expansion?.answers['exp.career.ahsoka-accord']===0&&expansionSide(id)==='imp')return ['intel','defense'];
  const fixed=expansionIndividualSpecialties[id];
  const revised=g?.expansion?.personaRevision>=2?expansionRevisedSpecialties[id]:null;
- const reviewed=expansionReviewedPersona(id)?.skills;
- const specialties=Object.entries({...fixed,...revised,...reviewed}).filter(([,points])=>points>0).map(([role])=>role);
+ const reviewed=expansionReviewedPersona(id);
+ if(reviewed?.roles)return [...reviewed.roles];
+ const specialties=Object.entries({...fixed,...revised,...reviewed?.skills}).filter(([,points])=>points>0).map(([role])=>role);
  return [...new Set([...(warDomains[castProfiles[id]?.[1]]||[]),...Object.keys(warSpecial[id]||{}),...specialties])];
 }
 function warAllegiance(id){
@@ -12565,10 +12743,12 @@ function warStandingModifier({loyalty,trust}){
 }
 function warSkillBreakdown(id,role,plan){
  const p=warData().people[id], memory=characterState(id);
- const specialty=warSpecial[id]?.[role]??expansionSpecialty(id,role)??(warRolesFor(id).includes(role)?3:0);
+ const reviewed=expansionReviewedPersona(id);
+ const individual=reviewed?.since>=7?reviewed.skills[role]:undefined;
+ const specialty=individual??warSpecial[id]?.[role]??expansionSpecialty(id,role)??(warRolesFor(id).includes(role)?3:0);
  const approach=(id==='thrawn'&&['strategic','blockade'].includes(plan)||['anakin','grievous','vader'].includes(id)&&['frontal','surprise'].includes(plan)||['obi','dooku'].includes(id)&&plan==='diplomacy')?4:0;
  const factors={
-  specialty, approach,
+  specialty, approach, debrief:expansionServiceCareerBonus(id,role),
   experience:Math.min(5,(p?.xp??0)/10+(memory?.expertise??0)/38),
   reputation:hierarchyReputation(id),
   standing:warStandingModifier(characterCommandStanding(id)),
@@ -13075,6 +13255,7 @@ function warFinish(o,status,result,{era=false}={}){
   if(!era&&result==='disaster'&&warRandom(o)<.45){
    // Campaign figures retain their original death and conversion paths.
    const fatal=expansionNew.has(id)&&!expansionProtectedPeople.has(id)&&warRandom(o)<.14;
+   if(fatal&&!warHostile(o)&&o.faction===activeFaction()&&!['covert','jedi','recon','rescue'].includes(o.type))characterRecordPersonalLoss(id);
    p.status=fatal?'dead':warRandom(o)<.23?'captured':warRandom(o)<.25?'missing':'injured';
    if(p.status==='captured'&&custody!==o.faction&&custody!=='other')p.captor=custody;
    p.injuries=(p.injuries||0)+Number(p.status==='injured');p.captures=(p.captures||0)+Number(p.status==='captured');
@@ -14441,7 +14622,10 @@ function warProfile(id,handbook=false,commandSide=null){
  const status=contact.operation&&!known(contact.operation)?{...contact,profileRestricted:true,
   reason:contact.operation.faction===side?contact.reason:'secret'}:contact;
  return '<details data-untranslated><summary>'+warL('Militärische Fähigkeiten und Laufbahn','Military skills and career')+'</summary><p>'+
-  warRolesFor(id).map(role=>guideEscape(warText(warRoles,role))+(readable?' '+Math.round(warSkill(id,role,'strategic')):'')).join(' · ')+'</p>'+
+  (readable?(warRolesFor(id).map(role=>guideEscape(warText(warRoles,role))+' · '+
+   (hierarchyCanCommand(id,role)?characterCenterSigned(warSkill(id,role,'strategic')):warL(...characterSkillStatusLabels.unqualified))).join(' · ')||
+    warL('Keine Einsatzfähigkeiten erfasst','No operational skills recorded')):
+    warL('Einsatzwerte sind derzeit nicht einsehbar','Operational ratings are currently unavailable'))+'</p>'+
   (handbook?'':holoProfileStatus(status)+warCareerRecord(ops)+'<p>'+
   warL('Erfahrung','Experience')+' '+(p?.xp??0)+' · '+warL('Reputation','Reputation')+' '+(p?.rep??0)+' · '+warL('Dienstgrad','Grade')+' '+(publicRole||hierarchyLabel(hierarchyRank(id).id))+
   ' · '+warL('Auszeichnungen','Decorations')+' '+(p?.honors??0)+'</p><ul>'+ops.filter(o=>o.started!=null).slice(-12).reverse().map(o=>'<li>#'+o.id+' · '+guideEscape(tr(...warTitle(o)))+' · '+guideEscape(warText(warStatus,o.status))+'</li>').join('')+'</ul>'+
@@ -14988,6 +15172,72 @@ const holoPersonalTopics={
   ['Lasst mich mit den örtlichen Vertretungen sprechen, bevor wir neue Verpflichtungen beschließen.','Let me consult local representatives before we agree to new obligations.']]
 };
 const holoFieldDialogue={
+ "kassius-konstantine":{intro:["Mein Sternenzerstörer steht bereit. Welche Priorität haben die Weisungen des Inquisitors?","My Star Destroyer is ready. What priority should the Inquisitor’s orders take?"],
+  advice:["Legt vor dem Abflug fest, wer die Route ändern darf.","Before departure, decide who may change the route."]},
+ "captain-brunson":{intro:["Meine Besatzung hat den Rückweg des Verfolgten kartiert.","My crew has charted the target’s escape route."],
+  advice:["Wenn wir abfangen sollen, muss der Kreuzer seine Ausfahrt offen halten.","If we are to intercept, the cruiser must keep its own way out open."]},
+ "ciena-ree":{intro:["Ich kann für meine Besatzung sprechen. Unsere Verpflichtungen stehen fest.","I can speak for my crew. We know our obligations."],
+  advice:["Weist jedem Verband vor dem Einsatz zu, wen er decken soll.","Before deployment, assign each formation someone to cover."]},
+ "thane-kyrell":{intro:["Ich kenne diesen Funkverkehr seit der Akademie. Ich weiß auch, was diese Befehle vor Ort bedeuten.","I’ve known those communications procedures since the academy. I also know what those orders mean on the ground."],
+  advice:["Prüft, wer am Zielort gefährdet wäre, bevor ihr den Einsatz freigebt.","Check who would be at risk at the destination before approving the mission."]},
+ "wedge-antilles":{intro:["Die Maschinen sind durchgesehen. Ich brauche noch die Einteilung der Rotten.","The fighters have been checked. I still need the wingman assignments."],
+  advice:["Meldet Schäden vor dem nächsten Anflug. Dann kann ich die Deckung neu einteilen.","Report damage before the next approach so I can reassign cover."]},
+ "jon-dutch-vander":{intro:["Gold Eins auf Empfang. Meine Piloten warten auf den Anflugplan.","Gold Leader listening. My pilots are waiting for the approach plan."],
+  advice:["Teilt den Verband erst auf, wenn jede Gruppe ihre Deckung bestätigt hat.","Split the formation only after each group confirms its cover."]},
+ "nien-nunb":{intro:["Die Koordinaten sind bestätigt. Wir haben auch einen zweiten Abflugkurs.","The coordinates are confirmed. We have an alternate departure course as well."],
+  advice:["Bestätigt den Ausweichkurs, bevor die Besatzung zur ersten Position fliegt.","Confirm the alternate course before the crew flies to the first position."]},
+ "bodhi-rook":{intro:["Die Frachtpapiere kenne ich. Für diese Strecke brauche ich aber einen bestätigten Landeplatz.","I know the cargo paperwork. For this route I need a confirmed landing site."],
+  advice:["Lasst die Nachricht getrennt vom Frachtplan bestätigen. So wissen wir, ob sie angekommen ist.","Confirm the message separately from the cargo schedule so we know it arrived."]},
+ "syril-karn":{intro:["Die beiden Berichte widersprechen einander. Das lässt sich überprüfen.","The two reports contradict each other. We can check that."],
+  advice:["Fordern Sie zuerst die Originalabschriften an. Dann kann ich den Widerspruch belegen.","Request the original records first. Then I can document the discrepancy."]},
+ "gideon-hask":{intro:["Meine Einheit wartet auf einen eindeutig abgegrenzten Auftrag.","My unit is waiting for a clearly defined mission."],
+  advice:["Die Zuständigkeit muss beim Team bleiben, das den Einsatz vorbereitet hat.","Responsibility should stay with the team that prepared the operation."]},
+ "almec":{intro:["Meine Verwaltung kennt die Lieferanten. Welche Zusagen sind für Mandalore vorgesehen?","My administration knows the suppliers. What commitments are planned for Mandalore?"],
+  advice:["Entscheiden Sie über die Lieferbedingungen, bevor Sie die Abnahme zusagen.","Decide on the terms before committing to accept the shipment."]},
+ "tiber-saxon":{intro:["Ich möchte wissen, wen das Imperium zur Durchsetzung des Mandats verpflichtet.","I want to know whom the Empire is committing to enforce the mandate."],
+  advice:["Nennt eine zuständige Stelle. Dann wissen die Kommandos, wessen Befehl gilt.","Name the responsible office so the commandos know whose orders apply."]},
+ "rook-kast":{intro:["Die Superkommandos melden geschlossen. Ich warte auf einen Auftrag, den wir gemeinsam ausführen können.","The Super Commandos report as one. I’m waiting for an order we can carry out together."],
+  advice:["Halten Sie die Truppe zusammen, solange die Zuständigkeiten vor Ort umstritten sind.","Keep the force together while authority on the ground is disputed."]},
+ "ursa-wren":{intro:["Ich spreche für Clan Wren. Welche Entscheidung bleibt bei meiner Familie?","I speak for Clan Wren. Which decision remains with my family?"],
+  advice:["Holt die Zustimmung des Clans ein, bevor ihr über seine Kräfte verfügt.","Get the clan’s consent before assigning its forces."]},
+ "tristan-wren":{intro:["Ich habe die Forderungen gehört. Meine Familie muss wissen, was davon sie selbst entscheiden kann.","I’ve heard the demands. My family needs to know what we can decide for ourselves."],
+  advice:["Legt zuerst offen, wozu sich der Clan bei einer Zustimmung verpflichtet.","State what the clan would commit to before asking it to agree."]},
+ "dak-ralter":{intro:["Die Bordgeräte sind geprüft. Ich bin auf dem Kanal meines Piloten.","Onboard equipment checked. I’m on my pilot’s channel."],
+  advice:["Vereinbart ein Zeichen für den Abbruch, falls die Verständigung ausfällt.","Agree on an abort signal in case communications fail."]},
+ "biggs-darklighter":{intro:["Meine Rotte ist bereit. Wer übernimmt die Deckung auf dem Rückweg?","My flight is ready. Who covers the way back?"],
+  advice:["Gebt den Rotten einen gemeinsamen Rückkehrpunkt.","Give the flights a common rendezvous on the way back."]},
+ "shara-bey":{intro:["Meine A-Flügler halten mit dem Transport Verbindung. Welcher Kurs ist freigegeben?","My A-wings are in contact with the transport. Which route is authorized?"],
+  advice:["Haltet die Eskorte beim Transport, auch wenn ein anderes Ziel günstiger aussieht.","Keep the escort with the transport even if another target looks easier."]},
+ "lama-su":{intro:["Welche Zusage bietet die Republik Kamino für eine weitere Lieferung?","What can the Republic offer Kamino in return for another delivery?"],
+  advice:["Erst die Abnahme und den Schutz der Lieferungen klären. Dann kann ich die Kapazität zusagen.","Settle acceptance and protection for the deliveries first. Then I can commit the capacity."]},
+ "taun-we":{intro:["Ich kann den Besuch für Premierminister Lama Su vorbereiten. In wessen Auftrag reist die Delegation?","I can prepare the visit for Prime Minister Lama Su. Who has sent the delegation?"],
+  advice:["Nennt mir den Auftraggeber. Dann kann ich die zuständige Stelle hinzubitten.","Tell me who authorized the visit. Then I can invite the appropriate official."]},
+ "nala-se":{intro:["Die Versorgung läuft. Welche Patienten sollen bei einem Wechsel der Zuständigkeit verlegt werden?","Care is ongoing. Which patients would be moved if oversight changes?"],
+  advice:["Klären Sie vor einer Verlegung, wer die weitere Behandlung übernimmt.","Before moving anyone, establish who will take over their treatment."]},
+ "dr-royce-hemlock":{intro:["Meine Abteilung hat ihre Prioritäten festgelegt. Ich benötige eine Entscheidung über die zugesagten Mittel.","My division has set its priorities. I need a decision on the promised resources."],
+  advice:["Übertragen Sie die Verantwortung für jedes Vorhaben einer einzigen Stelle.","Put a single office in charge of each project."]},
+ "emerie-karr":{intro:["Ich habe die Befunde zusammengefasst. Ein Teil der Patienten braucht weitere Betreuung.","I have summarized the findings. Some of the patients still need care."],
+  advice:["Bevor der Dienstplan geändert wird, sollte die Versorgung der Patienten gesichert sein.","Ensure the patients will be cared for before changing the roster."]},
+ "rampart":{intro:["Tarkins Büro erwartet einen Bericht zur Aufstellung der neuen Verbände.","Tarkin’s office expects a report on the formation of the new units."],
+  advice:["Entscheiden Sie, welche Verbände einsatzbereit bleiben müssen, bevor Sie Personal für die Ausbildung abziehen.","Decide which formations must stay ready before reassigning personnel to training."]},
+ "kalani":{intro:["Die Erfolgsaussicht hängt davon ab, wie lange unsere Versorgung hält. Ich habe beide Verläufe berechnet.","The probability of success depends on how long our supplies hold. I have calculated both scenarios."],
+  advice:["Vergleichen Sie die Kosten einer Fortsetzung mit dem Nutzen des Ziels.","Compare the cost of continuing with the value of the objective."]},
+ "sanjay-rash":{intro:["Onderon hat die Zusammenarbeit angeboten. Welche verbindliche Unterstützung erhalte ich dafür?","Onderon has offered to cooperate. What support can I count on in return?"],
+  advice:["Vereinbaren wir zuerst, welche Zuständigkeiten bei meiner Regierung bleiben.","First agree on which powers remain with my government."]},
+ "admiral-raddus":{intro:["Für die nächste Operation brauche ich einsatzbereite Schiffe. Was ist tatsächlich verfügbar?","I need ships that can deploy on the next operation. What do we actually have?"],
+  advice:["Lasst die verfügbaren Schiffe erfassen und haltet eine Reserve zurück. Danach legen wir den Einsatztermin fest.","Count the available ships and hold a reserve. Then we can set a date for the operation."]},
+ "antoc-merrick":{intro:["Ich habe mit den Staffelführern gesprochen. Die Piloten müssen wissen, wer ihnen im Anflug Deckung gibt.","I’ve spoken with the squadron leaders. The pilots must know who covers their approach."],
+  advice:["Teilt zuerst die Rotten ein und vereinbart einen Sammelpunkt für den Rückflug.","Assign wingmen first and agree on a rendezvous point for the return."]},
+ "garven-dreis":{intro:["Rot Eins meldet sich. Welche Rotten bleiben für die Deckung zurück?","Red Leader reporting. Which flights are staying back to provide cover?"],
+  advice:["Haltet die Deckung in Reichweite, falls sich der Anflug verzögert.","Keep cover within reach in case the approach is delayed."]},
+ "cham-syndulla":{intro:["Die Leute auf Ryloth haben eine Frage. Wer entscheidet nach dem Einsatz über ihre Städte?","The people of Ryloth have one question. Who decides what happens to their cities after the operation?"],
+  advice:["Lasst die örtlichen Vertretungen bei der Einsatzplanung mitreden. Dann wissen wir, welche Hilfe gebraucht wird.","Give local representatives a say in the operation. Then we’ll know what help is needed."]},
+ "fenn-rau":{intro:["Meine Piloten stehen für Concord Dawn ein. Welche Verpflichtung erwartet Ihr von ihnen?","My pilots stand for Concord Dawn. What commitment do you expect of them?"],
+  advice:["Nennt die Aufgabe und einen Rückkehrpunkt. Beides gehört in die Vereinbarung.","State the mission and a return point. Both belong in the agreement."]},
+ "gar-saxon":{intro:["Ich kann meine Superkommandos bereitstellen. Dafür will ich einen eindeutig abgegrenzten Auftrag.","I can make my Super Commandos available. In return, I want a clearly defined mandate."],
+  advice:["Klärt, wer den Einsatz führt und an wen die übrigen Verbände melden.","Establish who commands the operation and to whom the other formations report."]},
+ "brom-titus":{intro:["Mein Abfangverband ist bereit. Ich erwarte, dass die Einsatzleitung seinen Vorteil nutzt.","My interdiction group is ready. I expect command to make use of its advantage."],
+  advice:["Setzt den Verband erst ein, wenn die Flotte die abgefangenen Schiffe übernehmen kann.","Deploy the group after the fleet is ready to take charge of the intercepted ships."]},
  'adi-gallia':{intro:["Ich habe mir die Vorschläge der Einsatzleitung angesehen. Für den Rat zählt, was sie vor Ort erreichen.","I’ve reviewed the field commanders’ proposals. The Council needs to know what they can achieve on the ground."],advice:["Gebt mir ein klares Ziel. Über den Weg dorthin sollten wir erst entscheiden, wenn wir den Lagebericht geprüft haben.","Give me a clear objective. We should choose how to reach it once we’ve reviewed the situation report."]},
  'agen-kolar':{intro:["Der Rettungstrupp braucht ein Ziel und einen Rückweg. Was können wir über beide bestätigen?","The rescue team needs an objective and a route back. What can we confirm about each?"],advice:["Wenn die Betroffenen noch erreichbar sind, würde ich ihre Bergung vor die nächste Verhandlungsrunde stellen.","If we can still reach those in danger, I’d put recovering them ahead of another round of talks."]},
  'saesee-tiin':{intro:["Ich habe den Anflug geprüft. Die Führung am Boden muss wissen, wann sie mit den Jägern rechnen kann.","I’ve checked the approach. Ground command needs to know when to expect the fighters."],advice:["Bestätigt die Luftunterstützung, bevor Ihr eine Landung freigebt.","Confirm air support before authorizing a landing."]},
@@ -15026,11 +15276,14 @@ function holoTopic(c,topic){
 }
 function holoCareerCase(id){
  if(warBlocked()||holoTimed()||g.expansion?.lastConsultation===g.r)return null;
+ let openCase=null;
  for(const key of expansionCareerRules.keys()){
   const card=expansionCards.get(key);
-  if(card.subject===id&&expansionCardOpen(card))return card;
+  if(card.subject!==id||!expansionCardOpen(card))continue;
+  if(expansionServiceCareerRules.has(key))return card;
+  openCase??=card;
  }
- return null;
+ return openCase;
 }
 function holoCareerControl(pane,id,entry,validate){
  const card=holoCareerCase(id);
@@ -15038,7 +15291,7 @@ function holoCareerControl(pane,id,entry,validate){
  const details=document.createElement('details');
  const summary=document.createElement('summary');
  summary.textContent=card.t;details.append(summary);
- const question=document.createElement('p');question.textContent=card.x;details.append(question);
+ const question=document.createElement('p');question.textContent=tr(...expansionCareerPrompt(card));details.append(question);
  const controls=document.createElement('div');controls.className='war-actions';
  const choices=card.ch.map((choice,i)=>['case-'+i,card.labels.slice(i*2,i*2+2)]);
  holoRegisterChoices(entry,'career',choices);
@@ -15048,7 +15301,7 @@ function holoCareerControl(pane,id,entry,validate){
   button.onclick=()=>{
    const current=validate(true);
    if(!current||holoCareerCase(id)!==card||!expansionCommitConsultation(card,i))return;
-   holoAppendTranscript(entry,'contact',card.prompt);
+   holoAppendTranscript(entry,'contact',expansionCareerPrompt(card));
    holoRecordAction(entry,label,{command});
    controls.replaceChildren();
    question.textContent=tr('Entscheidung im Protokoll erfasst.','Decision recorded in the log.');
@@ -18061,6 +18314,7 @@ function bankingRound(notes){
   const clovis=b.people.clovis;
   if(clovis.status==='active'&&clovis.location!=='Coruscant'&&bankingThreat('scipio')&&
      b.sites.scipio.integrity<=24&&!(o.evacuated.scipio>=g.r)){
+   characterRecordPersonalLoss('bank-clovis');
    clovis.status='dead';
    if(b.chair==='clovis')b.chair=b.people.nix.status==='active'?'nix':'hill';
    bankingRecord('clovisFate','Rush Clovis kommt auf Scipio ums Leben','Rush Clovis dies on Scipio',{side:'rep',site:'scipio'});
@@ -20858,6 +21112,62 @@ const expansionPartner={
 
 // Biographical text describes the documented role. Campaign gates live in the roster.
 const expansionDossiers={
+ "kassius-konstantine":{source:"admiral-kassius-konstantine",de:"Kassius Konstantine führt einen imperialen Sternenzerstörer. Bei der Verfolgung der Rebellen richtet sich sein Einsatz nach den Anweisungen des Großinquisitors.",
+  en:"Kassius Konstantine commands an Imperial Star Destroyer. During the pursuit of the Rebels he takes his deployment orders from the Grand Inquisitor."},
+ "captain-brunson":{source:"captain-brunson",de:"Brunson übernimmt schon in jungen Jahren einen leichten imperialen Kreuzer. Bei Geonosis versucht sie, der Ghost den Rückweg durch das Gestein abzuschneiden.",
+  en:"Brunson takes command of a light Imperial cruiser at a young age. At Geonosis she attempts to block the Ghost’s escape through the rock."},
+ "ciena-ree":{de:"Ciena Ree wächst auf Jelucan auf und teilt mit Thane Kyrell die Begeisterung fürs Fliegen. Die Ausbildung an der imperialen Akademie führt sie in den Flottendienst.",
+  en:"Ciena Ree grows up on Jelucan and shares Thane Kyrell’s love of flying. Training at the Imperial Academy leads her into naval service."},
+ "thane-kyrell":{de:"Thane Kyrell stammt von Jelucan und lernt gemeinsam mit Ciena Ree an der imperialen Akademie. Als er die Folgen imperialer Einsätze erlebt, schließt er sich der Rebellion an.",
+  en:"Thane Kyrell comes from Jelucan and attends the Imperial Academy alongside Ciena Ree. Having seen the consequences of Imperial operations, he joins the Rebellion."},
+ "wedge-antilles":{source:"wedge-antilles",de:"Wedge Antilles arbeitet auf Corellia als Pilot und Mechaniker. Er verlässt die imperiale Ausbildung und fliegt bei der Allianz im Roten Geschwader.",
+  en:"Wedge Antilles works as a pilot and mechanic on Corellia. He leaves Imperial training and flies with the Alliance’s Red Squadron."},
+ "jon-dutch-vander":{source:"jon-dutch-vander",de:"Jon Vander fliegt zunächst für das Imperium. Nach einem Befehl gegen sein Heimatgebiet läuft er über und führt als Gold Eins eine Staffel von Y-Flüglern.",
+  en:"Jon Vander initially flies for the Empire. After receiving an order against his home territory he defects and goes on to lead a Y-wing squadron as Gold Leader."},
+ "syril-karn":{source:"syril-karn",de:"Als stellvertretender Inspektor von Preox-Morlana verfolgt Syril Karn eine Spur nach Ferrix. Später arbeitet er im Normenamt auf Coruscant.",
+  en:"As a Preox-Morlana deputy inspector, Syril Karn follows a lead to Ferrix. He later works at the Bureau of Standards on Coruscant."},
+ "almec":{source:"prime-minister-almec",de:"Almec ist Premierminister unter Herzogin Satine Kryze. Er tritt öffentlich für Mandalores Neutralität ein und lässt zugleich Waren über den Schwarzmarkt beschaffen.",
+  en:"Almec serves as prime minister under Duchess Satine Kryze. In public he backs Mandalorian neutrality while arranging goods through the black market."},
+ "tiber-saxon":{source:"tiber-saxon",de:"Tiber Saxon ist ein mandalorianischer Kämpfer aus Gar Saxons Umfeld. In der imperialen Zeit bindet er seinen Machtanspruch an die Unterstützung des Imperiums.",
+  en:"Tiber Saxon is a Mandalorian warrior from Gar Saxon’s circle. During the Imperial era he ties his bid for power to the Empire’s backing."},
+ "rook-kast":{source:"rook-kast",de:"Rook Kast führt mandalorianische Superkommandos im Dienst von Mauls Shadow Collective. Ihre Truppen sind an der Verteidigung Mandalores beteiligt.",
+  en:"Rook Kast leads Mandalorian Super Commandos in the service of Maul’s Shadow Collective. Her forces take part in the defense of Mandalore."},
+ "dak-ralter":{source:"dak-ralter",de:"Dak Ralter dient auf Hoth an der Echo-Basis. Er gehört als Heckschütze zur Schneegleiterbesatzung von Luke Skywalker.",
+  en:"Dak Ralter serves at Echo Base on Hoth. He is the rear gunner in Luke Skywalker’s snowspeeder crew."},
+ "biggs-darklighter":{source:"biggs-darklighter",de:"Biggs Darklighter wächst auf Tatooine mit Luke Skywalker auf. Nach der imperialen Akademie schließt er sich der Allianz an und trifft Luke auf Yavin 4 wieder.",
+  en:"Biggs Darklighter grows up with Luke Skywalker on Tatooine. After the Imperial Academy he joins the Alliance and reunites with Luke on Yavin 4."},
+ "shara-bey":{de:"Shara Bey fliegt A-Flügler für die Rebellenallianz und nimmt an der Schlacht von Endor teil.",
+  en:"Shara Bey flies A-wings for the Rebel Alliance and takes part in the Battle of Endor."},
+ "coleman-trebor":{source:"coleman-trebor",de:"Der Jedi-Meister Coleman Trebor gehört dem Hohen Rat an. Auf Geonosis versucht er, den Kampf durch einen direkten Vorstoß zu Dooku zu beenden, und fällt in der Arena.",
+  en:"Jedi Master Coleman Trebor sits on the High Council. On Geonosis he makes a direct move against Dooku to end the fighting and falls in the arena."},
+ "jango-fett":{source:"jango-fett",de:"Jango Fett arbeitet als Kopfgeldjäger und dient auf Kamino als Vorlage der Klonarmee. Er zieht Boba als Sohn auf und kämpft auf Geonosis an Dookus Seite.",
+  en:"Jango Fett works as a bounty hunter and serves as the template for the clone army on Kamino. He raises Boba as his son and fights alongside Dooku on Geonosis."},
+ "shmi-skywalker":{source:"shmi-skywalker-lars",de:"Shmi Skywalker zieht Anakin auf Tatooine groß. Nachdem Anakin zum Jedi-Orden geht, erlangt sie ihre Freiheit und lebt mit Cliegg Lars auf seiner Farm.",
+  en:"Shmi Skywalker raises Anakin on Tatooine. After Anakin joins the Jedi Order, she gains her freedom and lives with Cliegg Lars on his homestead."},
+ "baylan-skoll":{source:"baylan-skoll",de:"Baylan Skoll kennt Anakin Skywalker aus dessen Zeit als Jedi. Nach dem Untergang des Ordens geht Skoll seinen eigenen Weg und bildet Shin Hati aus.",
+  en:"Baylan Skoll knows Anakin Skywalker from his years as a Jedi. After the Order falls, Skoll follows his own path and trains Shin Hati."},
+ "moff-gideon":{source:"moff-gideon",de:"Moff Gideon führt imperiale Restkräfte und sucht nach Grogu. Er nutzt Wissen und die politische Bedeutung des Dunkelschwerts, um seine Stellung gegenüber Mandalorianern zu behaupten.",
+  en:"Moff Gideon leads Imperial remnants and searches for Grogu. He uses knowledge and the political importance of the Darksaber to bolster his position against the Mandalorians."},
+ "grogu":{source:"grogu",de:"Grogu wird im Jedi-Tempel auf Coruscant ausgebildet und nach Order 66 versteckt. Später begleitet er Din Djarin und begegnet weiteren Überlebenden des Jedi-Ordens.",
+  en:"Grogu trains at the Jedi Temple on Coruscant and is hidden after Order 66. He later travels with Din Djarin and meets other survivors of the Jedi Order."},
+ "lama-su":{source:"lama-su",de:"Lama Su regiert Kamino und beaufsichtigt die Lieferung der ersten Klonarmeen an die Republik.",
+  en:"Lama Su governs Kamino and oversees delivery of the first clone armies to the Republic."},
+ "taun-we":{source:"taun-we",de:"Taun We arbeitet für Premierminister Lama Su. Als Obi-Wan Kenobi auf Kamino eintrifft, empfängt sie ihn und stellt ihm Jango Fett vor.",
+  en:"Taun We serves Prime Minister Lama Su. She receives Obi-Wan Kenobi on Kamino and introduces him to Jango Fett."},
+ "dr-royce-hemlock":{source:"dr-royce-hemlock",de:"Royce Hemlock war für die Republik tätig. Im Imperium erhält er die Leitung der Abteilung für fortgeschrittene Forschung.",
+  en:"Royce Hemlock once served the Republic. Under the Empire he becomes head of the Advanced Science Division."},
+ "emerie-karr":{source:"dr-emerie-karr",de:"Dr. Emerie Karr arbeitet im imperialen medizinischen Dienst. Bei Untersuchungen von Klonsoldaten widmet sie sich auch ihrem Wohlergehen.",
+  en:"Dr. Emerie Karr works in the Imperial medical service. When examining clone soldiers, she pays attention to their well-being."},
+ "rampart":{source:"vice-admiral-rampart",de:"Vizeadmiral Edmon Rampart beaufsichtigt zu Beginn des Imperiums die Klontruppen auf Kamino. Er setzt sich für die Aufstellung neuer Truppen aus Rekruten ein.",
+  en:"Vice Admiral Edmon Rampart oversees clone forces on Kamino in the early Empire. He backs the creation of new units drawn from enlisted recruits."},
+ "kalani":{source:"general-kalani",de:"Der Super-Taktikdroide Kalani führt separatistische Truppen. Auf Onderon berechnet er, wie lange seine Streitkräfte gegen eingegrabene Aufständische brauchen würden.",
+  en:"The super tactical droid Kalani leads Separatist forces. On Onderon he assesses how long his troops would need to defeat entrenched insurgents."},
+ "sanjay-rash":{source:"king-sanjay-rash",de:"Sanjay Rash verdrängt Ramsis Dendup vom Thron Onderons und sucht bei den Separatisten Rückhalt für seine Herrschaft.",
+  en:"Sanjay Rash displaces Ramsis Dendup as ruler of Onderon and seeks Separatist backing for his rule."},
+ "admiral-raddus":{source:"admiral-raddus",de:"Raddus baut die Flotte der Rebellenallianz aus. Der Mon Calamari arbeitet daran, Schiffe unterschiedlicher Herkunft zu einem Verband zusammenzuführen.",
+  en:"Raddus builds up the Rebel Alliance fleet. The Mon Calamari works to bring ships of different origins together as a fighting force."},
+ "garven-dreis":{source:"garven-dreis",de:"Garven Dreis stammt von Virujansi. Er tritt als Rot Eins an die Spitze einer X-Flügler-Staffel der Allianz.",
+  en:"Garven Dreis comes from Virujansi. As Red Leader, he leads an Alliance X-wing squadron."},
  'farr':{source:'onaconda-farr',
   de:"Onaconda Farr vertritt Rodia im Galaktischen Senat. Er arbeitet seit Langem mit Padmé Amidala zusammen, wenn sein Heimatplanet im Senat Unterstützung braucht.",
   en:"Onaconda Farr represents Rodia in the Galactic Senate. He has long worked with Padmé Amidala when his homeworld needs allies in the Senate."},
@@ -21064,7 +21374,7 @@ const expansionDossiers={
  'shaak-ti':{source:'shaak-ti',de:'Shaak Ti beaufsichtigt die Klonausbildung auf Kamino. Sie versucht, militärische Anforderungen und das Wohlergehen der Kadetten miteinander zu vereinbaren.',
   en:'Shaak Ti oversees clone training on Kamino and balances military demands with the welfare of the cadets.'},
  'nala-se':{source:'nala-se',recordTitle:['Leiterin der medizinischen Forschung','Chief medical scientist'],
-  republicBiography:['Nala Se leitet Kaminoes medizinische Forschung, betreut verwundete Klone und beschäftigt Omega als Assistentin.','Nala Se leads Kamino’s medical research, cares for injured clones and works with Omega as her assistant.'],
+  republicBiography:['Nala Se leitet Kaminos medizinische Forschung, betreut verwundete Klone und beschäftigt Omega als Assistentin.','Nala Se leads Kamino’s medical research, cares for injured clones and works with Omega as her assistant.'],
   de:'Nach dem Machtwechsel gerät Nala Se unter imperiale Kontrolle und arbeitet an der Forschungsstätte auf Wayland.',
   en:'After the change of power, Nala Se comes under Imperial control and works at the research facility on Wayland.'},
  'galen-erso':{source:'galen-erso',de:'Galen untersucht die Energienutzung von Kyberkristallen. Krennics Umgang mit dieser Forschung stellt seine Loyalität zum Projekt infrage.',
@@ -21475,11 +21785,14 @@ function expansionSide(id,s=g){
  const p=expansionPeople.get(id);
  if(!p)return 'other';
  const assigned=s.expansion?.affiliations[id];
- if(s.im.on&&p.later&&['rep','sep'].includes(assigned))return p.later;
- return assigned??(s.im.on?p.later||p.side:p.side);
+ const later=expansionReviewedPersona(id,s.expansion?.personaRevision??0)?.imperialSide||p.later;
+ if(s.im.on&&later&&['rep','sep'].includes(assigned))return later;
+ return assigned??(s.im.on?later||p.side:p.side);
 }
-function expansionEntryTime(p,imperial){
+function expansionEntryTime(p,imperial,version=0){
  if(!imperial)return p.start??1;
+ const reviewed=expansionReviewedPersona(p.id,version);
+ if(reviewed?.imperialStart!==undefined)return reviewed.imperialStart;
  if(p.imperialStart!==undefined)return p.imperialStart;
  if(p.later&&p.side!==p.later)return 0;
  return p.start??(p.side==='imp'?4:p.side==='reb'?p.group==='rebelPilot'?17:10:0);
@@ -21490,9 +21803,9 @@ function expansionAvailableAt(p,s){
  if(s.im.on){
   if(p.end===2||p.lastRound||side==='rep'||side==='sep'||side==='bank')return false;
   if(p.requiresInferno&&!expansionInfernoFormed(s))return false;
-  return expansionPhase(s)>=expansionEntryTime(p,true);
+  return expansionPhase(s)>=expansionEntryTime(p,true,s.expansion?.personaRevision??0);
  }
- if(p.imperialOnly||expansionPeriod[p.side]||side==='imp'||side==='reb'||p.end===2&&s.campaign.epoch>2)return false;
+ if(p.imperialOnly||expansionReviewedPersona(p.id,s.expansion?.personaRevision??0)?.imperialOnly||expansionPeriod[p.side]||side==='imp'||side==='reb'||p.end===2&&s.campaign.epoch>2)return false;
  const protectedFives=p.id==='fives'&&s.expansion?.flags?.['fives-protected']===0;
  const krellInquiry=p.id==='pong-krell'&&s.expansion?.answers['exp.arc.pong-krell.decision']===0;
  return s.r>=expansionEntryTime(p,false)&&(protectedFives||krellInquiry||s.r<=(p.lastRound??Infinity));
@@ -21510,7 +21823,7 @@ function expansionGrade(id,s){
  if(!s.im.on&&p.initiate&&s.expansion?.personaRevision>=3)return 'jediInitiate';
  if(id==='barriss-offee'&&s.im.on&&side==='imp')return 'inquisitor';
  const revised=s.expansion?.personaRevision>=4?expansionRevisedGrades[id]:undefined;
- const entered=(s.im.on?p.imperialRank:null)||revised||p.rank;
+ const entered=expansionReviewedPersona(id,s.expansion?.personaRevision??0)?.rank||(s.im.on?p.imperialRank:null)||revised||p.rank;
  const branch=hierarchyRanks.get(entered);
  if(side==='imp'&&branch.org==='clone')return entered;
  if(side==='other'&&s.im.on&&['jedi','jediApprentices'].includes(branch.org))return 'jediExile';
@@ -21586,7 +21899,7 @@ function expansionValid(s){
  if(state===undefined)return true;
  const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
  if(!object(state)||state.version!==1||!Number.isSafeInteger(state.last)||state.last>s.r||
-    (state.personaRevision!==undefined&&![1,2,3,4,5,6].includes(state.personaRevision))||
+    (state.personaRevision!==undefined&&![1,2,3,4,5,6,7,8].includes(state.personaRevision))||
     !['teams','answers','affiliations'].every(key=>object(state[key]))||
     (state.lastConsultation!==undefined&&(!Number.isSafeInteger(state.lastConsultation)||state.lastConsultation<1||state.lastConsultation>s.r)))return false;
  if(!expansionProgramsValid(state,s))return false;
@@ -22186,6 +22499,8 @@ function expansionDecisionStates(card,classified=false){
   values={favor:person?.favor??0,expertise:person?.expertise??0,pressure:person?.pressure??0,
    side:expansionJournalSide(hierarchyFaction(id)),status:expansionJournalStatuses[status],rank:hierarchyRank(id)?.label,
    service:hierarchyServiceLabels[hierarchyRecord(id).service]};
+  for(const [role] of expansionServiceCareerRules.get(card.id)?.adaptations??[])
+   additional.push({key:role,label:warRoles[role],value:expansionServiceCareerBonus(id,role)});
   for(const [kind,target] of expansionCareerRules.get(card.id)?.choices??[]){
    if(kind==='relocate')values.destination=PD[assignment?.destination??warOrigin(id,warAllegiance(id))]?.[0];
    if(additional.some(row=>row.key===target))continue;
@@ -22209,7 +22524,7 @@ function expansionDecisionRecord(card,i){
  const faction=expansionSubjectFaction(card.subject,card);
  const actual=expansionOriginalId(card.subject);
  const characterId=!expansionCardTeam(card)&&castNames.has(actual)?actual:undefined;
- return {title:card.title,summary:card.prompt,answer,faction,secret:faction==='sep',characterId,
+ return {title:card.title,summary:expansionCareerPrompt(card),answer,faction,secret:faction==='sep',characterId,
   actor:characterId?characterName(characterId):undefined,eventId:card.id,captureStates:()=>expansionDecisionStates(card,faction==='sep')};
 }
 function expansionCardOpen(card,s=g){
@@ -22586,8 +22901,81 @@ const expansionCareerCases=[
   [['standing',4,4,-2,'officers+1'],['standing',-2,2,2,'intel+1']]]
 ];
 const expansionCareerRules=new Map();
+const expansionServiceCareerRules=new Map([
+ {key:"kix-relief-report",id:"kix",era:false,at:6,until:25,side:"rep",
+  types:["aid"],results:["won","partial"],
+  title:["Kix’ Bericht von der Versorgungslinie","Kix’s report from the supply line"],
+  prompt:["Kix hat den Aufnahmebericht abgeschlossen. Er schlägt vor, die Arbeit der mobilen Sanitäter mit den Übergaben an die Nachschubstellen abzustimmen.",
+   "Kix has completed the intake report. He proposes that mobile medics coordinate their handovers with the supply stations."],
+  labels:["Kix die Übergaben der Versorgung leiten lassen.","Put Kix in charge of supply handovers.",
+   "Kix mit der Sicherung der Behandlungsstellen betrauen.","Put Kix in charge of protecting treatment stations."],
+  choices:[["standing",4,2,-3,"klo+1"],["standing",2,3,-1,"mil+1"]],adaptations:[["supply",2],["defense",1]]},
+ {key:"cody-defense-review",id:"cody",era:false,at:5,until:25,side:"rep",
+  types:["defend"],results:["partial","lost"],
+  title:["Codys Auswertung des Rückzugs","Cody’s withdrawal review"],
+  prompt:["Cody bittet nach dem Verteidigungseinsatz um eine Änderung der Dienstanweisung. Er will entweder die Ausweichstellungen früher besetzen oder die Ablösung zwischen den Verbänden zuverlässiger koordinieren.",
+   "After the defense operation, Cody asks to revise the standing orders. He wants to occupy fallback positions earlier or improve coordination between relieving units."],
+  labels:["Cody mit der Vorbereitung der Ausweichstellungen beauftragen.","Have Cody prepare the fallback positions.",
+   "Cody die Übergabe zwischen den Verbänden üben lassen.","Have Cody drill handovers between formations."],
+  choices:[["standing",3,2,-4,"klo+1"],["standing",2,3,-2,"mil+1"]],adaptations:[["defense",2],["command",1]]},
+ {key:"kalani-blockade-review",id:"kalani",era:false,at:6,until:25,side:"sep",
+  types:["blockade","fleet"],results:["partial","lost"],
+  title:["Kalanis Analyse der durchbrochenen Blockade","Kalani’s analysis of the breached blockade"],
+  prompt:["Kalani hat die Lücken im Verband ausgewertet. Er empfiehlt wechselnde Abfangpositionen. Als Alternative kann er die Begleitschiffe für die Deckung des Rückzugs neu einteilen.",
+   "Kalani has analyzed the gaps in the formation. He recommends rotating interception stations. Alternatively, he can reassign escorts to cover a withdrawal."],
+  labels:["Die Abfangpositionen in Kalanis Flottenplan wechseln lassen.","Have Kalani rotate interception stations in his fleet plan.",
+   "Kalani die Begleitschiffe zur Rückzugsdeckung neu einteilen lassen.","Have Kalani reorganize escorts to cover a withdrawal."],
+  choices:[["standing",3,3,-2,"mils+1"],["standing",2,2,-3,"sys+1"]],adaptations:[["fleet",2],["defense",2]]},
+ {key:"rampart-fleet-report",id:"rampart",era:true,at:1,until:17,side:"imp",
+  types:["fleet","blockade"],results:["won","partial"],
+  title:["Ramparts Bericht zur Flottenbereitschaft","Rampart’s report on fleet readiness"],
+  prompt:["Rampart legt nach dem Flotteneinsatz zwei Ausbildungspläne vor. Einer vertieft die Zusammenarbeit der Schiffe im Verband. Der andere übt die Übergabe an Ersatzkommandos.",
+   "After the fleet operation, Rampart submits two training plans. One improves cooperation between ships in formation. The other rehearses handovers to relief commands."],
+  labels:["Mit Rampart die Flottenkoordination vertiefen.","Have Rampart improve fleet coordination.",
+   "Mit Rampart die Übergabe an Ersatzkommandos üben.","Have Rampart rehearse handovers to relief commands."],
+  choices:[["standing",3,3,-2,"fl+1"],["standing",2,2,-3,"officers+1"]],adaptations:[["fleet",2],["command",2]]},
+ {key:"veers-defense-report",id:"maximilian-veers",era:true,at:19,until:25,side:"imp",
+  types:["defend","unrest"],results:["won","partial","lost"],
+  title:["Veers’ Bericht der Läuferbesatzungen","Veers’s walker crew report"],
+  prompt:["Die Läuferbesatzungen haben ihren Bericht vorgelegt. Veers möchte auswerten, welche Fahrzeuge eine Stellung halten können und welche für einen Gegenstoß verfügbar bleiben müssen.",
+   "The walker crews have submitted their report. Veers wants to assess which vehicles can hold a position and which should remain available for a counterattack."],
+  labels:["Veers auf die Verteidigung von Stellungen spezialisieren.","Have Veers specialize in holding defensive positions.",
+   "Veers die Koordination der mobilen Bodenreserve übertragen.","Put Veers in charge of coordinating the mobile ground reserve."],
+  choices:[["standing",3,3,-2,"officers+1"],["standing",2,3,-1,"ss+1"]],adaptations:[["defense",2],["ground",2]]}
+].map(rule=>['exp.career.'+rule.key,rule]));
+function expansionServiceCareerOrder(card,save=g){
+ const rule=expansionServiceCareerRules.get(card.id);
+ if(!rule)return null;
+ return save.warfare?.operations.findLast(order=>order.commandRecorded&&order.faction===rule.side&&
+  rule.types.includes(order.type)&&rule.results.includes(order.status)&&Number.isSafeInteger(order.ended)&&
+  order.ended<save.r&&save.r-order.ended<=10&&
+  (order.lead===card.subject||order.personnel?.some(person=>person.id===card.subject)))??null;
+}
+function expansionServiceCareerBonus(id,role){
+ const answers=g?.expansion?.answers;
+ if(!answers)return 0;
+ for(const [key,rule] of expansionServiceCareerRules){
+  if(rule.id!==id)continue;
+  const lesson=rule.adaptations[answers[key]];
+  return lesson?.[0]===role&&warAllegiance(id)===rule.side?lesson[1]:0;
+ }
+ return 0;
+}
+function expansionCareerPrompt(card){
+ const order=expansionServiceCareerOrder(card);
+ return order?warTitle(order).map((text,index)=>
+  ['Abgeschlossener Einsatz','Completed operation'][index]+' · '+text+' · '+
+  warStatus[order.status][index]+'. '+card.prompt[index]):card.prompt;
+}
 function expansionAddCareerCases(){
- for(const [key,id,at,until,previous,answer,title,prompt,labels,choices,imperial=true,status=''] of expansionCareerCases){
+ const debriefs=[...expansionServiceCareerRules.values()].map(({key,id,era,at,until,title,prompt,labels,choices,adaptations})=>{
+  const described=labels.map((label,i)=>{
+   const [role,gain]=adaptations[Math.floor(i/2)];
+   return label+' '+warRoles[role][i%2]+' +'+gain;
+  });
+  return [key,id,at,until,null,null,title,prompt,described,choices,era];
+ });
+ for(const [key,id,at,until,previous,answer,title,prompt,labels,choices,imperial=true,status=''] of [...expansionCareerCases,...debriefs]){
   const name='career.'+key;
   expansionAddCard(name,id,imperial,at,title,prompt,previous,[...labels,
    'Eine Stellungnahme zu Protokoll nehmen.','Record a statement for the file.',
@@ -22599,6 +22987,7 @@ function expansionCareerReady(card,s){
  const rule=expansionCareerRules.get(card.id);
  if(!rule)return true;
  const {subject}=card,person=s.warfare?.people?.[subject];
+ if(expansionServiceCareerRules.has(card.id)&&!expansionServiceCareerOrder(card,s))return false;
  if(expansionPhase(s)>rule.until||rule.previous&&s.expansion?.answers[rule.previous]!==rule.answer)return false;
  if(rule.choices.some(([kind,id])=>kind==='organisation'&&!expansionOrganisationPresent(expansionOrganisations.get(id),s)))return false;
  if(rule.choices.some(([kind,id])=>kind==='link'&&(!characterBaseActive(id,s)||!hierarchyOnDuty(id,s)||
@@ -22907,6 +23296,34 @@ const expansionFocus={
  finance:['Ressourcenplanung','Resource planning','Fronteinsätze','Frontline deployments','Die zugesagten Mittel und Lieferungen absichern.','Secure pledged funding and deliveries.']
 };
 const expansionSpecialFocus={
+ "kassius-konstantine":["Abstimmung eines Großkampfschiffs","Capital ship coordination","Überlagerte Befehlsketten","Overlapping chains of command","Den Flottenauftrag mit den Anforderungen des Inquisitorius vereinbaren.","Reconcile the fleet assignment with the Inquisitorius’s demands."],
+ "captain-brunson":["Abfangen in schwierigem Gelände","Interception in difficult terrain","Hoher Einsatz für eine kurze Gelegenheit","High commitment to a brief opening","Sich durch erfolgreiche Kreuzereinsätze im Flottenkommando behaupten.","Earn her place in fleet command through successful cruiser operations."],
+ "thane-kyrell":["Erfahrung mit imperialen Flugverfahren","Experience with Imperial flight procedures","Entfremdung von der früheren Führung","Estrangement from his former command","Flugerfahrung für den Widerstand einsetzen.","Put his flight experience to work for the resistance."],
+ "wedge-antilles":["Zusammenhalt im Jagdverband","Fighter formation cohesion","Fehlende gegenseitige Deckung","Lack of mutual cover","Die Staffel sicher in einen Einsatz und wieder zurückführen.","Lead the squadron into a mission and bring it back safely."],
+ "jon-dutch-vander":["Abgestimmte Anflüge im Y-Flügler-Verband","Coordinated approaches by Y-wing formations","Druck bei Befehlen gegen die Zivilbevölkerung","Pressure from orders targeting civilians","Seine Staffel für die Allianz einsatzfähig halten.","Keep his squadron mission-ready for the Alliance."],
+ "nien-nunb":["Navigation in einer gemischten Besatzung","Navigation with a mixed crew","Eingeschränkte Manövrierfreiheit im Verband","Limited maneuvering room in formation","Den Piloten bei Anflug und Flucht verlässlich unterstützen.","Give the pilot reliable support during approach and withdrawal."],
+ "bodhi-rook":["Frachtflüge und technische Abläufe","Cargo flying and technical procedures","Hohe Belastung unter Verfolgung","Strain under pursuit","Die übernommene Nachricht ihrer Bestimmung zuführen.","Deliver the message entrusted to him."],
+ "syril-karn":["Hartnäckige Prüfung einzelner Spuren","Persistent review of individual leads","Eskalation ohne Rückendeckung","Escalating without institutional backing","Sich durch eine belegte Ermittlung einen Namen machen.","Make a name for himself through a substantiated inquiry."],
+ "gideon-hask":["Ausbildung für verdeckte Sonderaufträge","Training for covert special operations","Fehlender Spielraum bei Loyalitätskonflikten","Limited flexibility in conflicts of loyalty","Die Stellung der imperialen Einheit sichern.","Secure the Imperial unit’s position."],
+ "almec":["Beschaffung über Mittelsleute","Procurement through intermediaries","Kontrolle seiner verdeckten Verbindungen","Scrutiny of his covert contacts","Einfluss auf Mandalores Versorgung und Verwaltung behalten.","Retain influence over Mandalorian supply and administration."],
+ "tiber-saxon":["Sicherung besetzter Stellungen","Securing occupied positions","Abhängigkeit von imperialer Unterstützung","Dependence on Imperial backing","Seinen Einfluss auf Mandalore mit imperialer Rückendeckung sichern.","Consolidate his position on Mandalore with Imperial backing."],
+ "rook-kast":["Führung der Superkommandos am Boden","Ground leadership of the Super Commandos","Geringes Vertrauen zu fremden Befehlshabern","Little trust in outside commanders","Mauls loyale Truppe zusammenhalten.","Keep Maul’s loyal troops together."],
+ "ursa-wren":["Führung von Clan Wren","Leadership of Clan Wren","Druck durch widersprüchliche Bündnisse","Pressure from conflicting alliances","Die Handlungsfreiheit ihres Clans bewahren.","Protect her clan’s freedom to act."],
+ "tristan-wren":["Schutz des eigenen Clans","Protection of his clan","Geteilte Loyalität bei Familienkonflikten","Divided loyalty in family disputes","Seinen Platz zwischen Clanpflicht und der Bindung zu Sabine finden.","Find his place between duty to the clan and his bond with Sabine."],
+ "dak-ralter":["Deckung im Schneegleiter","Cover fire from a snowspeeder","Wenig Erfahrung bei Ausfällen der Bordtechnik","Limited experience with failures of onboard equipment","Sich in Lukes Besatzung bewähren.","Prove himself in Luke’s crew."],
+ "biggs-darklighter":["Deckung für den Rottenpartner","Cover for his wingman","Begrenzte Ausweichmöglichkeiten in engen Anflügen","Limited escape options on confined approaches","Die anderen Piloten beim Anflug absichern.","Cover the other pilots on their approach."],
+ "shara-bey":["Eskorte in schnellen Jagdverbänden","Escort duty in fast fighter formations","Dauerbelastung durch aufeinanderfolgende Einsätze","Strain of back-to-back missions","Die ihr anvertrauten Begleitschiffe sicher ans Ziel bringen.","Get the ships entrusted to her escort safely to their destination."],
+ "lama-su":["Verträge und Kapazitätsplanung","Contracts and capacity planning","Abhängigkeit von einem Abnehmer","Dependence on one buyer","Kamino als Verhandlungspartner erhalten.","Keep Kamino at the negotiating table."],
+ "taun-we":["Empfang auswärtiger Delegationen","Receiving foreign delegations","Ungeklärte Vollmachten","Unclear credentials","Gespräche mit Kamino verlässlich vorbereiten.","Prepare reliable talks with Kamino."],
+ "nala-se":["Betreuung verletzter Klone","Care for injured clones","Forschung unter fremder Aufsicht","Research under outside control","Omega schützen und die Arbeit auf Kamino weiterführen.","Protect Omega and carry on her work on Kamino."],
+ "dr-royce-hemlock":["Abgeschirmte Projektleitung","Compartmentalized project management","Abhängigkeit vom Schutz der Führung","Dependence on protection from superiors","Ressourcen für seine Abteilung sichern.","Secure resources for his division."],
+ "emerie-karr":["Gewissenhafte Untersuchung","Careful examination","Handlungsspielraum in der Hierarchie","Room to act within the hierarchy","Die Versorgung von Patienten unter Aufsicht sichern.","Preserve patient care under supervision."],
+ "rampart":["Neuaufstellung von Verbänden","Raising new formations","Vertrauen auf Rückendeckung","Reliance on backing from superiors","Die imperiale Truppenreform durchsetzen.","Carry through the Imperial military reorganization."],
+ "kalani":["Taktische Lageauswertung","Tactical assessment","Politische Rücksichtnahme","Political compromise","Einsatzmittel nach erwartbarem Ergebnis bemessen.","Commit resources in proportion to the expected outcome."],
+ "sanjay-rash":["Aushandeln von Schutzabkommen","Negotiating protection agreements","Umstrittene Herrschaft","Disputed rule","Seinen Thron mit Unterstützung der Konföderation behaupten.","Hold the throne with Confederacy support."],
+ "admiral-raddus":["Flottenaufbau und Versorgung","Fleet assembly and supply","Ungeduld bei Gremiensitzungen","Impatience with committee meetings","Die Flotte zu einem einsatzfähigen Verband formen.","Build the fleet into an operational force."],
+ "antoc-merrick":["Koordination von Jagdstaffeln","Fighter squadron coordination","Einzeleinsätze ohne Rottenpartner","Solo deployments without a wingman","Die Zusammenarbeit seiner Piloten stärken.","Build cooperation among his pilots."],
+ "garven-dreis":["Führung im Jagdverband","Fighter formation leadership","Hohe Belastung nach Verlusten","Strain after losing fellow pilots","Seine Staffel auch unter Druck geschlossen halten.","Keep his squadron together under pressure."],
  'ahsoka-tano':['Schutz der Beteiligten','Protecting those involved','Gefolgschaft gegenüber dem Rat','Deference to the Council','Den eigenen Weg nach der Anklage bestimmen.','Choose her own path after the trial.'],
  'cal-kestis':['Suche nach Verbündeten','Finding allies','Sichtbarkeit im Einsatz','Visibility in the field','Seiner Verfolgung entgehen und die Mantis-Crew schützen.','Evade pursuit and protect the Mantis crew.'],
  hunter:['Aufklärung und Koordination','Reconnaissance and coordination','Zersplitterte Befehlsstruktur','Fragmented chain of command','Die Kloneinheit zusammenhalten.','Keep Clone Force 99 together.'],
@@ -22923,10 +23340,10 @@ const expansionSpecialFocus={
  darman:['Technische Unterstützung im Kommando','Technical support for the squad','Fehlende Abstimmung mit neuen Teammitgliedern','Poor coordination with new squadmates','Omega bei schwierigen Einsätzen zusammenhalten.','Keep Omega together on difficult assignments.'],
  'luthen-rael':['Verdeckte Verbindungen','Covert contacts','Öffentliche Verhandlungen','Public negotiations','Getrennte Widerstandsgruppen unterstützen.','Support independent resistance cells.'],
  'ciena-ree':['Flottendisziplin','Fleet discipline','Konflikte zwischen Pflicht und Bindung','Conflicts between duty and personal ties','Pflicht und persönliche Beziehungen miteinander vereinbaren.','Reconcile duty with personal relationships.'],
- 'cham-syndulla':['Örtliche Führung und Verteidigung','Local leadership and defense','Misstrauen gegenüber auswärtiger Hilfe','Distrust of outside support','Die Selbstbestimmung von Ryloth sichern.','Protect Ryloth’s right to govern itself.'],
- 'fenn-rau':['Pilotenausbildung und Verbandsschutz','Flight training and formation protection','Misstrauen nach Angriffen auf seine Einheit','Distrust following attacks on his unit','Die Beschützer von Concord Dawn zusammenhalten.','Keep the Protectors of Concord Dawn together.'],
- 'gar-saxon':['Mandatsdurchsetzung mit Superkommandos','Enforcing his authority with Super Commandos','Widerstand lokaler mandalorianischer Gruppen','Resistance from local Mandalorian groups','Die eigene Stellung auf Mandalore ausbauen.','Consolidate his position on Mandalore.'],
- 'brom-titus':['Koordination eines Abfangverbands','Interdiction force coordination','Überschätzung technischer Kontrolle','Overconfidence in technical control','Den Erfolg der Abfangtechnik im Einsatz belegen.','Demonstrate the value of interdiction technology in the field.'],
+ "cham-syndulla":["Örtliche Führung und Verteidigung","Local leadership and defense","Misstrauen bei fremder Kontrolle","Distrust of outside control","Die Selbstbestimmung von Ryloth sichern.","Protect Ryloth’s right to govern itself."],
+ "fenn-rau":["Pilotenausbildung und Verbandsschutz","Flight training and formation protection","Misstrauen nach Angriffen auf seine Einheit","Distrust following attacks on his unit","Die Beschützer von Concord Dawn zusammenhalten.","Keep the Protectors of Concord Dawn together."],
+ "gar-saxon":["Führung von Superkommandos","Super Commando leadership","Abhängigkeit vom Machthaber","Dependence on the ruling power","Seine Stellung auf Mandalore ausbauen.","Consolidate his position on Mandalore."],
+ "brom-titus":["Einsatz eines Abfangverbands","Interdiction force deployment","Überschätzung technischer Kontrolle","Overconfidence in technical containment","Den Wert seines Abfangkreuzers nachweisen.","Demonstrate the value of his interdiction cruiser."],
  'boba-fett':['Eigenständige Auftragserfüllung','Independent contract work','Bindung an eine Fraktion','Commitment to one faction','Den eigenen Ruf als Auftragnehmer aufbauen.','Build his reputation as an independent contractor.']
 };
 const expansionDispositions={
@@ -22967,6 +23384,37 @@ const expansionRevisedBaselines={
 };
 // These campaign starting profiles are based on documented roles. Each save retains its original revision.
 const expansionReviewedPersonas={
+ "kassius-konstantine":{"since":8,"trust":53,"loyalty":60,"aptitude":6,"skills":{"fleet":8,"command":7,"strategy":6}},
+ "captain-brunson":{"since":8,"trust":52,"loyalty":59,"aptitude":6,"skills":{"fleet":8,"strategy":9,"defense":6}},
+ "ciena-ree":{"since":8,"trust":51,"loyalty":63,"aptitude":7,"skills":{"fleet":8,"defense":8,"strategy":7}},
+ "thane-kyrell":{"since":8,"trust":42,"loyalty":60,"aptitude":6,"skills":{"defense":8,"strategy":7,"fleet":7}},
+ "wedge-antilles":{"since":8,"trust":47,"loyalty":63,"aptitude":7,"skills":{"defense":9,"strategy":8,"fleet":8}},
+ "jon-dutch-vander":{"since":8,"trust":45,"loyalty":62,"aptitude":7,"skills":{"defense":8,"strategy":9,"fleet":7}},
+ "nien-nunb":{"since":8,"trust":49,"loyalty":60,"aptitude":6,"skills":{"defense":8,"strategy":7,"fleet":8}},
+ "syril-karn":{"since":8,"trust":54,"loyalty":55,"aptitude":5,"skills":{"intel":8,"strategy":5,"government":6},"rank":"administrator","roles":["intel","strategy","government"]},
+ "gideon-hask":{"since":8,"trust":56,"loyalty":64,"aptitude":7,"skills":{"intel":8,"defense":7,"strategy":7}},
+ "almec":{"since":8,"trust":44,"loyalty":53,"aptitude":6,"skills":{"government":8,"supply":8,"diplomacy":7},"rank":"independentAdministrator","roles":["government","supply","diplomacy"]},
+ "tiber-saxon":{"since":8,"trust":52,"loyalty":59,"aptitude":6,"skills":{"ground":8,"defense":7,"occupation":7},"rank":"impArmyOfficer","imperialOnly":true,"imperialSide":"imp","imperialStart":12,"roles":["ground","defense","occupation"]},
+ "rook-kast":{"since":8,"trust":45,"loyalty":64,"aptitude":6,"skills":{"ground":9,"command":8,"defense":7}},
+ "ursa-wren":{"since":8,"trust":47,"loyalty":64,"aptitude":6,"skills":{"defense":9,"government":8,"diplomacy":7},"rank":"independentAdministrator","roles":["defense","government","diplomacy"]},
+ "tristan-wren":{"since":8,"trust":47,"loyalty":58,"aptitude":5,"skills":{"defense":8,"ground":7}},
+ "dak-ralter":{"since":8,"trust":46,"loyalty":58,"aptitude":5,"skills":{"defense":7,"strategy":6}},
+ "biggs-darklighter":{"since":8,"trust":48,"loyalty":61,"aptitude":6,"skills":{"defense":9,"strategy":7,"fleet":7}},
+ "shara-bey":{"since":8,"trust":48,"loyalty":61,"aptitude":6,"skills":{"defense":8,"strategy":8,"fleet":7}},
+ "lama-su":{since:7,trust:46,loyalty:61,aptitude:6,skills:{"government":9,"supply":8,"diplomacy":7},rank:"independentAdministrator",roles:["government","supply","diplomacy"]},
+ "taun-we":{since:7,trust:55,loyalty:60,aptitude:5,skills:{"diplomacy":8,"supply":6},roles:["diplomacy","supply"]},
+ "nala-se":{since:7,trust:47,loyalty:57,aptitude:7,skills:{"supply":9,"intel":8},roles:["supply","intel"]},
+ "dr-royce-hemlock":{since:7,trust:52,loyalty:63,aptitude:7,skills:{"strategy":8,"intel":9,"supply":6},rank:"director",roles:["strategy","intel","supply"]},
+ "emerie-karr":{since:7,trust:53,loyalty:53,aptitude:6,skills:{"supply":8,"intel":7},roles:["supply","intel"]},
+ "rampart":{since:7,trust:56,loyalty:63,aptitude:6,skills:{"fleet":8,"command":8,"strategy":7}},
+ "kalani":{since:7,trust:51,loyalty:64,aptitude:7,skills:{"strategy":10,"command":8,"defense":8}},
+ "sanjay-rash":{since:7,trust:44,loyalty:53,aptitude:5,skills:{"government":8,"diplomacy":7,"occupation":6},rank:"independentAdministrator",roles:["government","diplomacy","occupation"]},
+ "admiral-raddus":{since:7,trust:43,loyalty:65,aptitude:7,skills:{"fleet":10,"command":9,"supply":8},rank:"rebelAdmiral",roles:["fleet","command","supply","strategy","defense"]},
+ "garven-dreis":{since:7,trust:45,loyalty:60,aptitude:6,skills:{"fleet":8,"defense":8,"command":7}},
+ "cham-syndulla":{since:7,trust:44,loyalty:60,aptitude:7,skills:{"defense":9,"command":7,"ground":8,"diplomacy":6}},
+ "fenn-rau":{since:7,trust:49,loyalty:59,aptitude:7,skills:{"fleet":9,"defense":8,"command":7}},
+ "gar-saxon":{since:7,trust:48,loyalty:53,aptitude:7,skills:{"ground":9,"occupation":8,"command":7}},
+ "brom-titus":{since:7,trust:52,loyalty:56,aptitude:6,skills:{"fleet":8,"strategy":4,"intel":2}},
  'ki-adi-mundi':{since:6,trust:51,loyalty:62,aptitude:6,skills:{"ground":8,"command":7}}, // Early combat leadership on Geonosis
  'oppo-rancisis':{since:6,trust:55,loyalty:63,aptitude:5,skills:{"diplomacy":8,"strategy":7}}, // Council diplomacy and long public service
  'ponds':{since:6,trust:55,loyalty:62,aptitude:6,skills:{"ground":8,"command":7}}, // Experienced frontline officer serving alongside Windu
@@ -23033,7 +23481,8 @@ const expansionReviewedPersonas={
  'galen-erso':{trust:42,loyalty:51,aptitude:6,skills:{"supply":7,"government":5}}, // Technical capacity with limited support for the project
  'carlist-rieekan':{trust:43,loyalty:63,aptitude:6,skills:{"defense":9,"command":7}}, // Base defence and evacuation
  'crix-madine':{trust:43,loyalty:60,aptitude:6,skills:{"intel":8,"command":7}}, // Covert planning and coordination
- 'antoc-merrick':{trust:46,loyalty:60,aptitude:6,skills:{"fleet":8,"command":7}}, // Starfighter squadron leadership
+ 'antoc-merrick':{trust:46,loyalty:60,aptitude:6,skills:{fleet:8,command:7},
+  revisionSeven:{since:7,trust:46,loyalty:62,aptitude:7,skills:{fleet:9,command:8,defense:8}}}, // Starfighter squadron leadership
  'jun-sato':{trust:45,loyalty:62,aptitude:6,skills:{"fleet":8,"command":8}}, // Coordinates the Phoenix fleet
  'jyn-erso':{trust:42,loyalty:53,aptitude:6,skills:{"intel":7,"ground":7}}, // Independent field experience and evolving Rebel allegiance
  'bodhi-rook':{trust:45,loyalty:52,aptitude:6,skills:{"supply":7,"fleet":7}}, // Transport experience and emerging Rebel ties
@@ -23042,6 +23491,7 @@ const expansionReviewedPersonas={
 };
 function expansionReviewedPersona(id,version=g?.expansion?.personaRevision){
  const profile=Object.hasOwn(expansionReviewedPersonas,id)?expansionReviewedPersonas[id]:null;
+ if(version>=7&&profile?.revisionSeven)return profile.revisionSeven;
  return profile&&version>=(profile.since??5)?profile:null;
 }
 function expansionPersonaBaseline(id){
@@ -23563,7 +24013,7 @@ function expansionReplaceDialog(id){
 function expansionStoryButton(subject,cards=expansionCards.values(),team=false){
  if(warBlocked()||g.expansion?.lastConsultation===g.r)return '';
  const open=[...cards].filter(c=>c.subject===subject&&Boolean(expansionCardTeam(c))===team&&expansionCardOpen(c));
- const card=open.find(c=>!/^exp\.(person|unit)\./.test(c.id))||open[0];
+ const card=open.find(c=>expansionServiceCareerRules.has(c.id))||open.find(c=>!/^exp\.(person|unit)\./.test(c.id))||open[0];
  return card?'<button type="button" data-exp-story="'+card.id+'">'+tr('Bericht besprechen','Discuss report')+'</button>':'';
 }
 function expansionStoryDialog(id){
@@ -23573,7 +24023,7 @@ function expansionStoryDialog(id){
  if(!modal)return;
  const dialog=modal.dialog;
  dialog.dataset.untranslated='';
- dialog.innerHTML='<h3>'+guideEscape(card.t)+'</h3><p>'+guideEscape(card.x)+'</p>'+
+ dialog.innerHTML='<h3>'+guideEscape(card.t)+'</h3><p>'+guideEscape(tr(...expansionCareerPrompt(card)))+'</p>'+
   card.ch.map((choice,i)=>'<button type="button" data-option="'+i+'">'+'ABCD'[i]+' · '+guideEscape(choice.t)+'</button>').join('')+
   '<button type="button" data-cancel>'+tr('Schließen','Close')+'</button>';
  dialog.querySelector('[data-cancel]').onclick=modal.close;
@@ -23713,6 +24163,7 @@ function shadowAnakinTurn(s,notes){
   shadowRecord(s,['Anakin übersteht die Bedrohung.','Anakin survives the threat.'],notes);
   return;
  }
+ characterRecordPersonalLoss('anakin');
  s.anakinLost=true;
  warPerson('anakin').status='dead';g.cv.ca=0;delete g.f.anakin;
  const note=['Anakin fällt vor der Geburt seiner Kinder.','Anakin dies before his children are born.'];
@@ -26241,18 +26692,29 @@ function commandCompare(first){
  if(!commandCanNavigate())return;
  const modal=commandModal('Vergleich','Compare','command-comparison');
  if(!modal)return;
- const dialog=modal.dialog,options=commandSearchIndex().filter(row=>row.kind===first.kind);
+ const dialog=modal.dialog,options=commandSearchIndex().filter(row=>row.kind===first.kind),people=first.kind==='person';
  const chosen=options.find(row=>row.id===first.id);
  if(!chosen)return;
  const previous=commandComparison.find(row=>row.kind===first.kind&&row.id!==first.id);
  const optionsHTML=selected=>options.map(row=>'<option value="'+guideEscape(row.id)+'" '+(row.id===selected?'selected':'')+'>'+guideEscape(row.title)+'</option>').join('');
  dialog.innerHTML=commandModalHeading(tr('Vergleich','Compare'))+
   '<div class="command-controls"><label>'+commandText('Erster Eintrag','First entry')+' <select data-first>'+optionsHTML(first.id)+'</select></label>'+
-  '<label>'+commandText('Zweiter Eintrag','Second entry')+' <select data-second>'+optionsHTML(previous?.id||options.find(row=>row.id!==first.id)?.id)+'</select></label></div>'+
-  '<div class="command-table" data-command-comparison></div>';
+  (people&&options.length===1?'':'<label>'+commandText('Zweiter Eintrag','Second entry')+' <select data-second>'+optionsHTML(previous?.id||options.find(row=>row.id!==first.id)?.id)+'</select></label>')+
+  (people?characterComparisonApproach('strategic'):'')+'</div>'+
+  '<div'+(people?'':' class="command-table"')+' data-command-comparison></div>';
  const draw=()=>{
-  const rows=['first','second'].map(key=>options.find(row=>row.id===dialog.querySelector('[data-'+key+']').value));
+  const left=dialog.querySelector('[data-first]').value,second=dialog.querySelector('[data-second]');
+  if(people&&second){
+   for(const option of second.options)option.disabled=option.value===left;
+   if(second.value===left)second.value=options.find(row=>row.id!==left).id;
+  }
+  const rows=[left,second?.value].map(id=>options.find(row=>row.id===id));
   commandComparison=rows.filter(Boolean);
+  if(people){
+   dialog.querySelector('[data-command-comparison]').innerHTML=characterComparisonMarkup(commandComparison,
+    dialog.querySelector('[data-split-field=approach]').value);
+   return;
+  }
   const facts=rows.map(row=>row?commandFacts(row):[]);
   const table=dialog.querySelector('[data-command-comparison]');
   table.innerHTML='<table><thead><tr><th>'+commandText('Wert','Metric')+'</th>'+rows.map(row=>'<th>'+guideEscape(row?.title||'—')+'</th>').join('')+
@@ -26279,7 +26741,7 @@ function commandRoundChanges(){
 let commandSplitState,commandSplitResize;
 function commandResetSplit(){
  commandSplitState={mode:'auto',world:null,worldSource:null,worldQuery:'',activeOnly:false,orderState:'current',
-  operation:null,first:'',second:'',profile:'',fiscalSide:'',metric:'balance',period:10,round:'all'};
+  operation:null,first:'',second:'',approach:'strategic',profile:'',fiscalSide:'',metric:'balance',period:10,round:'all'};
  commandSplitResize?.disconnect();
 }
 function commandJumpSplit(){
@@ -26374,27 +26836,74 @@ function characterComparisonRadar(people,skills){
   people.map((row,index)=>'<span class="cc-radar-key-'+index+'">'+guideEscape(row.title)+'</span>').join('')+
   '<small>'+commandText('Gemeinsame Modifikatoren von −8 bis +22. Einzelwerte stehen in der Tabelle.','Shared modifiers from −8 to +22. The table shows individual values.')+'</small></figcaption></figure>';
 }
+function characterComparisonApproach(plan){
+ return commandSplitSelect('approach','Gemeinsame Taktik','Shared tactical approach',
+  Object.entries(warPlans).map(([id,label])=>[id,tr(...label.slice(0,2))]),plan);
+}
+function characterComparisonMarkup(people,plan){
+ const comparisons=people.map(row=>{
+  const contact=characterCenterContact(row.id);
+  const known=characterCenterCanReadSkills(row.id,contact);
+  return {row,contact,known,roles:known?new Set(warRolesFor(row.id)):new Set()};
+ });
+ const facts=comparisons.map(({row,contact,known})=>{
+  const focus=known&&expansionSpecialFocus[row.id];
+  const anchor=known&&characterPersonalityAnchor(row.id);
+  const preference=known&&warApproachPreference(row.id);
+  const commitments=characterCenterCommitmentFacts(row.id,contact);
+  const destination=contact.operation||['travel','returning'].includes(contact.reason)?holoKnownDestination(contact):null;
+  const reputation=known?g.warfare?.people?.[row.id]?.rep:null;
+  return [
+   [tr('Rolle','Role'),characterPublicRole(row.id)||localizeText(row.preview.role)||null],
+   [tr('Fraktion','Faction'),characterCenterFaction(hierarchyFaction(row.id))],
+   ...commandFacts(row),
+   [tr('Militärischer Ruf','Military reputation'),Number.isFinite(reputation)?reputation:null],
+   [tr('Einsatzbereit','Available for assignments'),known?
+    hierarchyDutyAvailable(row.id)?tr('Ja','Yes'):tr('Derzeit nicht einsatzbereit','Currently unavailable'):tr('Unbekannt','Unknown')],
+   [tr('Schwerpunkt','Specialty'),focus?characterCenterFocusText(row.id,focus,0):null],
+   [tr('Herausforderung','Challenge'),focus?characterCenterFocusText(row.id,focus,1):null],
+   [tr('Überzeugung','Conviction'),anchor?tr(...anchor.principle):null],
+   [tr('Bevorzugte Taktik','Preferred approach'),preference?tr(...warPlans[preference].slice(0,2)):null],
+   [tr('Bekanntes Reiseziel','Known destination'),destination==null?null:PD[destination][0]],
+   [tr('Aufgaben und Ämter','Commitments'),commitments.length?commitments.map(([key,value])=>tr(...key)+' · '+value):
+    holoLocationPrivate(contact)?tr('Derzeit nicht einsehbar','Currently unavailable'):tr('Keine bekannt','None known')]
+  ];
+ });
+ const roles=[...new Set(comparisons.flatMap(({roles})=>[...roles]))];
+ const skills=roles.map(role=>({role,label:warText(warRoles,role),values:comparisons.map(({row,known,roles})=>{
+  if(!known)return {status:'unknown'};
+  if(!roles.has(role))return {status:'inapplicable'};
+  if(!hierarchyCanCommand(row.id,role))return {status:'unqualified'};
+  return {status:'qualified',value:warSkill(row.id,role,plan)};
+ })}));
+ const shared=people.length===2?skills.filter(({values})=>values.every(point=>point.status==='qualified'))
+  .map(({label,values})=>({label,values:values.map(point=>point.value)})):[];
+ const renderFact=value=>Array.isArray(value)?'<ul>'+value.map(text=>'<li>'+guideEscape(text)+'</li>').join('')+'</ul>':
+  guideEscape(String(value??'—'));
+ const overview=facts[0].flatMap(([label],i)=>facts.some(entries=>entries[i][1]!=null)?
+  ['<tr><th scope="row">'+guideEscape(label)+'</th>'+facts.map(entries=>'<td>'+renderFact(entries[i][1])+'</td>').join('')+'</tr>']:[]).join('');
+ const abilities=skills.map(({role,label,values})=>'<tr data-comparison-role="'+role+'"><th scope="row">'+guideEscape(label)+'</th>'+
+  values.map(({status,value})=>'<td data-comparison-status="'+status+'">'+
+   (value===undefined?'<small>'+tr(...characterSkillStatusLabels[status])+'</small>':characterCenterSigned(value))+'</td>').join('')+'</tr>').join('');
+ const width=people.length+1;
+ return characterComparisonRadar(people,shared)+
+  '<div class="command-table cc-comparison-table"><table><caption>'+tr('Vergleich in der aktuellen Kampagne','Comparison in the current campaign')+
+  '</caption><thead><tr><th scope="col">'+tr('Kriterium','Criterion')+'</th>'+
+  people.map(row=>'<th scope="col">'+guideEscape(row.title)+'</th>').join('')+'</tr></thead>'+
+  (abilities?'<tbody><tr><th scope="rowgroup" colspan="'+width+'">'+tr('Einsatzbeitrag','Assignment contribution')+' · '+
+   tr(...warPlans[plan].slice(0,2))+'</th></tr>'+abilities+'</tbody>':'')+
+  '<tbody>'+overview+'</tbody></table></div>';
+}
 function commandSplitPeople(p){
  const options=commandSearchIndex(['person.']).filter(row=>row.kind==='person');
  if(!options.length)return '<p>'+commandText('Keine sichtbaren Charaktere.','No visible characters.')+'</p>';
  const first=options.find(row=>row.id===p.first)||options.find(row=>guideNormalize(characterName(row.id))===guideNormalize(activeCharacterQuery||''))||options[0];
  const second=options.find(row=>row.id===p.second&&row!==first)||options.find(row=>row!==first);
- const facts=commandFacts(first),comparison=second?commandFacts(second):[];
- const comparable=second&&[first,second].every(row=>characterCenterCanReadSkills(row.id))?
-  warRolesFor(first.id).filter(role=>warRolesFor(second.id).includes(role)):[];
- const skills=comparable.map(role=>({label:warText(warRoles,role),values:[first,second].map(row=>
-  Number(warSkill(row.id,role,'strategic').toFixed(1)))}));
- const abilityRows=skills.map(({label,values})=>'<tr><th scope="row">'+guideEscape(label)+'</th>'+
-  values.map(value=>'<td>'+value.toLocaleString(gameLanguage)+'</td>').join('')+'</tr>').join('');
+ const plan=Object.hasOwn(warPlans,p.approach)?p.approach:'strategic';
  return commandSplitSelect('first','Erster Charakter','First character',options.map(row=>[row.id,row.title]),first.id)+
   (second?commandSplitSelect('second','Zweiter Charakter','Second character',options.filter(row=>row!==first).map(row=>[row.id,row.title]),second.id):'')+
-  characterComparisonRadar([first,second],skills)+
-  '<div class="command-table"><table><thead><tr><th>'+commandText('Wert','Metric')+'</th><th>'+guideEscape(first.title)+'</th>'+
-  (second?'<th>'+guideEscape(second.title)+'</th>':'')+'</tr></thead><tbody>'+facts.map(([label,value])=>
-   '<tr><th scope="row">'+guideEscape(label)+'</th><td>'+guideEscape(String(value??'—'))+'</td>'+
-   (second?'<td>'+guideEscape(String(comparison.find(([key])=>key===label)?.[1]??'—'))+'</td>':'')+'</tr>').join('')+
-  (abilityRows?'<tr><th colspan="3" scope="rowgroup">'+commandText('Gemeinsame Fähigkeiten · Strategische Offensive','Shared skills · Strategic offensive')+'</th></tr>'+abilityRows:'')+
-  '</tbody></table></div><div class="command-controls"><button type="button" data-split-profile="'+guideEscape(first.id)+'">'+
+  characterComparisonApproach(plan)+characterComparisonMarkup(second?[first,second]:[first],plan)+
+  '<div class="command-controls"><button type="button" data-split-profile="'+guideEscape(first.id)+'">'+
   commandText('Erstes Profil öffnen','Open first profile')+'</button>'+
   (second?'<button type="button" data-split-profile="'+guideEscape(second.id)+'">'+commandText('Zweites Profil öffnen','Open second profile')+'</button>':'')+'</div>';
 }
