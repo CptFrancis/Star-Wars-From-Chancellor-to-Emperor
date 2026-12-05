@@ -3453,8 +3453,13 @@ function figureActive(f){return alive(f)&&!['Noch nicht aktiv','Unbekannt','Gefa
 function archiveFigure(id,status,reason){
  const f=g.im.c.figures[id];
  if(!alive(f))return;
- if(status==='Verstorben')characterRecordPersonalLoss(id);
+ if(status==='Verstorben'){
+  characterRecordPersonalLoss(id);
+  const person=g.warfare?.people?.[id];
+  if(person){person.status='dead';person.until=0;warClearCustodyAndTravel(person);}
+ }
  f.status=status;
+ if(status==='Gefangen')imperialDetain(id);
  g.campaign.archive[id]=[characterTitle(id),status,reason];
  figureMemory(id,reason);
 }
@@ -3475,10 +3480,18 @@ function activationTurn(L){
   for(const id of ['mon','bail','ackbar','dodonna'])if(figureActive(c.figures[id]))archiveFigure(id,'Gefangen','Die organisierte Führung der Allianz wurde zerschlagen.');
  }
 }
+function imperialDefection(id,effect,reason,notes){
+ const c=g.im.c,figure=c.figures[id];
+ figure.status='Übergelaufen';figure.faction='Allianz';figure.lastMove=c.turn;
+ for(const [slot,leader] of Object.entries(c.flotillas))if(leader===id)delete c.flotillas[slot];
+ if(effect)ce(effect);
+ const text=tr(...reason);
+ figureMemory(id,text);notes?.push(text);
+}
 function characterTurnImperial(L){
- const c=g.im.c,f=c.figures,v=f.vader;
+ const c=g.im.c,f=c.figures,v=f.vader,age=imperialAge(g);
  activationTurn(L);
- if(characterCanActInRound('vader')){
+ if(v.faction==='Imperium'&&characterCanActInRound('vader')){
   if(v.loyal<46&&v.ambition>=58&&c.turn-v.lastMove>=4){
    ce('va-4 ve+4 officers-3');
    v.exposure=Math.min(5,v.exposure+1);v.lastMove=c.turn;
@@ -3493,12 +3506,14 @@ function characterTurnImperial(L){
    if(v.oath>=4){v.status='Dauerhaft gebunden';figureMemory('vader','Vader hat seine Bindung über mehrere Runden bewiesen.');L.push('Vader hat seine dauerhafte Bindung an Palpatine bestätigt.');}
   }
   if(v.bond>=72&&v.dark<=40&&age>=18&&v.status!=='Übergelaufen'){
-   v.status='Übergelaufen';v.faction='Allianz';ce('va-18 morale+8');L.push('Vader stellt sich auf die Seite seiner Familie.');
+   v.oath=0;
+   imperialDefection('vader','va-18 morale+8',
+    ['Vader stellt sich auf die Seite seiner Familie.','Vader takes his family’s side.'],L);
   }
  }
  const actors=[
   ['tarkin',()=>c.fear<50,'','Tarkin empfiehlt strengere Kontrollen.'],
-  ['kallus',()=>c.fear>=63,'officers-3 pub+4','Kallus meldet Übergriffe und verliert Vertrauen.'],
+  ['kallus',()=>f.kallus.faction==='Imperium'&&c.fear>=63,'','Kallus meldet Übergriffe und verliert Vertrauen.'],
   ['pryce',()=>c.corruption>=35,'','Pryce fordert mehr Rohstoffe für ihren Sektor.'],
   ['mon',()=>c.rebels.organized&&!c.rebels.commandNeutral,'politics+3 pub+2','Mon Mothma gewinnt Zusagen neutraler Systeme.'],
   ['ackbar',()=>c.rebels.organized&&!c.rebels.commandNeutral,'rf+3 supply-2','Ackbar verlegt die Rebellenflotte.'],
@@ -3509,7 +3524,9 @@ function characterTurnImperial(L){
  const candidates=actors.filter(([id,can])=>characterCanActInRound(id)&&!settled(f[id])&&c.turn-f[id].lastMove>=6&&can());
  if(c.turn%3===0&&candidates.length){
   const [id,,effects,note]=candidates[RI(candidates.length)];
-  ce(effects);f[id].lastMove=c.turn;figureMemory(id,note);L.push(note);
+  if(effects)ce(effects);
+  if(id==='kallus')f[id].trust=C(f[id].trust-3,0,100);
+  f[id].lastMove=c.turn;figureMemory(id,note);L.push(note);
  }
  if(c.turn%3===0){
   for(const p of Object.values(f)){
@@ -3518,15 +3535,24 @@ function characterTurnImperial(L){
    p.status=p.loyal<42||p.trust<36?'Misstrauisch':'Loyal';
   }
  }
- if(figureActive(f.kallus)&&c.fear>=80&&f.kallus.loyal<28&&f.kallus.faction==='Imperium'){
-  f.kallus.status='Übergelaufen';f.kallus.faction='Allianz';ce('intel-5 infiltration+8');L.push('Agent Kallus ist zur Allianz übergelaufen.');
+ if(characterCanActInRound('kallus')&&c.fear>=80&&f.kallus.loyal<28&&f.kallus.faction==='Imperium'){
+  imperialDefection('kallus','intel-5 infiltration+8',
+   ['Agent Kallus ist zur Allianz übergelaufen.','Agent Kallus has defected to the Alliance.'],L);
  }
  for(const id of ['luke','leia']){
   const p=f[id];
   if(!alive(p)||p.status==='Unbekannt'||p.status==='Untergetaucht')continue;
-  if(p.status==='Gefangen'||p.status==='Teilweise bekehrt'||p.status==='In Versuchung geführt'){
-   if((p.trust<30&&p.light>70&&c.rebels.infiltration>=70&&c.turn%5===0)){
-    p.status='Feindlich';p.where='Unbekannt';p.conversion=Math.max(0,p.conversion-20);ce('morale+5');L.push(p.name+' entkommt mit Unterstützung der Allianz.');
+  if(characterFieldStatus(id)==='captured'){
+   const person=g.warfare?.people?.[id];
+   const custodian=person?.status==='captured'?warCustodian(id,person):'imp';
+   if(custodian==='imp'&&p.trust<30&&p.light>70&&c.rebels.infiltration>=70&&c.turn%5===0){
+    if(person)person.locationUnconfirmed=true;
+    if(person?.status==='captured'){
+     person.status='';person.until=0;warClearCustodyAndTravel(person);
+    }
+    p.status='Feindlich';p.where='Unbekannt';p.conversion=Math.max(0,p.conversion-20);
+    const note=p.name+' '+tr('entkommt mit Unterstützung der Allianz.','escapes with help from the Alliance.');
+    figureMemory(id,note);ce('morale+5');L.push(note);
    }
   }else if(p.status!=='Vollständig bekehrt'&&p.status!=='Verstorben'){
    p.power=C(p.power+(c.turn%3===0?2:0),0,100);
@@ -3583,9 +3609,14 @@ const skyOffers=[
 ];
 function familyEligible(p,i,c){
  if(!alive(p)||settled(p)||imperialAge(g)<18)return false;
- const captive=['Gefangen','In Versuchung geführt','Teilweise bekehrt'].includes(p.status);
+ const id=p===c.figures.luke?'luke':p===c.figures.leia?'leia':null;
+ const person=id&&g.warfare?.people?.[id],status=id&&characterFieldStatus(id);
+ if(['dead','missing'].includes(status)||status==='captured'&&person?.status==='captured'&&warCustodian(id,person)!=='imp')return false;
+ const held=Boolean(id&&status==='captured'&&
+  (person?.status!=='captured'||warCustodian(id,person)==='imp'));
+ const captive=held||['In Versuchung geführt','Teilweise bekehrt'].includes(p.status);
  if(i===3)return captive&&p.conversion>=88&&p.dark>=70&&p.trust>=57&&p.light<=46&&p.exposure>=3;
- if(i===4)return captive&&p.exposure>=1&&c.isb>=38;
+ if(i===4)return held&&p.exposure>=1&&c.isb>=38;
  return captive||(i===0&&p.status==='Aufgespürt');
 }
 function familyAction(id,i){
@@ -3593,7 +3624,16 @@ function familyAction(id,i){
  if(!['luke','leia'].includes(id)||!row||!familyEligible(p,i,c))return;
  takeImperialAction(id,row[1],()=>{
   if(i===4){archiveFigure(id,'Verstorben','Nach der Gefangennahme auf Palpatines Befehl hingerichtet.');ce('morale+8 pub+4 vb-5');return;}
-  if(i===3){p.status='Vollständig bekehrt';p.faction='Imperium';p.loyal=88;p.conversion=100;p.dark=Math.max(80,p.dark);p.trust=Math.max(65,p.trust);figureMemory(id,'Die Bindung an die dunkle Seite ist vollständig.');return;}
+  if(i===3){
+   const person=g.warfare?.people?.[id];
+   if(person?.status==='captured'){
+    person.status='';person.until=0;warClearCustodyAndTravel(person);
+    p.where=PD[person.world][0];
+   }else if(p.where==='Imperialer Gewahrsam')p.where='Unbekannt';
+   p.status='Vollständig bekehrt';p.faction='Imperium';p.loyal=88;p.conversion=100;
+   p.dark=Math.max(80,p.dark);p.trust=Math.max(65,p.trust);
+   figureMemory(id,'Die Bindung an die dunkle Seite ist vollständig.');return;
+  }
   p[row[3]]=C(p[row[3]]+row[4],0,100);
   p.light=C(p.light-(i===2?13:7),0,100);
   p.trust=C(p.trust+(i===2?-1:7),0,100);
@@ -3650,11 +3690,13 @@ const missions=[
 ];
 function skySearchable(id){
  const p=g.im.c.figures[id];
- return imperialAge(g)>=18&&alive(p)&&['Untergetaucht','Aufgespürt','Feindlich','Unbekannt'].includes(p.status)&&p.discovery<100;
+ return imperialAge(g)>=18&&alive(p)&&!['captured','dead'].includes(characterFieldStatus(id))&&
+  ['Untergetaucht','Aufgespürt','Feindlich','Unbekannt'].includes(p.status)&&p.discovery<100;
 }
 function skyCapturable(id){
  const p=g.im.c.figures[id];
- return alive(p)&&imperialAge(g)>=18&&p.discovery>=72&&['Aufgespürt','Feindlich'].includes(p.status);
+ return alive(p)&&imperialAge(g)>=18&&characterFieldStatus(id)!=='captured'&&p.discovery>=72&&
+  ['Aufgespürt','Feindlich'].includes(p.status)&&galacticCommandSeat('imp')>=0;
 }
 function traceSky(id){
  if(!skySearchable(id))return;
@@ -3663,11 +3705,22 @@ function traceSky(id){
  if(p.discovery>=38){p.status='Aufgespürt';p.where=id==='luke'?'Äußerer Rand':'Diplomatische Route';}
  figureMemory(id,'Der imperiale Geheimdienst hat eine glaubhafte Spur gefunden.');
 }
+function imperialDetain(id,seat=galacticCommandSeat('imp')){
+ const figure=g.im.c.figures[id];
+ figure.where='Imperialer Gewahrsam';
+ if(seat<0)return;
+ const person=warPerson(id);
+ warClearCustodyAndTravel(person);
+ person.status='captured';person.captor='imp';person.world=seat;person.until=0;
+ delete person.locationUnconfirmed;
+}
 function captureSky(id){
  if(!skyCapturable(id))return;
- const p=g.im.c.figures[id];
- p.status='Gefangen';p.where='Imperialer Gewahrsam';p.exposure=0;
- figureMemory(id,'Nach mehreren Aufklärungsmissionen gefangen genommen.');
+ const p=g.im.c.figures[id],seat=galacticCommandSeat('imp');
+ imperialDetain(id,seat);
+ p.status='Gefangen';p.exposure=0;
+ figureMemory(id,tr('Nach mehreren Aufklärungsmissionen in imperialen Gewahrsam gebracht.','Taken into Imperial custody after several reconnaissance missions.')+
+  ' · '+PD[seat][0]);
  g.im.c.dueAudience=Math.min(g.im.c.dueAudience,g.im.c.turn+1);
 }
 function missionChance(row){
@@ -3679,6 +3732,7 @@ function missionRisk(row){
  return C(Math.round(22+c.rebels.infiltration*.3-c.security*3 +DF[g.d].agencyRisk+(row[2]>=400?7:0)),6,69);
 }
 function assignMission(i){
+ if(!g?.im.on||warBlocked())return;
  const c=g.im.c,row=missions[i];
  if(!row||i===13&&!holoAgencyReady('vader')||c.used['mission'+row[0]]===g.r||c.missions.length>=7||c.missions.some(m=>m.i===i)||row[8]&&!row[8]()||!spendEmpire(row[2]))return;
  c.used['mission'+row[0]]=g.r;
@@ -3688,10 +3742,20 @@ function assignMission(i){
 function missionsTurn(L){
  const c=g.im.c;
  c.missions=c.missions.filter(job=>{
-  if(job.due>c.turn)return true;
-  const row=missions[job.i];
-  if(job.i===13&&characterPlayerAccess('vader'))holoReturn('vader',job.world??holoLocation('vader'));
-  if(row[8]&&!row[8]()){const answer=row[1]+': Auftrag gegenstandslos.';L.push(answer);journalEntry('decisions',{title:row[1],answer,stage:true,secret:true,outcome:'cancelled',operationId:'imperial.'+job.i,actionId:job.actionId},'imp');return false;}
+  const row=missions[job.i],lead=job.i===13?'vader':job.lead;
+  const unavailable=lead&&(!characterCanActInRound(lead)||warAllegiance(lead)!=='imp');
+  if(job.due>c.turn&&!unavailable)return true;
+  if(job.i===13&&!unavailable)holoReturn('vader',job.world??holoLocation('vader'));
+  if(unavailable||row[8]&&!row[8]()){
+   const reason=unavailable?[
+    'Auftrag abgebrochen, weil die Einsatzleitung nicht verfügbar ist.',
+    'Assignment cancelled because its appointed lead is unavailable.'
+   ]:['Auftrag gegenstandslos.','Assignment no longer applicable.'];
+   L.push(localizeText(row[1])+' · '+tr(...reason));
+   journalEntry('decisions',{title:row[1],answer:reason,stage:true,secret:true,outcome:'cancelled',
+    operationId:'imperial.'+job.i,actionId:job.actionId,characterId:lead},'imp');
+   return false;
+  }
   const win=RI(100)<job.chance,exposed=RI(100)<job.risk;
   const note=row[1]+': '+(win?'Erfolg':'Fehlschlag')+(exposed?' · bekannt geworden':'');
   journalStage(row[1],()=>{
@@ -7000,8 +7064,8 @@ function characterRoster(entries){
   const archive=g.im.on?g.campaign.archive[id]:null;
   const bank=bankingCharacter(id),delegateIndex=castSenate.get(id);
   const delegate=!g.im.on&&delegateIndex!==undefined?delegates[delegateIndex]:null;
-  const fieldStatus=g.warfare?.people?.[id]?.status;
-  const rosterStatus=['captured','missing','injured'].includes(fieldStatus)||!hierarchyOnDuty(id)||!figure
+  const fieldStatus=characterFieldStatus(id);
+  const rosterStatus=['dead','captured','missing','injured'].includes(fieldStatus)||!hierarchyOnDuty(id)||!figure
    ?hierarchyTextStatus(id):localizeText(figure.status);
   const title=characterTitle(id);
   const name=hierarchyRank(id).org==='inquisitors'?handbookCharacterName(title):title;
@@ -7035,7 +7099,7 @@ function characterRosterDetails(entry){
 function characterRosterProfile(entry){
  const {id,name,dossier,archive,rosterStatus}=entry;
  if(dossier?.id===id&&!archive)return expansionProfile(dossier,entry);
- return '<article class="pan"><h4>'+characterAvatar(characterName(id))+' '+guideEscape(name)+'</h4><p>'+characterStatusLabel(rosterStatus)+'</p>'+
+ return '<article class="pan"><h4>'+characterAvatar(characterName(id),characterPublicPlacement(id,entry.role).accent)+' '+guideEscape(name)+'</h4><p>'+characterStatusLabel(rosterStatus)+'</p>'+
   (archive?.[2]?'<p>'+guideEscape(archive[2])+'</p>':'')+characterRosterDetails(entry)+
   characterProfilePanel(id)+warProfile(id)+'</article>';
 }
@@ -7835,12 +7899,19 @@ function characterCenterCommitmentFacts(id,contact){
  if(characterPlayerAccess(id,true)&&warAllegiance(id)===activeFaction()){
   const office=hierarchyRecord(id).office;
   if(office)list.push([['Dienststelle','Office'],hierarchyOfficeLabel(office)]);
+  if(g.im.on&&g.banking?.controller==='imp'&&g.banking.adviser===id){
+   list.push([['Imperiale Finanzaufsicht','Imperial financial oversight'],bankingAdviserForecast(id)]);
+  }
   if(castCareerEligible(id)&&castCareerStage(id)>0)list.push([['Persönliches Mandat','Personal mandate'],castMandateLabel(id)]);
   const sector=galacticSeatOfOfficer(id);
   if(sector)list.push([['Sektorverwaltung','Sector administration'],galacticSectorLabel(sector.key)]);
-  const advisory=Object.values(g.galactic?.advisorMissions??{}).find(mission=>mission.officer===id&&mission.until>=g.r);
-  if(advisory)list.push([['Diplomatisches Beratermandat','Diplomatic advisory mandate'],
-   warName(advisory.world)+' · '+tr('Bis Runde','Through round')+' '+advisory.until]);
+  const advisory=galacticAdvisorAssignment(id);
+  if(advisory){
+   const target=advisory.returnAt===undefined?advisory.world:advisory.origin;
+   const milestone=advisory.returnAt!==undefined?[tr('Rückkehr in Runde','Return on round'),advisory.returnAt]:
+    advisory.arrival>g.r?[tr('Ankunft in Runde','Arrival on round'),advisory.arrival]:[tr('Bis Runde','Through round'),advisory.until];
+   list.push([['Diplomatisches Beratermandat','Diplomatic advisory mandate'],warName(target)+' · '+milestone.join(' ')]);
+  }
  }
  for(const {rule,due} of characterCenterOpenPledges(id,contact))
   list.push([['Offene Zusage','Open pledge'],tr(...rule.title)+' · '+tr(...warTypes[rule.type].slice(0,2))+
@@ -7883,9 +7954,9 @@ function characterCenterContactActions(id,contact){
   (reason?'<p class="cc-person-contact-status">'+reason+'</p>':'');
 }
 function characterCenterStatus(id,contact){
- const field=g.warfare?.people?.[id]?.status,figure=g.im.c?.figures?.[id]?.status;
- if(field==='captured'||figure==='Gefangen')return 'held';
- if(field==='missing'||figure==='Vermisst')return 'missing';
+ const field=characterFieldStatus(id);
+ if(field==='captured')return 'held';
+ if(field==='missing')return 'missing';
  if(field==='injured'||contact.reason==='injured')return 'injured';
  if(!holoLocationPrivate(contact)&&['travel','returning','mission','battle'].includes(contact.reason))return 'deployed';
  if(!hierarchyOnDuty(id))return 'inactive';
@@ -8222,28 +8293,29 @@ function characterRosterSearchAliases(){
  }
  return aliases;
 }
-function characterRosterSearch(entry,aliases){
- const {id}=entry,record=hierarchyRecord(id);
+function characterPublicPlacement(id,fallbackRole='',faction=hierarchyFaction(id)){
+ const record=hierarchyRecord(id);
  const organization=record.org==='sith'?'':record.org;
- const role=characterPublicRole(id)||localizeText(entry.role)||tr('Funktion unbekannt','Role unknown');
+ const role=characterPublicRole(id)||localizeText(fallbackRole)||tr('Funktion unbekannt','Role unknown');
  const rank=organization?hierarchyLabel(record.rank):role;
+ return {organization,role,rank,faction,accent:characterCenterAccent(organization,faction)};
+}
+function characterRosterSearch(entry,aliases){
+ const {id}=entry,identity=characterPublicPlacement(id,entry.role);
+ const {role,rank}=identity;
  const previous=characterPreviousIdentity(id);
  const dossierName=id==='vader'&&!previous?'':entry.dossier?.name;
  let knownAliases=[characterAliases[entry.name],characterAliases[dossierName],...(aliases.get(id)||[])].join(' ');
  if(!g.im.on&&['anakin','obi','palpatine'].includes(id))knownAliases='';
  if(id==='dooku')knownAliases='Graf Dooku';
  if(id==='vader')knownAliases=g.im.on&&characterMetricsVisible(id)?'Anakin Skywalker':'';
- if(id==='thrawn'&&record.rank!=='impGrandAdmiral')knownAliases=knownAliases.replace(/\bGrand Admiral\b/gi,'');
+ if(id==='thrawn'&&hierarchyRecord(id).rank!=='impGrandAdmiral')knownAliases=knownAliases.replace(/\bGrand Admiral\b/gi,'');
  const search=guideNormalize([entry.name,characterName(id),role,rank,dossierName,knownAliases].join(' '));
- return {organization,rank,role,search};
+ return {...identity,search};
 }
 function characterList(title,entries,render){
  const aliases=characterRosterSearchAliases();
- const roster=characterRoster(entries).map(entry=>{
-  const faction=hierarchyFaction(entry.id);
-  const identity=characterRosterSearch(entry,aliases);
-  return {...entry,...identity,faction,accent:characterCenterAccent(identity.organization,faction)};
- });
+ const roster=characterRoster(entries).map(entry=>({...entry,...characterRosterSearch(entry,aliases)}));
  const pageSize=24;
  let page=0,selection=characterCenterSelected,visible=[],approach='strategic';
  let view=LS.get('sc_character_view')||'list';
@@ -8657,20 +8729,20 @@ const encyclopediaSourceRecords={
  "Howzer":{"status":"detail","url":"https://www.starwars.com/databank/clone-captain-howzer"},
  "Mayday":{"status":"detail","url":"https://www.starwars.com/databank/clone-commander-mayday"},
  "Gregor":{"status":"detail","url":"https://www.starwars.com/databank/gregor"},
- "Colt":{"status":"unconfirmed","url":null},
- "Blitz":{"status":"unconfirmed","url":null},
+ "Colt":{"status":"detail","url":"https://www.hasbopulse.com/product/star-wars-the-black-series-arc-trooper-battle-pack/G33345L00?cgid=new","contextUrl":"https://www.starwars.com/series/clone-wars/arc-troopers-episode-guide"},
+ "Blitz":{"status":"detail","url":"https://www.hasbopulse.com/product/star-wars-the-black-series-arc-trooper-battle-pack/G33345L00?cgid=new","contextUrl":"https://www.starwars.com/series/clone-wars/arc-troopers-episode-guide"},
  "Havoc":{"status":"detail","url":"https://www.starwars.com/databank/arc-trooper-fives"},
  "Trauma":{"status":"context","url":"https://www.starwars.com/series/clone-wars/monster-episode-guide"},
  "Ponds":{"status":"detail","url":"https://www.starwars.com/databank/clone-commander-ponds"},
  "Stone":{"status":"detail","url":"https://www.starwars.com/databank/clone-commander-stone"},
  "Fil":{"status":"detail","url":"https://cdn.svc.asmodee.net/production-amgcom/uploads/2025/04/SWP37_Assembly-1.pdf#page=3"},
- "Monnk":{"status":"context","url":"https://www.starwars.com/series/clone-wars/water-war-episode-guide"},
+ "Monnk":{"status":"detail","url":"https://www.starwars-media.de/sammelkarten/force-attax/star-karten-karten-193-224/","contextUrl":"https://www.starwars.com/series/clone-wars/water-war-episode-guide"},
  "Lock":{"status":"detail","url":"https://www.starwars.com/series/clone-wars/grievous-intrigue-episode-gallery"},
  "Fordo":{"status":"detail","url":"https://www.rebelscum.com/TVC54ARCFordo.asp"},
  "Keller":{"status":"detail","url":"https://www.rebelscum.com/taccomicpackswmckgm.asp"},
  "Deviss":{"status":"detail","url":"https://www.rebelscum.com/TLCBD37Deviss.asp"},
  "Vill":{"status":"detail","url":"https://www.rebelscum.com/TACorder66-4.asp"},
- "Bow":{"status":"context","url":"https://4thmoon.ca/products/darth-vader-commander-bow-order-66-2-pack-hasbro-30th-anniversary"},
+ "Bow":{"status":"detail","url":"https://www.rebelscum.com/TACOrder663.asp"},
  "Vaughn":{"status":"detail","url":"https://www.starwars.com/series/clone-wars/old-friends-not-forgotten-episode-guide"},
  "Wilco":{"status":"detail","url":"https://www.starwars.com/databank/captain-wilco"},
  "Fives":{"status":"detail","url":"https://www.starwars.com/databank/arc-trooper-fives"},
@@ -8690,8 +8762,8 @@ const encyclopediaSourceRecords={
  "Denal":{"status":"detail","url":"https://www.starwars.com/series/clone-wars/children-of-the-force-episode-gallery"},
  "Sinker":{"status":"detail","url":"https://www.starwars.com/series/clone-wars/rising-malevolence-episode-gallery"},
  "Boost":{"status":"detail","url":"https://www.starwars.com/series/clone-wars/rising-malevolence-episode-gallery"},
- "Comet":{"status":"context","url":"https://www.starwars.com/series/clone-wars/mercy-mission-episode-guide"},
- "Longshot":{"status":"context","url":"https://www.starwars.com/series/clone-wars/the-citadel-episode-guide"},
+ "Comet":{"status":"detail","url":"https://www.subtitlecat.com/subs/1502/Star%20Wars%20The%20Clone%20Wars%20S06E10%20The%20Lost%20One.html","contextUrl":"https://www.starwars.com/series/clone-wars/the-lost-one-episode-guide"},
+ "Longshot":{"status":"detail","url":"https://www.transcripts.foreverdreaming.org/viewtopic.php?t=54903","contextUrl":"https://www.starwars.com/series/clone-wars/the-citadel-episode-guide"},
  "Broadside":{"status":"detail","url":"https://images-cdn.fantasyflightgames.com/filer_public/51/59/51593476-5cf4-4bbb-bb6b-08870b9db895/republic.pdf#page=1"},
  "Matchstick":{"status":"detail","url":"https://images-cdn.fantasyflightgames.com/filer_public/51/59/51593476-5cf4-4bbb-bb6b-08870b9db895/republic.pdf#page=1"},
  "Slip":{"status":"detail","url":"https://www.starwars.com/databank/slip"},
@@ -8715,7 +8787,7 @@ const encyclopediaSourceRecords={
  "Prudii":{"status":"detail","url":"https://www.penguinrandomhouse.com/books/180089/order-66-star-wars-legends-republic-commando-by-karen-traviss/9780307796073/"},
  "A'den":{"status":"detail","url":"https://www.penguinrandomhouse.com/books/180089/order-66-star-wars-legends-republic-commando-by-karen-traviss/9780307796073/"},
  "Alpha-17":{"status":"detail","url":"https://www.rebelscum.com/tlcEVOcommandos.asp"},
- "Boomer":{"status":"context","url":"https://crls.501st.com/ctd/arf-trooper-sgt-boomer"},
+ "Boomer":{"status":"detail","url":"https://sounds.spriters-resource.com/pc_computer/starwarstheclonewarsrepublicheroes/","contextUrl":"https://crls.501st.com/ctd/arf-trooper-sgt-boomer"},
  "Count Dooku":{"status":"detail","url":"https://www.starwars.com/databank/count-dooku"},
  "General Grievous":{"status":"detail","url":"https://www.starwars.com/databank/general-grievous"},
  "Asajj Ventress":{"status":"detail","url":"https://www.starwars.com/databank/asajj-ventress"},
@@ -8792,7 +8864,7 @@ const encyclopediaSourceRecords={
  "Lorth Needa":{"status":"detail","url":"https://www.starwars.com/databank/captain-needa"},
  "Captain Lennox":{"status":"detail","url":"https://res.starwarsccg.org/rules/swccgglossary.pdf#page=32"},
  "Chiraneau":{"status":"detail","url":"https://images-cdn.fantasyflightgames.com/filer_public/3a/13/3a13aa9c-7857-4b98-8a08-5ba9aaaedd89/swm_rules_reference_guide_150.pdf#page=41"},
- "Admiral Gorin":{"status":"context","url":"https://www.starwars.com/films/rogue-one"},
+ "Admiral Gorin":{"status":"detail","url":"https://www.scripts.com/script-pdf-body.php?id=17103#page=54","contextUrl":"https://filmdope.com/Statics/F00031000/FilmCredit31819.html"},
  "Admiral Montferrat":{"status":"detail","url":"https://images-cdn.fantasyflightgames.com/filer_public/a8/52/a8529093-17c3-439b-8710-04f2de309e67/armada_faq_v511-compressed.pdf#page=16"},
  "Captain Brunson":{"status":"detail","url":"https://www.starwars.com/databank/captain-brunson"},
  "Commander Igar":{"status":"detail","url":"https://res.starwarsccg.org/cardlists/EndorRarity.html"},
@@ -8809,11 +8881,11 @@ const encyclopediaSourceRecords={
  "Brendol Hux":{"status":"detail","url":"https://www.starwars.com/news/how-the-last-jedi-novelization-connects-to-a-galaxy-of-star-wars-books-and-comics"},
  "Sergeant Kreel":{"status":"detail","url":"https://www.starwars.com/news/comic-book-galaxy-the-greatness-of-marvels-star-wars-villains-and-more"},
  "Mic":{"status":"detail","url":"https://consumercare.hasbro.com/en-us/product/star-wars-the-black-series-scar-trooper-mic-star-wars-publishing-action-figures-6/D1F16EA5-2B6B-47E2-8C2A-6A4F1B4C6EC8"},
- "Shrap":{"status":"identity","url":"https://www.starwars.com/news/comic-book-galaxy-the-greatness-of-marvels-star-wars-villains-and-more"},
- "Aero":{"status":"identity","url":"https://www.starwars.com/news/comic-book-galaxy-the-greatness-of-marvels-star-wars-villains-and-more"},
+ "Shrap":{"status":"identity","url":"https://www.comics.org/issue/2692741/","contextUrl":"https://www.starwars.com/news/elite-stormtroopers-are-coming-in-star-wars-21-exclusive"},
+ "Aero":{"status":"identity","url":"https://www.comics.org/issue/2692741/","contextUrl":"https://www.starwars.com/news/elite-stormtroopers-are-coming-in-star-wars-21-exclusive"},
  "Cav":{"status":"detail","url":"https://www.hasbropulse.com/product/star-wars-the-black-series-misty-cav-scar-squadron/G32045L00?cgid=brands"},
  "Misty":{"status":"detail","url":"https://www.hasbropulse.com/product/star-wars-the-black-series-misty-cav-scar-squadron/G32045L00?cgid=brands"},
- "Zuke":{"status":"identity","url":"https://www.starwars.com/news/comic-book-galaxy-the-greatness-of-marvels-star-wars-villains-and-more"},
+ "Zuke":{"status":"identity","url":"https://www.comics.org/issue/2692741/","contextUrl":"https://www.starwars.com/news/elite-stormtroopers-are-coming-in-star-wars-21-exclusive"},
  "Soontir Fel":{"status":"detail","url":"https://www.fantasyflightgames.com/en/ffg_blog/22517/original_content"},
  "Maarek Stele":{"status":"detail","url":"https://images-cdn.fantasyflightgames.com/filer_public/11/13/1113a0a7-0f85-4d3b-80dc-eb7a7359df3f/swz12-17_quick-build-empire.pdf#page=2"},
  "Baron Valen Rudor":{"status":"detail","url":"https://www.starwars.com/databank/valen-rudor"},
@@ -8848,11 +8920,11 @@ const encyclopediaSourceRecords={
  "Dritte Schwester":{"status":"detail","url":"https://www.starwars.com/databank/reva-third-sister"},
  "Vierte Schwester":{"status":"detail","url":"https://www.starwars.com/databank/fourth-sister-inquisitor"},
  "Fünfter Bruder":{"status":"detail","url":"https://www.starwars.com/databank/fifth-brother-inquisitor"},
- "Sechster Bruder":{"status":"context","url":"https://penguinrandomhousebacklistvault.com/book/?isbn=9781302910563"},
+ "Sechster Bruder":{"status":"detail","url":"https://www.starwars.com/news/the-galaxy-in-comics-darth-vader-17","contextUrl":"https://www.comics.org/character/50213/"},
  "Siebte Schwester":{"status":"detail","url":"https://www.starwars.com/databank/seventh-sister-inquisitor"},
  "Achter Bruder":{"status":"detail","url":"https://www.starwars.com/databank/eighth-brother-inquisitor"},
  "Neunte Schwester":{"status":"detail","url":"https://www.starwars.com/databank/ninth-sister"},
- "Zehnter Bruder":{"status":"context","url":"https://penguinrandomhousebacklistvault.com/book/?isbn=9781302910563"},
+ "Zehnter Bruder":{"status":"detail","url":"https://www.starwars.com/news/the-galaxy-in-comics-darth-vader-17","contextUrl":"https://www.comics.org/character/75493/"},
  "Elfter Bruder":{"status":"detail","url":"https://www.starwars.com/databank/eleventh-brother"},
  "Marrok":{"status":"detail","url":"https://www.starwars.com/databank/marrok-inquisitor"},
  "Tualon Yaluna":{"status":"detail","url":"https://www.starwars.com/news/inquisitor-rise-of-the-red-blade-excerpt"},
@@ -9017,13 +9089,15 @@ function encyclopediaSource(p){
  if(!source)return '';
  const label={
   detail:['Einzelne Angaben in einer Primärquelle geprüft.','Selected details checked against a primary source.'],
-  identity:['Der offizielle Artikel bestätigt die Identität.','The official entry confirms the identity.'],
+  identity:['Die geprüfte Quelle bestätigt die Identität.','The reviewed source confirms the identity.'],
   context:['Die Quelle belegt die Einordnung des Einsatzes. Ein zusätzlicher Namensbeleg steht aus.','The source establishes the assignment context. An additional source naming the individual is pending.'],
   unconfirmed:['Die Einzelprüfung ergab keinen eindeutigen Primärbeleg.','The source review found no conclusive primary reference.']
  }[source.status];
+ const links=[[source.url,tr('Geprüfte Quelle öffnen','Open reviewed source')],
+  [source.contextUrl,tr('Ergänzende Quelle öffnen','Open supporting source')]];
  return '<details data-untranslated><summary>'+tr('Quellen und Belegstatus','Sources and verification')+'</summary><p>'+tr(...label)+'</p>'+
-  (source.url?'<a target="_blank" rel="noopener noreferrer" href="'+guideEscape(source.url)+'">'+
-    tr('Geprüfte Quelle öffnen','Open reviewed source')+'</a>':'')+'</details>';
+  links.filter(([url])=>url).map(([url,text])=>'<p><a target="_blank" rel="noopener noreferrer" href="'+guideEscape(url)+'">'+
+   text+'</a></p>').join('')+'</details>';
 }
 function encyclopediaEntries(){
  const rows=new Map();
@@ -11602,9 +11676,16 @@ function characterState(id,create=false){
  return Object.hasOwn(people,id)?people[id]:null;
 }
 function characterActive(id,save=g){return characterBaseActive(id,save)&&hierarchyOnDuty(id,save)}
+function characterFieldStatus(id,save=g){
+ const figure=save.im?.c?.figures[id],field=save.warfare?.people?.[id]?.status;
+ if(figure?.status==='Verstorben'||field==='dead')return 'dead';
+ if(figure?.status==='Gefangen'||field==='captured'||figure?.where==='Imperialer Gewahrsam'&&
+    ['In Versuchung geführt','Teilweise bekehrt'].includes(figure.status))return 'captured';
+ if(figure?.status==='Vermisst'||field==='missing')return 'missing';
+ return field||'';
+}
 function characterCanActInRound(id){
- const status=g.warfare?.people?.[id]?.status;
- return characterActive(id)&&!['captured','missing','dead','injured'].includes(status);
+ return characterActive(id)&&!['captured','missing','dead','injured'].includes(characterFieldStatus(id));
 }
 function characterBaseActive(id,save=g){
  if(!save)return false;
@@ -11990,7 +12071,7 @@ function updateCastRound(notes){
  if(!g.characterSystem||g.r%3!==0||g.ov)return;
  castCareerReview(notes);castFactionReview(notes);
  const imperial=g.im.on;
- const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&!expansionNew.has(id)&&!bankingCharacter(id)&&characterActive(id)&&g.r-(characterState(id)?.last??-99)>=8);
+ const eligible=[...castNames].map(([id])=>id).filter(id=>id!=='palpatine'&&id!=='thrawn'&&!expansionNew.has(id)&&!bankingCharacter(id)&&characterCanActInRound(id)&&g.r-(characterState(id)?.last??-99)>=8);
  if(!eligible.length)return;
  const bias=profile=>({S:3,A:2,B:1,C:0,D:0})[profile[0]];
  const index=(row,id)=>row+(g.r*7+id.length*13+id.charCodeAt(0))%11;
@@ -13038,7 +13119,8 @@ function warValidSave(save){
  }
  return w.recovery.every(r=>object(r)&&(['rep','sep','imp','reb'].includes(r.faction)||warRegionalFaction(r.faction,save))&&['fleet','ground','until'].every(k=>counter(r[k])))&&
   Object.entries(w.worlds).every(([i,p])=>index(+i)&&object(p)&&Array.isArray(p.history))&&
-  Object.entries(w.people).every(([id,p])=>Object.hasOwn(castProfiles,id)&&object(p)&&index(p.world));
+  Object.entries(w.people).every(([id,p])=>Object.hasOwn(castProfiles,id)&&object(p)&&index(p.world)&&
+   (p.locationUnconfirmed===undefined||p.locationUnconfirmed===true));
 }
 function migrateWar(save){
  const w=save.warfare;
@@ -13085,7 +13167,7 @@ function warBusy(id){
 function warAvailable(id,faction,role){
  const p=warData().people[id];
  return id&&id!=='palpatine'&&characterActive(id)&&warAllegiance(id)===faction&&warRolesFor(id).includes(role)&&hierarchyCanCommand(id,role)&&
-  !warBusy(id)&&!['captured','missing','dead','injured'].includes(p?.status)&&!(p?.until>g.r);
+  !warBusy(id)&&!['captured','missing','dead','injured'].includes(characterFieldStatus(id))&&!(p?.until>g.r);
 }
 function warRoster(f,role){return [...castNames.keys()].filter(id=>warAvailable(id,f,role));}
 function warReplacementRole(o){return o.plan==='diplomacy'&&warTaking(o.type)?'diplomacy':warTypes[o.type][2];}
@@ -13386,10 +13468,21 @@ function warExchangeValid(o){
   !warData().operations.some(row=>row!==o&&warActive(row)&&row.type==='exchange'&&
    row.exchange?.some(id=>id===returning||id===offered));
 }
+function warClearCustodyAndTravel(person){
+ delete person.captor;delete person.destination;delete person.returnToSeat;delete person.warReturning;
+}
 function warReleasePrisoner(id,world){
- const person=warPerson(id);
+ const person=g.warfare?.people?.[id];
+ if(person?.status!=='captured'||characterFieldStatus(id)==='dead')return false;
+ const figure=g.im.c?.figures[id];
  person.status='injured';person.until=g.r+2;person.world=world;
- delete person.captor;delete person.destination;delete person.returnToSeat;
+ warClearCustodyAndTravel(person);delete person.locationUnconfirmed;
+ if(figure&&(figure.status==='Gefangen'||figure.where==='Imperialer Gewahrsam')){
+  figure.status=figure.faction==='Imperium'?'Loyal':'Feindlich';
+  figure.where=PD[world][0];
+  figureMemory(id,tr('Aus der Gefangenschaft befreit.','Released from custody.'));
+ }
+ return true;
 }
 const warBlocked=()=>!inG||!g||g.ov||g.sitting||g.office||g.im.c?.audience||g.campaign.transition;
 function warDependency(o,id,requireSuccess){
@@ -13716,6 +13809,18 @@ function warVictory(o){
  }
  if(o.type==='rescue')for(const [id,person] of Object.entries(warData().people))if(warAllegiance(id)===o.faction&&person.world===o.world&&person.status==='captured')warReleasePrisoner(id,o.from);
 }
+function warOutcomePressure(id,order,status){
+ if(status!=='lost'&&status!=='partial')return 0;
+ const personality=characterPersonalityAnchor(id);
+ if(!personality)return status==='lost'?6:0;
+ const committed=order.fleet+order.ground;
+ const casualtyRate=committed>0?C((order.lossFleet+order.lossGround)/committed,0,1):0;
+ const severe=casualtyRate>=.25;
+ if(status==='partial'&&!severe)return 0;
+ const temperament=personality.stress<40?1:personality.stress>=65?-1:0;
+ const bond=severe&&personality.bond==='personal'?1:0;
+ return C((status==='lost'?6:2)+temperament+Number(severe)*2+bond,1,10);
+}
 function warFinish(o,status,result,{era=false}={}){
  if(!warActive(o))return false;
  if(status==='won'&&(shadowMandaloreReason(o.world,o.faction,o.type)||shadowConquest(o)&&!shadowConquestEligible(o,false)))return false;
@@ -13745,7 +13850,7 @@ function warFinish(o,status,result,{era=false}={}){
  if(status==='partial'&&warTaking(o.type))warDevelop(o.world).contested=g.r+4;
  for(const id of warTeam(o)){
   const p=warPerson(id),success=status==='won';
-  if(!era&&status!=='canceled')p.world=o.counted>o.prep+1?o.world:p.world;
+  if(!era&&status!=='canceled'&&o.counted>o.prep+1){p.world=o.world;delete p.locationUnconfirmed;}
   if(!era&&status==='canceled'&&o.counted>o.prep+1)p.destination=warAssistants(o).find(([member])=>member===id)?.[2]??o.from;
   const reputation=p.rep,experience=p.xp,memory=characterState(id);
   const formerFavor=memory?.favor??0,formerPressure=memory?.pressure??0,formerStatus=p.status;
@@ -13754,7 +13859,7 @@ function warFinish(o,status,result,{era=false}={}){
   p.until=g.r+2;p.rep=C(p.rep+(!earned?0:success?4:status==='lost'?-4:0),-40,60);
   const xp=!earned||era||status==='canceled'?0:success?4:2;
   p.xp=C(p.xp+xp,0,70);
-  if(earned)changeCharacter(id,{expertise:xp,favor:success?2:status==='lost'?-2:0,pressure:status==='lost'?6:0,
+  if(earned)changeCharacter(id,{expertise:xp,favor:success?2:status==='lost'?-2:0,pressure:era?0:warOutcomePressure(id,o,status),
    ...(!era&&['won','lost','partial'].includes(status)?{note:warResults[result],source:{id:'operation-'+o.id,title:warTitle(o),
     secret:o.faction!==activeFaction()||['covert','jedi','recon','rescue'].includes(o.type)}}:{})});
   if(earned&&!era&&success)hierarchyMeritRecord(id,['recon','covert','rescue'].includes(o.type)?'intelligence':
@@ -13806,7 +13911,7 @@ function warDecision(o,kind){
   ['Der Kommandostab benötigt neue Anweisungen.','Command staff requests further instructions.'],'critical');
 }
 function warMemberUnavailable(o,id){
- return !characterActive(id)||Boolean(warData().people[id]?.status)||
+ return !characterActive(id)||Boolean(characterFieldStatus(id))||
   (id===o.contract?warAllegiance(id)!=='other':warAllegiance(id)!==o.faction);
 }
 function warReleaseUnavailableAssistant(o,id){
@@ -14137,6 +14242,12 @@ function warRegionalOffensives(){
   if(warAuthorize(draft,0,true))account.supply-=15;
  }
 }
+function warFinishTravel(person){
+ if(person.until>g.r)return;
+ if(['injured','missing'].includes(person.status))person.status='';
+ if(person.destination!=null){person.world=person.destination;delete person.destination;delete person.locationUnconfirmed;}
+ delete person.warReturning;
+}
 function warRound(notes){
  const w=warData();
  if(w.last>=g.r)return;
@@ -14169,11 +14280,7 @@ function warRound(notes){
   }
  }
  w.recovery=w.recovery.filter(r=>r.until>g.r);
- for(const p of Object.values(w.people))if(p.until<=g.r){
-  if(['injured','missing'].includes(p.status))p.status='';
-  if(p.destination!=null){p.world=p.destination;delete p.destination;}
-  delete p.warReturning;
- }
+ for(const p of Object.values(w.people))warFinishTravel(p);
  const active=w.operations.filter(warActive).sort((a,b)=>(a.type==='defend'?-1:0)-(b.type==='defend'?-1:0));
  for(const o of active)warAdvance(o);
  warProlongedCampaign(active,notes);
@@ -16268,6 +16375,8 @@ function holoAgencyLeadLabel(job){
 }
 function holoLocation(id){
  const p=g.warfare?.people?.[id],f=g.im.c?.figures[id];
+ if(p?.status==='captured')return p.world;
+ if(p?.locationUnconfirmed)return null;
  const activeLegacy=holoLegacy(id);
  if(activeLegacy?.world!=null&&g.im.c.turn>=activeLegacy.due-1)return activeLegacy.world;
  if(p?.world!=null)return p.world;
@@ -16277,24 +16386,26 @@ function holoLocation(id){
  const where=atlasSystemIds.get(atlasNameKey(f.where||''));
  return where??({vader:holoSeat(),krennic:atlasSystemIds.get(atlasNameKey('Scarif')),grand:atlasSystemIds.get(atlasNameKey('Nur')),pryce:atlasSystemIds.get(atlasNameKey('Lothal'))})[id]??null;
 }
-function holoContact(id){
+function holoContact(id,viewer=activeFaction()){
  const f=warAllegiance(id),p=g.warfare?.people?.[id],figure=g.im.c?.figures[id];
  const operation=g.warfare?.operations.find(o=>warActive(o)&&warTeam(o).includes(id));
  const legacy=holoLegacy(id),job=Object.entries(g.warfare?.worlds||{}).find(([,w])=>w.governor===id);
+ const advisor=galacticAdvisorAssignment(id);
+ const hiddenAdvisor=advisor&&(advisor.secret??advisor.side==='sep')&&advisor.side!==viewer;
  const world=holoLocation(id),rank=hierarchyRank(id).level;
  let reason='local',security=f==='sep'||['grand','reva','kallus','vader'].includes(id)||['covert','jedi','recon','rescue'].includes(operation?.type)||Boolean(legacy);
- const identity=characterVisible(id)&&id!=='palpatine';
+ const identity=characterVisible(id)&&id!=='palpatine',field=characterFieldStatus(id);
+ const heldBy=field==='captured'?(p?.status==='captured'?warCustodian(id,p):g.im.on?'imp':''):'';
  if(!identity)reason='future';
- else if(figure?.status==='Verstorben'||p?.status==='dead')reason='dead';
- else if(figure?.status==='Gefangen'||p?.status==='captured')reason='captured';
- else if(figure?.status==='Vermisst'||p?.status==='missing')reason='missing';
+ else if(['dead','captured','missing'].includes(field))reason=field;
  else if(!characterPlayerAccess(id)||!warSides().includes(f))reason='denied';
+ else if(hiddenAdvisor)reason='secret';
  else if(p?.status==='injured')reason='injured';
  else if(operation?.status==='retreat'||(p?.returnToSeat||p?.warReturning)&&p.until>g.r)reason='returning';
  else if(['approved','prep','travel'].includes(operation?.status)||p?.destination!=null&&p.until>g.r)reason='travel';
  else if(['orbit','ground'].includes(operation?.status))reason='battle';
  else if(security&&(operation||legacy))reason='secret';
- else if(operation)reason='mission';
+ else if(operation||advisor)reason='mission';
  else if(job)reason='gov';
  else if(p?.until>g.r)reason='rest';
  else if(world!==holoSeat()||f==='sep')reason='away';
@@ -16310,7 +16421,7 @@ function holoContact(id){
  const left=operation?.status==='retreat'?Math.max(0,operation.returnAt-g.r):operation?.handover&&operation.lead===id?Math.max(0,operation.handover.until-g.r):
   operation?Math.max(1,operation.duration-operation.counted):
   legacy?Math.max(0,legacy.due-g.im.c.turn):p?.until>g.r?p.until-g.r:null;
- return {id,f,figure,world,rank,reason,connection,signal,operation,legacy,job,target,left,security,visible:identity,
+ return {id,f,figure,world,rank,reason,connection,signal,operation,legacy,job,advisor:hiddenAdvisor?null:advisor,target,left,security,heldBy,viewer,visible:identity,
   personal:reason==='local',remote:!denied&&signal>=20,commands:!denied&&signal>=45};
 }
 function holoAudienceAllowed(row){
@@ -16328,7 +16439,7 @@ function holoReturn(id,world){
 }
 function holoSituationalCall(){
  const orders=warData().operations, imperial=Boolean(g.im.on);
- const source=(domain,f)=>[...castNames.keys()].filter(id=>castProfiles[id]?.[1]===domain).map(holoContact).find(c=>c.remote&&(!f||c.f===f));
+ const source=(domain,f)=>[...castNames.keys()].filter(id=>castProfiles[id]?.[1]===domain).map(id=>holoContact(id)).find(c=>c.remote&&(!f||c.f===f));
  const threat=orders.find(o=>warHostile(o)&&o.started===g.r-1&&warSides().includes(warOwner(o.world)));
  if(threat){
   const officer=source('fleet',warOwner(threat.world));
@@ -16341,12 +16452,12 @@ function holoSituationalCall(){
   if(c.remote){holoEnqueue(c,'unrest','urgent',0,{world:+unrest[0]});return;}
  }
  for(const side of warSides()){
-  const personal=Object.keys(g.fiscal?.[side]?.rehabilitation?.topics??{}).map(holoContact)
+  const personal=Object.keys(g.fiscal?.[side]?.rehabilitation?.topics??{}).map(id=>holoContact(id))
    .find(contact=>contact.f===side&&contact.remote&&fiscalCharacterConcern(contact.id,side));
   if(personal){holoEnqueue(personal,'personalConcern','request',0);return;}
  }
  if(imperial&&g.im.c.jedi>0&&g.im.c.intel>=60&&g.r%10===0){
-  const c=['vader','grand','reva'].map(holoContact).find(contact=>contact.remote&&!contact.operation&&!contact.legacy);
+  const c=['vader','grand','reva'].map(id=>holoContact(id)).find(contact=>contact.remote&&!contact.operation&&!contact.legacy);
   if(c)holoEnqueue(c,'jedi','info',0);
  }
 }
@@ -16366,7 +16477,7 @@ function holoRound(){
   const warning=warActive(o)&&o.status!=='retreat'&&o.last===g.r?
    o.heavyLossReported?'withdrawal':o.lowBudget?'reinforcement':o.momentum<=-8?'strategyAdvice':null:null;
   if(!decision&&!completion&&!report&&!warning)continue;
-  const c=warTeam(o).map(holoContact).find(contact=>contact.remote&&contact.f===o.faction);
+  const c=warTeam(o).map(id=>holoContact(id)).find(contact=>contact.remote&&contact.f===o.faction);
   if(!c)continue;
   const event=decision?o.decision:completion?'completion':warning||'progress';
   const marker=decision?'decision.'+(o.holoDecisionId??event):event;
@@ -16586,25 +16697,26 @@ function holoIntro(c,call=null){
 function holoOperation(c){
  if(c.operation)return tr(...warTitle(c.operation));
  if(c.legacy)return localizeText(missions[c.legacy.i][1]);
+ if(c.advisor)return tr('Diplomatisches Beratermandat','Diplomatic advisory mandate');
  if(c.job)return tr('Sektorverwaltung','Sector administration')+' · '+PD[+c.job[0]][0];
  return tr('Kein laufender Auftrag','No ongoing assignment');
 }
 function holoLocationPrivate(c){
- return c.profileRestricted||c.visible===false||['future','denied','missing','secret'].includes(c.reason)||
+ return c.profileRestricted||c.visible===false||Boolean(c.heldBy&&c.heldBy!==c.viewer)||['future','denied','missing','secret','dead'].includes(c.reason)||
   ['covert','jedi','recon','rescue'].includes(c.operation?.type)||Boolean(c.legacy);
 }
 function holoKnownWorld(c){
  return !holoLocationPrivate(c)&&!['travel','returning'].includes(c.reason)&&PD[c.world]?c.world:null;
 }
 function holoKnownDestination(c){
- return !holoLocationPrivate(c)&&PD[c.target]?c.target:null;
+ return c.reason!=='captured'&&!holoLocationPrivate(c)&&PD[c.target]?c.target:null;
 }
 function holoIdentity(c){
  if(c.id==='maul'&&c.reason==='secret')
   return '<p>'+holoSafe('Unabhängiger Kontakt · Standort unbestätigt','Independent contact · Location unconfirmed')+'</p>';
- const record=hierarchyRecord(c.id),org=hierarchyOrganizations[record.org];
- return '<p>'+factionText(c.f)+' · '+guideEscape(hierarchyLabel(record.rank))+
-  (org?' · '+guideEscape(tr(...org)):'')+'</p>'+holoDescription(c,true);
+ const {organization,rank}=characterPublicPlacement(c.id,'',c.f);
+ const org=characterCenterOrganization(organization,c.f);
+ return '<p>'+factionText(c.f)+' · '+guideEscape(rank)+(org?' · '+org:'')+'</p>'+holoDescription(c,true);
 }
 function holoLocationText(c){
  const world=holoKnownWorld(c),inTransit=['travel','returning'].includes(c.reason);
@@ -16651,6 +16763,7 @@ function holoReport(c,call){
   if(concern)return '<p>'+guideEscape(tr(...concern))+'</p>'+fiscalBrief(c.f);
  }
  if(c.operation||c.legacy||c.job)return holoDescription(c);
+ if(c.advisor)return holoDescription(c,true);
  const concern=fiscalCharacterConcern(c.id,c.f);
  if(concern&&fiscalActive().includes(c.f))return fiscalBrief(c.f)+'<p>'+guideEscape(tr(...concern))+'</p>';
  if(holoCategory(c)==='economic')return fiscalBrief(c.f);
@@ -16746,13 +16859,17 @@ function holoStartDial(c,refresh,connect,retry){
  holoPending=pending;modal.open();holoSound([360]);
  holoDialTick(pending);
 }
+function holoCallContact(id){
+ const viewer=warSides().includes(holoChannel)&&holoChannel===warAllegiance(id)?holoChannel:activeFaction();
+ return holoContact(id,viewer);
+}
 function holoOpen(id,kind='holo',callId=0,resume=false){
  if(!holoCallContext()||!Object.hasOwn(castProfiles,id))return;
- const c=holoContact(id);
+ const c=holoCallContact(id);
  if(kind==='holo'&&!callId&&!resume){
   if(holoPending?.contact.id===id)return;
   if(!c.visible||!warSides().includes(c.f)||['denied','dead','missing','captured'].includes(c.reason))return;
-  holoStartDial(c,()=>holoContact(id),()=>holoConnect(id,kind),()=>holoOpen(id,kind));
+  holoStartDial(c,()=>holoCallContact(id),()=>holoConnect(id,kind),()=>holoOpen(id,kind));
   if(!c.remote&&holoPending?.contact.id===id)holoDialFailure(holoPending,c.signal<20&&!['dead','captured','missing'].includes(c.reason)?c.connection:c.reason);
   return;
  }
@@ -16762,7 +16879,7 @@ function holoOpen(id,kind='holo',callId=0,resume=false){
 }
 function holoConnect(id,kind,callId=0,resume=false){
  if(!holoCallContext())return;
- const c=holoContact(id),state=holoState(),call=callId&&state.calls.find(a=>a.id===callId);
+ const c=holoCallContact(id),state=holoState(),call=callId&&state.calls.find(a=>a.id===callId);
  if(call?.status==='accepted'&&(!resume||holoEntry(state.active)?.call!==callId))return;
  if((kind==='holo'?!c.remote:kind!=='personal'||!c.personal)||callId&&(!call||call.who!==id||holoCallClosure(call,c)||
   !['pending','deferred','accepted'].includes(call.status)))return;
@@ -16791,7 +16908,7 @@ function holoConnect(id,kind,callId=0,resume=false){
  const name=characterTitle(id);
  ui.innerHTML='<header><div><span class="holo-call-mode">'+holoLabel(kind)+'</span><h2>'+guideEscape(name)+'</h2></div><button type="button" data-close aria-label="'+holoSafe('Schließen','Close')+'">×</button></header>'+
   '<div class="holo-signal'+(holoVisual?' holo-effect':'')+'" data-quality="'+c.connection+'"><span aria-hidden="true">'+guideEscape(/^\d+$/.test(name)?name:name.split(/\s+/).slice(-2).map(p=>p[0]).join(''))+'</span>'+
-  '<div><b><span aria-hidden="true">'+holoFactionMarks[c.f]+'</span> '+guideEscape(tr(...holoChannels[c.f]))+'</b><p>'+warFactionLabel(c.f)+' · '+(c.reason==='away'&&holoKnownWorld(c)!=null?guideEscape(holoLocationText(c)):holoLabel(c.reason))+' · '+guideEscape(hierarchyLabel(hierarchyRank(c.id).id))+'</p>'+
+  '<div><b><span aria-hidden="true">'+holoFactionMarks[c.f]+'</span> '+guideEscape(tr(...holoChannels[c.f]))+'</b><p>'+warFactionLabel(c.f)+' · '+(c.reason==='away'&&holoKnownWorld(c)!=null?guideEscape(holoLocationText(c)):holoLabel(c.reason))+' · '+guideEscape(characterPublicPlacement(c.id,'',c.f).rank)+'</p>'+
   (kind==='holo'?'<p>'+holoLabel('connected')+' · '+holoLabel(c.connection)+' · '+c.signal+' % · '+(c.security?holoSafe('Verschlüsselt','Encrypted'):holoSafe('Standardverbindung','Standard link'))+'</p>'+
    '<details><summary title="'+guideEscape(tr(...holoSignalHelp))+'">'+holoSafe('Signalqualität erklärt','Signal quality explained')+'</summary><p>'+guideEscape(tr(...holoSignalHelp))+'</p></details>':'')+'</div></div>'+
   holoDescription(c)+'<section class="holo-transcript"><h3>'+holoSafe('Gesprächsverlauf','Conversation')+'</h3>'+ 
@@ -17067,14 +17184,14 @@ function holoPanel(native='',root=null){
  const channels=warSides();
  const active=holoEntry(holoState().active),faction=channels.includes(holoChannel)?holoChannel:channels[0];
  holoChannel=faction;
- let contacts=[...castNames.keys()].map(holoContact).filter(c=>c.visible&&c.f===faction);
+ let contacts=[...castNames.keys()].map(id=>holoContact(id,faction)).filter(c=>c.visible&&c.f===faction);
  const worlds=[...new Set(contacts.map(holoKnownWorld).filter(i=>i!=null))].sort((a,b)=>PD[a][0].localeCompare(PD[b][0]));
  const calls=holoState().calls.filter(call=>call.faction===faction&&['pending','deferred'].includes(call.status)&&call.until>=g.r);
  calls.sort((a,b)=>holoPriorities[b.urgency]-holoPriorities[a.urgency]||b.round-a.round);
  const order=(a,b)=>characterTitle(a.id).localeCompare(characterTitle(b.id),gameLanguage);
  contacts=contacts.filter(c=>characterTitle(c.id).toLowerCase().includes(holoQuery.toLowerCase())&&
   (!holoFilter||(holoFilter==='personal'?c.personal:holoFilter==='remote'?c.remote:!c.remote))&&
-  (!holoWorld||String(holoKnownWorld(c))===holoWorld)&&(!holoMission||(holoMission==='busy'?c.operation||c.legacy||c.job:!c.operation&&!c.legacy&&!c.job))&&
+  (!holoWorld||String(holoKnownWorld(c))===holoWorld)&&(!holoMission||Boolean(c.operation||c.legacy||c.job||c.advisor)===(holoMission==='busy'))&&
   (!holoStatus||holoStatus===c.reason));
  contacts.sort(holoSort==='rank'?(a,b)=>b.rank-a.rank||order(a,b):order);
  draw(native+'<section class="holo-center" data-untranslated><h3>'+guideEscape(tr(...holoHeading))+'</h3>'+
@@ -17085,7 +17202,7 @@ function holoPanel(native='',root=null){
   (calls.length?calls.map(call=>'<div class="war-card holo-incoming" data-channel="'+(call.encrypted?(call.faction==='sep'?'sep':'secure'):call.faction)+'"><h5>'+
    holoSafe('Eingehender Hologrammanruf','Incoming hologram call')+' · '+guideEscape(characterTitle(call.who))+'</h5><p>'+
    holoCallLabel(call)+' · '+holoLabel(call.urgency)+' · '+holoLabel(call.status)+'</p>'+
-   '<p>'+holoSafe('Aufenthaltsort','Location')+' · '+guideEscape(holoLocationText(holoContact(call.who)))+' · '+holoChoiceText(holoChannels[call.faction])+'</p>'+
+   '<p>'+holoSafe('Aufenthaltsort','Location')+' · '+guideEscape(holoLocationText(holoContact(call.who,faction)))+' · '+holoChoiceText(holoChannels[call.faction])+'</p>'+
    '<div class="war-actions"><button onclick="holoManageCall('+call.id+',\'accept\')">'+holoSafe('Annehmen','Accept')+'</button>'+
    (holoDeferrable(call)&&call.status==='pending'?'<button onclick="holoManageCall('+call.id+',\'defer\')">'+holoSafe('Zurückstellen','Defer')+'</button>':'')+
    '<button onclick="holoManageCall('+call.id+',\'decline\')">'+holoSafe('Ablehnen','Decline')+'</button></div></div>').join(''):
@@ -17098,7 +17215,7 @@ function holoPanel(native='',root=null){
   '<label>'+holoSafe('Status','Status')+' '+warSelect('status',[['',holoSafe('Alle','All')],...['local','away','mission','travel','returning','battle','secret','gov','rest','injured','captured','missing','dead'].map(key=>[key,holoLabel(key)])],holoStatus)+'</label>'+
   '<label>'+holoSafe('Sortierung','Sort by')+' '+warSelect('sort',[['name',holoSafe('Name','Name')],['rank',holoSafe('Dienstgrad','Rank')]],holoSort)+'</label><button>'+holoSafe('Anwenden','Apply')+'</button></form>'+
   (root?'':holoProfileBriefings(faction))+
-  '<div class="holo-directory">'+contacts.map(c=>'<article class="war-card"><h4>'+guideEscape(characterTitle(c.id))+'</h4>'+holoContactMarkup(c)+
+  '<div class="holo-directory">'+contacts.map(c=>'<article class="war-card"><h4>'+characterAvatar(characterName(c.id),characterPublicPlacement(c.id,'',c.f).accent)+' '+guideEscape(characterTitle(c.id))+'</h4>'+holoContactMarkup(c)+
    (root?'':characterConsultationActions(c.id))+'</article>').join('')+'</div></section>');
  const retryButton=document.querySelector('[data-holo-retry-last]');
  if(!root&&retryButton)retryButton.onclick=holoStatusNotice?.retry;
@@ -17738,7 +17855,7 @@ function fiscalValidSave(s){
 }
 function fiscalAdvisor(f){
  return [...castNames.keys()].filter(id=>castProfiles[id]?.[1]==='finance'&&characterCanAdvise(id))
-  .map(holoContact).find(c=>c.f===f&&(c.personal||c.remote));
+  .map(id=>holoContact(id)).find(c=>c.f===f&&(c.personal||c.remote));
 }
 function fiscalCrisisNotice(f,stage){
  const title=fiscalStages[stage];
@@ -18827,8 +18944,8 @@ const bankingRoutes={
  covert:['Geheime Übernahme','Covert takeover'],security:['Militärisch unterstützte Aufsicht','Security-backed supervision']
 };
 const bankImperialAdvisers={
- amedda:{name:'Mas Amedda',role:['Vermittlung und Vertrauen','Mediation and confidence']},
- pryce:{name:'Arihnda Pryce',role:['Standortverwaltung und Unterhalt','Facility administration and upkeep']}
+ amedda:{name:'Mas Amedda',skill:'diplomacy',role:['Vermittlung und Vertrauen','Mediation and confidence']},
+ pryce:{name:'Arihnda Pryce',skill:'government',role:['Standortverwaltung und Unterhalt','Facility administration and upkeep']}
 };
 const bankingRelations=b=>b.relations||{rep:50,sep:50,imp:50};
 const bankPartners={
@@ -18916,8 +19033,23 @@ function bankingAdjustRelation(b,f,amount){
  b.relations??={...bankingRelations(b)};
  b.relations[f]=C(b.relations[f]+amount,0,100);
 }
+function bankingAdviserAvailable(id){
+ return Boolean(id&&Object.hasOwn(bankImperialAdvisers,id)&&warAllegiance(id)==='imp'&&hierarchyDutyAvailable(id));
+}
 function bankingImperialAdviser(b){
- return g.im.on&&b.controller==='imp'&&b.adviser&&characterActive(b.adviser)?b.adviser:null;
+ return g.im.on&&b.controller==='imp'&&bankingAdviserAvailable(b.adviser)?b.adviser:null;
+}
+function bankingAdviserEffect(id){
+ if(!bankingAdviserAvailable(id))return {savings:0,confidence:0};
+ const skill=warSkill(id,bankImperialAdvisers[id].skill,'strategic');
+ return id==='pryce'?{savings:C(2+Math.floor(skill/4),1,7),confidence:0}:
+  {savings:0,confidence:C(Math.floor(skill/5),1,3)};
+}
+function bankingAdviserForecast(id){
+ const {savings,confidence}=bankingAdviserEffect(id);
+ if(savings)return tr('Unterhaltsersparnis pro geöffnetem Standort und Runde','Upkeep reduction per open facility each turn')+' · '+savings+' '+tr('Credits','credits');
+ if(confidence)return tr('Vertrauen und Verhältnis zum Imperium alle fünf Runden','Trust and relations with the Empire every five turns')+' · '+sg(confidence);
+ return tr('Derzeit für die Finanzaufsicht nicht verfügbar','Currently unavailable for financial oversight');
 }
 const bankingSitesIndex=new Map(bankingSites.map(row=>[row[0],atlasSystemIds.get(atlasNameKey(row[1]))]));
 const bankingSiteByWorld=new Map([...bankingSitesIndex].map(([id,index])=>[index,id]));
@@ -19084,7 +19216,8 @@ function bankingRound(notes){
   bankingRecord('patrolArrival','Bankwache trifft ein','Bank guard arrives',{site:job.site,side:b.controller||activeFaction()});
   return false;
  });
- let fee=0,expense=42,damage=0;
+ const adviser=bankingImperialAdviser(b), oversight=bankingAdviserEffect(adviser);
+ let fee=0,expense=42,damage=0,savings=0;
  for(const [id,,,income,maintenance] of bankingSites){
   const site=b.sites[id],p=bankingWorld(id);
   if(!p)continue;
@@ -19109,7 +19242,9 @@ function bankingRound(notes){
   }
   if(site.integrity<=24)site.open=false;
   if(site.open)fee+=Math.round(income*site.integrity/100*(hostile?.5:1));
-  expense+=maintenance+site.guards-(bankingImperialAdviser(b)==='pryce'&&site.open?4:0);
+  const avoided=site.open?Math.min(maintenance,oversight.savings):0;
+  savings+=avoided;
+  expense+=maintenance+site.guards-avoided;
  }
  expense+=Math.ceil(b.security*.55)+hierarchyPay('bank');
  const funds=b.cash+fee;
@@ -19156,8 +19291,21 @@ function bankingRound(notes){
   const rep=g.R.sen>=60&&g.R.wir>=50?1:0,sep=g.S.wirs>=60&&g.S.doo>=55?1:0;
   bankingShift('rep',rep,'relations');bankingShift('sep',sep,'relations');
  }
- if(g.r%5===0&&bankingImperialAdviser(b)==='amedda'){
-  b.trust=C(b.trust+1,0,100);bankingAdjustRelation(b,'imp',1);
+ if(savings){
+  bankingRecord('adviserUpkeep','Aufsicht senkt Standortunterhalt','Oversight lowers facility upkeep',
+   {side:'imp',characterId:adviser,actors:[characterName(adviser)],amount:savings});
+ }
+ if(g.r%5===0&&oversight.confidence){
+  const trust=b.trust,relation=bankingRelations(b).imp;
+  b.trust=C(trust+oversight.confidence,0,100);
+  bankingAdjustRelation(b,'imp',oversight.confidence);
+  if(b.trust!==trust||bankingRelations(b).imp!==relation){
+   bankingRecord('adviserConfidence','Aufsicht vermittelt mit dem Bankenrat','Oversight mediates with the Banking Council',
+    {side:'imp',characterId:adviser,actors:[characterName(adviser)],states:[
+     {label:['Vertrauen des Bankenclans','Banking Clan trust'],before:trust,after:b.trust},
+     {label:['Verhältnis zum Imperium','Relations with the Empire'],before:relation,after:bankingRelations(b).imp}
+    ].filter(row=>row.before!==row.after)});
+  }
  }
  if(b.evidence>=35&&b.chair==='hill')bankingOffer('board');
  if(b.takeover&&b.takeover.due<=g.r)bankingResolve();
@@ -19272,7 +19420,7 @@ function bankingActionQuote(f,action,target){
     action==='mandate'&&(!['rep','sep','imp'].includes(target)||!fiscalActive().includes(target)||target===f)||
     action==='cautious'&&b.policy==='cautious'||action==='standard'&&b.policy==='standard'||
     action==='accord'&&(bankingRelations(b)[f]>87||b.status==='liquidation'||b.trust<35||b.controller&&b.controller!==f)||
-    action==='appoint'&&(f!=='imp'||!Object.hasOwn(bankImperialAdvisers,target)||b.adviser===target||!characterActive(target))||
+    action==='appoint'&&(f!=='imp'||b.adviser===target||!bankingAdviserAvailable(target))||
     action==='dismiss'&&(f!=='imp'||!b.adviser))return null;
  const costs={audit:95,coalition:80,leverage:55,talks:75,covert:100,stabilize:140,scipio:105,
   reserve:0,rebuild:100,patrol:50,recruit:100,mandate:0,cautious:0,standard:0,accord:90,appoint:0,dismiss:0};
@@ -19597,13 +19745,13 @@ function bankingDirectory(b,f){
  }).join('');
  if(!g.im.on||b.controller!==f)return archival;
  const current=bankingImperialAdviser(b);
- const candidates=Object.entries(bankImperialAdvisers).filter(([id])=>characterActive(id))
-  .map(([id,{name,role}])=>'<p><b>'+name+'</b> · '+tr(...role)+' '+
-   (id===current?bankingButton('dismiss'):bankingButton('appoint',id))+'</p>').join('');
+ const candidates=Object.entries(bankImperialAdvisers).filter(([id])=>id===b.adviser||characterActive(id))
+  .map(([id,{name,role}])=>'<p><b>'+name+'</b> · '+tr(...role)+'<br>'+bankingAdviserForecast(id)+' '+
+   (id===b.adviser?bankingButton('dismiss'):bankingButton('appoint',id))+'</p>').join('');
  return '<article class="bank-site"><h4>'+tr('Imperiale Finanzaufsicht','Imperial financial supervision')+
   '</h4><p>'+(current?bankImperialAdvisers[current].name:
    tr('Kein aktiver Amtsinhaber','No active appointee'))+'</p>'+candidates+
-   (b.adviser&&!current?bankingButton('dismiss'):'')+'</article>'+archival;
+   '</article>'+archival;
 }
 function bankingTakeoverPanel(b,f){
  const current=b.takeover&&b.takeover.f===f?'<p><b>'+tr('Prüfung läuft','Review in progress')+'</b> · '+
@@ -19750,6 +19898,8 @@ function bankingHandbook(reading){
  reading.innerHTML='<h3>'+tr(...bankingTitle)+'</h3><p>'+
   tr('Der Bankenclan führt eine eigene Kasse. Seine Kredite und die Schulden der Fraktionen bleiben auch nach einer Übernahme bestehen.',
    'The Banking Clan keeps its own treasury. Its loans and each faction’s debts remain in force after a takeover.')+'</p><p>'+
+  tr('Bei imperialer Kontrolle kann ein verfügbares Ratsmitglied die Finanzaufsicht übernehmen. Die Vorschau zeigt den Beitrag zu Unterhalt oder Vertrauen. Erfahrung, Zusammenarbeit und Belastung beeinflussen die Wirkung. Ist die Figur anderweitig gebunden, ruht ihr Beitrag.',
+   'Under Imperial control, an available official can supervise the bank. The preview shows their effect on upkeep or trust. Experience, cooperation and strain affect that contribution. If the official is otherwise engaged, their contribution is suspended.')+'</p><p>'+
   tr('Scipio, Muunilinst und Mygeeto starten unter der Kontrolle des Bankenclans und sind dunkelgrün markiert. Verbleibende Bankensysteme gehen bei der Eingliederung in die imperiale Verwaltung über.',
    'Scipio, Muunilinst and Mygeeto start under Banking Clan control and appear in dark green. Remaining Banking Clan systems pass to Imperial administration upon integration.')+'</p><p>'+
   tr('Untersuche Unregelmäßigkeiten, verhandle mit dem Rat oder stabilisiere seine Finanzen. Ein Übernahmeantrag braucht zusätzliche Voraussetzungen und kann scheitern.',
@@ -20793,7 +20943,7 @@ function hierarchyExternalCareers(){
 }
 function hierarchyDutyAvailable(id){
  const p=g.warfare?.people[id];
- return characterActive(id)&&!['captured','missing','dead','injured'].includes(p?.status)&&!(p?.until>g.r)&&!warBusy(id);
+ return characterActive(id)&&!['captured','missing','dead','injured'].includes(characterFieldStatus(id))&&!(p?.until>g.r)&&!warBusy(id);
 }
 function hierarchyDeputies(){
  for(const [key,d] of Object.entries(g.rankSystem.deputies||{})){
@@ -20901,11 +21051,11 @@ const hierarchyRankBasis=id=>hierarchyVerifiedStarts.has(id)&&!(id==='yularen'&&
  tr('Spielzuordnung am Freischaltzeitpunkt','Gameplay assignment at unlock');
 const hierarchyMark=rank=>'<span class="rank-grade-mark" aria-hidden="true">'+'▮'.repeat(rank.level+1)+'</span>';
 function hierarchyTextStatus(id){
- const p=g.im.c?.figures?.[id],war=g.warfare?.people?.[id];
- if(p&&!characterBaseActive(id))return localizeText(p.status);
- if(['dead','captured','missing','injured'].includes(war?.status))return {
+ const p=g.im.c?.figures?.[id],field=characterFieldStatus(id);
+ if(['dead','captured','missing','injured'].includes(field))return {
   dead:tr('Verstorben','Deceased'),captured:tr('Gefangen','Captured'),missing:tr('Vermisst','Missing'),injured:tr('Verletzt','Injured')
- }[war.status];
+ }[field];
+ if(p&&!characterBaseActive(id))return localizeText(p.status);
  return tr(...hierarchyServiceLabels[hierarchyRecord(id).service]);
 }
 function hierarchyVisible(id){return id==='palpatine'||characterVisible(id)||g.im.on&&g.campaign.archive[id]||Boolean(g.rankSystem?.people[id]);}
@@ -23622,6 +23772,7 @@ function expansionCardOpen(card,s=g){
  const pledge=characterPledgeRules[card.id];
  if(pledge&&galacticOwnerId(characterPledgeWorld(pledge),s)!==pledge.side)return false;
  if(card.subject==='iden-versio'&&!card.id.startsWith('exp.person.')&&!expansionInfernoFormed(s))return false;
+ if(card.id.startsWith('exp.arc.kallus.empire')&&s.im.c?.figures.kallus?.faction!=='Imperium')return false;
  const team=expansionCardTeam(card);
  if(team){
   return expansionTeamPresent(team,s)&&(!card.id.startsWith('exp.team-arc.')||expansionUnitArcReady(card,team,s));
@@ -23768,7 +23919,11 @@ function expansionFollowupEffect(card,i){
  const {id,partner}=rule;
  if(i<2)(g.im.on?ce:ap)(i===0?rule.effectA:rule.effectB);
  if(partner&&i!==1)changeCharacterLink(id,partner,i===0?4:2);
- if(i===0&&id==='kallus'&&!warBusy(id)){g.im.c.figures.kallus.faction='Allianz';hierarchyEnsure('kallus');}
+ if(i===0&&id==='kallus'&&!warBusy(id)){
+  imperialDefection(id,'',['Kallus wurde auf Weisung entlassen und reist zur Allianz ab.',
+   'Kallus was released by order and leaves for the Alliance.']);
+  hierarchyEnsure(id);
+ }
  if(i===0&&id==='iden-versio'&&!warBusy(id)){
   const state=expansionState();
   state.affiliations[id]='reb';
@@ -24062,6 +24217,55 @@ const expansionServiceCareerRules=new Map([
   labels:["Amedda die Zuständigkeiten der Verwaltung klären lassen.","Have Amedda clarify administrative responsibilities.",
    "Amedda mit der Verhandlung verbindlicher Zusagen betrauen.","Have Amedda negotiate binding commitments."],
   choices:[["standing",3,3,-1,"st+1"],["standing",2,2,-2,"raw+1"]],adaptations:[["government",2],["diplomacy",1]]}
+,
+ {key:"anakin-defense-review",id:"anakin",era:false,at:5,until:25,side:"rep",
+  types:["defend"],results:["partial","lost"],
+  title:["Anakins Auswertung der Verteidigung","Anakin’s defense review"],
+  prompt:["Anakin sieht im Einsatzbericht, wo die Verbände auf Freigaben warten mussten. Er schlägt vor, bewegliche Reserven früher freizugeben. Der Stab hält eine feste Reihenfolge für die Ablösung für verlässlicher.",
+   "In the operation report, Anakin sees where units had to wait for clearance. He proposes releasing mobile reserves sooner. The staff favors a fixed order of relief."],
+  labels:["Anakin den Einsatz beweglicher Reserven üben lassen.","Have Anakin drill the use of mobile reserves.",
+   "Anakin mit der Koordination der Ablösung betrauen.","Have Anakin coordinate relief rotations."],
+  choices:[["standing",3,2,-3,"mil+1"],["standing",2,3,-2,"klo+1"]],adaptations:[["defense",2],["command",1]]},
+ {key:"plo-koon-fleet-review",id:"plo-koon",era:false,at:5,until:25,side:"rep",
+  types:["fleet","blockade"],results:["partial","lost"],
+  title:["Plo Koons Bericht über die Bergung","Plo Koon’s recovery report"],
+  prompt:["Plo Koon hat die Rückmeldungen der Klonbesatzungen gesammelt. Einige Schiffe mussten zwischen Rückzugsdeckung und Bergung wählen. Er will entweder feste Begleitschiffe vorsehen oder die Deckung der Sammelpunkte verbessern.",
+   "Plo Koon has gathered reports from the clone crews. Some ships had to choose between covering the withdrawal and recovering survivors. He proposes assigning dedicated escorts or improving cover at the rendezvous points."],
+  labels:["Plo Koon feste Begleitschiffe einplanen lassen.","Have Plo Koon assign dedicated escorts.",
+   "Plo Koon mit der Deckung der Sammelpunkte betrauen.","Have Plo Koon organize cover at the rendezvous points."],
+  choices:[["standing",3,3,-3,"mil+1"],["standing",3,2,-4,"klo+1"]],adaptations:[["fleet",1],["defense",2]]},
+ {key:"trench-interception-review",id:"admiral-trench",era:false,at:5,until:25,side:"sep",
+  types:["fleet","blockade"],results:["won","partial","lost"],
+  title:["Trenchs Auswertung der Abfanglinien","Trench’s interception review"],
+  prompt:["Trench rekonstruiert die Kurswechsel des gegnerischen Verbands. Für den nächsten Einsatz will er die Abfanglinien versetzen. Alternativ kann er die Rückmeldungen der Droidenkommandos in einer Führungskette bündeln.",
+   "Trench reconstructs the enemy formation’s course changes. He wants to reposition the interception lines for the next operation. Alternatively, he can consolidate the droid commanders’ reports into one chain of command."],
+  labels:["Trench die Abfanglinien neu einteilen lassen.","Have Trench reposition the interception lines.",
+   "Trench die Führungskette der Droidenkommandos überarbeiten lassen.","Have Trench revise the droid chain of command."],
+  choices:[["standing",3,3,-2,"mils+1"],["standing",2,2,-3,"dro+1"]],adaptations:[["fleet",2],["command",1]]},
+ {key:"chuchi-outreach-review",id:"chuchi",era:false,at:5,until:25,side:"rep",
+  types:["outreach","diplomacy"],results:["won","partial"],
+  title:["Chuchis Bericht der örtlichen Delegationen","Chuchi’s report from local delegations"],
+  prompt:["Riyo Chuchi hat Zusagen der örtlichen Delegationen gesammelt. Sie möchte entweder das Gespräch mit den noch unentschlossenen Vertretungen fortsetzen oder die Einhaltung der zugesagten Hilfsleistungen nachhalten.",
+   "Riyo Chuchi has gathered commitments from local delegates. She wants to continue talks with undecided delegations or follow up on the delivery of promised relief."],
+  labels:["Chuchi die offenen Gespräche fortführen lassen.","Have Chuchi continue the outstanding talks.",
+   "Chuchi mit der Prüfung der Hilfszusagen betrauen.","Have Chuchi verify the promised relief."],
+  choices:[["standing",3,3,-2,"sen+1"],["standing",2,2,-3,"vol+1"]],adaptations:[["diplomacy",2],["government",1]]},
+ {key:"piett-fleet-review",id:"piett",era:true,at:11,until:25,side:"imp",
+  types:["fleet","blockade"],results:["partial","lost"],
+  title:["Pietts Auswertung der Flottenreserve","Piett’s fleet reserve review"],
+  prompt:["Piett legt dar, wann die Reserve ihre Freigabe erhielt und welche Schiffe ungeschützt blieben. Er kann die Bereitstellung im Verband üben lassen oder eindeutige Zuständigkeiten für die Übergabe des Kommandos festlegen.",
+   "Piett identifies when the reserve received clearance and which ships were left exposed. He can drill deployment within the formation or assign clear responsibility for command handovers."],
+  labels:["Piett die Bereitstellung der Flottenreserve üben lassen.","Have Piett drill the deployment of the fleet reserve.",
+   "Piett die Zuständigkeit bei Kommandoübergaben klären lassen.","Have Piett clarify responsibility during command handovers."],
+  choices:[["standing",3,3,-3,"fl+1"],["standing",2,2,-4,"officers+1"]],adaptations:[["fleet",2],["command",1]]},
+ {key:"tarkin-sector-review",id:"tarkin",era:true,at:1,until:25,side:"imp",
+  types:["council"],results:["won","partial"],
+  title:["Tarkins Auswertung der Sektorverwaltung","Tarkin’s review of sector administration"],
+  prompt:["Tarkin hat die Berichte der Dienststellen gegeneinander abgeglichen. Der Rat kann die Verantwortung für Versorgung und Meldungen bündeln oder der Flotte eine feste Bereitschaft für die betroffenen Sektoren zuweisen.",
+   "Tarkin has compared the offices’ reports. The council can consolidate responsibility for supplies and reporting, or assign a standing fleet reserve to the affected sectors."],
+  labels:["Tarkin die Verantwortung der Dienststellen bündeln lassen.","Have Tarkin consolidate responsibility across the offices.",
+   "Tarkin mit der Bereitschaft der Sektorflotte betrauen.","Put Tarkin in charge of the sector fleet’s readiness."],
+  choices:[["standing",3,3,-2,"st+1"],["standing",2,3,-2,"fl+1"]],adaptations:[["government",2],["fleet",1]]}
 ].map(rule=>['exp.career.'+rule.key,rule]));
 function expansionServiceCareerOrder(card,save=g){
  const rule=expansionServiceCareerRules.get(card.id);
@@ -25497,7 +25701,7 @@ function expansionProfile(p, rosterEntry){
   (expansionSpecialFocus[p.id]?tr('Persönliches Ziel','Personal goal'):tr('Auftrag der Rolle','Role mandate'))+
   ' · '+tr(...style.focus.slice(4,6))+'</p></details>':'';
  const hire=live&&expansionSide(p.id)==='other'&&expansionContractPrice(p.id)>0&&hierarchyDutyAvailable(id)&&!warBlocked();
- return '<article class="pan"><h4>'+characterAvatar(p.name)+' '+guideEscape(rosterEntry.name)+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
+ return '<article class="pan"><h4>'+characterAvatar(p.name,characterPublicPlacement(id,rosterEntry.role).accent)+' '+guideEscape(rosterEntry.name)+'</h4><p>'+expansionLoreLabel(p.lore)+' · '+
   tr(...expansionRelevanceLabels[expansionRelevance(p.id)])+' · '+characterStatusLabel(rosterEntry.rosterStatus)+'</p>'+
   (bio?'<p>'+guideEscape(bio)+'</p>':'')+characterRosterDetails(rosterEntry)+
  (documentedTitle?'<p>'+guideEscape(tr(...documentedTitle))+'</p>':'')+
@@ -25792,6 +25996,8 @@ function expansionGuide(root){
    'When a unit files a report, you can decide how it prepares. Your decision can affect training, cohesion and loyalty. A review becomes available on a later turn.')+'</p><p>'+
   tr('Unter Kommunikation kannst du persönliche Berichte besprechen. Wenn eine Figur einen offenen Karrierefall hat, findest du ihn auch im Gespräch unter Beratung einholen. Entscheidungen werden im Protokoll festgehalten.',
    'Use Communications to discuss personal reports. If a character has an open career decision, you can also find it under Seek advice during a conversation. Decisions are recorded in the log.')+'</p><p>'+
+  tr('Vor einem diplomatischen Beratermandat zeigt die Vorschau Anreise, erwartete Berichte und die Wirkung vor Ort. Während des Mandats und der Rückreise bleibt die Person gebunden. Ohne gültigen Vertrag endet die Beratung.',
+   'Before a diplomatic advisory mission, the preview shows travel, expected reports and their local effects. The adviser remains committed during the mandate and return trip. Advice ends when the underlying agreement ceases to apply.')+'</p><p>'+
   tr('Organisationen können genehmigte Forschungsaufträge, Produktion und Hilfe über mehrere Runden abwickeln. Die Kosten bucht das Spiel bei Genehmigung ab.',
    'Organizations can carry out authorized research, production and relief programs over several turns. The treasury is charged on approval.')+'</p>';
 }
@@ -30382,32 +30588,45 @@ function galacticReportSharing(side,target,world,commit=false){
  if(commit)faction.intel={world,round:report.round,defense:report.defense};
  return true;
 }
-function galacticAdvisorBusy(id){
- return Object.values(g.galactic?.advisorMissions||{}).some(c=>c.officer===id&&c.until>=g.r);
+function galacticAdvisorAssignment(id){
+ return Object.values(g.galactic?.advisorMissions??{}).find(mission=>mission.officer===id);
 }
+function galacticAdvisorBusy(id){return Boolean(galacticAdvisorAssignment(id));}
+function galacticAdvisorTravel(from,to){return from===to?0:Math.max(1,Math.ceil(warBetween(from,to)/270));}
 const galacticAdvisorCost=140;
 const galacticAdvisorTerm=6;
 const galacticAdvisorEffectLabels={stability:['Stabilität','Stability'],unrest:['Unruhen','Unrest']};
-function galacticAdvisorMandate(side,target,world){
- return galacticPacts(side,target).some(p=>p.a===side&&p.b===target&&
+function galacticAdvisorTreaties(side,target,world){
+ return galacticPacts(side,target).filter(p=>p.a===side&&p.b===target&&
   (p.kind==='secret'||['protection','vassal'].includes(p.kind)&&p.world===world));
 }
+function galacticAdvisorMandate(side,target,world){return galacticAdvisorTreaties(side,target,world).length>0;}
 function galacticAdvisorEffects(officer){
  const administration=warSkill(officer,'government','strategic');
  const diplomacy=warRolesFor(officer).includes('diplomacy')?warSkill(officer,'diplomacy','strategic'):0;
  return {stability:1+Number(administration>=8),unrest:-(1+Number(diplomacy>=9))};
 }
 function galacticAdvisorForecast(quote){
+ const trip=quote.travel===undefined?'':quote.travel>0?
+  ' '+tr('Anreise','Travel to the assignment')+' · '+(quote.travel===1?tr('1 Runde','1 turn'):quote.travel+' '+tr('Runden','turns'))+'.':
+  ' '+tr('Die Person ist vor Ort.','The adviser is already on site.');
  return Object.entries(quote.effects).map(([key,value])=>tr(...galacticAdvisorEffectLabels[key])+' '+sg(value)).join(' · ')+
-  ' '+tr('je Bericht. Das Mandat läuft bis zu sechs Runden mit einem Bericht alle zwei Runden.','per report. The mandate runs up to six turns with a report every two turns.');
+  ' '+tr('je Bericht. Vor Ort dauert das Mandat bis zu sechs Runden.','per report. Once on site, the mandate lasts up to six turns.')+trip+
+  (quote.reports===undefined?'':' '+tr('Voraussichtliche Berichte unter den bestehenden Verträgen','Expected reports under the current treaties')+' · '+quote.reports+'.');
 }
 function galacticAdvisorQuote(side,target,world,officer){
- const p=galacticPolity(target);
+ const p=galacticPolity(target),treaties=galacticAdvisorTreaties(side,target,world);
  if(g.ov||timedGuideScreen()||!fiscalActive().includes(side)||!p||p.status!=='active'||galacticPolityOwner(world)!==target||
-    !galacticAdvisorMandate(side,target,world)||g.galactic?.advisorMissions?.[side+':'+world]||
+    !treaties.length||g.galactic?.advisorMissions?.[side+':'+world]||
     Object.keys(g.galactic?.advisorMissions??{}).length>=30||!warAvailable(officer,side,'government')||
     fiscalModel(side).available<galacticAdvisorCost)return null;
- return {cost:galacticAdvisorCost,effects:galacticAdvisorEffects(officer)};
+ const origin=holoLocation(officer);
+ if(!Number.isInteger(origin)||!expansionCampaignWorld(origin))return null;
+ const travel=galacticAdvisorTravel(origin,world),arrival=g.r+travel;
+ const expires=Math.min(arrival+galacticAdvisorTerm,Math.max(...treaties.map(p=>p.until)));
+ const reports=Math.max(0,Math.floor(expires/2)-Math.floor(arrival/2));
+ return {cost:galacticAdvisorCost,effects:galacticAdvisorEffects(officer),origin,travel,reports,
+  secret:side==='sep'||treaties.every(p=>p.secret)};
 }
 function galacticAdvisorDispatch(side,target,world,officer){
  const quote=galacticAdvisorQuote(side,target,world,officer);
@@ -30415,20 +30634,43 @@ function galacticAdvisorDispatch(side,target,world,officer){
  const [pool,key]=pools()[side],s=galacticState(),title=['Beratermandat entsandt','Advisor mission dispatched'];
  const before=ledgerStats();
  postWalletEffect(pool,key,-quote.cost,title);
- (s.advisorMissions??={})[side+':'+world]={side,target,world,officer,until:g.r+galacticAdvisorTerm};
- galacticNews(title,side,target,{world,secret:side==='sep',changes:journalDiff(before)});
+ const arrival=g.r+quote.travel,person=warPerson(officer);
+ if(quote.travel){person.destination=world;person.until=arrival;}
+ const {secret}=quote;
+ (s.advisorMissions??={})[side+':'+world]={side,target,world,officer,origin:quote.origin,arrival,until:arrival+galacticAdvisorTerm,secret};
+ galacticNews(title,side,target,{world,secret,changes:journalDiff(before)});
  statsSnapshot('action');auto();return true;
 }
 function galacticAdvisorTick(s){
  for(const [key,a] of Object.entries(s.advisorMissions||{})){
-  const person=g.warfare?.people?.[a.officer];
-  if(a.until<g.r||!fiscalActive().includes(a.side)||!characterActive(a.officer)||warAllegiance(a.officer)!==a.side||
-     ['captured','missing','dead'].includes(person?.status)||galacticOwnerId(a.world)!==a.target||
-     !galacticAdvisorMandate(a.side,a.target,a.world)){
+  const person=g.warfare?.people?.[a.officer],destination=a.returnAt===undefined?a.world:a.origin;
+  const newMandate=a.arrival!==undefined;
+  const unavailable=!characterActive(a.officer)||['captured','missing','dead'].includes(person?.status);
+  if(unavailable){
+   if(newMandate&&person?.destination===destination){delete person.destination;delete person.warReturning;}
+   delete s.advisorMissions[key];continue;
+  }
+  if(newMandate&&person?.destination===destination&&person.until<=g.r)warFinishTravel(person);
+  if(a.returnAt!==undefined){
+   if(person?.destination!==a.origin)delete s.advisorMissions[key];
+   continue;
+  }
+  if(a.until<g.r||!fiscalActive().includes(a.side)||warAllegiance(a.officer)!==a.side||
+     galacticOwnerId(a.world)!==a.target||!galacticAdvisorMandate(a.side,a.target,a.world)){
+   if(newMandate&&person?.destination===a.world&&person.world===a.origin){
+    delete person.destination;
+    if(!person.status)person.until=g.r;
+   }else if(newMandate&&person?.world===a.world&&a.origin!==a.world){
+    if(person.status==='injured'||person.until>g.r)continue;
+    a.returnAt=g.r+galacticAdvisorTravel(a.world,a.origin);
+    person.destination=a.origin;person.until=a.returnAt;person.warReturning=true;
+    continue;
+   }
    delete s.advisorMissions[key];continue;
   }
   const w=warWorld(a.world);
-  if(a.last===g.r||g.r%2!==0||g.r<=a.until-galacticAdvisorTerm||!w||person?.until>g.r||person?.status==='injured')continue;
+  if(a.last===g.r||g.r%2!==0||g.r<=a.until-galacticAdvisorTerm||!w||
+     newMandate&&person?.world!==a.world||person?.until>g.r||person?.status==='injured')continue;
   a.last=g.r;
   const states=[];
   for(const [metric,delta] of Object.entries(galacticAdvisorEffects(a.officer))){
@@ -30443,7 +30685,7 @@ function galacticAdvisorTick(s){
   const after=characterState(a.officer).expertise;
   if(after>before)states.push({label:['Erfahrung','Experience'],before,after});
   journalEntry('decisions',{title,summary:PD[a.world][0],characterId:a.officer,planetId:a.world,
-   states,stage:true,advisorTarget:a.target,secret:a.side==='sep'},a.side);
+   states,stage:true,advisorTarget:a.target,secret:a.secret??a.side==='sep'},a.side);
  }
 }
 function galacticDiplomacySaveValid(save){
@@ -30459,7 +30701,13 @@ function galacticDiplomacySaveValid(save){
  rows(state.advisorMissions,30,([key,a])=>{
   if(!(a&&['rep','sep','imp'].includes(a.side)&&key===a.side+':'+a.world&&factions(a.target)&&
    Number.isInteger(a.world)&&expansionCampaignWorld(a.world)&&typeof a.officer==='string'&&castNames.has(a.officer)&&
-   Number.isInteger(a.until)&&a.until>=0&&a.until<=save.r+galacticAdvisorTerm&&
+   Number.isSafeInteger(a.until)&&a.until>=0&&
+   (a.arrival===undefined?a.until<=save.r+galacticAdvisorTerm&&a.origin===undefined&&a.returnAt===undefined&&a.secret===undefined:
+    Number.isInteger(a.origin)&&expansionCampaignWorld(a.origin)&&typeof a.secret==='boolean'&&
+    Number.isSafeInteger(a.arrival)&&a.arrival>=0&&a.arrival<=save.r+galacticAdvisorTravel(a.origin,a.world)&&
+    a.until===a.arrival+galacticAdvisorTerm&&
+    (a.returnAt===undefined||a.origin!==a.world&&Number.isSafeInteger(a.returnAt)&&a.returnAt>=a.arrival&&
+      a.returnAt<=save.r+galacticAdvisorTravel(a.world,a.origin)))&&
    (a.last===undefined||time(a.last)&&a.last>a.until-galacticAdvisorTerm&&a.last<=a.until&&a.last%2===0))||assigned.has(a.officer))return false;
   assigned.add(a.officer);return true;
  });
