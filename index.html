@@ -1660,6 +1660,33 @@ html[data-command-no-motion] .shipyard-diagnostic-delta{opacity:0}
 .save-slot-details form textarea{width:100%;min-width:0}
 .save-slot-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
 .save-slot-summary dd{margin:0}
+
+.command-status-rail{--status-meter:#8aa2c1}
+.command-republic{--status-meter:#5c9ade}
+.command-separatists{--status-meter:#e09a47}
+.imperial .command-republic{--status-meter:#9daec2}
+.imperial .command-rebels{--status-meter:#df7880}
+.command-threat{--status-meter:#b88a56}
+.command-status-rail h3{display:flex;justify-content:space-between;align-items:center;gap:.45rem}
+.status-card-toggle{min-width:2rem;padding:.15em .5em}
+.status-value{margin-block:.45rem;min-width:0}
+.status-value .st{gap:.42rem;flex-wrap:wrap}
+.status-value .st b{margin-inline-start:auto}
+.status-value-label{border:0;background:transparent;text-align:start;padding:0;min-width:0!important;color:inherit;overflow-wrap:anywhere}
+.status-value-label:hover,.status-value-label:focus-visible{text-decoration:underline}
+.status-value .bar>i{background:var(--status-meter,#7795b4)}
+.status-value[data-status-level=warning] .bar>i{background:#e3a65c}
+.status-value[data-status-level=critical] .bar>i{background:#e8797c}
+.status-value[data-status-value="rep.fro"] .bar>i{background:linear-gradient(90deg,#e0883a,#4a86d8)}
+.status-level,.status-highest{color:#f0b77a}
+.status-value[data-status-level=critical] .status-level{color:#ff999b}
+.status-trend{color:#a6b0bd;font-size:.82em;white-space:nowrap}
+.status-trend[data-status-direction="1"]{color:#79c49f}
+.status-trend[data-status-direction="-1"]{color:#ff999b}
+.status-editor-preview{border:1px solid var(--cc-border,#3c4b60);padding:.65rem;border-radius:.5rem;margin-block:.6rem}
+.status-editor [data-status-editor]{margin-block:.55rem}
+.status-history-chart{height:6rem;display:flex;gap:2px;align-items:end;border-bottom:1px solid #72839a}
+.status-history-chart span{flex:1;background:#83aed6;min-width:1px}
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -2054,12 +2081,9 @@ function over(){clearInterval(debateTimer);recordFinalStatistics();const autosav
 /* ===== OBERFLÄCHE ===== */
 const bars=(l,o,c)=>l.map(([k,n])=>`<div class="st"><span>${n}</span><b>${Math.round(o[k])}</b></div><div class="bar"><i style="width:${o[k]}%;background:${o[k]<25?'#d33':c}"></i></div>`).join('');
 function view(h){VH=h;const e=$('#ev');if(e)e.innerHTML=h;upd()}
-function upd(){const t=$('#tp'),L=$('#L'),Q=$('#Rt'),cs=$('#cs'),y=$('#eyes');
+function upd(){const t=$('#tp'),y=$('#eyes');
  if(t)t.innerHTML=`Runde <b>${g.r}</b>`;
  refreshConflict();
- if(L)L.innerHTML='<h3>Galaktische Republik</h3>'+bars(RS,g.R,'#4a86d8')+`<div class="st"><span>Staatskasse</span><b>${credit(g.R.kas)}</b></div>`;
- if(Q)Q.innerHTML='<h3>Separatisten-Allianz</h3>'+bars(SS,g.S,'#e0883a')+`<div class="st"><span>Credits</span><b>${credit(g.S.res)}</b></div>`;
- if(cs)cs.innerHTML='<h3>'+tr('Bedrohungen','Threats')+'</h3>'+bars([['ver','Verdacht der Jedi']],g,'#c33')+bars([['th','Politische Bedrohung – Padmé &amp; Bail']],{th:thr()},'#c33')+`<div class="st"><span>Frontlage</span><b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b></div><div class="bar"><i style="width:${g.fro}%;background:linear-gradient(90deg,#e0883a,#4a86d8)"></i></div>`;
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2));commandRefresh();}
 function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
  A.innerHTML=commandShell(TB);
@@ -37374,6 +37398,214 @@ function shadowHoloMeeting(contact){
 }
 
 
+const commandStatusLabels={
+ primary:{rep:['Galaktische Republik','Galactic Republic'],imp:['Imperium','Empire']},
+ secondary:{rep:['Separatisten-Allianz','Separatist Alliance'],imp:['Rebellenallianz','Rebel Alliance']},
+ threats:{rep:['Bedrohungen','Threats'],imp:['Bedrohungen','Threats']}
+};
+const commandStatusCatalogue={
+ rep:{
+  primary:['rep.sen','rep.inf','rep.wir','rep.mil','rep.vol','rep.jed','rep.klo','rep.kas','rep.net'],
+  secondary:['sep.doo','sep.einf','sep.wirs','sep.dro','sep.mils','sep.sys','sep.fue','sep.res','sep.net'],
+  threats:['rep.ver','rep.threat','rep.mis','rep.fiscal-risk','sep.fiscal-risk','known.maul','known.shadow','known.hostile','rep.fro']
+ },
+ imp:{
+  primary:['imp.ik','imp.raw','imp.iw','imp.fl','imp.ss','imp.st','imp.net'],
+  secondary:['reb.public','reb.morale','reb.fleet','reb.forces','reb.cells'],
+  threats:['imp.rb','imp.pl','imp.jedi','imp.vader.status','imp.fiscal-risk','known.maul','known.shadow','known.hostile']
+ }
+};
+const commandStatusMetadata={
+ 'rep.fro':{route:'mil',scope:'military',legend:['Gleichgewicht der Klonkriege. Einseitiger militärischer Erfolg kann die Kanzlerphase beenden.',
+  'The balance of the Clone Wars. A decisive victory by either side can end the Chancellor phase.']},
+ 'rep.ver':{route:'ivs',scope:'military',legend:['Der bekannte Verdacht der Jedi gegenüber Palpatine. Die Ermittlungen zeigen die verfügbaren Gegenmaßnahmen.',
+  'Known Jedi suspicion of Palpatine. Open Investigations to see the available countermeasures.']},
+ 'rep.threat':{route:'opp',scope:'politics',legend:['Padmé und Bail gewinnen Einfluss durch Rückhalt, Glaubwürdigkeit, Allianzen und Ermittlungen.',
+  'Padmé and Bail gain influence through support, credibility, alliances and investigations.']},
+ 'rep.mis':{route:'bez',scope:'politics'},
+ 'imp.rb':{route:'rebels',scope:'military',legend:['Die aktuelle Bedrohung durch die Rebellenallianz. Details zur Organisation und zu ihren Streitkräften stehen in der Allianzübersicht.',
+  'The current threat from the Rebel Alliance. Its organization and forces are covered in the Alliance overview.']},
+ 'imp.pl':{route:'gov',scope:'politics'},
+ 'imp.jedi':{route:'inq',scope:'military',direction:-1},
+ 'rep.fiscal-risk':{route:'wirt',scope:'finance'},
+ 'sep.fiscal-risk':{route:'wirt',scope:'finance'},
+ 'imp.fiscal-risk':{route:'economy',scope:'finance'},
+ 'known.maul':{route:'shadow',scope:'military'},
+ 'known.shadow':{route:'shadow',scope:'military'},
+ 'known.hostile':{route:'log',scope:'military'}
+};
+function commandStatusLayout(data,era,card){
+ const keys=commandStatusCatalogue[era][card];
+ const saved=data?.values?.[card];
+ const order=Array.isArray(saved?.order)?saved.order.filter(id=>keys.includes(id)):[];
+ const hidden=Array.isArray(saved?.hidden)?saved.hidden.filter(id=>keys.includes(id)):keys.filter(id=>id==='rep.fro'||id.endsWith('.net'));
+ const pins=Array.isArray(saved?.pins)?saved.pins.filter(id=>keys.includes(id)):[];
+ return {order:[...new Set([...order,...keys])],hidden:[...new Set(hidden)],pins:[...new Set(pins)],
+  collapsed:saved?.collapsed===true,trends:saved?.trends!==false,sort:card==='threats'&&saved?.sort==='severity'?'severity':'manual'};
+}
+function commandStatusPreferences(data,era){
+ const values={};
+ for(const card of Object.keys(commandStatusCatalogue[era])){
+  if(data?.values?.[card]&&typeof data.values[card]==='object')values[card]=commandStatusLayout(data,era,card);
+ }
+ return values;
+}
+function commandStatusExtra(id){
+ if(id==='imp.vader.status'){
+  const status=g.im.c.figures?.vader?.status;
+  return status?{name:['Vader','Vader'],text:localizeText(status)}:null;
+ }
+ if(id.endsWith('.fiscal-risk')){
+  const faction=id.split('.')[0],stage=fiscalModel(faction).stage;
+  return {name:['Finanzlage · '+warFaction(faction),'Financial risk · '+warFaction(faction)],text:tr(...fiscalStages[stage]),
+   level:stage>=4?'critical':stage>=1?'warning':'monitor'};
+ }
+ if(id==='known.hostile'){
+  const side=activeFaction(),reports=new Set(commandPublicJournal().filter(row=>row.operationId).map(row=>row.operationId));
+  const count=(g.warfare?.operations??[]).filter(op=>op.previousOwner===side&&op.faction!==side&&warActive(op)&&
+   !['covert','jedi','recon','rescue'].includes(op.type)&&reports.has('war.'+op.id)).length;
+  return {name:['Bekannte feindliche Operationen','Known hostile operations'],value:count,unit:'count',level:count?'warning':'monitor'};
+ }
+ if(id==='known.maul'||id==='known.shadow'){
+  const s=g.shadow;
+  if(!s||!shadowKnown(s)||!['rising','ruling','underground'].includes(s.phase))return null;
+  const report=shadowThreatIndicators(s)[id==='known.maul'?0:4];
+  return {name:id==='known.maul'?['Darth Maul · gemeldete Bedrohung','Darth Maul · reported threat']:
+   ['Schattenkollektiv · Militär und Versorgung','Shadow Collective · military and supply'],
+   value:report?.[2],unit:'percent',legend:['Untere Schätzung aus bekannten Berichten.','Lower estimate from known reports.']};
+ }
+ return null;
+}
+function commandStatusValue(id,card){
+ const def=statDefinitions.get(id);
+ const metadata=commandStatusMetadata[id]??{};
+ const row=def?{name:[def.de,def.en],value:statRead(def),unit:def.unit,direction:def.trend??0}:commandStatusExtra(id);
+ if(!row||!Number.isFinite(row.value)&&typeof row.text!=='string')return null;
+ const direction=metadata.direction??(card==='secondary'&&g.im.on&&id.startsWith('reb.')?-1:row.direction??0);
+ let level=row.level??'monitor';
+ if(card==='threats'&&Number.isFinite(row.value)&&level==='monitor'){
+  if(id==='rep.fro')level=row.value>=90||row.value<=10?'critical':'monitor';
+  else if(id==='imp.pl')level=row.value<35?'warning':'monitor';
+  else if(['index','percent'].includes(row.unit)){
+   const risk=direction>0?100-row.value:row.value;
+   level=risk>=85?'critical':risk>=60?'warning':'monitor';
+  }
+ }
+ return {id,...row,...metadata,direction,level,def};
+}
+const commandStatusHistory=new WeakMap();
+function commandStatusPrevious(){
+ const period=g.im.on?3:1;
+ const samples=g.analytics?.samples;
+ if(!samples?.length)return {};
+ const cached=commandStatusHistory.get(g);
+ if(cached?.data===samples&&cached.length===samples.length&&cached.round===g.r&&cached.period===period)return cached.values;
+ const ids=[...new Set(Object.values(commandStatusCatalogue[period===3?'imp':'rep']).flat().filter(id=>statDefinitions.has(id)))];
+ const keys=g.analytics.keys;
+ const positions=new Map(ids.map(id=>[keys.indexOf(id),id]).filter(([position])=>position>=0));
+ const values={};
+ const last=samples.findLastIndex(([round,epoch,,,kind])=>round<g.r&&kind===2&&(period===3?epoch>=3:epoch<3));
+ for(let sample=last;sample>=0&&positions.size;sample--){
+  const changes=samples[sample][5];
+  for(let i=changes.length-2;i>=0;i-=2){
+   const position=changes[i],id=positions.get(position);
+   if(!id)continue;
+   values[id]=changes[i+1];
+   positions.delete(position);
+  }
+ }
+ commandStatusHistory.set(g,{data:samples,length:samples.length,round:g.r,period,values});
+ return values;
+}
+function commandStatusValueText(row){
+ if(row.text)return guideEscape(row.text);
+ if(row.id==='rep.fro')return commandText(...(row.value>55?['Republik im Vorteil','Republic advantage']:
+  row.value<45?['Separatisten im Vorteil','Separatist advantage']:['Ausgeglichen','Balanced']));
+ return row.unit==='credits'?credit(row.value):guideEscape(row.unit==='percent'?localizedPercent(row.value):localizedNumber(row.value));
+}
+function commandStatusTrend(row,previous){
+ if(!Number.isFinite(row.value)||!Number.isFinite(previous))return '';
+ const delta=row.value-previous;
+ if(!delta)return '<span class="status-trend" title="'+commandText('Seit der letzten Abrechnung unverändert','Unchanged since the last settled round')+'">→</span>';
+ const direction=row.id==='rep.fro'?-Math.sign(Math.abs(row.value-50)-Math.abs(previous-50)):Math.sign(delta*row.direction);
+ const text=(delta>0?'+':'−')+localizedNumber(Math.abs(delta));
+ return '<span class="status-trend" data-status-direction="'+direction+'" title="'+
+  commandText('Änderung seit der letzten Abrechnung','Change since the last settled round')+'">'+
+  '<span aria-hidden="true">'+(delta>0?'↑':'↓')+'</span> '+guideEscape(text)+'</span>';
+}
+function commandStatusMarkup(era,card,data,compact=false,preview=false){
+ const layout=commandStatusLayout(data,era,card);
+ const previous=layout.trends?commandStatusPrevious():{};
+ const markup=[];
+ const rank={critical:2,warning:1,monitor:0};
+ const rows=layout.collapsed?[]:layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>commandStatusValue(id,card)).filter(Boolean);
+ rows.sort((a,b)=>Number(layout.pins.includes(b.id))-Number(layout.pins.includes(a.id))||
+  (layout.sort==='severity'?rank[b.level]-rank[a.level]:0));
+ let strongest=null;
+ for(const row of rows){
+  const id=row.id;
+  if(card==='threats'&&row.level!=='monitor'&&(!strongest||strongest.level!=='critical')){
+   if(!strongest||row.level==='critical')strongest=row;
+  }
+  const title=tr(...row.name),info=commandText('Details zu ','Details for ')+guideEscape(title);
+  const label=preview?guideEscape(title):'<button type="button" class="status-value-label" data-status-info="'+id+'" aria-label="'+info+
+   '"'+(id==='rep.fro'?' title="'+commandText(...row.legend)+'"':'')+'>'+guideEscape(title)+'</button>';
+  const trend=layout.trends?commandStatusTrend(row,previous[id]):'';
+  const warning=card==='threats'&&row.level!=='monitor'?'<small class="status-level">'+
+   (row.level==='critical'?commandText('Kritisch','Critical'):commandText('Erhöht','Elevated'))+'</small>':'';
+  const bar=['index','percent'].includes(row.unit)?'<div class="bar" role="meter" aria-label="'+guideEscape(title)+
+   '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+C(row.value,0,100)+'"><i style="width:'+C(row.value,0,100)+'%"></i></div>':'';
+  markup.push('<div class="status-value" data-status-value="'+id+'" data-status-level="'+row.level+'"><div class="st">'+
+   label+warning+'<b>'+commandStatusValueText(row)+'</b>'+trend+'</div>'+(!compact||id==='rep.fro'?bar:'')+'</div>');
+ }
+ const heading=tr(...commandStatusLabels[card][era]);
+ return '<h3>'+guideEscape(heading)+(!preview?'<button class="status-card-toggle" type="button" data-status-collapse="'+card+'" aria-expanded="'+!layout.collapsed+
+  '" aria-label="'+(layout.collapsed?commandText('Karte ausklappen','Expand card'):commandText('Karte einklappen','Collapse card'))+'">'+
+  (layout.collapsed?'+':'−')+'</button>':'')+'</h3>'+
+  (strongest?'<p class="status-highest">'+commandText('Höchste aktuelle Warnstufe','Highest current alert')+' · '+guideEscape(tr(...strongest.name))+'</p>':'')+
+  (layout.collapsed?'':markup.join('')||'<p>'+commandText('Keine ausgewählten Werte verfügbar.','No selected values are available.')+'</p>');
+}
+function commandStatusDetails(id,card){
+ if(!commandCanNavigate())return;
+ const row=commandStatusValue(id,card);
+ if(!row)return;
+ const title=tr(...row.name);
+ const modal=commandModal(title,title,'command-status-details');
+ if(!modal)return;
+ const {dialog}=modal;
+ dialog.innerHTML=commandModalHeading(title)+'<p>'+commandStatusValueText(row)+'</p>'+
+  (row.legend?'<p>'+commandText(...row.legend)+'</p>':'')+
+  (row.def?'<label>'+commandText('Zeitraum','Period')+' <select data-status-period><option value="10">10</option><option value="25">25</option><option value="0">'+
+   commandText('Gesamter Verlauf','Full history')+'</option></select></label>':'')+
+  '<div data-status-history></div><div class="command-controls">'+
+  (row.route?'<button type="button" data-status-route>'+commandText('Zum Spielbereich','Open related panel')+'</button>':'')+
+  (row.def?'<button type="button" data-status-statistics>'+commandText('In Statistik öffnen','Open in Statistics')+'</button>':'')+'</div>';
+ const showHistory=()=>{
+  const area=dialog.querySelector('[data-status-history]'),period=Number(dialog.querySelector('select')?.value);
+  const points=row.def?statSeries([id],{settled:true,start:period?g.r-period:-Infinity})[id].filter(p=>Number.isFinite(p.value)):[];
+  const info=statRecords(points);
+  if(!info){area.innerHTML='<p>'+commandText('Noch kein abgerechneter Verlauf verfügbar.','No settled history is available yet.')+'</p>';return;}
+  const values=points.slice(-60);
+  const minimum=Math.min(...values.map(p=>p.value)),maximum=Math.max(...values.map(p=>p.value));
+  const average=info.mean;
+  area.innerHTML='<p>'+commandText('Minimum','Minimum')+' '+guideEscape(localizedNumber(info.min.value))+' · '+
+   commandText('Maximum','Maximum')+' '+guideEscape(localizedNumber(info.max.value))+' · '+
+   commandText('Durchschnitt','Average')+' '+guideEscape(localizedNumber(Math.round(average*10)/10))+' · '+
+   commandText('Runden','Rounds')+' '+localizedNumber(info.first.round)+'–'+localizedNumber(info.last.round)+'</p>'+
+   '<div class="status-history-chart" aria-hidden="true">'+values.map(p=>'<span style="height:'+
+    (12+88*(p.value-minimum)/Math.max(1,maximum-minimum))+'%"></span>').join('')+'</div>'+
+   '<details><summary>'+commandText('Aufgezeichnete Werte','Recorded values')+'</summary><ol>'+
+   values.map(p=>'<li>'+commandText('Runde','Round')+' '+localizedNumber(p.round)+' · '+localizedNumber(p.value)+'</li>').join('')+'</ol></details>';
+ };
+ dialog.querySelector('[data-status-period]')?.addEventListener('change',showHistory);
+ dialog.querySelector('[data-status-route]')?.addEventListener('click',()=>{modal.close();commandNavigate(row.route);});
+ dialog.querySelector('[data-status-statistics]')?.addEventListener('click',()=>{
+  modal.close();commandNavigate('stat',()=>{const view=statPreferences();view.category='history';view.metric=id;view.search='';view.page=0;});
+ });
+ dialog.querySelector('[data-command-close]').onclick=modal.close;
+ showHistory();modal.open();
+}
+
 const commandDefaults={profile:'modern',scale:100,font:100,navWidth:'normal',statusWidth:'normal',collapsed:false,
  status:true,illustration:true,animations:true,keys:false,reverseStatus:false,pins:[],dashboard:{},navigation:{}};
 const commandProfiles=[['classic','Klassisch','Classic'],['modern','Modern','Modern'],['compact','Kompakt','Compact'],['immersive','Immersiv','Immersive']];
@@ -37411,9 +37643,11 @@ function commandRead(){
    const keys=savedOrder.filter(key=>typeof key==='string'&&/^[a-z][a-z0-9-]{0,31}$/.test(key));
    if(keys.length)prefs.navigation[era]=[...new Set(keys)].slice(0,128);
   }
-  const data=old.dashboard?.[era];
+ }
+ for(const key of ['rep','rep:1','rep:2','imp','imp:3','imp:4','imp:5','imp:6']){
+  const era=key.slice(0,3),data=old.dashboard?.[key];
   if(!Array.isArray(data?.order)||data.order.length!==3||new Set(data.order).size!==3||!data.order.every(id=>['primary','secondary','threats'].includes(id)))continue;
-  prefs.dashboard[era]={order:data.order,hidden:['primary','secondary'].filter(id=>Array.isArray(data.hidden)&&data.hidden.includes(id)),compact:data.compact===true};
+  prefs.dashboard[key]={order:data.order,hidden:['primary','secondary','threats'].filter(id=>Array.isArray(data.hidden)&&data.hidden.includes(id)),compact:data.compact===true,values:commandStatusPreferences(data,era)};
  }
  return prefs;
 }
@@ -37620,34 +37854,40 @@ function commandRepublicDashboard(){
   '<div class="pan command-separatists" data-command-card="secondary" id="Rt"></div><div class="pan command-threat" data-command-card="threats" id="cs"></div></aside></div>';
 }
 function commandImperialDashboard(){
- const c=g.im.c,m=g.im;
  return '<div class="grid campaign-grid command-dashboard command-imperial-dashboard"><div class="command-center">'+
   commandScene(throneScene,true)+'<div id="ev" class="pan command-event"></div></div>'+
-  '<aside class="command-status-rail"><section class="pan command-republic" data-command-card="primary"><h3>'+
-  commandText('Imperium','Empire')+'</h3><p>'+commandText('Staatskasse','Treasury')+' <strong>'+credit(m.ik)+'</strong> · '+commandText('Rohstoffe','Raw materials')+' '+c.raw+'</p>'+
-  empireBar([['iw','Wirtschaftskraft'],['fl','Flotte'],['ss','Militärische Kontrolle'],['st','Stabilität']],m)+'</section>'+
-  (c.rebels.organized?'<section class="pan command-separatists command-rebels" data-command-card="secondary"><h3>'+commandText('Rebellenallianz','Rebel Alliance')+'</h3>'+
-   empireBar([['public','Öffentlicher Rückhalt'],['morale','Moral'],['fleet','Flottenstärke']],c.rebels)+'</section>':'')+
-  '<section class="pan command-threat" data-command-card="threats"><h3>'+commandText('Bedrohungen','Threats')+'</h3>'+
-   empireBar([['rb','Rebellenbedrohung'],['pl','Öffentliche Loyalität']],m)+'<p>'+commandText('Jedi-Netze','Jedi networks')+' '+c.jedi+' · Vader · '+guideEscape(localizeText(c.figures.vader.status))+'</p></section></aside></div>';
+  '<aside class="command-status-rail"><section class="pan command-republic" data-command-card="primary"></section>'+
+  (g.im.c.rebels.organized?'<section class="pan command-separatists command-rebels" data-command-card="secondary"></section>':'')+
+  '<section class="pan command-threat" data-command-card="threats"></section></aside></div>';
+}
+function commandDashboardEpochKey(era){return era+':'+g.campaign.epoch;}
+function commandDashboardSettingsKey(prefs,era){
+ const key=commandDashboardEpochKey(era);
+ return Object.hasOwn(prefs.dashboard??{},key)?key:era;
 }
 function commandDashboardOrder(prefs,era){
  const fallback=prefs.reverseStatus&&prefs.profile!=='classic'?['secondary','primary','threats']:['primary','secondary','threats'];
- return prefs.dashboard?.[era]??{order:fallback,hidden:[]};
+ return prefs.dashboard?.[commandDashboardSettingsKey(prefs,era)]??{order:fallback,hidden:[]};
 }
 function commandApplyDashboard(prefs=commandPrefs){
  const rail=document.querySelector('.command-status-rail');
  if(!rail)return;
  const era=g.im.on?'imp':'rep',data=commandDashboardOrder(prefs,era);
- const threats=rail.querySelector('[data-command-card=threats]');
- if(threats?.querySelector('h3')&&!threats.querySelector('[data-command-threat-open]')){
-  const button=document.createElement('button');button.type='button';button.dataset.commandThreatOpen='';button.dataset.untranslated='';
-  button.onclick=commandThreatCenter;threats.append(button);
- }
- const threatButton=threats?.querySelector('[data-command-threat-open]');
- if(threatButton)threatButton.textContent=tr('Bedrohungslage öffnen','Open threat assessment');
+ rail.onclick=event=>{
+  const details=event.target.closest('[data-status-info]');
+  if(details){commandStatusDetails(details.dataset.statusInfo,details.closest('[data-command-card]').dataset.commandCard);return;}
+  if(event.target.closest('[data-command-threat-open]')){commandThreatCenter();return;}
+  const button=event.target.closest('[data-status-collapse]');
+  if(!button)return;
+  const card=button.dataset.statusCollapse;
+  const original=commandDashboardOrder(commandPrefs,era),settings=commandStatusLayout(original,era,card);
+  const scope=commandDashboardSettingsKey(commandPrefs,era);
+  const dashboard={...commandPrefs.dashboard,[scope]:{...original,values:{...original.values,[card]:{...settings,collapsed:!settings.collapsed}}}};
+  commandSave({...commandPrefs,dashboard});
+  rail.querySelector('[data-status-collapse="'+card+'"]')?.focus({preventScroll:true});
+ };
  const cards=new Map([...rail.children].map(card=>[card.dataset.commandCard,card]));
- const custom=Boolean(prefs.dashboard?.[era]);
+ const custom=Boolean(prefs.dashboard?.[commandDashboardSettingsKey(prefs,era)]);
  rail.toggleAttribute('data-command-custom',custom);
  rail.toggleAttribute('data-command-cards-compact',data.compact===true);
  const layout=rail.closest('.command-dashboard');
@@ -37658,6 +37898,12 @@ function commandApplyDashboard(prefs=commandPrefs){
   const card=cards.get(id);
   if(!card)continue;
   card.hidden=data.hidden.includes(id);
+  card.dataset.untranslated='';
+  if(!card.hidden){
+   const content=commandStatusMarkup(era,id,data,data.compact)+(id==='threats'?
+    '<button type="button" data-command-threat-open>'+commandText('Bedrohungslage öffnen','Open threat assessment')+'</button>':'');
+   if(card.statusMarkup!==content){card.innerHTML=content;card.statusMarkup=content;}
+  }
   const position=data.order.slice(0,index).filter(key=>cards.has(key)).length;
   if(rail.children[position]!==card)rail.insertBefore(card,rail.children[position]||null);
  }
@@ -37718,7 +37964,10 @@ function commandCustomizeDashboard(){
  };
  const selected=commandDashboardOrder(commandPrefs,era);
  const order=[...selected.order],hidden=new Set(selected.hidden);
+ const eraKey=commandDashboardEpochKey(era);
+ let scoped=commandDashboardSettingsKey(commandPrefs,era)===eraKey;
  let cardsChanged=false,restore=false,compact=selected.compact===true;
+ const values=Object.fromEntries(Object.keys(labels).map(card=>[card,commandStatusLayout(selected,era,card)]));
  const navigation=commandNavigationLists().map(list=>{
   const buttons=[...list.children],order=buttons.map(commandOrderKey);
   const title=list.classList.contains('campaign-tools-actions')?tr('Spielverwaltung','Game management'):list.previousElementSibling.textContent.trim();
@@ -37728,19 +37977,69 @@ function commandCustomizeDashboard(){
  });
  dialog.innerHTML=commandModalHeading(tr('Kommandozentrale anpassen','Customize command center'))+
   '<p>'+commandText('Ziehe Einträge innerhalb ihres Bereichs an die gewünschte Stelle oder verwende die Pfeiltasten.','Drag items to reorder them within their section or use the arrow buttons.')+'</p>'+
-  '<h3>'+commandText('Statuskarten','Status cards')+'</h3><ol class="command-card-order" data-status-order></ol>'+
+  '<h3>'+commandText('Statuskarten','Status cards')+'</h3>'+
+  '<label><input type="checkbox" data-status-scope '+(scoped?'checked':'')+'> '+
+  commandText('Nur für diese Kampagnenepoche speichern','Save for this era only')+' · '+guideEscape(commandEpochName())+'</label>'+
+  '<ol class="command-card-order" data-status-order></ol>'+
   '<label><input type="checkbox" data-card-compact '+(compact?'checked':'')+'> '+commandText('Kompakte Karten','Compact cards')+'</label>'+
+  '<section class="status-editor"><h3>'+commandText('Statuswerte','Status values')+'</h3>'+
+  '<label>'+commandText('Karte auswählen','Select a card')+' <select data-status-select>'+
+  Object.entries(labels).map(([id,name])=>'<option value="'+id+'" '+(id==='threats'?'selected':'')+'>'+guideEscape(name)+'</option>').join('')+
+  '</select></label><div data-status-editor></div><details open class="status-editor-preview"><summary>'+
+  commandText('Live-Vorschau','Live preview')+'</summary><div data-status-preview></div></details></section>'+
   '<h3>'+commandText('Navigation','Navigation')+'</h3><div class="command-editor-groups">'+navigation.map(({title})=>
    '<details><summary>'+guideEscape(title)+'</summary><ol class="command-card-order"></ol></details>').join('')+'</div>'+
   '<p role="status"></p><div class="command-controls"><button type="button" data-card-save>'+commandText('Übernehmen','Apply')+'</button>'+
   '<button type="button" data-card-reset>'+commandText('Standard wiederherstellen','Restore defaults')+'</button>'+
   '<button type="button" data-card-cancel>'+commandText('Verwerfen','Discard')+'</button></div>';
  const list=dialog.querySelector('[data-status-order]');
- const changeCards=()=>{cardsChanged=true;restore=false;};
+ const selector=dialog.querySelector('[data-status-select]'),editor=dialog.querySelector('[data-status-editor]');
+ const preview=dialog.querySelector('[data-status-preview]');
+ const drawPreview=()=>{
+  const card=selector.value;
+  preview.innerHTML=(hidden.has(card)?'<p>'+commandText('Karte ausgeblendet','Card hidden')+'</p>':'')+
+   commandStatusMarkup(era,card,{values},compact,true);
+ };
+ const changeCards=()=>{cardsChanged=true;restore=false;drawPreview();};
  const drawCards=commandBindOrderList(list,order,labels,{cardList:true,onMove:changeCards,extra:id=>
-  id==='threats'?'<span>'+commandText('Immer sichtbar','Always visible')+'</span>':
-   '<label><input data-card-visible type="checkbox" '+(hidden.has(id)?'':'checked')+'> '+commandText('Anzeigen','Show')+'</label>'
+  '<label><input data-card-visible type="checkbox" '+(hidden.has(id)?'':'checked')+'> '+commandText('Anzeigen','Show')+'</label>'
  });
+ function drawValues(){
+  const card=selector.value,config=values[card];
+  const fieldLabels=Object.fromEntries(config.order.map(id=>{
+   const data=commandStatusValue(id,card),definition=statDefinitions.get(id);
+   const name=data?tr(...data.name):definition?tr(definition.de,definition.en):({
+    'known.maul':tr('Darth Maul','Darth Maul'),'known.shadow':tr('Schattenkollektiv','Shadow Collective'),
+    'known.hostile':tr('Bekannte feindliche Operationen','Known hostile operations')
+   })[id]??tr('Derzeit nicht verfügbar','Currently unavailable');
+   return [id,name];
+  }));
+  editor.innerHTML='<div class="command-controls"><label><input type="checkbox" data-status-trends '+(config.trends?'checked':'')+'> '+
+   commandText('Trends anzeigen','Show trends')+'</label>'+
+   (card==='threats'?'<label><input type="checkbox" data-status-sort '+(config.sort==='severity'?'checked':'')+'> '+
+    commandText('Nach Dringlichkeit sortieren','Sort by severity')+'</label>':'')+
+   '<button type="button" data-status-reset>'+commandText('Karte zurücksetzen','Reset card')+
+   '</button></div><ol class="command-card-order" data-status-order-values></ol>';
+  const entries=editor.querySelector('ol');
+  const draw=commandBindOrderList(entries,config.order,fieldLabels,{onMove:changeCards,extra:id=>
+   '<label><input type="checkbox" data-status-visible '+(config.hidden.includes(id)?'':'checked')+'> '+commandText('Anzeigen','Show')+'</label>'+
+   '<label><input type="checkbox" data-status-pin '+(config.pins.includes(id)?'checked':'')+'> '+commandText('Anheften','Pin')+'</label>'});
+  entries.onchange=event=>{
+   const id=event.target.closest('[data-order-id]')?.dataset.orderId;
+   if(!id)return;
+   if(event.target.matches('[data-status-visible]'))config.hidden=event.target.checked?config.hidden.filter(key=>key!==id):[...config.hidden,id];
+   if(event.target.matches('[data-status-pin]'))config.pins=event.target.checked?[...config.pins,id]:config.pins.filter(key=>key!==id);
+   changeCards();
+  };
+  editor.querySelector('[data-status-trends]').onchange=event=>{config.trends=event.target.checked;changeCards();};
+  editor.querySelector('[data-status-sort]')?.addEventListener('change',event=>{
+   config.sort=event.target.checked?'severity':'manual';changeCards();
+  });
+  editor.querySelector('[data-status-reset]').onclick=()=>{values[card]=commandStatusLayout(null,era,card);drawValues();changeCards();};
+  drawPreview();
+ }
+ selector.onchange=drawValues;
+ drawValues();
  const drawNavigation=[...dialog.querySelectorAll('.command-editor-groups ol')].map((list,i)=>
   commandBindOrderList(list,navigation[i].order,navigation[i].labels));
  list.onchange=event=>{
@@ -37750,10 +38049,13 @@ function commandCustomizeDashboard(){
   changeCards();
  };
  const compactControl=dialog.querySelector('[data-card-compact]');
+ dialog.querySelector('[data-status-scope]').onchange=event=>{scoped=event.target.checked;changeCards();};
  dialog.querySelector('[data-card-reset]').onclick=()=>{
   const defaults=commandDashboardOrder({...commandPrefs,dashboard:{}},era).order;
   order.splice(0,order.length,...defaults);hidden.clear();compact=false;restore=true;
   compactControl.checked=false;drawCards();
+  for(const card of Object.keys(values))values[card]=commandStatusLayout(null,era,card);
+  drawValues();
   navigation.forEach((group,i)=>{
    group.order.splice(0,group.order.length,...group.defaults);drawNavigation[i]();
   });
@@ -37762,8 +38064,15 @@ function commandCustomizeDashboard(){
  compactControl.onchange=event=>{compact=event.target.checked;changeCards();};
  dialog.querySelector('[data-card-save]').onclick=()=>{
   const dashboard={...commandPrefs.dashboard},savedNavigation={...commandPrefs.navigation};
-  if(restore)delete dashboard[era];
-  else if(cardsChanged)dashboard[era]={order,hidden:[...hidden],compact};
+  const scope=scoped?eraKey:era;
+  if(restore){
+   if(scoped&&dashboard[era])dashboard[scope]={order,hidden:[],compact:false,values};
+   else delete dashboard[scope];
+   if(!scoped)delete dashboard[eraKey];
+  }else if(cardsChanged){
+   dashboard[scope]={order,hidden:[...hidden],compact,values};
+   if(!scoped)delete dashboard[eraKey];
+  }
   const customOrder=navigation.flatMap(group=>group.order.every((id,i)=>id===group.defaults[i])?[]:group.order);
   if(customOrder.length)savedNavigation[era]=customOrder;else delete savedNavigation[era];
   commandSave({...commandPrefs,dashboard,navigation:savedNavigation});modal.close();
@@ -38602,25 +38911,11 @@ function commandThreatCenter(){
  const {dialog}=modal,side=activeFaction();
  const groups={politics:['Politik und Sicherheit','Politics and security'],finance:['Finanzen','Finances'],
   military:['Militär und Aufklärung','Military and intelligence'],personnel:['Personal','Personnel']};
- const rows=[];
- const metric=(group,de,en,value,level,target,unit='index')=>rows.push({group,name:tr(de,en),value,level,target,unit});
+ const era=g.im.on?'imp':'rep',rows=commandStatusCatalogue[era].threats.map(id=>commandStatusValue(id,'threats')).filter(Boolean).map(row=>({
+  group:row.scope||'politics',name:tr(...row.name),value:row.value,unit:row.unit,level:row.level,target:row.route,
+  description:row.text||(row.legend?tr(...row.legend):undefined)
+ }));
  const rising=value=>value>=85?'critical':value>=60?'warning':'monitor';
- if(g.im.on){
-  metric('politics','Imperiale Stabilität','Imperial stability',g.im.st,g.im.st<25?'critical':g.im.st<45?'warning':'monitor','gov');
-  metric('military','Rebellenbedrohung','Rebel threat',g.im.rb,rising(g.im.rb),'rebels');
-  metric('politics','Öffentliche Loyalität','Public loyalty',g.im.pl,g.im.pl<35?'warning':'monitor','gov');
- }else{
-  metric('military','Verdacht der Jedi','Jedi suspicion',g.ver,rising(g.ver),'ivs');
-  metric('politics','Politische Bedrohung durch Padmé und Bail','Political threat from Padmé and Bail',thr(),rising(thr()),'opp');
-  metric('politics','Rückhalt der Opposition im Senat','Opposition support in the Senate',g.o.sup,rising(g.o.sup),'opp');
-  metric('politics','Dookus Argwohn','Dooku’s suspicion',g.mis,rising(g.mis),'bez');
-  metric('military','Frontlage','Front balance',g.fro,g.fro>=90||g.fro<=10?'critical':'monitor','mil');
- }
- for(const faction of g.im.on?['imp']:['rep','sep']){
-  const model=fiscalModel(faction),severity=model.stage>=4?'critical':model.stage>=1?'warning':'monitor';
-  rows.push({group:'finance',name:warFaction(faction),value:model.cash,unit:'credits',level:severity,target:g.im.on?'economy':'wirt',
-   description:tr(...fiscalStages[model.stage])});
- }
  rows.push(...commandPersonnelThreats(side));
  const reports=new Map(commandPublicJournal().filter(row=>row.operationId).map(row=>[row.operationId,row]));
  for(const op of g.warfare?.operations||[]){
@@ -38632,7 +38927,7 @@ function commandThreatCenter(){
   }
  }
  const shadow=shadowState();
- for(const [de,en,value] of shadowThreatIndicators(shadow))rows.push({group:'military',name:tr(de,en),value,unit:'percent',
+ for(const [de,en,value] of shadowThreatIndicators(shadow).filter((_,index)=>index!==0&&index!==4))rows.push({group:'military',name:tr(de,en),value,unit:'percent',
   description:tr('Untere Schätzung aus bekannten Berichten','Lower estimate from known reports'),level:rising(value),target:'shadow'});
  const levels={critical:['Kritisch','Critical'],warning:['Erhöht','Elevated'],monitor:['Beobachten','Monitor']};
  const items=rows.map((row,index)=>({...row,index})).sort((a,b)=>Object.keys(levels).indexOf(a.level)-Object.keys(levels).indexOf(b.level));
@@ -38657,7 +38952,7 @@ function commandThreatCenter(){
   const button=event.target.closest('[data-threat-open]');
   if(!button)return;
   const row=rows[+button.dataset.threatOpen];
-  modal.close();commandNavigate(row.target,row.configure);
+  modal.close();if(row.target)commandNavigate(row.target,row.configure);
  };
  dialog.querySelector('[data-command-close]').onclick=modal.close;
  draw();modal.open();
