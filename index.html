@@ -1668,10 +1668,16 @@ html[data-command-no-motion] .shipyard-diagnostic-delta{opacity:0}
 .imperial .command-rebels{--status-meter:#df7880}
 .command-threat{--status-meter:#b88a56}
 .command-status-rail h3{display:flex;justify-content:space-between;align-items:center;gap:.45rem}
+.status-card-title{min-width:0;overflow-wrap:anywhere}
+.status-card-actions{display:inline-flex;align-items:center;gap:.45rem;flex:none}
 .status-card-toggle{min-width:2rem;padding:.15em .5em}
+.status-card-help{min-width:1.75rem;padding:.12em .35em;font-size:.72em}
 .status-value{margin-block:.45rem;min-width:0}
-.status-value .st{gap:.42rem;flex-wrap:wrap}
-.status-value .st b{margin-inline-start:auto}
+.status-value .st{display:grid;grid-template-columns:minmax(0,1fr) fit-content(45%);align-items:start;gap:.1rem .42rem}
+.status-value .st b{grid-column:2;grid-row:1;text-align:end;overflow-wrap:anywhere}
+.status-value .st .status-value-label{grid-column:1;grid-row:1;justify-self:start}
+.status-value-meta{grid-column:1/-1;display:flex;align-items:baseline;gap:.45rem;flex-wrap:wrap}
+.status-value-meta .status-trend{margin-inline-start:auto}
 .status-value-label{border:0;background:transparent;text-align:start;padding:0;min-width:0!important;color:inherit;overflow-wrap:anywhere}
 .status-value-label:hover,.status-value-label:focus-visible{text-decoration:underline}
 .status-value-availability{color:#a6b0bd}
@@ -37585,7 +37591,7 @@ function commandStatusMarkup(era,card,data,compact=false,preview=false){
    if(!strongest||row.level==='critical')strongest=row;
   }
   const title=tr(...row.name),info=commandText('Details zu ','Details for ')+guideEscape(title);
-  const label=preview?guideEscape(title):'<button type="button" class="status-value-label" data-status-info="'+id+'" aria-label="'+info+
+  const label=preview?'<span class="status-value-label">'+guideEscape(title)+'</span>':'<button type="button" class="status-value-label" data-status-info="'+id+'" aria-label="'+info+
    '"'+(id==='rep.fro'?' title="'+commandText(...row.legend)+'"':'')+'>'+guideEscape(title)+'</button>';
   const trend=layout.trends?commandStatusTrend(row,previous[id]):'';
   const warning=card==='threats'&&row.level!=='monitor'?'<small class="status-level">'+
@@ -37593,12 +37599,17 @@ function commandStatusMarkup(era,card,data,compact=false,preview=false){
   const bar=['index','percent'].includes(row.unit)?'<div class="bar" role="meter" aria-label="'+guideEscape(title)+
    '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+C(row.value,0,100)+'"><i style="width:'+C(row.value,0,100)+'%"></i></div>':'';
   markup.push('<div class="status-value" data-status-value="'+id+'" data-status-level="'+row.level+'"><div class="st">'+
-   label+warning+'<b>'+commandStatusValueText(row)+'</b>'+trend+'</div>'+(!compact||id==='rep.fro'?bar:'')+'</div>');
+   label+'<b>'+commandStatusValueText(row)+'</b>'+(warning||trend?'<div class="status-value-meta">'+warning+trend+'</div>':'')+
+   '</div>'+(!compact||id==='rep.fro'?bar:'')+'</div>');
  }
  const heading=tr(...commandStatusLabels[card][era]);
- return '<h3>'+guideEscape(heading)+(!preview?'<button class="status-card-toggle" type="button" data-status-collapse="'+card+'" aria-expanded="'+!layout.collapsed+
+ const assessment=card==='threats'?commandText('Bedrohungslage öffnen','Open threat assessment'):'';
+ return '<h3><span class="status-card-title">'+guideEscape(heading)+'</span>'+(!preview?'<span class="status-card-actions">'+
+  '<button class="status-card-toggle" type="button" data-status-collapse="'+card+'" aria-expanded="'+!layout.collapsed+
   '" aria-label="'+(layout.collapsed?commandText('Karte ausklappen','Expand card'):commandText('Karte einklappen','Collapse card'))+'">'+
-  (layout.collapsed?'+':'−')+'</button>':'')+'</h3>'+
+  (layout.collapsed?'+':'−')+'</button>'+
+  (assessment?'<button class="status-card-help" type="button" data-command-threat-open aria-label="'+assessment+'" title="'+assessment+'">?</button>':'')+
+  '</span>':'')+'</h3>'+
   (strongest?'<p class="status-highest">'+commandText('Höchste aktuelle Warnstufe','Highest current alert')+' · '+guideEscape(tr(...strongest.name))+'</p>':'')+
   (layout.collapsed?'':markup.join('')||'<p>'+commandText('Keine ausgewählten Werte verfügbar.','No selected values are available.')+'</p>');
 }
@@ -37938,8 +37949,7 @@ function commandApplyDashboard(prefs=commandPrefs){
   card.hidden=data.hidden.includes(id);
   card.dataset.untranslated='';
   if(!card.hidden){
-   const content=commandStatusMarkup(era,id,data,data.compact)+(id==='threats'?
-    '<button type="button" data-command-threat-open>'+commandText('Bedrohungslage öffnen','Open threat assessment')+'</button>':'');
+   const content=commandStatusMarkup(era,id,data,data.compact);
    if(card.statusMarkup!==content){card.innerHTML=content;card.statusMarkup=content;}
   }
   const position=data.order.slice(0,index).filter(key=>cards.has(key)).length;
