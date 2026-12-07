@@ -17998,7 +17998,7 @@ function warOperationRestriction(o){
 function warContinuationRestriction(o,action,known){
  if(!warActive(o)||['information','pause','retreat','recall','cancel','decline','endStalemate','detach'].includes(action))return null;
  const restriction=known===undefined?warOperationRestriction(o):known;
- return restriction??(['reinforce','budget','resupply','continue','push','settle'].includes(action)?warStaffIssueReason(o):null);
+ return restriction??(['reinforce','budget','resupply','continue','push','settle','accept','condition','negotiate'].includes(action)?warStaffIssueReason(o):null);
 }
 function warValidate(o,{enemy=false,ignoring=0}={}){
  if(!o||!expansionCampaignWorld(o.world)||!Object.hasOwn(warTypes,o.type)||!Object.hasOwn(warPlans,o.plan)||!Object.hasOwn(warRules,o.rules)||
@@ -18453,7 +18453,7 @@ function warDecision(o,kind){
 }
 function warMemberIssue(o,id){
  if(id===o.contract?warAllegiance(id)!=='other':warAllegiance(id)!==o.faction)return 'hidden';
- const status=characterFieldStatus(id);
+ const status=characterFieldStatus(id)||characterDutyIssue(id,false);
  if(status)return Object.hasOwn(warAssignmentIssueLabels,status)?status:'hidden';
  if(!characterActive(id))return 'inactive';
  if(warHostile(o)&&!characterNativeStoryPosting(id))return null;
@@ -20024,7 +20024,11 @@ function warEdit(id,action,argument,refresh=true){
  }
  if(action==='condition'){o.terms=warRandom(o)<.7;if(o.terms)o.supply=C(o.supply+8,0,100);o.decision='';warPhase(o,'secure');}
  if(action==='negotiate'){o.terms=false;o.negotiations=(o.negotiations||0)+1;o.decision='';warPhase(o,'execute');o.talkAt=g.r+2;}
- if(action==='decline'){o.decision='';warPhase(o,warOperationRestriction(o)?'pause':'execute');}
+ if(action==='decline'){
+  o.decision='';
+  if(warOperationRestriction(o))warPhase(o,'pause');
+  else warResumeOperation(o);
+ }
  if(action==='endStalemate')warFinish(o,'partial','stalemate');
  if(action==='push'||action==='settle'){
   o.stalemateResolved=true;o.decision='';o.secured=false;o.progress=70;o.terms=false;
@@ -27737,12 +27741,12 @@ function hierarchyExternalCareers(){
   }
  }
 }
-function characterDutyIssue(id){
+function characterDutyIssue(id,checkAssignments=true){
  const status=characterFieldStatus(id);
  if(['captured','missing','dead','injured'].includes(status))return status;
  const person=g.warfare?.people?.[id];
  if(person?.until>g.r)return person.destination!=null||person.returnToSeat||person.warReturning?'travel':'recovery';
- return warBusy(id)?'busy':'';
+ return checkAssignments&&warBusy(id)?'busy':'';
 }
 function characterDutyBlocked(id){return Boolean(characterDutyIssue(id));}
 function hierarchyDutyAvailable(id){
