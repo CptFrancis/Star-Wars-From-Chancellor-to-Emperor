@@ -1673,6 +1673,13 @@ const blackSunLabel=['Schwarze Sonne','Black Sun'];
 const hiddenPathLabel=['Versteckter Pfad','Hidden Path'];
 const deathWatchLabel=['Todeswache','Death Watch'];
 const characterNameAliases={
+ "Direktor Orson Krennic":"Orson Krennic",
+ "Director Orson Krennic":"Orson Krennic",
+ "Gouverneurin Pryce":"Arihnda Pryce",
+ "Governor Pryce":"Arihnda Pryce",
+ "Senatorin Chuchi":"Riyo Chuchi",
+ "Senator Chuchi":"Riyo Chuchi",
+ "Großinquisitor":"Grand Inquisitor",
  "Poggle der Geringere":"Poggle the Lesser",
  "Karina die Große":"Karina the Great",
  "Zweite Schwester":"Second Sister",
@@ -8797,8 +8804,9 @@ const characterAliases={
  'Padmé Amidala':'Padme Padmé Naberrie Queen Amidala','Obi-Wan Kenobi':'Ben Kenobi',
  'Senatorin Chuchi':'Riyo Chuchi','Riyo Chuchi':'Senator Chuchi Senatorin Chuchi','Captain Rex':'CT-7567 Captain Rex',
  'Thrawn':'Mitth raw nuruodo Grand Admiral Thrawn','Wilhuff Tarkin':'Wilhuff Tarkin Grand Moff',
- 'Dritte Schwester':'Reva Sevander Third Sister','Großinquisitor':'Grand Inquisitor','Gouverneurin Pryce':'Arihnda Pryce Governor',
- 'Direktor Orson Krennic':'Director Krennic','Leia Organa':'Princess Leia','Admiral Ackbar':'Gial Ackbar'
+ 'Dritte Schwester':'Reva Sevander Third Sister','Grand Inquisitor':'Großinquisitor',
+ 'Arihnda Pryce':'Gouverneurin Pryce Governor Pryce','Orson Krennic':'Direktor Orson Krennic Director Orson Krennic',
+ 'Leia Organa':'Princess Leia','Admiral Ackbar':'Gial Ackbar'
 };
 function characterPreviousIdentity(id){
  return id==='vader'&&g.im.on&&g.campaign.foundingFlags?.vader===true&&characterMetricsVisible(id)?'anakin':null;
@@ -8823,7 +8831,7 @@ function characterPublicRole(id,viewer=null){
 function handbookCharacterAliases(name){
  if(name==='Count Dooku')return 'Darth Tyranus';
  if(gameLanguage==='en'&&name==='Riyo Chuchi')return 'Senator Chuchi';
- return characterAliases[name]||'';
+ return characterAliases[canonicalCharacterName(name)]||characterAliases[name]||'';
 }
 let activeCharacterQuery='',characterSorting=LS.get('sc_character_sort')||'name:asc';
 const charSortLabels={name:['Name','Name'],loyal:['Loyalität','Loyalty'],trust:['Vertrauen','Trust'],influence:['Einfluss','Influence']};
@@ -9424,7 +9432,7 @@ function characterRoster(includeLosses=false){
   const index=!g.im.on?castRepublic.get(id):undefined;
   const person=index===undefined?null:CD[index];
   const original=!cover&&Boolean(person||figure);
-  const name=!cover&&galacticCouncilOffice(id)?characterName(id):
+  const name=!cover&&(galacticCouncilOffice(id)||['krennic','pryce','chuchi','grand'].includes(id))?characterName(id):
    original&&person?person.n:!original&&hierarchyRank(id).org==='inquisitors'?handbookCharacterName(title):title;
   const role=characterPlacementRole(id);
   rows.set(id,{...(original?(person?{person,index}:figure):{}),id,name:canonicalCharacterName(name),role,dossier,archive,rosterStatus,delegate,bank,
@@ -12670,7 +12678,7 @@ root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedi
  <label>${tr('Name','Name')} <select data-ency-sort><option value="1">A–Z</option><option value="-1">Z–A</option></select></label></div><div data-ency-results></div>`;
  const [input,faction,phase,sort]=root.querySelectorAll('input,select'),results=root.querySelector('[data-ency-results]');
  const entries=encyclopediaEntries().map(e=>({...e,label:handbookCharacterName(e.name),
-  query:guideNormalize([...e.names,...[...e.names].map(handbookCharacterName),characterAliases[e.name]||''].join(' '))
+  query:guideNormalize([...e.names,...[...e.names].map(handbookCharacterName),characterAliases[canonicalCharacterName(e.name)]||characterAliases[e.name]||''].join(' '))
  }));
  const names=new Map(entries.map(({id,label})=>[id,label]));
  for(const id of Object.keys(encyclopediaFactions)){
@@ -13443,9 +13451,10 @@ function registerCampaignStats(){
   discovery:['Entdeckung','Discovery'],conversion:['Bekehrung','Conversion'],morale:['Moral','Morale'],exposure:['Persönliche Gespräche','Personal conversations'],oath:['Eid','Oath']
  };
  for(const [index,person] of CD.entries()){
+  const name=canonicalCharacterName(person.n);
   for(const [column,key] of ['loyal','trust','influence'].entries()){
    const [de,en]=characterLabels[key];
-   add('rep.person.'+index+'.'+key,'people','rep',person.n+' · '+de,person.n+' · '+en,'index',
+   add('rep.person.'+index+'.'+key,'people','rep',name+' · '+de,name+' · '+en,'index',
     x=>Math.round(C(person.v(x)[column],0,100)),0,'character');
   }
  }
@@ -27338,7 +27347,7 @@ function hierarchyTitle(id,s=g,grade){
  const name=canonicalCharacterName(e.name);
  if(id==='palpatine')return tr(...r.label)+' Palpatine';
  if(!grade&&id==='ozzel'&&characterNativeStoryPosting(id,s))return name;
- if(!hierarchyTitled.has(id))return id==='grand'?tr(...r.label):name==='Jedi im Exil'?tr('Jedi im Exil','Jedi in exile'):name;
+ if(!hierarchyTitled.has(id))return name==='Jedi im Exil'?tr('Jedi im Exil','Jedi in exile'):name;
  if(id==='pryce'&&r.id==='governor')return tr('Gouverneurin','Governor')+' '+name;
  return tr(...r.label)+' '+name;
 }
@@ -38955,9 +38964,8 @@ const handbookImperialProfiles={
  yoda:['Surviving Jedi Master','Preserve the knowledge of the Jedi Order'],jedi:['Scattered former Council members','Survive persecution']
 };
 const handbookEnglishNames={
- 'Großmoff Tarkin':'Grand Moff Tarkin','Großadmiral Thrawn':'Grand Admiral Thrawn','Direktor Orson Krennic':'Director Orson Krennic',
- Großinquisitor:'Grand Inquisitor','Gouverneurin Pryce':'Governor Pryce','Jedi im Exil':'Jedi in exile',
- 'Senatorin Chuchi':'Senator Chuchi','Oberster Kanzler':'Supreme Chancellor'
+ 'Großmoff Tarkin':'Grand Moff Tarkin','Großadmiral Thrawn':'Grand Admiral Thrawn',
+ 'Jedi im Exil':'Jedi in exile','Oberster Kanzler':'Supreme Chancellor'
  
  
 };
