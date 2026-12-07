@@ -37610,7 +37610,8 @@ const commandDefaults={profile:'modern',scale:100,font:100,navWidth:'normal',sta
  status:true,illustration:true,animations:true,keys:false,reverseStatus:false,pins:[],dashboard:{},navigation:{}};
 const commandProfiles=[['classic','Klassisch','Classic'],['modern','Modern','Modern'],['compact','Kompakt','Compact'],['immersive','Immersiv','Immersive']];
 let commandPrefs=commandRead(),commandFocus=false,commandCinema=false,commandSplit=false,commandHistory=[],commandContext=null;
-let commandReadNotices=new Set(),commandArchivedNotices=new Set(),commandNoticeContext=null,commandComparison=[];
+let commandReadNotices=new Set(),commandArchivedNotices=new Set(),commandActiveWarnings=null;
+let commandNoticeContext=null,commandNoticeSaveId=null,commandComparison=[];
 let commandObservedHeader=null;
 const commandClosedGroups=new Set();
 const commandHeaderResize=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
@@ -37780,7 +37781,7 @@ function commandRefresh(){
  if(header!==commandObservedHeader){commandHeaderResize?.disconnect();if(header)commandHeaderResize?.observe(header);commandObservedHeader=header;}
  const notice=shell.querySelector('[data-command-count]');
  if(notice){
-  const critical=commandWarnings().length;
+  const critical=commandTrackWarnings(commandWarnings()).length;
   notice.textContent=critical||'';notice.parentElement.classList.toggle('command-alerting',critical>0);
   const signal=shell.querySelector('[data-command-header-warnings]');
   if(signal)signal.textContent=critical?'⚠ '+critical:'';
@@ -38084,7 +38085,7 @@ function commandCustomizeDashboard(){
 function commandWarnings(){
  if(!inG||!g)return [];
  const warnings=[];
- const push=(key,de,en,value,target)=>warnings.push({key,title:tr(de,en),value,target,critical:true});
+ const push=(key,de,en,value,target,condition=target)=>warnings.push({key,title:tr(de,en),value,target,condition,critical:true});
  const shadow=g.shadow;
  if(shadow&&shadowKnown(shadow)&&shadow.revenge>=60&&['rising','ruling','underground'].includes(shadow.phase))
   push('shadow','Mauls Netzwerk eskaliert','Maul’s network is escalating',tr('Hohe Bedrohung','High threat'),'shadow');
@@ -38096,7 +38097,7 @@ function commandWarnings(){
   if(g.ver>=95)push('jedi','Jedi-Verdacht kritisch','Jedi suspicion critical',g.ver,'ivs');
   if(thr()>=95&&g.R.sen<35)push('senate','Mandat im Senat gefährdet','Senate mandate at risk',thr(),'sen');
   if(g.R.kas<0)push('treasury','Republikanische Staatskasse im Minus','Republic treasury in deficit',g.R.kas.toLocaleString(gameLanguage)+' Credits','wirt');
-  if(g.fro>=90||g.fro<=10)push('front','Kritische Frontlage','Critical front line',g.fro,'mil');
+  if(g.fro>=90||g.fro<=10)push('front','Kritische Frontlage','Critical front line',g.fro,'mil',g.fro>=90?'upper':'lower');
  }
  return warnings;
 }
@@ -38958,9 +38959,55 @@ function commandThreatCenter(){
  draw();modal.open();
 }
 function commandNoticeStorageKey(){return 'sc_command_notices.'+(g.saveId||'session');}
+function commandLoadNotices(){
+ const saveId=g.saveId||null;
+ if(commandNoticeContext===g&&commandNoticeSaveId===saveId)return;
+ let state={};
+ if(saveId)try{state=JSON.parse(LS.get(commandNoticeStorageKey())||'{}')||{};}catch{}
+ const inProgress=commandNoticeContext===g&&!commandNoticeSaveId;
+ if(!inProgress){
+  commandReadNotices=new Set(Array.isArray(state.read)?state.read.slice(-150):[]);
+  commandArchivedNotices=new Set(Array.isArray(state.archived)?state.archived.slice(-150):[]);
+  commandActiveWarnings=Array.isArray(state.activeWarnings)?new Map(state.activeWarnings
+   .slice(0,20).filter(row=>Array.isArray(row)&&typeof row[0]==='string'&&
+    typeof row[1]?.condition==='string'&&Number.isSafeInteger(row[1].round))):null;
+ }
+ commandNoticeContext=g;
+ commandNoticeSaveId=saveId;
+ if(inProgress)commandStoreNotices();
+}
 function commandStoreNotices(){
  if(!g.saveId)return;
- LS.set(commandNoticeStorageKey(),JSON.stringify({read:[...commandReadNotices].slice(-150),archived:[...commandArchivedNotices].slice(-150)}));
+ LS.set(commandNoticeStorageKey(),JSON.stringify({read:[...commandReadNotices].slice(-150),
+  archived:[...commandArchivedNotices].slice(-150),activeWarnings:commandActiveWarnings?[...commandActiveWarnings]:null}));
+}
+function commandTrackWarnings(warnings){
+ commandLoadNotices();
+ const previous=commandActiveWarnings;
+ const active=new Map();
+ let changed=!previous||previous.size!==warnings.length;
+ for(const warning of warnings){
+  const old=previous?.get(warning.key);
+  const sameCondition=old?.condition===warning.condition;
+  if(!sameCondition){
+   changed=true;
+   if(previous)commandReadNotices.delete(warning.key);
+  }
+  warning.round=sameCondition?old.round:g.r;
+  active.set(warning.key,{condition:warning.condition,round:warning.round});
+ }
+ if(previous)for(const key of previous.keys()){
+  if(!active.has(key))commandReadNotices.delete(key);
+ }
+ // Old saves may have acknowledged a condition that already cleared.
+ if(!previous)for(const key of ['shadow','stability','rebels','treasury','jedi','senate','front']){
+  if(!active.has(key))commandReadNotices.delete(key);
+ }
+ if(changed){
+  commandActiveWarnings=active;
+  commandStoreNotices();
+ }
+ return warnings;
 }
 const warYardNoticeTypes=new Set(['repair','commissioned','refit','refit-canceled','retired','destroyed','inherited','construction-ended']);
 function warShipyardNotices(side){
@@ -38977,16 +39024,9 @@ function warShipyardNotices(side){
 }
 function commandNotices(){
  if(!commandCanNavigate())return;
- if(commandNoticeContext!==g){
-  let state={};
-  if(g.saveId)try{state=JSON.parse(LS.get(commandNoticeStorageKey())||'{}')||{};}catch{}
-  commandReadNotices=new Set(Array.isArray(state.read)?state.read.slice(-150):[]);
-  commandArchivedNotices=new Set(Array.isArray(state.archived)?state.archived.slice(-150):[]);
-  commandNoticeContext=g;
- }
  const modal=commandModal('Meldungen und Warnungen','Alerts and notifications');
  if(!modal)return;
- const dialog=modal.dialog,side=activeFaction(),current=commandWarnings();
+ const dialog=modal.dialog,side=activeFaction(),current=commandTrackWarnings(commandWarnings());
  const personnel=commandPersonnelThreats(side).filter(row=>row.level==='critical').map(row=>({
   ...row,key:'personnel-loyalty.'+row.id,title:tr('Geringe Loyalität','Low loyalty')+' · '+row.name,critical:true
  }));
