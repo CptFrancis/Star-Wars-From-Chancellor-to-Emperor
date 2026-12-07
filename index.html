@@ -1674,6 +1674,7 @@ html[data-command-no-motion] .shipyard-diagnostic-delta{opacity:0}
 .status-value .st b{margin-inline-start:auto}
 .status-value-label{border:0;background:transparent;text-align:start;padding:0;min-width:0!important;color:inherit;overflow-wrap:anywhere}
 .status-value-label:hover,.status-value-label:focus-visible{text-decoration:underline}
+.status-value-availability{color:#a6b0bd}
 .status-value .bar>i{background:var(--status-meter,#7795b4)}
 .status-value[data-status-level=warning] .bar>i{background:#e3a65c}
 .status-value[data-status-level=critical] .bar>i{background:#e8797c}
@@ -16884,10 +16885,13 @@ const vaderRiskLabels={
  baseline:['Grundwert','Baseline'],ambition:['Ehrgeiz','Ambition'],power:['Persönliche Macht','Personal power'],
  family:['Familienbindung','Family bond'],loyalty:['Loyalität','Loyalty'],trust:['Vertrauen','Trust'],allegiance:['Dunkle Bindung','Dark side bond']
 };
-function vaderRiskExplanation(v){
- if(!g.im.on||!characterMetricsVisible('vader')||v.faction!=='Imperium'||holoLocationPrivate(holoContact('vader')))return '';
+function vaderRiskVisible(v){
+ if(!g.im.on||v?.faction!=='Imperium'||!characterMetricsVisible('vader')||holoLocationPrivate(holoContact('vader')))return false;
  const hidden=characterStandingPrivateFields('vader',characterVisibleMemories('vader'));
- if(hidden.has('loyalty')||hidden.has('trust'))return '';
+ return !hidden.has('loyalty')&&!hidden.has('trust');
+}
+function vaderRiskExplanation(v){
+ if(!vaderRiskVisible(v))return '';
  const {risk,factors}=vaderRiskBreakdown(v);
  return '<details class="cc-risk-breakdown"><summary>'+tr('Geschätztes Verratsrisiko','Estimated risk of betrayal')+' · '+statFormat(risk,'percent')+'</summary>'+
   '<dl class="cc-person-facts">'+Object.entries(factors).map(([key,value])=>'<div><dt>'+tr(...vaderRiskLabels[key])+
@@ -37407,12 +37411,12 @@ const commandStatusCatalogue={
  rep:{
   primary:['rep.sen','rep.inf','rep.wir','rep.mil','rep.vol','rep.jed','rep.klo','rep.kas','rep.net'],
   secondary:['sep.doo','sep.einf','sep.wirs','sep.dro','sep.mils','sep.sys','sep.fue','sep.res','sep.net'],
-  threats:['rep.ver','rep.threat','rep.mis','rep.fiscal-risk','sep.fiscal-risk','known.maul','known.shadow','known.hostile','rep.fro']
+  threats:['rep.ver','rep.ij','rep.inv','rep.threat','rep.mis','rep.dooku-risk','rep.fiscal-risk','sep.fiscal-risk','known.maul','known.shadow','known.hostile','rep.fro']
  },
  imp:{
   primary:['imp.ik','imp.raw','imp.iw','imp.fl','imp.ss','imp.st','imp.net'],
   secondary:['reb.public','reb.morale','reb.fleet','reb.forces','reb.cells'],
-  threats:['imp.rb','imp.pl','imp.jedi','imp.vader.status','imp.fiscal-risk','known.maul','known.shadow','known.hostile']
+  threats:['imp.rb','imp.pl','imp.uprising-worlds','imp.jedi','imp.vader.status','imp.vader-risk','imp.fiscal-risk','known.maul','known.shadow','known.hostile']
  }
 };
 const commandStatusMetadata={
@@ -37422,7 +37426,17 @@ const commandStatusMetadata={
   'Known Jedi suspicion of Palpatine. Open Investigations to see the available countermeasures.']},
  'rep.threat':{route:'opp',scope:'politics',legend:['Padmé und Bail gewinnen Einfluss durch Rückhalt, Glaubwürdigkeit, Allianzen und Ermittlungen.',
   'Padmé and Bail gain influence through support, credibility, alliances and investigations.']},
+ 'rep.ij':{route:'ivs',scope:'military',legend:['Fortschritt der Jedi-Ermittlung zur Identität von Darth Sidious. Bei 100 sind genügend Beweise für die Enttarnung gesammelt.',
+  'Progress of the Jedi investigation into Darth Sidious’s identity. At 100, the Jedi have gathered enough evidence to expose him.']},
+ 'rep.inv':{route:'ivs',scope:'politics',legend:['Fortschritt der Senatskommission. Eine weit fortgeschrittene Ermittlung kann bei ausreichenden Beweisen zur Enttarnung führen.',
+  'Progress of the Senate commission. An advanced investigation can uncover Sidious’s identity if there is enough evidence.']},
  'rep.mis':{route:'bez',scope:'politics'},
+ 'rep.dooku-risk':{route:'cha',scope:'politics',legend:['Die Einschätzung folgt den vorhandenen Bedingungen für Dookus Verrat. Sie ist vom Argwohn getrennt.',
+  'This assessment uses the existing conditions for Dooku’s betrayal. Suspicion is tracked separately.']},
+ 'imp.vader-risk':{route:'vader',scope:'personnel',direction:-1,legend:['Die bekannte Einschätzung aus Vaders Profil berücksichtigt Macht, Ehrgeiz, Familienbindung, Loyalität, Vertrauen und dunkle Bindung.',
+  'The estimate from Vader’s dossier accounts for power, ambition, family ties, loyalty, trust and his bond with the dark side.']},
+ 'imp.uprising-worlds':{route:'gov',scope:'politics',direction:-1,legend:['Imperial kontrollierte Systeme mit mindestens 65 Aufstandspunkten. Ab dieser Schwelle schaden Unruhen der lokalen Loyalität.',
+  'Imperial-controlled systems with at least 65 uprising points. Unrest reduces local loyalty from this threshold.']},
  'imp.rb':{route:'rebels',scope:'military',legend:['Die aktuelle Bedrohung durch die Rebellenallianz. Details zur Organisation und zu ihren Streitkräften stehen in der Allianzübersicht.',
   'The current threat from the Rebel Alliance. Its organization and forces are covered in the Alliance overview.']},
  'imp.pl':{route:'gov',scope:'politics'},
@@ -37450,7 +37464,29 @@ function commandStatusPreferences(data,era){
  }
  return values;
 }
+const commandStatusExtraLabels={
+ 'rep.dooku-risk':['Verratsgefahr durch Count Dooku','Count Dooku’s betrayal risk'],
+ 'imp.vader-risk':['Verratsrisiko durch Darth Vader','Darth Vader’s betrayal risk'],
+ 'imp.uprising-worlds':['Systeme mit schweren Unruhen','Systems with severe unrest']
+};
 function commandStatusExtra(id){
+ const name=commandStatusExtraLabels[id];
+ if(id==='rep.dooku-risk'){
+  const hidden=characterStandingWarningFields('dooku');
+  if(!hidden||['pressure','favor','loyalty'].some(field=>hidden.has(field))||!characterCanActInRound('dooku')||Object.hasOwn(g.u,'doo2'))return null;
+  const ready=dookuBetrayalReady(g);
+  return {name,text:ready?tr('Voraussetzungen erfüllt','Conditions met'):tr('Voraussetzungen offen','Conditions not met'),
+   level:ready?'warning':'monitor'};
+ }
+ if(id==='imp.vader-risk'){
+  const v=g.im.c.figures?.vader;
+  if(!v||!characterCanActInRound('vader')||!vaderRiskVisible(v))return null;
+  return {name,value:vaderRiskBreakdown(v).risk,unit:'percent'};
+ }
+ if(id==='imp.uprising-worlds'){
+  const value=g.pn.filter(world=>world.imperial?.control==='Imperium'&&world.imperial.uprising>=65).length;
+  return {name,value,unit:'count',level:value?'warning':'monitor'};
+ }
  if(id==='imp.vader.status'){
   const status=g.im.c.figures?.vader?.status;
   return status?{name:['Vader','Vader'],text:localizeText(status)}:null;
@@ -37469,6 +37505,7 @@ function commandStatusExtra(id){
  if(id==='known.maul'||id==='known.shadow'){
   const s=g.shadow;
   if(!s||!shadowKnown(s)||!['rising','ruling','underground'].includes(s.phase))return null;
+  if(id==='known.maul'&&characterKnownLossRound('maul')!==null)return null;
   const report=shadowThreatIndicators(s)[id==='known.maul'?0:4];
   return {name:id==='known.maul'?['Darth Maul · gemeldete Bedrohung','Darth Maul · reported threat']:
    ['Schattenkollektiv · Militär und Versorgung','Shadow Collective · military and supply'],
@@ -38007,9 +38044,10 @@ function commandCustomizeDashboard(){
  });
  function drawValues(){
   const card=selector.value,config=values[card];
+  const rows=new Map(config.order.map(id=>[id,commandStatusValue(id,card)]));
   const fieldLabels=Object.fromEntries(config.order.map(id=>{
-   const data=commandStatusValue(id,card),definition=statDefinitions.get(id);
-   const name=data?tr(...data.name):definition?tr(definition.de,definition.en):({
+   const data=rows.get(id),definition=statDefinitions.get(id),extra=commandStatusExtraLabels[id];
+   const name=data?tr(...data.name):definition?tr(definition.de,definition.en):extra?tr(...extra):({
     'known.maul':tr('Darth Maul','Darth Maul'),'known.shadow':tr('Schattenkollektiv','Shadow Collective'),
     'known.hostile':tr('Bekannte feindliche Operationen','Known hostile operations')
    })[id]??tr('Derzeit nicht verfügbar','Currently unavailable');
@@ -38023,6 +38061,7 @@ function commandCustomizeDashboard(){
    '</button></div><ol class="command-card-order" data-status-order-values></ol>';
   const entries=editor.querySelector('ol');
   const draw=commandBindOrderList(entries,config.order,fieldLabels,{onMove:changeCards,extra:id=>
+   (!rows.get(id)?'<small class="status-value-availability">'+commandText('Derzeit keine Anzeige','Currently unavailable to display')+'</small>':'')+
    '<label><input type="checkbox" data-status-visible '+(config.hidden.includes(id)?'':'checked')+'> '+commandText('Anzeigen','Show')+'</label>'+
    '<label><input type="checkbox" data-status-pin '+(config.pins.includes(id)?'checked':'')+'> '+commandText('Anheften','Pin')+'</label>'});
   entries.onchange=event=>{
