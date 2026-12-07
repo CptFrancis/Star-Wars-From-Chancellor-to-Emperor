@@ -1639,6 +1639,27 @@ html[data-command-no-motion] .shipyard-diagnostic-delta{opacity:0}
 .war-fleet-quantity button{display:inline-grid;place-items:center;inline-size:2.65rem;block-size:2.4rem;min-inline-size:2.65rem;padding:0;margin:0}
 
 .shipyard{scrollbar-color:#50637a #111b28}
+
+.save-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-block:1rem}
+.save-comparison section{border:1px solid var(--cc-border,#394555);padding:.8rem;border-radius:.45rem;min-width:0}
+.save-comparison dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:.35rem .7rem}
+.save-comparison dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:640px){.save-comparison{grid-template-columns:1fr}}
+
+#campaign-slots{width:min(63rem,calc(100% - 1rem))}
+.save-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));gap:.6rem;align-items:end;margin-block:.6rem}
+.save-filters label,.save-slot-details form>label{display:grid;gap:.3rem;min-width:0}
+.save-filters label:has(input[type=checkbox]),.save-slot-details form>label:has(input[type=checkbox]){display:flex;align-items:center}
+.save-slot-row[hidden]{display:none}
+.save-slot-list h3{margin-block:1rem .5rem}
+.save-slot-row{border:1px solid var(--cc-border,#354455);padding:.5rem;border-radius:.45rem;overflow-wrap:anywhere;align-items:center;margin-block:.35rem}
+.save-slot-row [data-slot]{flex:1 1 11rem;text-align:start}
+.save-slot-row [data-save-row-summary]:empty{display:none}
+.save-slot-details{width:min(38rem,calc(100% - 1rem));overflow-wrap:anywhere}
+.save-slot-details form{display:grid;gap:.7rem}
+.save-slot-details form textarea{width:100%;min-width:0}
+.save-slot-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.save-slot-summary dd{margin:0}
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -4826,11 +4847,11 @@ function imperialGo(){
  tabv();
 }
 
-function loadGameData(x,key=null){
+function loadGameData(x,key=null,skipInitialAutosave=false){
  menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=key;
  g=mig(x);menuUseSave(g,key);displayLanguage(settingsLanguage||(supportedLanguage(g.language)?g.language:preferredLanguage||gameLanguage));g.language=gameLanguage;rememberLoadedQuestions();inG=1;VH='';MS=MT=MC='';PS=0;tab=g.im.on?'throne':'lage';
  if(g.m==='fx'&&!g.fx){nextEvent();return;}
- auto();go();
+ if(!skipInitialAutosave)auto();go();
 }
 function saveTransfer(){
  if(document.querySelector('.transfer-dialog[open]'))return;
@@ -4849,7 +4870,7 @@ function saveTransfer(){
   '<button class="transfer-copy">'+tr('Kopieren','Copy')+'</button>'+
   '<button class="transfer-download">'+tr('JSON herunterladen','Download JSON')+'</button>':'';
  overlay.innerHTML='<h2>'+heading+'</h2><p>'+introduction+' '+
-  tr('Ein Import ersetzt das aktuell geöffnete Spiel.','Importing a save replaces the current campaign.')+'</p>'+
+  tr('Nach der Prüfung kannst du auswählen, wie du die Datei übernehmen möchtest.','After validation, choose how to use the file.')+'</p>'+
   '<label>'+textLabel+'<textarea rows="9" spellcheck="false" aria-label="'+guideEscape(textLabel)+'"></textarea></label>'+
   '<p><label>'+tr('Datei zum Importieren','File to import')+' <input type="file" accept=".json,application/json,text/plain"></label></p>'+
   '<p role="status" class="transfer-status"></p><div class="nav">'+exports+
@@ -4900,13 +4921,117 @@ function saveTransfer(){
   };
  }
  importButton.onclick=()=>{
-  try{const x=readSaveText(area.value);loadGameData(x);dismiss();}
+  try{
+   const x=readSaveText(area.value);
+   if(x.testMode!==undefined&&typeof x.testMode!=='boolean'||x.saveId!==undefined&&(typeof x.saveId!=='string'||!x.saveId.trim()))throw Error('Invalid save identity');
+   chooseSaveImport(x,overlay,dismiss);
+  }
   catch{area.setAttribute('aria-invalid','true');notice('error','Ungültiger oder inkompatibler Spielstand. Das laufende Spiel wurde nicht verändert.','Invalid or incompatible save. The active campaign was not changed.');area.focus();}
  };
  overlay.querySelector('.transfer-close').onclick=dismiss;
  overlay.addEventListener('close',()=>overlay.remove(),{once:true});
  document.body.append(overlay);overlay.showModal();
 }
+function replaceStoredSave(key,prior,current,save){
+ return withSaveWriteLock(key,()=>replaceStoredSaveContents(key,prior,current,save)).catch(()=>false);
+}
+async function replaceStoredSaveContents(key,prior,current,save){
+ if(!saveSlotCurrent(key,prior))return false;
+ let backup,success=false;
+ try{
+  backup=await prepareSaveBackup(key,current.payload,current.save);
+  success=Boolean(backup&&await saveStoredCopy(key,prior,save,{name:saveSlotName(current.save,key)}));
+  if(success&&await confirmSaveBackup(backup))await trimSaveBackups(key);
+ }catch{}finally{if(backup&&!success)await removeSaveBackup(backup.id);}
+ return success;
+}
+async function confirmStoredImport(key,parent,save,showResult){
+ const prior=LS.get(key);
+ if(!prior||saveSlotProtected(key))return;
+ const current=await saveSlotContents(prior).catch(()=>null);
+ if(!parent.open||!current||!saveSlotCurrent(key,prior))return;
+ const heading=tr('Spielstand durch Import ersetzen?','Replace the save with this import?');
+ const modal=makeGuideDialog(heading,'guide-choice save-danger save-overwrite',true),{dialog}=modal;
+ dialog.dataset.untranslated='';
+ dialog.innerHTML='<h2>'+heading+'</h2><p>'+tr('Der gespeicherte Inhalt wird ersetzt. Eine Wiederherstellung ist nur mit einer gültigen Sicherung möglich.',
+  'The stored contents will be replaced. Recovery requires a valid backup.')+'</p><div class="save-comparison">'+
+  saveComparisonMarkup(tr('Wird überschrieben','Will be overwritten'),current.save,key)+
+  saveComparisonMarkup(tr('Dateiinhalt','Imported contents'),save)+'</div><p role="status"></p><div class="guide-choices">'+
+  '<button data-cancel>'+tr('Abbrechen','Cancel')+'</button><button data-confirm class="save-danger-confirm">'+
+  tr('Endgültig überschreiben','Confirm overwrite')+'</button></div>';
+ const cancel=dialog.querySelector('[data-cancel]'),confirm=dialog.querySelector('[data-confirm]');
+ cancel.onclick=modal.close;
+ dialog.addEventListener('cancel',event=>{if(cancel.disabled)event.preventDefault();});
+ confirm.onclick=async()=>{
+  if(confirm.disabled)return;
+  confirm.disabled=true;cancel.disabled=true;
+  const saved=await replaceStoredSave(key,prior,current,save);
+  if(saved){modal.close();showResult();}
+  else if(dialog.open){
+   dialog.querySelector('[role=status]').textContent=tr('Der Import wurde abgebrochen. Prüfe den Zielplatz und den Browserspeicher.',
+    'Import stopped. Check the target slot and browser storage.');
+   cancel.disabled=false;cancel.focus();
+  }
+ };
+ modal.open();cancel.focus();
+}
+function chooseSaveImport(save,transfer,dismiss){
+ const heading=tr('Spielstandimport prüfen','Review save import');
+ const modal=makeGuideDialog(heading,'guide-choice save-overwrite',true),{dialog}=modal;
+ dialog.dataset.untranslated='';
+ const name=menuStoredName(save),test=Boolean(save.testMode);
+ const keys=[1,2,3].map(n=>playSaveKey(n,test));
+ const conflicts=scSlots.map(key=>[key,saveData(key)]).filter(([key,item])=>item&&(save.saveId&&item.saveId===save.saveId||
+  name&&saveSlotName(item,key).toLocaleLowerCase(gameLanguage)===name.toLocaleLowerCase(gameLanguage)));
+ const choices=keys.filter(key=>{
+  const current=saveData(key);return current&&!current.ov&&!saveSlotProtected(key);
+ });
+ const buttons='<button data-cancel>'+tr('Abbrechen','Cancel')+'</button>'+
+  (save.ov?'':'<button data-load-file>'+tr('Datei direkt laden','Load file directly')+'</button>'+
+   '<button data-import-copy>'+tr('Als neuen Spielstand importieren','Import as a new save')+'</button>');
+ dialog.innerHTML='<h2>'+heading+'</h2>'+saveComparisonMarkup(test?tr('Testspielstand','Test save'):tr('Regulärer Spielstand','Campaign save'),save)+
+  (conflicts.length?'<p>'+tr('Ein vorhandener Spielstand hat denselben Namen oder dieselbe Kampagnenkennung.','An existing save has the same name or campaign identity.')+'</p>':'')+
+  '<p>'+tr('Beim direkten Laden wird die laufende Kampagne verlassen. Der Eintrag im Autospeicher bleibt erhalten.','Loading the file directly exits the active campaign. The current autosave is preserved.')+'</p>'+
+  (save.ov?'<p>'+tr('Abgeschlossene Kampagne. Importiere sie in das Statistikarchiv.','This campaign is complete. Import it into the statistics archive.')+'</p>':'')+
+  '<div class="guide-choices">'+buttons+(save.ov?'<button data-archive-file>'+tr('Abschluss archivieren','Archive completed campaign')+'</button>':'')+'</div>'+
+  (choices.length&&!save.ov?'<form><label>'+tr('Bestehenden Zielplatz wählen','Select an existing target slot')+' <select name="existing">'+
+   choices.map(key=>'<option value="'+key+'">'+guideEscape(saveSlotLabel(key)+' · '+saveSlotName(saveData(key),key))+'</option>').join('')+
+   '</select></label><button type="submit">'+tr('Überschreiben prüfen','Review overwrite')+'</button></form>':'')+'<p role="status"></p>';
+ const cancel=dialog.querySelector('[data-cancel]');
+ const status=dialog.querySelector('[role=status]');
+ const succeeded=()=>{
+  modal.close();
+  if(!inG&&menuRun)menuStart(false);
+  if(transfer.open)transfer.querySelector('[role=status]').textContent=tr('Spielstand importiert.','Save imported.');
+ };
+ cancel.onclick=modal.close;
+ if(!save.ov){
+  dialog.querySelector('[data-load-file]').onclick=()=>{
+   modal.close();
+   dismiss();
+   loadGameData(save,null,true);
+  };
+  dialog.querySelector('[data-import-copy]').onclick=()=>pickNewSaveSlot(save,dialog,succeeded,name||localizedGameTitle());
+ }else dialog.querySelector('[data-archive-file]').onclick=async event=>{
+  const submit=event.currentTarget;if(submit.disabled)return;submit.disabled=true;
+  const imported={...save,saveId:createSaveId(),testMode:test};
+  const summary=statArchiveSummary(imported);
+  const payload=JSON.stringify(imported);
+  const written=await statArchiveTransaction(['campaigns','summaries'],'readwrite',tx=>{
+   tx.objectStore('campaigns').add({id:summary.id,payload});tx.objectStore('summaries').add(summary);
+  }).catch(()=>false);
+  if(written)succeeded();
+  else if(dialog.open){submit.disabled=false;status.textContent=tr('Archivierung fehlgeschlagen.','Could not save to the archive.');}
+ };
+ const form=dialog.querySelector('form');
+ if(form)form.onsubmit=event=>{
+  event.preventDefault();
+  const key=form.elements.existing.value;
+  if(choices.includes(key))confirmStoredImport(key,dialog,save,succeeded);
+ };
+ modal.open();cancel.focus();
+}
+
 function readSaveText(text,limit=statSaveLimit){
  if(typeof text!=='string'||!text.trim()||text.length>limit)throw Error('Ungültiger Export');
  const x=JSON.parse(text,(k,v)=>k==='__proto__'||k==='constructor'||k==='prototype'?undefined:v);
@@ -6778,37 +6903,50 @@ const localizeText=(()=>{
 })();
 
 function confirmDeleteSaves(){
- const modal=makeGuideDialog('Alle Spielstände löschen?','guide-choice save-danger',true);
+ const heading=tr('Alle Spielstände löschen?','Delete all saves?');
+ const modal=makeGuideDialog(heading,'guide-choice save-danger',true);
  if(!modal)return;
  const {dialog}=modal;
- dialog.setAttribute('aria-labelledby','save-danger-title');
- dialog.setAttribute('aria-describedby','save-danger-description');
- dialog.innerHTML=`<h2 id="save-danger-title">Alle Spielstände löschen?</h2>
- <p id="save-danger-description">Der Autospeicher und alle drei Speicherplätze werden gelöscht. Das lässt sich nicht rückgängig machen.</p>
- <p data-delete-error role="alert"></p>
- <div class="guide-choices">
-  <button type="button" data-delete-cancel>Abbrechen</button>
-  <button type="button" class="save-danger-confirm" data-delete-confirm>Endgültig löschen</button>
- </div>`;
- dialog.querySelector('[data-delete-cancel]').onclick=modal.close;
+ const originals=scSlots.map(key=>[key,LS.get(key)]);
+ const protectedKeys=originals.filter(([key,raw])=>raw&&saveSlotProtected(key)).map(([key])=>key);
+ const targets=originals.filter(([key])=>!protectedKeys.includes(key));
+ dialog.dataset.untranslated='';
+ dialog.innerHTML='<h2>'+heading+'</h2><p>'+
+  tr('Löscht alle ungeschützten Spielstände und ihre Sicherungen.','Deletes all unprotected saves and their backups.')+'</p>'+
+  (protectedKeys.length?'<p>'+tr('Mit Schutz verbleiben: ','Protected saves kept: ')+protectedKeys.map(saveSlotLabel).map(guideEscape).join(', ')+'</p>':'')+
+  '<p data-delete-error role="alert"></p><div class="guide-choices">'+
+  '<button type="button" data-delete-cancel>'+tr('Abbrechen','Cancel')+'</button>'+
+  '<button type="button" class="save-danger-confirm" data-delete-confirm>'+tr('Endgültig löschen','Permanently delete')+'</button></div>';
+ const cancel=dialog.querySelector('[data-delete-cancel]'),confirm=dialog.querySelector('[data-delete-confirm]');
+ const fail=()=>{
+  dialog.querySelector('[data-delete-error]').textContent=tr('Die Spielstände haben sich geändert oder konnten nicht gelöscht werden. Öffne den Dialog erneut.','Saves changed or could not be deleted. Reopen this dialog.');
+  cancel.disabled=false;cancel.focus();
+ };
+ cancel.onclick=modal.close;
  dialog.addEventListener('cancel',event=>{
   event.preventDefault();
-  modal.close();
+  if(!cancel.disabled)modal.close();
  });
- dialog.querySelector('[data-delete-confirm]').onclick=()=>{
-  const cleared=scSlots.map(key=>LS.set(key,'')).every(Boolean);
-  if(!cleared){
-   dialog.querySelector('[data-delete-error]').textContent='Der Browser konnte nicht alle Spielstände löschen.';
-   return;
+ confirm.onclick=async()=>{
+  if(confirm.disabled)return;
+  confirm.disabled=true;cancel.disabled=true;
+  if(!deleteSaveSlots(targets)){fail();return;}
+  const removedActive=Boolean(inG&&targets.some(([key,raw])=>raw&&
+   (key===activeSaveKey||key===playSaveKey('a',g?.testMode)&&saveDataFromRawId(raw)===g?.saveId)));
+  if(removedActive){dismissManagement($('#campaign-settings'));home();}
+  const cleaned=await cleanDeletedSaveSlots(targets).catch(()=>false);
+  if(!protectedKeys.length)await clearStatArchives(false).catch(()=>false);
+  if(dialog.isConnected)modal.close();
+  if(!inG&&menuRun)menuStart(false);
+  const message=cleaned?tr('Ungeschützte Spielstände wurden gelöscht.','Unprotected saves were deleted.'):
+   tr('Die Spielstände wurden gelöscht. Ihre Sicherungen konnten nicht vollständig entfernt werden.','The saves were deleted, but some backups could not be removed.');
+  const status=$('[data-save-deletion-status]');
+  if(status)status.textContent=message;
+  else if(removedActive){
+   const note=document.createElement('p');note.setAttribute('role','status');note.textContent=message;A.append(note);
   }
-  clearStatArchives().catch(()=>{A.insertAdjacentHTML('beforeend','<p role="alert">'+tr('Das Statistikarchiv konnte nicht gelöscht werden.','The statistics archive could not be deleted.')+'</p>');});
-  LS.set(statPrefsKey,'{}');statView=null;
-  modal.close();
-  if(inG){dismissManagement($('#campaign-settings'));home();A.insertAdjacentHTML('beforeend','<p role="status">Alle Spielstände wurden gelöscht.</p>');}
-  else {if(menuRun)menuStart(false);$('[data-save-deletion-status]').textContent='Alle Spielstände wurden gelöscht.';}
  };
- modal.open();
- dialog.querySelector('[data-delete-cancel]').focus();
+ modal.open();cancel.focus();
 }
 
 const tr=(de,en)=>{
@@ -6834,28 +6972,482 @@ function migrateManagement(x){
 }
 const saveData=key=>{const raw=LS.get(key);try{return readStatSavePointer(raw)||readSaveText(raw);}catch{return null;}};
 
-function writeCampaignSave(slot='a'){
- if(!inG||!g||g.ov)return 0;
- const key=playSaveKey(slot,g.testMode);
- const nickname=menuStoredName(g);if(nickname||g.campaignName!==undefined)g.campaignName=nickname;
- const save=g,ticket={saveId:g.saveId},older=readStatSavePointer(LS.get(key));
+const saveSlotMetadataKey=key=>'sc_slot_metadata_'+key;
+const saveSlotProtected=key=>saveSlotMetadata(key).protected===true;
+const saveSlotCurrent=(key,raw)=>LS.get(key)===raw&&!saveSlotProtected(key);
+function saveDataFromRawId(raw){
+ try{return JSON.parse(raw)?.saveId;}catch{return null;}
+}
+function deleteSaveSlots(originals){
+ if(originals.some(([key,raw])=>!saveSlotCurrent(key,raw)))return false;
+ const cleared=[];
+ for(const [key,raw] of originals){
+  if(!raw)continue;
+  if(!saveSlotCurrent(key,raw)||!LS.set(key,'')){
+   for(const [previousKey,previousRaw] of cleared)if(LS.get(previousKey)==='')LS.set(previousKey,previousRaw);
+   return false;
+  }
+  cleared.push([key,raw]);
+ }
+ for(const [key,raw] of cleared){
+  statExtendedWrites.delete(key);
+  deleteStatSaveBlob(readStatSavePointer(raw)?.token);
+  LS.set(saveSlotMetadataKey(key),'{}');
+  const id=saveDataFromRawId(raw);
+  if(id&&!scSlots.some(slot=>saveDataFromRawId(LS.get(slot))===id))statForget(id);
+ }
+ return true;
+}
+function cleanDeletedSaveSlots(originals){
+ return statArchiveTransaction(['saveBackups'],'readwrite',tx=>{
+  const store=tx.objectStore('saveBackups');
+  for(const [key] of originals){
+   const request=store.index('slot').getAllKeys(key);
+   request.onsuccess=()=>{if(!LS.get(key))for(const id of request.result)store.delete(id);};
+  }
+ });
+}
+const saveOverwriteTickets=new WeakSet();
+const saveBackupLimit=3,saveBackupBudget=32*1024*1024;
+async function saveSlotContents(raw){
+ const pointer=readStatSavePointer(raw);
+ const payload=pointer?(await statArchiveTransaction(['active'],'readonly',tx=>tx.objectStore('active').get(pointer.token)))?.payload:raw;
+ const save=readSaveText(payload);
+ if(pointer&&(save.saveId!==pointer.saveId||save.testMode!==pointer.testMode||save.r!==pointer.r))throw Error('Mismatched save pointer');
+ return {payload,save};
+}
+const pendingSaveBackupGrace=60000;
+function withSaveWriteLock(key,operation){
+ const locks=navigator.locks;
+ return locks?.request?locks.request('sw-save-write:'+key,operation):operation();
+}
+async function confirmSaveBackup(entry){
+ return statArchiveTransaction(['saveBackups'],'readwrite',tx=>{
+  tx.objectStore('saveBackups').put({...entry,pending:false});
+ }).catch(()=>false);
+}
+async function recoverInterruptedSaveWrites(){
+ const pending=[];
+ await statArchiveTransaction(['saveBackups'],'readonly',tx=>{
+  const cursor=tx.objectStore('saveBackups').openCursor();
+  cursor.onsuccess=()=>{
+   const row=cursor.result;if(!row)return;
+   if(row.value.pending)pending.push(row.value);
+   row.continue();
+  };
+  return cursor;
+ }).catch(()=>null);
+ for(const entry of pending){
+  if(!navigator.locks?.request&&Date.now()-entry.created<pendingSaveBackupGrace)continue;
+  await withSaveWriteLock(entry.slot,async()=>{
+   const record=await statArchiveTransaction(['saveBackups'],'readonly',tx=>tx.objectStore('saveBackups').get(entry.id)).catch(()=>null);
+   if(!record?.pending)return;
+   const raw=LS.get(entry.slot);
+   const current=await saveSlotContents(raw).catch(()=>null);
+   if(LS.get(entry.slot)!==raw)return;
+   if(current?.payload===entry.payload){
+    await removeSaveBackup(entry.id);
+    return;
+   }
+   await confirmSaveBackup(entry);
+   await trimSaveBackups(entry.slot);
+  }).catch(()=>null);
+ }
+}
+function cleanInterruptedExtendedSaves(){
+ const tokens=new Set(scSlots.map(key=>readStatSavePointer(LS.get(key))?.token).filter(Boolean));
+ return statArchiveTransaction(['active'],'readwrite',tx=>{
+  const cursor=tx.objectStore('active').openCursor();
+  cursor.onsuccess=()=>{
+   const row=cursor.result;if(!row)return;
+   if(Number.isFinite(row.value.created)&&Date.now()-row.value.created>pendingSaveBackupGrace&&!tokens.has(row.key)&&
+      !scSlots.some(key=>readStatSavePointer(LS.get(key))?.token===row.key))row.delete();
+   row.continue();
+  };
+  return cursor;
+ }).catch(()=>null);
+}
+
+async function prepareSaveBackup(key,payload,save){
+ const bytes=new TextEncoder().encode(payload).length;
+ if(bytes>saveBackupBudget)return null;
+ const entry={id:createSaveId(),slot:key,payload,bytes,pending:true,created:Date.now(),round:save.r,
+  epoch:save.campaign?.epoch??null,difficulty:save.d,saved:save.analytics?.saved??null,
+  name:saveSlotName(save,key),metadata:LS.get(saveSlotMetadataKey(key))};
+ const ok=await statArchiveTransaction(['saveBackups'],'readwrite',tx=>{
+  const store=tx.objectStore('saveBackups');
+  let total=bytes;
+  const cursor=store.openCursor();
+  cursor.onsuccess=()=>{
+   const row=cursor.result;
+   if(!row){store.add(entry);return;}
+   total+=row.value.bytes??new TextEncoder().encode(row.value.payload).length;
+   if(total>saveBackupBudget){tx.abort();return;}
+   row.continue();
+  };
+  return cursor;
+ }).catch(()=>false);
+ if(!ok)return null;
+ const stored=await statArchiveTransaction(['saveBackups'],'readonly',tx=>tx.objectStore('saveBackups').get(entry.id));
+ if(stored?.payload===payload)return entry;
+ await removeSaveBackup(entry.id);
+ return null;
+}
+function removeSaveBackup(id){
+ return statArchiveTransaction(['saveBackups'],'readwrite',tx=>tx.objectStore('saveBackups').delete(id)).catch(()=>null);
+}
+function trimSaveBackups(key){
+ return statArchiveTransaction(['saveBackups'],'readwrite',tx=>{
+  const store=tx.objectStore('saveBackups'),query=store.index('slot').getAll(key);
+  query.onsuccess=()=>{
+   const entries=query.result.filter(entry=>!entry.pending).sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id));
+   for(const entry of entries.slice(saveBackupLimit))store.delete(entry.id);
+  };
+  return query;
+ }).catch(()=>null);
+}
+function commitCampaignSave(slot,key,prior,slotName){
+ const save=g,ticket={saveId:g.saveId},older=readStatSavePointer(prior);
+ if(!saveSlotCurrent(key,prior))return false;
  statExtendedWrites.set(key,ticket);
- const finish=statsSaveTimestamp(),payload=JSON.stringify(g);
- if(payload.length<=8000000&&LS.set(key,payload)){
-  finish(true);statSaveFailed=false;deleteStatSaveBlob(older?.token);
+ const finish=statsSaveTimestamp();
+ const snapshot=slotName===undefined?g:{...g,slotName,campaignName:slotName};
+ let payload;
+ try{payload=JSON.stringify(snapshot);}catch{finish(false);statSaveFailed=true;return false;}
+ if(slot!=='a'){
+  try{readSaveText(payload);}catch{finish(false);return false;}
+ }
+ const onSaved=()=>{
+  if(!prior)writeSaveSlotMetadata(key,LS.get(key),{created:Date.now()});
   if(slot!=='a'||!activeSaveKey)activeSaveKey=key;
-  menuUseSave(save,key);
+  menuUseSave(snapshot===save?{...save}:snapshot,key);
+ };
+ if(payload.length<=8000000&&saveSlotCurrent(key,prior)&&LS.set(key,payload)){
+  if(LS.get(key)!==payload){finish(false);statSaveFailed=true;return false;}
+  finish(true);statSaveFailed=false;deleteStatSaveBlob(older?.token);
+  onSaved();
   return true;
  }
  finish(false);statSaveFailed=true;
- return persistLargeStatSave(key,save,payload,ticket,older).then(saved=>{
+ return persistLargeStatSave(key,snapshot,payload,ticket,older,prior,save).then(saved=>{
   if(statExtendedWrites.get(key)===ticket&&g===save){
    statSaveFailed=!saved;
-   if(saved&&(slot!=='a'||!activeSaveKey))activeSaveKey=key;
-   if(saved)menuUseSave(save,key);
+   if(saved)onSaved();
   }
   return saved;
  });
+}
+async function commitConfirmedSave(slot,key,prior,confirmation){
+ const previous=await saveSlotContents(prior);
+ const source=g;
+ if(!saveSlotCurrent(key,prior)||source!==confirmation.campaign||JSON.stringify(source)!==confirmation.source)return false;
+ const backup=await prepareSaveBackup(key,previous.payload,previous.save);
+ if(!backup)return false;
+ if(!saveSlotCurrent(key,prior)||g!==source||JSON.stringify(source)!==confirmation.source){
+  await removeSaveBackup(backup.id);return false;
+ }
+ let committed=false;
+ try{
+  committed=await commitCampaignSave(slot,key,prior,saveSlotName(previous.save,key));
+  if(committed&&await confirmSaveBackup(backup))await trimSaveBackups(key);
+  return committed;
+ }finally{if(!committed)await removeSaveBackup(backup.id);}
+}
+function writeCampaignSave(slot='a',confirmation){
+ if(!inG||!g||g.ov||!['a','1','2','3'].includes(String(slot)))return false;
+ const key=playSaveKey(slot,g.testMode),prior=LS.get(key);
+ if(saveSlotProtected(key)){if(slot==='a')statSaveFailed=true;return false;}
+ if(slot!=='a'&&(prior||confirmation)){
+  if(!confirmation||!saveOverwriteTickets.delete(confirmation)||confirmation.key!==key||
+     confirmation.prior!==prior||confirmation.campaign!==g||JSON.stringify(g)!==confirmation.source)return false;
+  return Promise.resolve().then(()=>withSaveWriteLock(key,()=>commitConfirmedSave(slot,key,prior,confirmation))).catch(()=>false);
+ }
+ return commitCampaignSave(slot,key,prior);
+}
+async function saveStoredCopy(key,expected,save,{makeIndependent=false,name}={}){
+ if(!saveSlotCurrent(key,expected)||key.startsWith('sc_test')!==Boolean(save.testMode)||save.ov)return false;
+ const snapshot={...save,testMode:Boolean(save.testMode)};
+ if(makeIndependent)snapshot.saveId=createSaveId();
+ if(name!==undefined){snapshot.slotName=name;snapshot.campaignName=name;}
+ let payload;
+ try{payload=JSON.stringify(snapshot);readSaveText(payload);}catch{return false;}
+ const ticket={saveId:snapshot.saveId},older=readStatSavePointer(expected);
+ statExtendedWrites.set(key,ticket);
+ let saved=false;
+ if(payload.length<=8000000&&saveSlotCurrent(key,expected)&&LS.set(key,payload)){
+  saved=LS.get(key)===payload;
+  if(saved)deleteStatSaveBlob(older?.token);
+ }else saved=await persistLargeStatSave(key,snapshot,payload,ticket,older,expected);
+ if(saved&&!expected)writeSaveSlotMetadata(key,LS.get(key),{created:Date.now(),...(name!==undefined?{name}:{})});
+ return saved;
+}
+function downloadStoredSave(payload,round){
+ const link=document.createElement('a'),url=URL.createObjectURL(new Blob([escapeSaveCreditMarkers(payload)],{type:'application/json'}));
+ link.href=url;link.download='chancellor-to-emperor-'+(gameLanguage==='de'?'runde':'round')+'-'+round+'.json';
+ link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function pickNewSaveSlot(record,parent,refresh,defaultName){
+ const heading=tr('Als neuen Spielstand speichern','Save to a new slot');
+ const modal=makeGuideDialog(heading,'guide-choice',true),{dialog}=modal;
+ dialog.dataset.untranslated='';
+ const available=[1,2,3].map(slot=>playSaveKey(slot,record.testMode)).filter(key=>!LS.get(key)&&!saveSlotProtected(key));
+ dialog.innerHTML='<form><h2>'+heading+'</h2>'+
+  '<label>'+tr('Name','Name')+' <input maxlength="72" name="saveName"></label>'+
+  '<label>'+tr('Freier Speicherplatz','Empty slot')+' <select name="slot" required>'+available.map(key=>
+   '<option value="'+key+'">'+guideEscape(saveSlotLabel(key))+'</option>').join('')+'</select></label>'+
+  '<p role="status">'+(available.length?'':tr('Kein freier Speicherplatz in dieser Kampagnenart.','There is no empty slot for this campaign type.'))+'</p>'+
+  '<div class="guide-choices"><button type="button" data-cancel>'+tr('Abbrechen','Cancel')+'</button><button type="submit" '+
+  (available.length?'':'disabled')+'>'+tr('Speichern','Save')+'</button></div></form>';
+ const form=dialog.querySelector('form'),cancel=form.querySelector('[data-cancel]'),submit=form.querySelector('[type=submit]');
+ form.elements.saveName.value=defaultName.slice(0,72);
+ cancel.onclick=modal.close;
+ dialog.addEventListener('cancel',event=>{if(cancel.disabled)event.preventDefault();});
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const key=form.elements.slot.value,prior=LS.get(key);
+  if(submit.disabled||!available.includes(key))return;
+  submit.disabled=true;cancel.disabled=true;
+  const saved=!prior&&await saveStoredCopy(key,prior,record,{makeIndependent:true,name:form.elements.saveName.value.trim()}).catch(()=>false);
+  if(saved){modal.close();if(parent.open)refresh();return;}
+  form.querySelector('[role=status]').textContent=tr('Der Platz ist nicht mehr frei oder das Speichern ist fehlgeschlagen.','The slot is no longer empty or the save failed.');
+  cancel.disabled=false;cancel.focus();
+ };
+ modal.open();
+}
+async function renderSaveBackups(key,parent){
+ const area=parent.querySelector('[data-save-backups]');
+ await recoverInterruptedSaveWrites();
+ const entries=await statArchiveTransaction(['saveBackups'],'readonly',tx=>tx.objectStore('saveBackups').index('slot').getAll(key)).catch(()=>null);
+ if(!parent.open||!area.isConnected)return;
+ const title=tr('Sicherungen','Backups');
+ area.replaceChildren();
+ const heading=document.createElement('h3');
+ heading.textContent=title;area.append(heading);
+ if(!entries?.some(entry=>!entry.pending)){
+  const message=document.createElement('p');message.textContent=entries?tr('Keine Sicherungen vorhanden.','There are no backups.'):
+   tr('Sicherungen sind derzeit nicht erreichbar.','Backups are currently unavailable.');area.append(message);return;
+ }
+ for(const entry of entries.filter(entry=>!entry.pending).sort((a,b)=>b.created-a.created)){
+  const row=document.createElement('div');row.className='save-slot-row';
+  let save;
+  try{save=readSaveText(entry.payload);}catch{}
+  const label=document.createElement('span');
+  label.textContent=[localizedTimestamp(entry.created),tr('Runde ','Round ')+localizedNumber(entry.round),statEpoch(entry.epoch),
+   difficultyName(entry.difficulty),new Intl.NumberFormat(gameLanguage,{style:'unit',unit:'kilobyte',maximumFractionDigits:1}).format((entry.bytes??new TextEncoder().encode(entry.payload).length)/1000),
+   save?tr('Lesbar','Readable'):tr('Beschädigt','Damaged')].join(' · ');
+  const inspect=document.createElement('button');inspect.type='button';inspect.textContent=tr('Sicherung ansehen','View backup');
+  inspect.onclick=()=>openSaveBackup(entry,save,parent);
+  row.append(label,inspect);area.append(row);
+ }
+}
+async function openSaveBackup(entry,save,parent){
+ const key=entry.slot,prior=LS.get(key);
+ const current=await saveSlotContents(prior).catch(()=>null);
+ if(!parent.open||LS.get(key)!==prior)return;
+ const heading=tr('Sicherung verwalten','Manage backup');
+ const modal=makeGuideDialog(heading,'guide-choice save-overwrite',true),{dialog}=modal;
+ dialog.dataset.untranslated='';
+ const details=save?'<div class="save-comparison">'+(current?saveComparisonMarkup(tr('Aktueller Inhalt','Current contents'),current.save,key):'')+
+  saveComparisonMarkup(tr('Sicherung','Backup'),save)+'</div>':'<p>'+tr('Die Sicherung ist beschädigt.','The backup is damaged.')+'</p>';
+ const restore=Boolean(save&&prior&&!key.endsWith('_auto')&&!key.endsWith('_final')&&!saveSlotProtected(key));
+ dialog.innerHTML='<h2>'+heading+'</h2>'+details+(restore?'<p>'+tr('Beim Wiederherstellen wird der aktuelle Speicherinhalt ersetzt. Die laufende Kampagne bleibt geöffnet.',
+  'Restoring replaces the stored save. The active campaign remains open.')+'</p>':'')+
+  (restore&&key===activeSaveKey?'<p>'+tr('Dies ist dein aktiver Speicherplatz. Beim nächsten Speichern kann die Wiederherstellung wieder überschrieben werden.',
+   'This is your active slot. Saving to it again can overwrite the restored version.')+'</p>':'')+
+  '<p role="status"></p><div class="guide-choices"><button data-cancel>'+tr('Zurück','Back')+'</button>'+
+  (save?'<button data-export>'+tr('Exportieren','Export')+'</button><button data-copy>'+tr('Als neuen Spielstand speichern','Save to a new slot')+'</button>':'')+
+  (restore?'<button data-restore class="save-danger-confirm">'+tr('Sicherung wiederherstellen','Restore backup')+'</button>':'')+
+  '<button data-delete>'+tr('Sicherung löschen','Delete backup')+'</button></div>';
+ const cancel=dialog.querySelector('[data-cancel]');
+ const status=dialog.querySelector('[role=status]');
+ cancel.onclick=modal.close;
+ if(save){
+  dialog.querySelector('[data-export]').onclick=()=>downloadStoredSave(entry.payload,save.r);
+  dialog.querySelector('[data-copy]').onclick=()=>pickNewSaveSlot(save,dialog,modal.close,entry.name||saveSlotLabel(key));
+ }
+ if(restore)dialog.querySelector('[data-restore]').onclick=async event=>{
+  const button=event.currentTarget;if(button.disabled)return;button.disabled=true;
+  const success=current?await replaceStoredSave(key,prior,current,save):
+   await withSaveWriteLock(key,()=>saveStoredCopy(key,prior,save,{name:entry.name})).catch(()=>false);
+  if(success){modal.close();dismissManagement(parent);slotMenu(true,tr('Sicherung wiederhergestellt.','Backup restored.'));}
+  else if(dialog.open)status.textContent=tr('Die Wiederherstellung ist fehlgeschlagen. Der aktuelle Inhalt wurde nicht ersetzt.',
+   'Could not restore the backup. The current contents were preserved.');
+ };
+ dialog.querySelector('[data-delete]').onclick=()=>{
+  const question=tr('Diese Sicherung endgültig löschen?','Permanently delete this backup?');
+  const decision=makeGuideDialog(question,'guide-choice save-danger',true);
+  decision.dialog.dataset.untranslated='';
+  decision.dialog.innerHTML='<h2>'+question+'</h2><p role="status"></p><div class="guide-choices">'+
+   '<button data-cancel>'+tr('Abbrechen','Cancel')+'</button><button data-confirm>'+tr('Sicherung löschen','Delete backup')+'</button></div>';
+  const safe=decision.dialog.querySelector('[data-cancel]'),confirm=decision.dialog.querySelector('[data-confirm]');
+  safe.onclick=decision.close;
+  confirm.onclick=async()=>{
+   if(confirm.disabled)return;confirm.disabled=true;
+   if(await removeSaveBackup(entry.id)){decision.close();modal.close();renderSaveBackups(key,parent);}
+   else if(decision.dialog.open)decision.dialog.querySelector('[role=status]').textContent=tr('Sicherung konnte nicht gelöscht werden.','The backup could not be deleted.');
+  };
+  decision.open();safe.focus();
+ };
+ modal.open();cancel.focus();
+}
+
+function saveSlotMetadata(key){
+ const data=menuReadSetting(saveSlotMetadataKey(key),{});
+ return data&&typeof data==='object'&&!Array.isArray(data)?data:{};
+}
+function writeSaveSlotMetadata(key,expected,changes){
+ if(LS.get(key)!==expected||!expected)return false;
+ const current=saveSlotMetadata(key);
+ return Boolean(LS.set(saveSlotMetadataKey(key),JSON.stringify({id:current.id??createSaveId(),...current,...changes})));
+}
+function saveSlotLabel(key){
+ const slot=key.at(-1),test=key.startsWith('sc_test');
+ return (test?tr('Test · ','Test · '):'')+(key.endsWith('_auto')?tr('Autospeicher','Autosave'):
+  key.endsWith('_final')?tr('Abschluss','Completed campaign'):tr('Platz ','Slot ')+slot);
+}
+function saveSlotName(save,key){
+ const name=key&&saveSlotMetadata(key).name;
+ return typeof name==='string'?name:menuStoredName(save);
+}
+function saveSlotSummary(save,key,payload){
+ const unknown=tr('Unbekannt','Unknown'),meta=saveSlotMetadata(key);
+ const time=Number.isFinite(save.analytics?.activeMs)&&save.analytics.activeMs>=0?
+  new Intl.NumberFormat(gameLanguage,{style:'unit',unit:'minute',unitDisplay:'long'}).format(Math.floor(save.analytics.activeMs/60000)):unknown;
+ const recent=menuReadSetting('sc_menu_recent',{});
+ const rows=[
+  [tr('Erstellt','Created'),localizedTimestamp(meta.created)||unknown],
+  [tr('Spielzeit','Play time'),time],
+  [tr('Größe','Size'),new Intl.NumberFormat(gameLanguage,{style:'unit',unit:'kilobyte',maximumFractionDigits:1}).format(new TextEncoder().encode(payload).length/1000)],
+  [tr('Aktiv','Active'),key===activeSaveKey?tr('Ja','Yes'):tr('Nein','No')],
+  [tr('Zuletzt gespielt','Last played'),recent.key===key&&recent.id===save.saveId?localizedTimestamp(recent.used)||unknown:unknown]
+ ];
+ return '<dl class="save-slot-summary">'+rows.map(([label,value])=>'<dt>'+label+'</dt><dd>'+guideEscape(value)+'</dd>').join('')+'</dl>';
+}
+async function openSaveSlotDetails(key,parent,refresh){
+ const prior=LS.get(key);
+ if(!scSlots.includes(key)||!prior)return;
+ let record;
+ try{record=await saveSlotContents(prior);}catch{}
+ if(!parent.open||LS.get(key)!==prior)return;
+ if(!record){
+  const title=readStatSavePointer(prior)?tr('Der gespeicherte Inhalt ist nicht erreichbar.','The stored data is unavailable.'):saveSlotIssue(prior);
+  const issue=makeGuideDialog(title,'save-slot-details',true);
+  issue.dialog.dataset.untranslated='';
+  issue.dialog.innerHTML='<h2>'+title+'</h2><p>'+tr('Der Platz kann nicht geladen werden. Vorhandene Sicherungen findest du weiter unten.',
+   'This slot cannot be loaded. Available backups are listed below.')+'</p>'+
+   '<button data-close>'+tr('Zurück','Back')+'</button><section data-save-backups></section>';
+  issue.dialog.querySelector('[data-close]').onclick=issue.close;
+  issue.open();renderSaveBackups(key,issue.dialog);
+  return;
+ }
+ const {save,payload}=record;
+ const modal=makeGuideDialog(saveSlotLabel(key),'save-slot-details',true);
+ const {dialog}=modal;
+ dialog.dataset.untranslated='';
+ const meta=saveSlotMetadata(key);
+ dialog.innerHTML='<header><h2>'+guideEscape(saveSlotLabel(key))+'</h2></header>'+
+  saveComparisonMarkup(tr('Kampagnenvorschau','Campaign preview'),save,key)+saveSlotSummary(save,key,payload)+
+  '<form><label>'+tr('Spielstandname','Save name')+' <input maxlength="72" name="saveName"></label>'+
+  '<label>'+tr('Notizen','Notes')+' <textarea maxlength="1000" rows="3" name="notes"></textarea></label>'+
+  '<label><input type="checkbox" name="favorite"> '+tr('Favorit','Favorite')+'</label>'+
+  '<label><input type="checkbox" name="protectedSave"> '+tr('Vor Überschreiben und Löschen schützen','Protect against overwrite and deletion')+'</label>'+
+  '<p role="status"></p><div class="guide-choices"><button type="button" data-details-export>'+tr('Exportieren','Export')+'</button>'+
+  '<button type="button" data-details-copy>'+tr('Duplizieren','Duplicate')+'</button><button type="button" data-details-close>'+tr('Zurück','Back')+
+  '</button><button type="submit">'+tr('Änderungen speichern','Save changes')+'</button></div></form><section data-save-backups></section>';
+ const form=dialog.querySelector('form');
+ form.elements.saveName.value=saveSlotName(save,key);
+ form.elements.notes.value=typeof meta.notes==='string'?meta.notes:'';
+ form.elements.favorite.checked=meta.favorite===true;
+ form.elements.protectedSave.checked=meta.protected===true;
+ dialog.querySelector('[data-details-close]').onclick=modal.close;
+ dialog.querySelector('[data-details-export]').onclick=()=>downloadStoredSave(payload,save.r);
+ dialog.querySelector('[data-details-copy]').onclick=()=>pickNewSaveSlot(save,dialog,()=>{
+  modal.close();refresh();
+ },(saveSlotName(save,key)||saveSlotLabel(key)).slice(0,63)+tr(' – Kopie',' – Copy'));
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const changes={name:form.elements.saveName.value.trim(),notes:form.elements.notes.value,
+   favorite:form.elements.favorite.checked,protected:form.elements.protectedSave.checked};
+  if(!writeSaveSlotMetadata(key,prior,changes)){
+   form.querySelector('[role=status]').textContent=tr('Der Spielstand hat sich geändert oder die Einstellungen konnten nicht gespeichert werden.',
+    'The save changed or its settings could not be saved.');
+   return;
+  }
+  modal.close();refresh();
+ };
+ modal.open();
+ renderSaveBackups(key,dialog);
+}
+
+function saveComparisonMarkup(label,save,key){
+ const name=saveSlotName(save,key)||localizedGameTitle();
+ const parts=[
+  [tr('Kampagne','Campaign'),name],
+  [tr('Runde','Round'),localizedNumber(save.r)],
+  [tr('Kampagnenjahr','Campaign year'),save.campaign?localizeText(campaignDate({...save,im:save.im??{}})):tr('Unbekannt','Unknown')],
+  [tr('Epoche','Era'),save.campaign?statEpoch(save.campaign.epoch):tr('Unbekannt','Unknown')],
+  [tr('Schwierigkeitsgrad','Difficulty'),difficultyName(save.d)],
+  [tr('Letzte Speicherung','Last saved'),localizedTimestamp(save.analytics?.saved)||tr('Unbekannt','Unknown')],
+  [tr('Kampagnenphase','Campaign phase'),menuMilestone(save,menuEra(save))],
+  ...(key?[[tr('Schutz','Protection'),saveSlotProtected(key)?tr('Geschützt','Protected'):tr('Ungeschützt','Unprotected')]]:[])
+ ];
+ return '<section><h3>'+label+'</h3><dl>'+parts.map(([field,value])=>'<dt>'+field+'</dt><dd>'+guideEscape(value)+'</dd>').join('')+'</dl></section>';
+}
+async function confirmSaveOverwrite(slot,parent){
+ const campaign=g,key=playSaveKey(slot,campaign.testMode),prior=LS.get(key);
+ const status=parent.querySelector('[data-save-status]');
+ if(!prior||saveSlotProtected(key))return false;
+ let target;
+ try{target=(await saveSlotContents(prior)).save;}
+ catch{status.textContent=tr('Der Zielspielstand kann nicht sicher gelesen werden.','The target save cannot be read safely.');return false;}
+ if(!parent.open||campaign!==g)return false;
+ if(!saveSlotCurrent(key,prior)){
+  status.textContent=tr('Der Zielspielstand hat sich geändert. Wähle ihn erneut.','The target save changed. Select it again.');return false;
+ }
+ const heading=tr('Spielstand überschreiben?','Overwrite save game?');
+ const modal=makeGuideDialog(heading,'guide-choice save-danger save-overwrite',true);
+ if(!modal)return false;
+ const {dialog}=modal;
+ dialog.dataset.untranslated='';
+ const backupKeys=await statArchiveTransaction(['saveBackups'],'readonly',tx=>tx.objectStore('saveBackups').index('slot').getAllKeys(key)).catch(()=>null);
+ if(!parent.open||campaign!==g||!saveSlotCurrent(key,prior))return false;
+ dialog.innerHTML='<h2>'+heading+'</h2><p>'+
+  tr('Der bisherige Inhalt wird durch deinen aktuellen Kampagnenfortschritt ersetzt. Eine Wiederherstellung ist nur mit einer gültigen Sicherung möglich.',
+     'The previous contents will be replaced by your current campaign progress. Recovery requires a valid backup.')+'</p>'+
+  '<div class="save-comparison">'+saveComparisonMarkup(tr('Wird überschrieben','Will be overwritten')+' · '+tr('Platz ','Slot ')+slot,target,key)+
+  saveComparisonMarkup(tr('Neuer Inhalt','New contents'),campaign)+'</div>'+
+  (saveSlotMetadata(key).notes?'<p>'+tr('Die Notizen bleiben am Zielplatz und können sich auf den bisherigen Fortschritt beziehen.',
+   'Notes remain attached to the target slot and may describe its previous contents.')+'</p>':'')+'<p>'+
+  tr('Vorhandene Sicherungen','Existing backups')+' · '+(Array.isArray(backupKeys)?localizedNumber(backupKeys.length):tr('Unbekannt','Unknown'))+
+  '</p><p role="status"></p><div class="guide-choices">'+
+  '<button type="button" data-cancel>'+tr('Abbrechen','Cancel')+'</button><button type="button" class="save-danger-confirm" data-confirm>'+
+   tr('Endgültig überschreiben','Confirm Overwrite')+'</button></div>';
+ let source;
+ try{source=JSON.stringify(campaign);}catch{
+  status.textContent=tr('Die aktuelle Kampagne konnte nicht für die Speicherung aufbereitet werden.','The active campaign could not be prepared for saving.');
+  return false;
+ }
+ const cancel=dialog.querySelector('[data-cancel]'),confirm=dialog.querySelector('[data-confirm]');
+ cancel.onclick=modal.close;
+ confirm.onclick=async()=>{
+  if(confirm.disabled)return;
+  confirm.disabled=true;cancel.disabled=true;
+  const confirmation={key,prior,campaign,source};
+  saveOverwriteTickets.add(confirmation);
+  const saved=await Promise.resolve().then(()=>writeCampaignSave(slot,confirmation)).catch(()=>false);
+  if(saved){
+   modal.close();
+   if(parent.isConnected)slotMenu(false,tr('Spielstand überschrieben. Das gewählte Ziel ist jetzt der aktive manuelle Spielstand.',
+    'Save overwritten. The selected slot is now the active manual save.'));
+  }else if(dialog.isConnected){
+   dialog.querySelector('[role=status]').textContent=tr('Speichern abgebrochen. Prüfe den Zielspielstand und den verfügbaren Browserspeicher oder exportiere deine Kampagne.',
+    'Saving stopped. Check the target save and available browser storage, or export the campaign.');
+   cancel.disabled=false;cancel.focus();
+  }
+ };
+ dialog.addEventListener('cancel',event=>{if(cancel.disabled)event.preventDefault();});
+ modal.open();cancel.focus();
+ return true;
 }
 function stopCampaign(){
  clearInterval(debateTimer);debateTimer=0;inG=0;g=null;activeSaveKey=null;VH=MS=MC=MT='';
@@ -6867,10 +7459,10 @@ function mainScreen(){
  A.classList.remove('menu-to-campaign');
  menuStart();
 }
-function managementDialog(id,title){
+function managementDialog(id,title,allowNested=false){
  let node=document.getElementById(id);
  if(node?.open)return node;
- const modal=makeGuideDialog(title,'guide-choice management-dialog');
+ const modal=makeGuideDialog(title,'guide-choice management-dialog',allowNested);
  if(!modal)return null;
  modal.dialog.id=id;modal.open();
  return modal.dialog;
@@ -6879,20 +7471,204 @@ function dismissManagement(node){
  if(node?.open)node.close();
  node?.remove();
 }
-function slotMenu(mode){
- const dialog=managementDialog('campaign-slots',mode?'Spielstand laden':'Speichern');
+async function renderSaveStorage(dialog){
+ const area=dialog.querySelector('[data-save-storage]');
+ const raw=scSlots.map(key=>[key,LS.get(key)]).filter(([,value])=>value);
+ const reportNumber=value=>new Intl.NumberFormat(gameLanguage,{style:'unit',unit:'megabyte',maximumFractionDigits:2}).format(value/1000000);
+ const estimate=await navigator.storage?.estimate?.().catch(()=>null);
+ let backupCount=0,backupBytes=0,activeBytes=0;
+ const known=await statArchiveTransaction(['saveBackups','active'],'readonly',tx=>{
+  const cursor=tx.objectStore('saveBackups').openCursor();
+  cursor.onsuccess=()=>{
+   const row=cursor.result;if(!row)return;
+   backupCount++;backupBytes+=row.value.bytes??new TextEncoder().encode(row.value.payload).length;
+   row.continue();
+  };
+  const tokens=new Set(raw.map(([,value])=>readStatSavePointer(value)?.token).filter(Boolean));
+  for(const token of tokens){
+   const record=tx.objectStore('active').get(token);
+   record.onsuccess=()=>{if(record.result?.payload)activeBytes+=new TextEncoder().encode(record.result.payload).length;};
+  }
+  return cursor;
+ }).catch(()=>null);
+ if(!area?.isConnected)return;
+ const directBytes=raw.reduce((bytes,[,value])=>bytes+new TextEncoder().encode(value).length,0);
+ const regular=raw.filter(([key])=>!key.startsWith('sc_test')&&!key.endsWith('_auto')&&!key.endsWith('_final')).length;
+ const tests=raw.filter(([key])=>key.startsWith('sc_test')&&!key.endsWith('_auto')&&!key.endsWith('_final')).length;
+ const autos=raw.filter(([key])=>key.endsWith('_auto')).length;
+ const quota=Number.isFinite(estimate?.quota)&&estimate.quota>0&&Number.isFinite(estimate?.usage);
+ const rows=[
+  [tr('Reguläre manuelle Plätze','Manual campaign slots'),localizedNumber(regular)],
+  [tr('Manuelle Testplätze','Manual test slots'),localizedNumber(tests)],
+  [tr('Autospeicher','Autosaves'),localizedNumber(autos)],
+  [tr('Sicherungen','Backups'),known?localizedNumber(backupCount):tr('Unbekannt','Unknown')],
+  [tr('Belegung durch Spielstände','Save data size'),known?reportNumber(directBytes+activeBytes+backupBytes):tr('Unbekannt','Unknown')],
+  [tr('Geschätzte freie Website-Quote','Estimated site quota remaining'),quota?reportNumber(Math.max(0,estimate.quota-estimate.usage)):tr('Nicht ermittelbar','Unavailable')]
+ ];
+ area.innerHTML='<dl class="save-slot-summary">'+rows.map(([label,value])=>'<dt>'+label+'</dt><dd>'+guideEscape(value)+'</dd>').join('')+
+  '</dl><p>'+tr('Die geschätzte Website-Quote umfasst mehrere Speicherarten. Ein Dateiexport bleibt erhalten, wenn der Browser seine Website-Daten entfernt.',
+   'The estimated site quota covers several storage types. An exported file remains available when the browser removes its site data.')+'</p>'+
+  ((known&&backupBytes>=saveBackupBudget*.85||quota&&estimate.quota-estimate.usage<8*1024*1024)?
+   '<p role="status">'+tr('Der Speicherplatz wird knapp. Exportiere wichtige Spielstände und prüfe alte Sicherungen.',
+    'Storage is running low. Export important saves and review older backups.')+'</p>':'');
+}
+function saveSlotIssue(raw){
+ try{
+  const data=JSON.parse(raw);
+  if(data&&typeof data==='object'&&Object.hasOwn(data,'v')&&![1,2,3,4,5].includes(data.v)){
+   return tr('Nicht unterstützte Spielstandversion','Unsupported save version');
+  }
+ }catch{}
+ return tr('Beschädigter Spielstand','Damaged save');
+}
+function saveActionMarkup(){
+ return '<div class="guide-choices save-actions"><button data-save-current>'+tr('Aktuellen Spielstand speichern','Save current slot')+'</button>'+
+  '<button data-save-new>'+tr('Als neuen Spielstand speichern','Save as new')+'</button>'+
+  '<button data-save-replace>'+tr('Bestehenden Spielstand überschreiben','Overwrite an existing save')+'</button>'+
+  '<button data-save-export>'+tr('Spielstand exportieren','Export save')+'</button></div>';
+}
+function setSaveActions(dialog){
+ const status=dialog.querySelector('[data-save-status]');
+ const showExisting=()=>{
+  const filters=dialog.querySelector('.save-filters');
+  const first=dialog.querySelector('.save-slot-row:not([hidden]) [data-slot][data-occupied]:enabled');
+  if(first){filters.scrollIntoView({block:'nearest'});first.focus();}
+  else status.textContent=tr('Kein ungeschützter Spielstand zum Überschreiben verfügbar.','No unprotected save is available to overwrite.');
+ };
+ dialog.querySelector('[data-save-current]').onclick=()=>{
+  const key=activeSaveKey,button=key&&dialog.querySelector('[data-save-key="'+key+'"] [data-slot]');
+  if(button&&!button.disabled){button.click();return;}
+  status.textContent=key&&saveSlotProtected(key)?tr('Der aktuelle Spielstand ist geschützt. Wähle einen freien oder anderen ungeschützten Platz.',
+   'The current save is protected. Choose an empty or another unprotected slot.'):
+   tr('Kein aktiver manueller Speicherplatz. Wähle einen freien Platz.','There is no active manual slot. Choose an empty slot.');
+ };
+ dialog.querySelector('[data-save-new]').onclick=()=>{
+  const campaign=g;
+  try{
+   const snapshot=readSaveText(JSON.stringify(campaign));
+   pickNewSaveSlot(snapshot,dialog,()=>slotMenu(false,tr('Neuer Spielstand gespeichert.','New save created.')),
+    menuStoredName(campaign)||localizedGameTitle());
+  }catch{status.textContent=tr('Die Kampagne konnte nicht für die Speicherung aufbereitet werden.','The campaign could not be prepared for saving.');}
+ };
+ dialog.querySelector('[data-save-replace]').onclick=showExisting;
+ dialog.querySelector('[data-save-export]').onclick=()=>{
+  try{downloadStoredSave(JSON.stringify(g),g.r);}
+  catch{status.textContent=tr('Die Kampagne konnte nicht exportiert werden.','The campaign could not be exported.');}
+ };
+}
+
+function saveListFilters(dialog){
+ const option=(value,label)=>'<option value="'+value+'">'+guideEscape(label)+'</option>';
+ const select=(name,label,options)=>'<label>'+label+' <select name="'+name+'">'+options.map(pair=>option(...pair)).join('')+'</select></label>';
+ const area=document.createElement('section');
+ area.className='save-filters';
+ area.setAttribute('aria-label',tr('Spielstände filtern und sortieren','Filter and sort saves'));
+ area.innerHTML='<label>'+tr('Spielstände durchsuchen','Search saves')+' <input type="search" name="query"></label>'+
+  select('era',tr('Epoche','Era'),[['',tr('Alle Epochen','All eras')],...statEpochs.map((_,i)=>[i+1,statEpoch(i+1)])])+
+  select('difficulty',tr('Schwierigkeit','Difficulty'),[['',tr('Alle Schwierigkeitsgrade','All difficulties')],...[0,1,2].map(n=>[n,difficultyName(n)])])+
+  select('type',tr('Typ','Type'),[['',tr('Alle Typen','All types')],['manual',tr('Manuell','Manual')],
+   ['auto',tr('Automatisch','Automatic')],['test',tr('Testspielstände','Test saves')]])+
+  select('sort',tr('Sortierung','Sort by'),[
+   ['recent',tr('Zuletzt gespeichert','Recently saved')],['old',tr('Älteste Speicherung','Oldest save')],
+   ['az',tr('Name A–Z','Name A–Z')],['za',tr('Name Z–A','Name Z–A')],
+   ['highest',tr('Höchste Runde','Highest round')],['lowest',tr('Niedrigste Runde','Lowest round')],['era',tr('Kampagnenepoche','Campaign era')]
+  ])+'<label><input name="favorites" type="checkbox"> '+tr('Nur Favoriten','Favorites only')+'</label>';
+ const data=new Map(),notFound=document.createElement('p');
+ notFound.setAttribute('role','status');
+ notFound.textContent=tr('Keine Spielstände entsprechen den ausgewählten Filtern.','No saves match the selected filters.');
+ dialog.querySelector('[data-save-status]').after(area);
+ area.after(notFound);
+ const fields=Object.fromEntries([...area.querySelectorAll('input,select')].map(control=>[control.name,control]));
+ const previous=dialog.saveFilters;
+ if(previous)for(const [key,field] of Object.entries(fields)){
+  if(key==='favorites')field.checked=Boolean(previous[key]);
+  else if(previous[key]!==undefined)field.value=previous[key];
+ }
+ const rows=[...dialog.querySelectorAll('.save-slot-row')];
+ function update(){
+  const {query,era,difficulty,type,sort,favorites}=fields;
+  dialog.saveFilters={query:query.value,era:era.value,difficulty:difficulty.value,type:type.value,sort:sort.value,favorites:favorites.checked};
+  const text=query.value.trim().toLocaleLowerCase(gameLanguage);
+  const filtered=Boolean(text||era.value||difficulty.value||type.value||favorites.checked);
+  for(const row of rows){
+   const item=data.get(row);
+   row.hidden=filtered&&(!item?.save||text&&!item.search.includes(text)||
+    era.value&&String(item.era)!==era.value||difficulty.value&&String(item.save.d)!==difficulty.value||
+    type.value&&(type.value==='test'&&!item.test||type.value==='manual'&&item.auto||type.value==='auto'&&!item.auto)||
+    favorites.checked&&!item.favorite);
+  }
+  notFound.hidden=!filtered||rows.some(row=>!row.hidden);
+  function compare(a,b){
+   const left=data.get(a),right=data.get(b);
+   if(!left?.save||!right?.save)return Boolean(right?.save)-Boolean(left?.save);
+   const name=left.name.localeCompare(right.name,gameLanguage);
+   const order={recent:()=>right.saved-left.saved,old:()=>left.saved-right.saved,az:()=>name,za:()=>-name,
+    highest:()=>right.save.r-left.save.r,lowest:()=>left.save.r-right.save.r,era:()=>left.era-right.era};
+   return order[sort.value]()||name||left.key.localeCompare(right.key);
+  }
+  const parents=new Map();
+  for(const row of rows){
+   if(!parents.has(row.parentElement))parents.set(row.parentElement,[]);
+   parents.get(row.parentElement).push(row);
+  }
+  for(const [parent,items] of parents)parent.append(...items.sort(compare));
+ }
+ function setRow(row,key,save){
+  const meta=saveSlotMetadata(key),name=save?saveSlotName(save,key):'';
+  const era=save?.campaign?.epoch??0;
+  data.set(row,{key,save,name,era,test:key.startsWith('sc_test'),auto:key.endsWith('_auto'),
+   saved:menuDateValue(save?.analytics?.saved)??0,favorite:meta.favorite,
+   search:[name,era?statEpoch(era):'',save?difficultyName(save.d):'',meta.notes||''].join(' ').toLocaleLowerCase(gameLanguage)});
+  if(save&&!save.extended){
+   const summary=row.querySelector('[data-save-row-summary]');
+   if(summary)summary.textContent=[era?statEpoch(era):'',save.campaign?localizeText(campaignDate({...save,im:save.im??{}})):'',
+    localizedTimestamp(save.analytics?.saved),save.v===5?'':tr('Ältere Version, beim Laden migrierbar','Older version, migrated on load')].filter(Boolean).join(' · ');
+  }
+ }
+ for(const row of rows){
+  const key=row.dataset.saveKey,raw=LS.get(key),save=saveData(key);
+  setRow(row,key,save);
+  if(save?.extended)saveSlotContents(raw).then(({save:resolved})=>{
+   if(!row.isConnected||LS.get(key)!==raw)return;
+   setRow(row,key,resolved);update();
+  }).catch(()=>{
+   const load=row.querySelector('[data-slot]');
+   if(load&&LS.get(key)===raw){
+    load.disabled=true;load.textContent=saveSlotLabel(key)+': '+tr('Nicht lesbar','Unreadable');
+   }
+  });
+ }
+ area.oninput=update;update();
+}
+
+function slotMenu(mode,message=''){
+ const dialog=managementDialog('campaign-slots',mode?tr('Spielstand laden','Load Game'):tr('Speichern','Save'),Boolean($('#campaign-settings[open]')));
  if(!dialog)return;
  const modes=mode?(inG&&g.testMode?[true,false]:[false,true]):[Boolean(g?.testMode)];
- dialog.innerHTML=`<h2>${mode?'Spielstand laden':'Speichern'}</h2>`+modes.map(test=>{
+ dialog.dataset.untranslated='';
+ dialog.innerHTML=`<h2>${mode?tr('Spielstand laden','Load Game'):tr('Speichern','Save')}</h2><p role="status" data-save-status>${guideEscape(message)}</p>`+(mode?'':saveActionMarkup())+modes.map(test=>{
   const rows=(mode?['a',1,2,3]:[1,2,3]).map(slot=>{
    const key=playSaveKey(slot,test),x=saveData(key);
-   const name=slot==='a'?'Autospeicher':tr('Platz ','Slot ')+slot;
-   const description=x?tr('Runde ','Round ')+x.r:tr('leer','Empty');
+   const name=slot==='a'?tr('Autospeicher','Autosave'):tr('Platz ','Slot ')+slot;
+   const title=x?saveSlotName(x,key):'';
+   const description=x?(title?title+' · ':'')+tr('Runde ','Round ')+localizedNumber(x.r):
+    LS.get(key)?saveSlotIssue(LS.get(key)):tr('leer','Empty');
+   const recent=menuReadSetting('sc_menu_recent',{});
+   const active=(key===activeSaveKey&&slot!=='a'?tr(' · Aktiv',' · Active'):'')+
+    (x?.saveId&&recent.key===key&&recent.id===x.saveId?tr(' · Zuletzt gespielt',' · Last played'):'');
+   const protectedSlot=saveSlotProtected(key),favorite=saveSlotMetadata(key).favorite===true;
+   const disabled=mode?!x:protectedSlot||!x&&Boolean(LS.get(key));
    const difficulty=x?(mode?'<span data-untranslated>'+guideEscape(difficultyName(x.d))+'</span>':difficultyIndicator(x.d)):'';
-   return `<div class="save-slot-row"><button data-slot="${slot}" data-test="${test}" ${mode&&!x?'disabled':''}>${name}: ${description}</button>${difficulty}${x?`<button data-remove-slot="${key}">${tr('Löschen','Delete')}</button>`:''}</div>`;
+   return `<div class="save-slot-row" data-save-key="${key}"><button data-slot="${slot}" data-test="${test}" ${x?'data-occupied':''} ${disabled?'disabled':''}>${name}: ${guideEscape(description)}${active}</button>${difficulty}<small data-save-row-summary></small>${protectedSlot?`<span>${tr('Geschützt','Protected')}</span>`:''}${favorite?`<span>${tr('Favorit','Favorite')}</span>`:''}${LS.get(key)?`<button data-save-details="${key}">${tr('Details','Details')}</button>`:''}${LS.get(key)?`<button data-remove-slot="${key}" ${protectedSlot?'disabled':''}>${tr('Löschen','Delete')}</button>`:''}</div>`;
   }).join('');
-  return `<h3>${test?tr('Testspielstände','Test saves'):tr('Reguläre Spielstände','Campaign saves')}</h3>${rows}`;
- }).join('')+(mode?'<section data-stat-archives></section>':'')+`<button data-slot-close>Zurück</button>`;
+  return `<section class="save-slot-list"><h3>${test?tr('Testspielstände','Test saves'):tr('Reguläre Spielstände','Campaign saves')}</h3><div>${rows}</div></section>`;
+ }).join('')+(mode?'<section data-stat-archives></section>':'')+
+ '<details><summary>'+tr('Browserspeicher','Browser storage')+'</summary><section data-save-storage></section></details>'+`<button data-slot-close>${tr('Zurück','Back')}</button>`;
+ saveListFilters(dialog);
+ recoverInterruptedSaveWrites();
+ const storage=dialog.querySelector('[data-save-storage]').parentElement;
+ storage.ontoggle=()=>{if(storage.open)renderSaveStorage(dialog);};
+ if(!mode)setSaveActions(dialog);
  if(mode)renderStatArchives(dialog.querySelector('[data-stat-archives]'));
  dialog.querySelector('[data-slot-close]').onclick=()=>dismissManagement(dialog);
  dialog.querySelectorAll('[data-slot]').forEach(button=>button.onclick=async()=>{
@@ -6900,10 +7676,18 @@ function slotMenu(mode){
   if(mode)ld(slot,test==='true');
   else{
    button.disabled=true;
-   if(await writeCampaignSave(slot))dismissManagement(dialog);
-   else if(dialog.isConnected){button.disabled=false;alert(tr('Speichern fehlgeschlagen.','Saving failed.'));}
+   if(LS.get(playSaveKey(slot,test==='true'))){
+    await confirmSaveOverwrite(slot,dialog);
+    if(button.isConnected)button.disabled=saveSlotProtected(playSaveKey(slot,test==='true'));
+   }else if(await writeCampaignSave(slot)){
+    if(dialog.isConnected)slotMenu(false,tr('Spielstand gespeichert.','Save saved.'));
+   }else if(dialog.isConnected){
+    button.disabled=false;
+    dialog.querySelector('[data-save-status]').textContent=tr('Speichern fehlgeschlagen.','Saving failed.');
+   }
   }
  });
+ dialog.querySelectorAll('[data-save-details]').forEach(button=>button.onclick=()=>openSaveSlotDetails(button.dataset.saveDetails,dialog,()=>slotMenu(mode)));
  dialog.querySelectorAll('[data-remove-slot]').forEach(button=>button.onclick=()=>confirmCampaignRemoval(button.dataset.removeSlot,dialog,()=>slotMenu(mode)));
 }
 function deleteMatchingCampaign(key){
@@ -6917,8 +7701,15 @@ function deleteMatchingCampaign(key){
 }
 function confirmCampaignRemoval(key,parent,refresh){
  const {current,keys}=deleteMatchingCampaign(key);
+ const originals=keys.map(slot=>[slot,LS.get(slot)]);
+ if(keys.some(saveSlotProtected)){
+  const status=parent?.querySelector('[data-save-status]');
+  if(status)status.textContent=tr('Hebe zuerst den Spielstandschutz auf.','Remove save protection first.');
+  else alert(tr('Hebe zuerst den Spielstandschutz auf.','Remove save protection first.'));
+  return;
+ }
  const title=current?tr('Aktuellen Spielstand löschen?','Delete current save?'):tr('Spielstand löschen?','Delete save?');
- const description=current?tr('Möchtest du den aktuellen Spielstand wirklich unwiderruflich löschen? Die laufende Kampagne wird beendet und du wirst zum Hauptmenü zurückgeleitet.','Are you sure you want to permanently delete your current save? The ongoing campaign will end, and you will be returned to the main menu.'):tr('Dieser Spielstand wird unwiderruflich gelöscht.','This save will be permanently deleted.');
+ const description=current?tr('Möchtest du den aktuellen Spielstand wirklich unwiderruflich löschen? Die laufende Kampagne wird beendet und du wirst zum Hauptmenü zurückgeleitet.','Are you sure you want to permanently delete your current save? The ongoing campaign will end, and you will be returned to the main menu.'):tr('Dieser Spielstand und seine Sicherungen werden gelöscht.','This save and its backups will be deleted.');
  const dialog=document.createElement('dialog');
  dialog.className='guide-dialog guide-choice save-danger';
  dialog.innerHTML=`<h2>${title}</h2><p>${description}</p><p role="alert"></p><div class="guide-choices"><button data-cancel>Abbrechen</button><button class="save-danger-confirm" data-remove>${tr('Spielstand löschen','Delete save')}</button></div>`;
@@ -6926,22 +7717,15 @@ function confirmCampaignRemoval(key,parent,refresh){
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.querySelector('[data-cancel]').onclick=()=>dismissManagement(dialog);
  dialog.querySelector('[data-cancel]').focus();
- dialog.querySelector('[data-remove]').onclick=()=>{
-  const originals=keys.map(slot=>[slot,LS.get(slot)]),cleared=[];
-  for(const [slot] of originals){
-   if(!LS.set(slot,'')){
-    for(const [name,value] of cleared)LS.set(name,value??'');
-    dialog.querySelector('[role=alert]').textContent=tr('Der Spielstand konnte nicht gelöscht werden.','The save could not be deleted.');
-    return;
-   }
-   cleared.push(originals[cleared.length]);
+ dialog.querySelector('[data-remove]').onclick=async()=>{
+  const confirm=dialog.querySelector('[data-remove]');
+  if(confirm.disabled)return;
+  confirm.disabled=true;
+  if(!deleteSaveSlots(originals)){
+   dialog.querySelector('[role=alert]').textContent=tr('Die Auswahl hat sich geändert, ist geschützt oder konnte nicht gelöscht werden.','The selection changed, is protected, or could not be deleted.');
+   return;
   }
-  for(const [key,value] of originals){
-   statExtendedWrites.delete(key);deleteStatSaveBlob(readStatSavePointer(value)?.token);
-   let id;
-   try{id=JSON.parse(value)?.saveId;}catch{}
-   if(id&&!scSlots.some(slot=>saveData(slot)?.saveId===id))statForget(id);
-  }
+  cleanDeletedSaveSlots(originals).catch(()=>null);
   dismissManagement(dialog);
   if(!current){if(!inG&&menuRun)menuStart(false);refresh?.();return;}
   dismissManagement(parent);
@@ -7014,6 +7798,7 @@ function menuDateValue(value){
  return Number.isFinite(value)&&value>0&&value<=8640000000000000?value:null;
 }
 function menuStoredName(save){
+ if(typeof save.slotName==='string'&&save.slotName.length<=72)return save.slotName;
  const names=menuReadSetting('sc_menu_names',{});
  const local=save.saveId&&names&&Object.hasOwn(names,save.saveId)?names[save.saveId]:null;
  if(local==='')return '';
@@ -7021,7 +7806,7 @@ function menuStoredName(save){
 }
 function menuUseSave(save,key){
  if(!save||save.testMode||!save.saveId)return;
- const name=menuStoredName(save);
+ const name=saveSlotName(save,key);
  if(name||save.campaignName!==undefined)save.campaignName=name;
  if(menuRegularSlots.includes(key))LS.set('sc_menu_recent',JSON.stringify({key,id:save.saveId,used:Date.now()}));
 }
@@ -7112,7 +7897,7 @@ function menuCampaignData(entry){
  const date=campaignDate({...save,im:save.im||{},campaign:{...save.campaign,epoch:era.epoch}});
  const eraLabel=era.epoch===1?tr('Klonkriege','Clone Wars'):statEpoch(era.epoch);
  return {era,role:save.im?.on?tr('Imperator Palpatine','Emperor Palpatine'):tr('Kanzler Palpatine','Chancellor Palpatine'),
-  name:menuStoredName(save)||tr(...gameTitle.main),
+  name:saveSlotName(save,entry.key)||tr(...gameTitle.main),
   status:save.ov?(era.won?tr('Siegreich abgeschlossen','Victory achieved'):tr('Kampagne beendet','Campaign ended')):'',
   rows:[[tr('Epoche','Era'),eraLabel],[tr('Galaktisches Datum','Galactic date'),localizeText(date)],
    [tr('Runde','Round'),save.r],[tr('Schwierigkeit','Difficulty'),difficultyName(save.d)],
@@ -7216,12 +8001,16 @@ function menuRename(run){
   tr('Kampagnenname','Campaign name')+' <input maxlength="72" name="name"></label><p role="status"></p><div class="guide-choices">'+
   '<button type="submit">'+tr('Speichern','Save')+'</button><button type="button" data-cancel>'+tr('Abbrechen','Cancel')+'</button></div></form>';
  const form=dialog.querySelector('form'),input=form.elements.name;
- input.value=menuStoredName(run.visible.save);input.focus();
+ input.value=saveSlotName(run.visible.save,run.visible.key);input.focus();
  form.onsubmit=event=>{
   event.preventDefault();
   const names=menuReadSetting('sc_menu_names',{});
   const entries=Object.entries(names&&typeof names==='object'?names:{}).filter(([key])=>key!==id).slice(-47);
-  if(!LS.set('sc_menu_names',JSON.stringify(Object.fromEntries([...entries,[id,input.value.trim()]])))){
+  const key=run.visible?.key;
+  const raw=key&&LS.get(key);
+  const saved=raw&&saveData(key)?.saveId===id?writeSaveSlotMetadata(key,raw,{name:input.value.trim()}):
+   !raw&&LS.set('sc_menu_names',JSON.stringify(Object.fromEntries([...entries,[id,input.value.trim()]])));
+  if(!saved){
    form.querySelector('[role=status]').textContent=tr('Name konnte nicht gespeichert werden.','The name could not be saved.');
    return;
   }
@@ -8939,8 +9728,8 @@ const characterPersonalityAnchors={
  "fife":{"bond":"institutional","stress":35,"promotion":0,"republic":{"mils":1,"inv":1},"imperial":{"authority":1,"intel":1},"principle":["Bestätigt die Zuständigkeit, ehe ihr die Wache neu einteilt.","Confirm who is in charge before changing the guard assignment."],"aversion":["Unklare Weisungen bei konkurrierenden Auftraggebern","Ambiguous instructions from competing principals"]},
  "marg-krim":{"bond":"political","stress":37,"promotion":0,"republic":{"wirs":2,"dro":1},"imperial":{"raw":2,"authority":-1},"principle":["Begrenzt die Zusagen auf bestätigte Liefermengen und einen festgelegten Zeitraum.","Limit commitments to confirmed quantities and a defined period."],"aversion":["Abhängigkeit von einem mächtigen Bündnispartner","Dependence on a powerful ally"]},
  "lady-proxima":{"bond":"institutional","stress":40,"promotion":0,"republic":{"wirs":2,"sen":-1},"imperial":{"raw":2,"isb":-1},"principle":["Verlasst euch bei knappen Beständen zuerst auf bestätigte örtliche Lieferungen.","When supplies run short, rely first on confirmed local deliveries."],"aversion":["Schwache Verbindungen außerhalb ihres corellianischen Einflussgebiets","Weak connections outside her Corellian territory"]},
- "qi-ra":{"bond":"personal","stress":38,"promotion":0,"republic":{"inv":1,"wirs":1},"imperial":{"intel":2,"authority":-1},"principle":["Prüft, ob der Vorschlag auch dann noch tragfähig ist, wenn ein Beteiligter seine Zusage zurückzieht.","Check whether the proposal still works if one of the parties withdraws."],"aversion":["Druck durch gleichzeitige Verpflichtungen gegenüber verschiedenen Personen","Strain from commitments to different people at once"]},
- "dryden-vos":{"bond":"political","stress":34,"promotion":0,"republic":{"wirs":2},"imperial":{"raw":2,"st":-1},"principle":["Beziffert den Ausfall und legt eine Ersatzlieferung vor, bevor ihr eine Zusage macht.","Quantify the shortfall and identify a replacement shipment before making a promise."],"aversion":["Teure Fehlschläge und öffentlich sichtbarer Kontrollverlust","Costly failures and visible loss of control"]},
+ "qi-ra":{"review":{"since":137,"agenda":{"audit":-2,"mediate":3},"imperial":{"intel":-2,"raw":2,"iw":1,"authority":-1},"disposition":["Anpassungsfähig und darauf bedacht, sich eigenen Handlungsspielraum zu bewahren","Adaptable and protective of her freedom to act"],"focus":["Verbindet Verhandlungen mit verdeckter Planung, wenn ein Auftrag mehrere Auftraggeber berührt","Combines negotiation and covert planning when an operation involves several principals","Offene Ermittlungen und erzwungene Zusagen gefährden ihre Möglichkeit, zwischen Auftraggebern zu vermitteln","Open investigations and coerced commitments threaten her ability to negotiate among competing principals","Eigene Kontakte und Ressourcen aufbauen, um ohne fremde Rückendeckung entscheiden zu können","Build contacts and resources of her own so she can make decisions without relying on a patron"]},"bond":"personal","stress":38,"promotion":0,"republic":{"inv":1,"wirs":1},"imperial":{"intel":2,"authority":-1},"principle":["Prüft, ob der Vorschlag auch dann noch tragfähig ist, wenn ein Beteiligter seine Zusage zurückzieht.","Check whether the proposal still works if one of the parties withdraws."],"aversion":["Druck durch gleichzeitige Verpflichtungen gegenüber verschiedenen Personen","Strain from commitments to different people at once"]},
+ "dryden-vos":{"review":{"since":137,"agenda":{"audit":3,"mediate":-2},"imperial":{"raw":3,"iw":2,"rb":-2},"disposition":["Gewandter Gastgeber, der von seinen Partnern Ergebnisse verlangt","A polished host who demands results from his partners"],"focus":["Nutzt seine Kontakte, um einen Ersatz für ausgefallene Lieferungen auszuhandeln","Uses his contacts to negotiate replacements for failed shipments","Loyalität gegenüber Crimson Dawn schützt ihn nicht vor persönlichen Bindungen seiner Beauftragten","Loyalty to Crimson Dawn does not insulate him from his agents’ personal ties","Verpflichtungen seiner Partner durchsetzen und den Handel von Crimson Dawn absichern","Enforce his partners’ commitments and protect Crimson Dawn’s trade"]},"bond":"political","stress":34,"promotion":0,"republic":{"wirs":2},"imperial":{"raw":2,"st":-1},"principle":["Beziffert den Ausfall und legt eine Ersatzlieferung vor, bevor ihr eine Zusage macht.","Quantify the shortfall and identify a replacement shipment before making a promise."],"aversion":["Teure Fehlschläge und öffentlich sichtbarer Kontrollverlust","Costly failures and visible loss of control"]},
  "bib-fortuna":{"bond":"personal","stress":33,"promotion":0,"republic":{"sen":1,"wirs":2},"imperial":{"authority":1,"raw":2},"principle":["Reicht eine begrenzte Anfrage ein, über die der Hof tatsächlich entscheiden kann.","Submit a focused request the court can act on."],"aversion":["Verlust seiner Vermittlerrolle am Hof","Loss of his role as intermediary at court"]},
  "ziro-der-hutte":{"bond":"personal","stress":28,"promotion":0,"republic":{"inv":2,"dro":1},"imperial":{"intel":2,"authority":-1},"principle":["Hört euch an, wessen Stellung von diesem Abkommen abhängt.","Find out whose position depends on this agreement."],"aversion":["Geringe Bindung an Absprachen bei persönlichem Machtverlust","Weak commitment to agreements that diminish his personal power"]},
  "gardulla-die-huttin":{"bond":"institutional","stress":39,"promotion":0,"republic":{"wirs":1,"inv":2},"imperial":{"intel":2,"raw":1},"principle":["Legt zuerst fest, welche Zusagen tatsächlich vom Rat gedeckt sind.","Establish which commitments the council actually backs."],"aversion":["Risiken für die Vertraulichkeit des Rates","Risks to the council’s confidentiality"]},
@@ -8962,7 +9751,7 @@ const characterPersonalityAnchors={
  "lorth-needa":{"bond":"institutional","stress":30,"promotion":1,"imperial":{"fl":1,"officers":2},"principle":["Die Verantwortung für einen Einsatz liegt bei seinem Kommandanten.","Responsibility for an operation rests with its captain."],"aversion":["Fehlende Ergebnisse werden auf die Besatzung abgewälzt.","The crew is blamed when results fall short."]},
  "gilad-pellaeon":{"bond":"institutional","stress":38,"promotion":1,"imperial":{"fl":2,"intel":1,"officers":1},"principle":["Eine Prognose muss offenlegen, auf welchen Meldungen sie beruht.","A forecast must make clear which reports it rests on."],"aversion":["Die Befehlskette stützt Entscheidungen auf ungeprüfte Annahmen.","The chain of command bases decisions on unchecked assumptions."]},
  "rae-sloane":{"bond":"institutional","stress":39,"promotion":1,"imperial":{"fl":2,"officers":1,"authority":1},"principle":["Die Führung muss erklären können, wie der Verband den Auftrag mit den verfügbaren Mitteln ausführt.","Command must explain how the formation will carry out its orders with the means available."],"aversion":["Kurzfristige Prestigebeschlüsse setzen die Einsatzbereitschaft aufs Spiel.","Decisions made for immediate prestige compromise readiness."]},
- "enfys-nest":{"bond":"ideological","stress":36,"promotion":0,"imperial":{"raw":1,"rb":2,"authority":-2},"principle":["Eine Lieferung hat ihren Zweck erst erfüllt, wenn sie bei den Leuten ankommt, die sie brauchen.","A shipment has done its job only when it reaches the people who need it."],"aversion":["Andere verhandeln über die Zukunft der beteiligten Orte, ohne sie einzubeziehen.","Others bargain over the settlements’ future without including them."]},
+ "enfys-nest":{"review":{"since":137,"agenda":{"audit":2,"mediate":1},"imperial":{"rb":3,"pl":2,"authority":-2,"raw":-1},"disposition":["Beharrlich und bereit, bei gemeinsamen Interessen mit Fremden zu verhandeln","Persistent and willing to negotiate with outsiders when their interests align"],"focus":["Kann den Zweck einer Fracht offenlegen und so aus Rivalen vorübergehende Verbündete machen","Can explain what a shipment is for and turn rivals into temporary allies","Offene Gespräche setzen voraus, dass sie fremden Leuten den Zweck ihrer verdeckten Arbeit anvertraut","Open talks require her to trust outsiders with the purpose of her covert work","Versorgung für vom organisierten Verbrechen bedrängte Gemeinden sichern","Secure supplies for communities threatened by organized crime"]},"bond":"ideological","stress":36,"promotion":0,"imperial":{"raw":1,"rb":2,"authority":-2},"principle":["Eine Lieferung hat ihren Zweck erst erfüllt, wenn sie bei den Leuten ankommt, die sie brauchen.","A shipment has done its job only when it reaches the people who need it."],"aversion":["Andere verhandeln über die Zukunft der beteiligten Orte, ohne sie einzubeziehen.","Others bargain over the settlements’ future without including them."]},
  "whorm-loathsom":{"bond":"institutional","stress":27,"promotion":1,"republic":{"mils":2,"sys":1,"doo":1},"principle":["Planung muss berücksichtigen, was den Verband während des Vormarschs schützt.","Planning must account for what protects the formation during an advance."],"aversion":["Die Einsatzleitung rechnet mit Unterstützung, deren Verfügbarkeit nicht bestätigt ist.","Command counts on support whose availability has yet to be confirmed."]},
  "osi-sobeck":{"bond":"institutional","stress":23,"promotion":0,"republic":{"doo":2,"sys":1,"mils":1},"principle":["In seiner Anlage müssen Verantwortlichkeiten eindeutig sein.","Responsibilities at his installation must be clear."],"aversion":["Vorgesetzte ändern Anweisungen, ohne die örtliche Leitung einzubeziehen.","Superiors change instructions without involving local command."]},
  "nahdar-vebb":{"bond":"personal","stress":23,"promotion":0,"republic":{"jed":1,"mil":2,"ver":-1},"principle":["Wer im Feld Verantwortung übernimmt, muss auch selbst eine Entscheidung vertreten.","Anyone who takes responsibility in the field must be able to defend a decision."],"aversion":["Er kann schwer akzeptieren, dass Erfahrung manchmal zum Rückzug rät.","He struggles to accept that experience sometimes counsels withdrawal."]},
@@ -11732,6 +12521,9 @@ function encyclopediaHistoricalRelationshipMarkup(id,source,names){
   '</ul></section>';
 }
 const encyclopediaCharacterEvidence={
+ "qi-ra":["Qi’ra nutzt auf Kessel eine vorgetäuschte Handelsmission, um Beckett und seiner Crew Zugang zur Mine zu verschaffen. Auf Savareen wendet sie sich gegen Dryden Vos und übernimmt seine öffentliche Rolle bei Crimson Dawn.","On Kessel, Qi’ra poses as a trade emissary to get Beckett and his crew into the mine. On Savareen she turns against Dryden Vos and takes over his public role in Crimson Dawn.","https://www.starwars.com/databank/qi-ra"],
+ "dryden-vos":["Nach dem Fehlschlag auf Vandor verlangt Dryden Ersatz für das verlorene Coaxium. Er schickt Qi’ra mit auf den Auftrag nach Kessel und unterschätzt ihre Verbindung zu Han.","After the Vandor heist fails, Dryden demands a replacement for the lost coaxium. He sends Qi’ra along on the Kessel job and underestimates her ties to Han.","https://www.starwars.com/databank/dryden-vos"],
+ "enfys-nest":["Nach der Begegnung auf Vandor verfolgt Enfys Nest Beckett bis nach Savareen. Dort legt sie Han offen, warum die Cloud-Riders die Fracht brauchen, und gewinnt seine Unterstützung.","After their encounter on Vandor, Enfys Nest follows Beckett to Savareen. There she tells Han why the Cloud-Riders need the cargo and wins his support.","https://www.starwars.com/databank/enfys-nest"],
  'fenn-rau':['Rau nimmt zunächst einen bezahlten Auftrag des Imperiums an. Nach der Vernichtung seiner Beschützer auf Concord Dawn rettet er Sabine, Ezra und Chopper und schließt sich dem Widerstand an.','Rau initially accepts paid service with the Empire. After his Protectors on Concord Dawn are killed, he rescues Sabine, Ezra, and Chopper and joins the rebellion.','https://www.starwars.com/databank/fenn-rau'],
  'gar-saxon':['Als imperialer Vizekönig greift Saxon die Beschützer von Concord Dawn an. Auf Krownest befiehlt er den Angriff auf Clan Wren, nachdem Ursa ihm das Dunkelschwert übergeben hat.','As Imperial Viceroy, Saxon attacks the Protectors of Concord Dawn. On Krownest, he orders the attack on Clan Wren after Ursa hands him the Darksaber.','https://www.starwars.com/databank/gar-saxon'],
  'crix-madine':['Madine plant verdeckte Einsätze gegen das Imperium. Sein Plan für Endor sieht vor, dass ein Bodentrupp den Schildgenerator ausschaltet und so den Angriff der Flotte ermöglicht.','Madine plans covert missions against the Empire. His Endor plan calls for a ground team to disable the shield generator so the fleet can attack.','https://www.starwars.com/databank/General-Madine'],
@@ -12659,7 +13451,8 @@ function registerCampaignStats(){
  }
  const common=['loyal','trust','influence','power','threat','dark','light'];
  const special={vader:['bond','ambition','fear','hate','exposure','oath'],luke:['bond','discovery','conversion','exposure'],leia:['bond','discovery','conversion','exposure']};
- for(const [id,name] of figureRoster){
+ for(const [id,displayName] of figureRoster){
+  const name=canonicalCharacterName(displayName);
   for(const key of [...common,...(special[id]||[])]){
    const [de,en]=characterLabels[key];
    add('imp.person.'+id+'.'+key,['luke','leia','vader'].includes(id)?'sky':'people','imp',name+' · '+de,name+' · '+en,
@@ -13688,19 +14481,23 @@ const statArchiveViewKey='statistics-archive';
 function openStatArchive(){
  if(!statArchiveOpening)statArchiveOpening=new Promise(resolve=>{
   let request;
-  try{request=indexedDB.open(statArchiveDatabase,2);}catch{resolve(null);return;}
+  try{request=indexedDB.open(statArchiveDatabase,3);}catch{resolve(null);return;}
   request.onupgradeneeded=()=>{
    const db=request.result;
    if(!db.objectStoreNames.contains('campaigns'))db.createObjectStore('campaigns',{keyPath:'id'});
    if(!db.objectStoreNames.contains('summaries'))db.createObjectStore('summaries',{keyPath:'id'});
    if(!db.objectStoreNames.contains('active'))db.createObjectStore('active',{keyPath:'id'});
+   if(!db.objectStoreNames.contains('saveBackups'))db.createObjectStore('saveBackups',{keyPath:'id'}).createIndex('slot','slot');
   };
+  let blocked=false;
   request.onsuccess=()=>{
    const db=request.result;
+   if(blocked)statArchiveOpening=Promise.resolve(db);
    db.onversionchange=()=>{db.close();statArchiveOpening=null;};
    resolve(db);
   };
-  request.onerror=request.onblocked=()=>resolve(null);
+  request.onerror=()=>{statArchiveOpening=null;resolve(null);};
+  request.onblocked=()=>{blocked=true;resolve(null);};
  });
  return statArchiveOpening;
 }
@@ -13721,14 +14518,15 @@ function statArchiveTransaction(stores,mode,start){
 }
 const statFinalKey=test=>test?'sc_test_final':'sc_final';
 const statArchiveSummary=save=>({
- id:save.saveId,test:save.testMode,round:save.r,outcome:save.ov,epoch:save.campaign.epoch,time:save.analytics?.saved??null
+ id:save.saveId,test:save.testMode,round:save.r,outcome:save.ov,epoch:save.campaign?.epoch??1,time:save.analytics?.saved??null
 });
 function recordFinalStatistics(){
  if(activeSaveKey===statArchiveViewKey||activeSaveKey===statFinalKey(g.testMode)||!g.ov)return;
  statsSnapshot('final');
  const finish=statsSaveTimestamp(),save=g;
  const payload=JSON.stringify(g),summary=statArchiveSummary(g);
- const mirrored=payload.length<=8000000&&LS.set(statFinalKey(g.testMode),payload);
+ const finalKey=statFinalKey(g.testMode);
+ const mirrored=!saveSlotProtected(finalKey)&&payload.length<=8000000&&LS.set(finalKey,payload);
  statSaveFailed=!mirrored;finish(Boolean(mirrored));
  statArchiveTransaction(['campaigns','summaries'],'readwrite',tx=>{
   tx.objectStore('campaigns').put({id:summary.id,payload});
@@ -13741,12 +14539,12 @@ function recordFinalStatistics(){
   if(saveData(autoKey)?.saveId===summary.id||statExtendedWrites.get(autoKey)?.saveId===summary.id)clearStatGameSlot(autoKey);
  }).catch(()=>{});
 }
-function clearStatArchives(){
- statExtendedWrites.clear();
- return statArchiveTransaction(['campaigns','summaries','active'],'readwrite',tx=>{
+function clearStatArchives(clearActive=true){
+ if(clearActive)statExtendedWrites.clear();
+ return statArchiveTransaction(clearActive?['campaigns','summaries','active']:['campaigns','summaries'],'readwrite',tx=>{
   tx.objectStore('campaigns').clear();
   tx.objectStore('summaries').clear();
-  tx.objectStore('active').clear();
+  if(clearActive)tx.objectStore('active').clear();
  });
 }
 async function statArchiveRecords(){
@@ -13770,6 +14568,11 @@ async function openArchivedStatistics(id,container){
  finalStatistics();
 }
 function confirmStatArchiveRemoval(id,container){
+ const matching=scSlots.filter(key=>key.endsWith('_final')&&saveData(key)?.saveId===id);
+ if(matching.some(saveSlotProtected)){
+  container.querySelector('[role=status]').textContent=tr('Der Abschluss ist geschützt.','This completed campaign is protected.');
+  return;
+ }
  const modal=makeGuideDialog(tr('Kampagnenabschluss löschen?','Delete completed campaign?'),'guide-choice save-danger',true);
  if(!modal)return;
  const {dialog}=modal;
@@ -13783,11 +14586,11 @@ function confirmStatArchiveRemoval(id,container){
   confirm.disabled=true;
   try{
    await statArchiveTransaction(['campaigns','summaries'],'readwrite',tx=>{
+    if(matching.some(saveSlotProtected))throw Error('Protected archive');
     tx.objectStore('campaigns').delete(id);tx.objectStore('summaries').delete(id);
    });
-   for(const test of [false,true]){
-    const key=statFinalKey(test);
-    if(saveData(key)?.saveId===id&&!LS.set(key,''))throw Error('Local archive could not be removed');
+   for(const key of matching){
+    if(saveData(key)?.saveId===id&&!clearStatGameSlot(key))throw Error('Local archive could not be removed');
    }
    if(!scSlots.some(key=>saveData(key)?.saveId===id))statForget(id);
    modal.close();
@@ -13915,8 +14718,8 @@ function statPersonView(definitions,category,range){
   const [,faction,war,subject]=match;
   const phase=faction==='imp'?'imp':'rep';
   const id=war?characterStatisticsPrefix(subject,phase):phase+'.'+subject;
-  const name=phase==='rep'?(CD[Number(subject)]?.n||(castNames.has(subject)?characterCampaignName(subject,g,phase):'')):
-   g.im.c?.figures[subject]?.name||castNames.get(subject);
+  const name=canonicalCharacterName(phase==='rep'?(CD[Number(subject)]?.n||(castNames.has(subject)?characterCampaignName(subject,g,phase):'')):
+   g.im.c?.figures[subject]?.name||castNames.get(subject));
   if(!name)continue;
   const entry=people.get(id)||{name,definitions:[]};
   entry.definitions.push(definition);people.set(id,entry);
@@ -14143,18 +14946,20 @@ function deleteStatSaveBlob(token){
  if(token)return statArchiveTransaction(['active'],'readwrite',tx=>tx.objectStore('active').delete(token)).catch(()=>null);
 }
 function clearStatGameSlot(key){
+ if(saveSlotProtected(key))return false;
  statExtendedWrites.delete(key);
  const pointer=readStatSavePointer(LS.get(key));
  const cleared=LS.set(key,'');
  if(cleared)deleteStatSaveBlob(pointer?.token);
  return cleared;
 }
-function persistLargeStatSave(key,save,payload,ticket,older){
+function persistLargeStatSave(key,save,payload,ticket,older,prior=LS.get(key),campaign=g){
  if(payload.length>statSaveLimit)return Promise.resolve(false);
- const token=createSaveId(),pointer=JSON.stringify({extended:1,token,saveId:save.saveId,r:save.r,d:save.d,testMode:save.testMode,ov:''});
- return statArchiveTransaction(['active'],'readwrite',tx=>tx.objectStore('active').put({id:token,payload}))
-  .then(saved=>{
-   if(saved&&statExtendedWrites.get(key)===ticket&&LS.set(key,pointer)){
+ const token=createSaveId(),pointer=JSON.stringify({extended:1,token,saveId:save.saveId,r:save.r,d:save.d,testMode:save.testMode,ov:'',slotName:save.slotName});
+ return statArchiveTransaction(['active'],'readwrite',tx=>tx.objectStore('active').put({id:token,payload,created:Date.now()}))
+  .then(async saved=>{
+   const stored=saved?await statArchiveTransaction(['active'],'readonly',tx=>tx.objectStore('active').get(token)).catch(()=>null):null;
+   if(stored?.payload===payload&&statExtendedWrites.get(key)===ticket&&g===campaign&&saveSlotCurrent(key,prior)&&LS.set(key,pointer)&&LS.get(key)===pointer){
     deleteStatSaveBlob(older?.token);
     return true;
    }
@@ -32489,7 +33294,7 @@ const expansionRevisedBaselines={
  'brom-titus':[52,56,6]
 };
 // These campaign starting profiles are based on documented roles. Each save retains its original revision.
-const characterPersonaRevision=136;
+const characterPersonaRevision=137;
 const expansionReviewedPersonas={
  "darman":{"since":41,"trust":55,"loyalty":65,"aptitude":8,"skills":{"ground":10,"defense":9,"intel":8,"supply":7}},
  "wolffe":{"since":41,"trust":52,"loyalty":64,"aptitude":8,"skills":{"command":10,"defense":10,"ground":8}},
@@ -33847,8 +34652,9 @@ function expansionTransferDialog(id){
  const modal=makeGuideDialog(expansionPersonName(id),'guide-choice');
  if(!modal)return;
  const {dialog}=modal;
+ const campaign=g;
  dialog.dataset.untranslated='';
- const render=()=>{
+ const render=(rejected=false)=>{
   const review=expansionTransferAssessment(id);
   const memories=characterVisibleMemories(id),hidden=characterStandingPrivateFields(id,memories);
   const contactPrivate=holoLocationPrivate(holoContact(id));
@@ -33858,16 +34664,16 @@ function expansionTransferDialog(id){
    return {...check,restricted:hidden.has(check.field)||privateFactor};
   })??[];
   const measures=measured.map(({label,value,relation,target,met,restricted})=>
-   '<li>'+tr(...label)+' · '+(restricted?tr('Vertraulich','Classified'):statFormat(value,'')+' / '+relation+' '+target+' · '+
-    (met?tr('Erfüllt','Met'):tr('Offen','Outstanding')))+'</li>').join('');
+   '<li>'+tr(...label)+' · '+(restricted?tr('Vertraulich','Classified'):
+    statFormat(value,'')+' / '+relation+' '+target+' · '+(met?tr('Erfüllt','Met'):tr('Offen','Outstanding')))+'</li>').join('');
   const waitKnown=review?.remaining&&memories.some(note=>note.round===review.last&&note.transitions?.faction);
+  const knownDuty=review?.duty&&!contactPrivate?review.duty:'';
+  const publiclyBlocked=review?.blocked||knownDuty||waitKnown||measured.some(check=>!check.restricted&&!check.met);
   const reasons=[
    review?.blocked?tr('In der aktuellen Spielsituation ist keine Freigabe möglich.','Authorization is unavailable in the current game state.'):'',
-   review?.duty?tr(...warAssignmentIssueLabels[contactPrivate?'hidden':review.duty]):'',
-   review?.remaining?(waitKnown?tr('Weitere Runden bis zur nächsten Freigabe','Rounds until the next authorization')+' · '+review.remaining:
-    tr('Der Wechsel ist vorübergehend gesperrt.','Transfer is temporarily locked.')):'',
-   review&&!review.available&&measured.some(check=>check.restricted)?
-    tr('Ein Teil der Voraussetzungen ist derzeit nicht einsehbar.','Some requirements are currently unavailable to review.'):'',
+   knownDuty?tr(...warAssignmentIssueLabels[knownDuty]):'',
+   waitKnown?tr('Weitere Runden bis zur nächsten Freigabe','Rounds until the next authorization')+' · '+review.remaining:'',
+   rejected&&!publiclyBlocked?tr('Die Voraussetzungen für die Aufnahme sind derzeit nicht erfüllt.','The transfer requirements are not currently met.'):'',
    !review?tr('In der aktuellen Lage ist keine Zielfraktion verfügbar.','No destination faction is available in the current situation.'):'',
   ].filter(Boolean);
   dialog.innerHTML='<h3>'+guideEscape(expansionPersonName(id))+'</h3><p>'+
@@ -33875,13 +34681,14 @@ function expansionTransferDialog(id){
     'Transfer ends the previous affiliation. Any mission requires separate authorization.')+'</p>'+
    (measures?'<ul>'+measures+'</ul>':'')+
    (reasons.length?'<p role="status">'+reasons.join(' ')+'</p>':'')+
-   (review?.destinations.map(f=>'<button type="button" data-side="'+f+'" '+(review.available?'':'disabled')+'>'+
+   (review?.destinations.map(f=>'<button type="button" data-side="'+f+'" '+(publiclyBlocked?'disabled':'')+'>'+
     tr('Aufnahme genehmigen','Authorize transfer')+' · '+hierarchySideLabel(f)+'</button>').join('')??'')+
    '<button type="button" data-cancel>'+tr('Schließen','Close')+'</button>';
   dialog.querySelector('[data-cancel]').onclick=modal.close;
   dialog.querySelectorAll('[data-side]').forEach(button=>button.onclick=()=>{
+   if(g!==campaign){modal.close();return;}
    if(expansionTransferPerson(id,button.dataset.side)){modal.close();tabv();}
-   else{render();dialog.querySelector('[data-cancel]').focus();}
+   else{render(true);dialog.querySelector('[data-cancel]').focus();}
   });
  };
  render();
@@ -42216,7 +43023,8 @@ function settingsRender(state){
   (commandCanNavigate()?'<button type="button" data-settings-dashboard>'+settingsT('Kommandozentrale anpassen','Customize command center')+'</button>':'')+'</div>';
  if(state.category==='difficulty')contents=(inG&&g?'<p class="settings-current">'+settingsT('Aktuelle Kampagne','Current campaign')+' · <b>'+
   guideEscape(difficultyName(g.d))+'</b></p>':'')+contents+'<button type="button" data-settings-compare>'+settingsT(...difficultyTitle)+'</button>';
- if(state.category==='saves')contents+='<section class="settings-danger"><h3>'+settingsT('Gefahrenbereich','Danger zone')+'</h3><p>'+
+ if(state.category==='saves')contents+='<button type="button" onclick="slotMenu(true)">'+
+  settingsT('Spielstände verwalten','Manage saves')+'</button><section class="settings-danger"><h3>'+settingsT('Gefahrenbereich','Danger zone')+'</h3><p>'+
   settingsT('Gelöschte Spielstände können nicht wiederhergestellt werden.','Deleted saves cannot be restored.')+'</p>'+
   '<button type="button" data-settings-delete onclick="confirmDeleteSaves()" data-ui-action="danger">'+settingsT('Alle Spielstände löschen','Delete all saves')+
   '</button>'+(inG?currentDeleteButton():'')+'<p data-save-deletion-status role="status"></p></section>';
@@ -42487,6 +43295,7 @@ function settingsBack(){
 }
 
 initializeLanguage();uiControlsInit();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();registerShadowEnding();registerShadowSenate();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();registerShadowStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();menuInit();home();
+recoverInterruptedSaveWrites();cleanInterruptedExtendedSaves();
 </script></body></html>
 
 
