@@ -47791,21 +47791,22 @@ function pressPaperBind(root,issue,feed){
   if(['left','top','width','height'].every(key=>Math.abs(current[key]-initial[key])<.5))return true;
   abortTurn(false);return false;
  }
- function mouseInside(event,grab){
+ function permitsPaperDrag(event,grab){
   if(grab.pointerType!=='mouse')return true;
   const {clientX:x,clientY:y}=event,{left,right,top,bottom}=grab.bounds;
   const viewport=window.visualViewport;
   const viewLeft=viewport?.offsetLeft??0,viewTop=viewport?.offsetTop??0;
   const viewRight=viewLeft+(viewport?.width??document.documentElement.clientWidth);
   const viewBottom=viewTop+(viewport?.height??document.documentElement.clientHeight);
-  return x>=left&&x<=right&&y>=top&&y<=bottom&&x>viewLeft&&x<viewRight&&y>viewTop&&y<viewBottom &&
-   stack.contains(document.elementFromPoint(x,y));
+  if(x<=viewLeft||x>=viewRight||y<=viewTop||y>=viewBottom||y<top||y>bottom)return false;
+  const beyondDestination=grab.dir===1?x<left:x>right;
+  return beyondDestination||(x>=left&&x<=right&&stack.contains(document.elementFromPoint(x,y)));
  }
  function move(event){
   const grab=active;
   if(!grab||grab.pointer!==event.pointerId)return;
   if(!checkGeometry())return;
-  if(!mouseInside(event,grab)||(grab.pointerType==='mouse'&&!(event.buttons&1))){abortTurn();return;}
+  if(!permitsPaperDrag(event,grab)||(grab.pointerType==='mouse'&&!(event.buttons&1))){abortTurn();return;}
   const now=performance.now(),delta=(grab.startX-event.clientX)*grab.dir/grab.scale;
   const y=(event.clientY-grab.startY)/grab.scale;
   const ms=Math.max(8,now-grab.eventAt);
@@ -47822,7 +47823,7 @@ function pressPaperBind(root,issue,feed){
   const grab=active;
   if(!grab||grab.pointer!==event.pointerId)return;
   if(!checkGeometry())return;
-  if(!mouseInside(event,grab)){abortTurn();return;}
+  if(!permitsPaperDrag(event,grab)){abortTurn();return;}
   const dx=(grab.startX-event.clientX)*grab.dir/grab.scale,dy=(event.clientY-grab.startY)/grab.scale;
   const velocity=performance.now()-grab.eventAt<135?grab.velocity:0;
   settle(pressPaperCommit(grab.w,dx,dy,velocity));
