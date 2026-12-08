@@ -2648,6 +2648,7 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
 .cinematic-intro-caption strong{max-width:100%;font-size:clamp(17px,4.2vmin,42px);letter-spacing:.075em;color:var(--intro-accent)}
 .cinematic-intro-caption strong:empty{display:none}
 .cinematic-intro button{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));padding:.4em .8em;border-color:#a4a6b380;background:#070a15e6;color:#eef0f6;font:400 14px/1.5 Arial,sans-serif}
+.cinematic-intro [data-intro-enable-audio]{left:max(16px,env(safe-area-inset-left));right:auto}
 .cinematic-intro button:focus-visible{outline:2px solid #e7c68b;outline-offset:3px}
 .settings-cinematic{margin-block:1.2em .5em;padding-block-start:.8em;border-top:1px solid #54638066}
 .settings-cinematic p{margin-block:.35em .8em}
@@ -75144,6 +75145,7 @@ const cinematicIntro=(()=>{
   caption.className='cinematic-intro-caption';
   canvas.setAttribute('aria-hidden','true');
   skip.type='button';
+  skip.dataset.introSkip='';
   skip.autofocus=true;
   skip.textContent=tr('Intro überspringen','Skip Intro');
   dialog.append(canvas,caption,skip);
@@ -75210,20 +75212,36 @@ const cinematicIntro=(()=>{
    cancelAnimationFrame(run.frame);
    if(document.visibilityState!=='hidden')frame(performance.now());
   },listener);
-  const preferences=menuPreferences();
-  if(preferences.introAudio)run.audio=makeScore(epoch);
+  if(menuPreferences().introAudio){
+   const enable=document.createElement('button');
+   enable.type='button';
+   enable.dataset.introEnableAudio='';
+   enable.textContent=tr('Ton einschalten','Enable sound');
+   run.audio=makeScore(epoch,()=>{
+    if(active!==run)return;
+    const focused=document.activeElement===enable;
+    enable.remove();
+    if(focused)skip.focus({preventScroll:true});
+   });
+   if(run.audio?.waiting){
+    enable.addEventListener('click',run.audio.resume,listener);
+    dialog.insertBefore(enable,skip);
+    if(!automatic)run.audio.resume();
+   }
+  }
   run.timer=setTimeout(deadline,duration*1000);
   frame(epoch);
   return true;
  }
 
- function makeScore(epoch){
+ function makeScore(epoch,onPlayback){
   if(!window.AudioContext)return null;
-  let audio,master,disposed=false;
+  let audio,master,disposed=false,started=false;
   const stop=()=>{
    disposed=true;
-   if(!audio||audio.state==='closed')return;
-   void audio.close().catch(()=>{});
+   if(!audio)return;
+   audio.onstatechange=null;
+   if(audio.state!=='closed')void audio.close().catch(()=>{});
   };
   try{
    audio=new AudioContext();
@@ -75262,7 +75280,8 @@ const cinematicIntro=(()=>{
      tone(at+1.04,.17,pitch*2,.044,'sine',pitch*1.1);
     }
     const encoded=document.getElementById('cinematic-intro-music').textContent;
-    const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
+    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):
+     Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
     void audio.decodeAudioData(bytes.buffer).then(buffer=>{
      if(disposed||audio.state!=='running')return;
      const begin=audio.currentTime;
@@ -75270,18 +75289,29 @@ const cinematicIntro=(()=>{
      if(offset>=Math.min(buffer.duration,duration))return;
      const music=audio.createBufferSource(),gain=audio.createGain();
      music.buffer=buffer;
-     gain.gain.value=1.6;
+     gain.gain.setValueAtTime(0,begin);
+     gain.gain.linearRampToValueAtTime(1.6,Math.min(begin+.12,zero+duration));
      music.connect(gain).connect(master);
      music.onended=()=>{music.disconnect();gain.disconnect();};
      music.start(begin,offset);
      music.stop(zero+duration);
     }).catch(()=>{});
    };
-   if(audio.state==='running')build();
-   else if(navigator.userActivation?.isActive){
-    void audio.resume().then(()=>{try{build();}catch{stop();}},stop);
-   }else stop();
-   return {dispose:stop};
+   function startPlayback(){
+    if(disposed||started||audio.state!=='running')return;
+    started=true;
+    try{build();onPlayback();}
+    catch{stop();}
+   }
+   audio.onstatechange=startPlayback;
+   startPlayback();
+   return {
+    get waiting(){return !disposed&&!started;},
+    resume:()=>{
+     if(!disposed&&!started)void audio.resume().then(startPlayback,()=>{});
+    },
+    dispose:stop
+   };
   }catch{stop();return null;}
  }
 
