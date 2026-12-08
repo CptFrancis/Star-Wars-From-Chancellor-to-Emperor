@@ -573,6 +573,8 @@ html .new-campaign-actions button[data-training=yes]:enabled:hover{background:#4
 .senate-visual,.senate-register{min-width:0}
 .senate-political-panel{border:1px solid #34465c;background:#0d1520;border-radius:.65rem;padding:clamp(.65rem,2vw,1.15rem)}
 .senate-political-panel>h3{margin-top:0}
+.senate-relationships{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.45rem 1rem}
+.senate-relationships dd{margin:0;overflow-wrap:anywhere}
 .senate-political-nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0}
 .senate-political-section{border-block:1px solid #34465c;margin-block:1rem;padding-block:.65rem}
 .senate-political-section h4{margin-top:0}
@@ -3314,7 +3316,7 @@ function senateChamberView(){
  }
  return view;
 }
-function senateChamberMarkup(votes,series){
+function senateChamberMarkup(votes,series,circle){
  const view=senateChamberView(),majority=senateMajority(votes);
  const stances=delegates.map((_,i)=>g.delegates[i].until>g.r?'suspended':senateDelegateVote(i));
  const prior=view.stances;
@@ -3331,9 +3333,18 @@ function senateChamberMarkup(votes,series){
  };
  const segments=Object.entries({loyal:colors.loyal,abstain:colors.abstain,suspended:colors.suspended,against:colors.against}).map(([type,count])=>'<span data-senate-stance="'+type+'" style="flex:'+count+
   '" title="'+guideEscape(tr(...senateStances[type])+' · '+localizedNumber(count))+'"></span>').join('');
- const rows=senateSeatPositions.map(({id,x,y,rotation,ring,delegate},index)=>{
-  const [name,world]=delegates[delegate],stance=stances[delegate];
-  const title=guideEscape(id+' · '+name+' · '+world+' · '+tr(...senateStances[stance]));
+ const label=(id,delegate)=>[id,delegates[delegate][0],delegates[delegate][1],tr(...senateStances[stances[delegate]])].join(' · ');
+ if(circle)for(const platform of circle.querySelectorAll('[data-senate-seat]')){
+  const {delegate,senateSeat,senateStance}=platform.dataset;
+  platform.toggleAttribute('data-senate-changed',changed[delegate]);
+  if(senateStance===stances[delegate])continue;
+  const title=label(senateSeat,delegate);
+  platform.dataset.senateStance=stances[delegate];
+  platform.setAttribute('aria-label',title);
+  platform.querySelector('title').textContent=title;
+ }
+ const rows=circle?'':senateSeatPositions.map(({id,x,y,rotation,ring,delegate},index)=>{
+  const stance=stances[delegate],title=guideEscape(label(id,delegate));
   return '<g data-senate-seat="'+id+'" data-delegate="'+delegate+'" data-ring="'+ring+'" data-senate-stance="'+stance+
    '"'+(changed[delegate]?' data-senate-changed':'')+' role="button" aria-label="'+title+'" aria-pressed="'+(view.selected===delegate)+'" tabindex="'+(index===0?'0':'-1')+
    '" transform="translate('+x.toFixed(2)+' '+y.toFixed(2)+') rotate('+rotation.toFixed(2)+')">'+
@@ -3354,13 +3365,13 @@ function senateChamberMarkup(votes,series){
   '<button type="button" data-senate-toggle-chamber aria-expanded="'+!view.chamberClosed+'">'+
   tr('Senatskammer ein-/ausklappen','Show or hide Senate chamber')+'</button>'+
   '<div class="senate-workspace" data-senate-layout-mode="'+view.layout+'"><div class="senate-visual" '+(view.chamberClosed?'hidden':'')+'><div class="senate-viewport" tabindex="0" aria-label="'+tr('Senatskammer','Senate chamber')+'">'+
-  '<svg class="senate-circle" viewBox="0 0 1000 1000" role="group" aria-label="'+tr('Kammer mit '+total+' Sitzplätzen','Chamber with '+total+' seats')+'">'+
+  (circle?'':'<svg class="senate-circle" viewBox="0 0 1000 1000" role="group" aria-label="'+tr('Kammer mit '+total+' Sitzplätzen','Chamber with '+total+' seats')+'">'+
   '<defs><g id="senate-platform-shape"><rect x="-12" y="-10" width="24" height="20" rx="4" fill="transparent" stroke="none"/>'+
   '<ellipse cx="0" cy="0" rx="8.5" ry="5.1"/><path d="M-5 0Q0 5 5 0M-5-1Q0-4 5-1"/></g></defs>'+
   '<g class="senate-ring-grid" aria-hidden="true"><circle class="senate-outline" cx="500" cy="500" r="477"/>'+ringLines+grid+'</g>'+
   rows+'<g class="senate-dais" aria-hidden="true"><circle cx="500" cy="500" r="57" class="senate-dais-outer"/>'+
   '<circle cx="500" cy="500" r="42"/><circle cx="500" cy="500" r="31"/><path d="M485 489h30l-5 17h-20z"/>'+
-  '<text x="500" y="522">'+tr('KANZLER','CHANCELLOR')+'</text></g></svg></div>'+
+  '<text x="500" y="522">'+tr('KANZLER','CHANCELLOR')+'</text></g></svg>')+'</div>'+
   '<div class="senate-filters" aria-label="'+tr('Politische Filter','Political filters')+'">'+filters+'</div>'+
   '<div class="senate-zoom"><button type="button" data-senate-zoom-step="-25" aria-label="'+tr('Verkleinern','Zoom out')+'">−</button>'+
   '<label><span class="senate-sr">'+tr('Zoom','Zoom')+'</span><input type="range" min="100" max="300" step="5" value="'+view.zoom+'" data-senate-zoom></label>'+
@@ -3437,7 +3448,7 @@ function senateBindChamber(root,ratings){
   }
   list.toggleAttribute('data-senate-compact',view.compact);
  }
- let focused=seats[0];
+ let focused=seats.find(seat=>seat.tabIndex===0)||seats[0];
  function select(index,seat){
   view.selected=index;
   for(const entry of seats)entry.setAttribute('aria-pressed',String(Number(entry.dataset.delegate)===index));
@@ -3473,7 +3484,7 @@ function senateBindChamber(root,ratings){
     Boolean(view.world&&view.world!==delegates[i][1])||Boolean(view.influence&&(ratings[i].influence??-1)<view.influence);
   });
  }
- svg.addEventListener('keydown',event=>{
+ root.addEventListener('keydown',event=>{
   const seat=event.target.closest('[data-senate-seat]');
   if(!seat)return;
   if(event.key==='Enter'||event.key===' '){event.preventDefault();select(Number(seat.dataset.delegate),seat);senateSaveView(view);return;}
@@ -3780,13 +3791,44 @@ function senatePoliticalNav(active){
 }
 function senatePoliticalPanel(active){
  const R=g.R,S=g.S;
- const title=active==='opp'?tr('Opposition: Padmé & Bail','Opposition: Padmé & Bail'):tr('Beziehungen','Relationships');
- const content=active==='opp'?`${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${localizedNumber(senateVotes().against)} von ${localizedNumber(senateSeatTotal)} · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`:`<p><b>${canonicalCharacterName('Count Dooku')}:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`;
- Q2('<section class="senate-political-panel"><h3 data-untranslated>'+guideEscape(title)+'</h3>'+
+ const isOpposition=active==='opp';
+ const title=isOpposition?tr('Opposition: Padmé & Bail','Opposition: Padmé & Bail'):tr('Beziehungen','Relationships');
+ const label=(key,de,en)=>[key,tr(de,en)];
+ const opposition=[
+  label('sup','Unterstützung im Senat','Senate support'),label('cr','Öffentliche Glaubwürdigkeit','Public credibility'),
+  label('oi','Gesammelte Informationen','Evidence gathered'),label('al','Politische Allianzen','Political alliances'),
+  label('inv','Fortschritt der Ermittlungen','Investigation progress')
+ ];
+ const levels=(value,...pairs)=>ql(value,pairs.map(pair=>tr(...pair)));
+ const relation=(name,value)=>'<dt>'+guideEscape(name)+'</dt><dd>'+guideEscape(value)+'</dd>';
+ const content=isOpposition?
+  bars(opposition,g.o,'#c33')+'<p><b>'+tr('Politische Bedrohung','Political threat')+' · '+localizedNumber(thr())+' / 100.</b> '+
+  tr('Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.',
+   'Senate trust falls at 45, and Jedi suspicion rises at 70. At 95, low Senate trust can lead to your removal.')+'</p><p>'+
+  tr('Oppositionelle Senatssitze','Opposition Senate seats')+' · '+localizedNumber(senateVotes().against)+' / '+localizedNumber(senateSeatTotal)+
+  '<br>'+tr('Letzte Strategie','Latest strategy')+' · '+guideEscape(g.o.strategy?localizeText(g.o.strategy):tr('Koalition aufbauen','Build a coalition'))+
+  '<br>'+tr('Nächste Senatssitzung','Next Senate session')+' · '+tr('Runde','Round')+' '+localizedNumber(g.nd)+'</p>':
+  '<dl class="senate-relationships">'+relation(canonicalCharacterName('Count Dooku'),
+   levels(S.doo,['plant offen deinen Sturz','openly plotting your downfall'],['misstrauisch und gefährlich','suspicious and dangerous'],
+    ['loyal, doch ehrgeizig','loyal but ambitious'],['treu ergeben','devoted']))+
+   relation(tr('Dookus Argwohn','Dooku’s suspicion'),levels(100-g.mis,['bedrohlich','threatening'],['wachsend','growing'],
+    ['wach','alert'],['gering','low']))+
+   relation(tr('Senat','Senate'),levels(R.sen,['kurz vor deinem Sturz','close to removing you'],['feindselig','hostile'],
+    ['abwartend','cautious'],['dir gewogen','favorable']))+
+   relation(tr('Jedi-Orden','Jedi Order'),levels(R.jed,['gebrochenes Vertrauen','trust broken'],['angespannt','strained'],
+    ['respektvoll','respectful'],['tiefes Vertrauen','deep trust']))+'</dl>'+
+   bars([label('ver','Verdacht der Jedi','Jedi suspicion')],g,'#c33');
+ Q2('<section class="senate-political-panel" data-untranslated><h3>'+guideEscape(title)+'</h3>'+
   senatePoliticalNav(active)+content+'</section>');
 }
+const senateCircleOwner=new WeakMap();
 function senatePanel(){
  if(g.im.on){governmentPanel();return;}
+ const previousViewport=$('#mn .senate-viewport'),previous=previousViewport?.querySelector('.senate-circle');
+ const owner=senateCircleOwner.get(previous);
+ const reused=owner?.campaign===g&&owner.language===gameLanguage?previous:null;
+ const previousScroll=reused?[previousViewport.scrollLeft,previousViewport.scrollTop]:null;
+ const previousFocus=reused?.contains(document.activeElement)?document.activeElement:null;
  const seats=senateVotes(),history=senateArchiveEntries(),series=senateHistorySeries();
  const ratings=delegates.map((_,i)=>senateDelegateRatings(i));
  const cards=delegates.map(([name,world,goal],i)=>{
@@ -3816,13 +3858,18 @@ function senatePanel(){
  const remaining=Math.max(0,g.nd-g.r),remainingText=remaining===0?tr('Sitzung ist fällig','Session due'):
   remaining===1?tr('In einer Runde','In one round'):
   tr('In '+localizedNumber(remaining)+' Runden','In '+localizedNumber(remaining)+' rounds');
- Q2(senateChamberMarkup(seats,series)+'<section class="pan" data-untranslated><p>'+schedule+' · '+remainingText+'</p>'+acl("sn")+
+ Q2(senateChamberMarkup(seats,series,reused)+'<section class="pan" data-untranslated><p>'+schedule+' · '+remainingText+'</p>'+acl("sn")+
   '</section>'+senateHistoryMarkup(history,series)+senateArchiveMarkup(history));
  senateBindArchive($('#mn .senate-archive'),history);
  senateBindHistory($('#mn .senate-history-panel'),series);
  const root=$('#mn .senate-command');
  root.querySelector('[data-senate-profiles]').innerHTML=cards;
+ const viewport=root.querySelector('.senate-viewport');
+ if(reused)viewport.append(reused);
+ senateCircleOwner.set(viewport.querySelector('.senate-circle'),{campaign:g,language:gameLanguage});
  senateBindChamber(root,ratings);
+ if(previousScroll)viewport.scrollTo(...previousScroll);
+ if(previousFocus)previousFocus.focus({preventScroll:true});
 }
 
 const characterMoves=[
@@ -4436,8 +4483,10 @@ function governmentPanel(){
  Q2(`<section class="senate-political-panel"><h3>Imperiale Regierung</h3>${empireBar([['authority','Autorität'],['fear','Angst der Bevölkerung'],['corruption','Korruption'],['officers','Loyalität der Offiziere'],['sith','Sith-Herrschaft']],c)}
  ${empireBar([['st','Stabilität'],['pl','Öffentliche Loyalität'],['gv','Loyalität der Gouverneure']],m)}
  <section class="senate-political-section" aria-labelledby="imperial-senate-heading"><h4 id="imperial-senate-heading">${tr('Imperialer Senat','Imperial Senate')}</h4>
- <p>Imperialer Senat: <b>${c.senate?'tagt':'aufgelöst'}</b>. ${c.senate?'Eine Auflösung ist ab Autorität 55 und neun imperialen Runden möglich.':'Audienzen und der Führungsrat übernehmen die Beratungen.'}</p>
- ${c.senate?`<button onclick="dissolveSenate()" ${c.authority<55||c.turn<9?'disabled':''}>Imperialen Senat auflösen</button>`:''}
+ <p data-untranslated>${tr('Imperialer Senat','Imperial Senate')}: <b>${c.senate?tr('tagt','in session'):tr('aufgelöst','dissolved')}</b>. ${c.senate?
+  tr('Eine Auflösung ist ab Autorität 55 und neun imperialen Runden möglich.','Dissolution requires 55 authority and nine Imperial rounds.'):
+  tr('Audienzen und der Führungsrat übernehmen die Beratungen.','Audiences and the ruling council take over deliberations.')}</p>
+ ${c.senate?`<button data-untranslated onclick="dissolveSenate()" ${c.authority<55||c.turn<9?'disabled':''}>${tr('Imperialen Senat auflösen','Dissolve the Imperial Senate')}</button>`:''}
  <button type="button" data-untranslated onclick="openRepublicSenateArchive()">${tr('Republikanisches Senatsarchiv','Republic Senate archive')}</button></section>
  <h4>Dekrete · eines pro Runde</h4>${decrees.map(([n,k],i)=>`<button class="ch" ${c.used.decree===g.r?'disabled':''} onclick="decree(${i})">${n} (${k})</button>`).join('')}</section>`);
 }
