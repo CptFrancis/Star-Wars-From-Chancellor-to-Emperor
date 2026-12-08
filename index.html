@@ -559,9 +559,9 @@ html .new-campaign-actions button[data-training=yes]:enabled:hover{background:#4
 .senate-command>header h3{color:#e8bd73}
 .senate-location{color:#93a9bf;font-size:.81em;text-transform:uppercase;grid-column:1}
 .senate-command>header button{grid-column:2;grid-row:1/3}
-.senate-command [data-senate-stance=loyal]{--seat-color:#66cbb1}
-.senate-command [data-senate-stance=abstain]{--seat-color:#e1bc70}
-.senate-command [data-senate-stance=against]{--seat-color:#ef727d}
+:is(.senate-command,.senate-live-summary) [data-senate-stance=loyal]{--seat-color:#66cbb1}
+:is(.senate-command,.senate-live-summary) [data-senate-stance=abstain]{--seat-color:#e1bc70}
+:is(.senate-command,.senate-live-summary) [data-senate-stance=against]{--seat-color:#ef727d}
 .senate-command [data-senate-stance=suspended]{--seat-color:#8295ad}
 .senate-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:.75rem 0}
 .senate-counts div{background:#151f2c;border-radius:.42rem;padding:.45rem .52rem;min-width:0}
@@ -583,6 +583,13 @@ html .new-campaign-actions button[data-training=yes]:enabled:hover{background:#4
 .senate-dais .senate-dais-outer{stroke:#a5834b;stroke-dasharray:3 7}
 .senate-dais text{fill:#e8bd73;stroke:none;text-anchor:middle;font-size:10px;font-weight:650}
 .senate-dais path{fill:#e8bd73;stroke:none}
+.senate-live-summary{margin-block:.65rem;background:#0b1521;border:1px solid var(--cc-border,#35475a);border-radius:.5rem;padding:.55rem .8rem}
+.senate-live-summary>header{display:flex;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.81em}
+.senate-speaker{color:#e8bd73;border-inline-start:2px solid #e8bd73;padding-inline-start:.5rem}
+.senate-live-summary .senate-counts{grid-template-columns:repeat(3,minmax(0,1fr));margin:.4rem 0}
+.senate-live-summary p{margin:.25rem 0 0;color:#a6bad0;font-size:.8em}
+.senate-live-summary .senate-majority-track{margin:.3rem 0}
+.senate-question-panel .command-timed{border:1px solid var(--cc-border,#35475a);padding:.38rem .55rem;border-radius:.32rem;background:#131e2c;font-variant-numeric:tabular-nums}
 .senate-filters,.senate-zoom{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:.55rem 0}
 .senate-filters button,.senate-zoom button{font-size:.78em;padding:.35rem .5rem}
 .senate-zoom label{flex:1 1 4rem;min-width:0}
@@ -2402,6 +2409,34 @@ function chooseSession(){
  const fresh=eligible.filter(i=>i!==g.lastSession);
  return fresh[RI(fresh.length)];
 }
+function senateLiveSummary(session,speaker=''){
+ const finished=session.stage==='vote';
+ const entry=finished?g.journal.sessions.find(row=>row.id===session.journalId):null;
+ const ballot=entry?.senateBallot;
+ const validBallot=[1,2].includes(ballot?.seatArchitecture)&&
+  [ballot.loyal,ballot.abstain,ballot.against].every(value=>Number.isSafeInteger(value)&&value>=0&&value<=senateSeatTotal)&&
+  ballot.loyal+ballot.abstain+ballot.against===(ballot.seatArchitecture===1?senateLegacySeatTotal:senateSeatTotal);
+ const votes=finished?(validBallot?ballot:null):senateVotes(session);
+ if(!votes)return '';
+ const counts=[votes.loyal,votes.abstain,votes.against];
+ const count=counts.reduce((sum,value)=>sum+value,0);
+ const majority=senateMajority(votes);
+ const labels=finished?[
+  ['Zustimmung','For'],['Enthaltung','Abstained'],['Ablehnung','Against']
+ ]:[['Für den Kanzler','Chancellor support'],['Neutral / ruhend','Neutral / suspended'],['Gegen den Kanzler','Chancellor opposition']];
+ const types=['loyal','abstain','against'];
+ const cards=counts.map((value,i)=>'<div data-senate-stance="'+types[i]+'"><dt>'+tr(...labels[i])+'</dt><dd>'+
+  localizedNumber(value)+'</dd></div>').join('');
+ const segments=counts.map((value,i)=>'<span data-senate-stance="'+types[i]+'" style="flex:'+value+'"></span>').join('');
+ const stage=finished?tr('Abstimmungsergebnis','Vote result'):
+  tr('Fragen beantwortet oder abgelaufen','Questions answered or timed out')+' · '+localizedNumber(session.step)+' / 4';
+ return '<section class="senate-live-summary" data-untranslated><header><strong>'+stage+'</strong>'+
+  (speaker?'<span class="senate-speaker">'+guideEscape(localizeText(speaker))+'</span>':'')+'</header>'+
+  '<dl class="senate-counts">'+cards+'</dl><div class="senate-majority-track" role="img" aria-label="'+
+  guideEscape(counts.map((value,i)=>tr(...labels[i])+' '+localizedNumber(value)).join(' · '))+'">'+segments+'</div>'+
+  '<p>'+tr('Stimmbasis','Seat capacity')+' '+localizedNumber(count)+' · '+tr('Einfache Mehrheit','Simple majority')+' '+
+  localizedNumber(majority.required)+(finished?'':' · '+tr('Aktuelle Prognose','Current projection'))+'</p></section>';
+}
 function deb(){
  if(!g.sitting) {
   const type=chooseSession();
@@ -2415,19 +2450,19 @@ function deb(){
  const title=s.shadow?tr(...shadowSenateTitle):session[0],motion=s.shadow?tr(...shadowSenateMotion):session[3];
  const heading=stage=>`<div class="top"><b style="color:#c9a24a">Senatssitzung: ${title}</b><div class="campaign-header-meta"><span>${stage}</span>${difficultyHeader()}${commandStageControls()}</div></div>`;
  if(s.stage==='intro'){
-  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Beginn')+chamber('','intro')+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
+  A.innerHTML=campaignToolBar()+campaignProgress() +heading('Beginn')+chamber('','intro')+senateLiveSummary(s)+`<div class="pan"><p>${motion}</p><p>Vier Fragen, danach folgt die Abstimmung. Pro Frage bleiben <b>${questionTime()} Sekunden</b>.</p><button class="ch" onclick="dq()">Das Rednerpult betreten</button></div>`;
   return;
  }
  const q=senateQuestion(s.question);
  if(s.stage==='answer'){
-  A.innerHTML=heading('Frage '+s.step+' von 4')+chamber(q.w,'question')+`<div class="pan">${answerOutcomeView(s.result,{answer:true})}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`+campaignToolBar()+campaignProgress();
+  A.innerHTML=heading('Frage '+s.step+' von 4')+chamber(q.w,'question')+senateLiveSummary(s)+`<div class="pan">${answerOutcomeView(s.result,{answer:true})}<button class="ch" onclick="${s.step<4?'dq()':'vote()'}">Weiter</button></div>`+campaignToolBar()+campaignProgress();
   return;
  }
  if(s.stage==='vote'){
-  A.innerHTML=campaignToolBar()+campaignProgress()+heading('Abstimmung')+chamber('','result')+`<div class="pan">${answerOutcomeView(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
+  A.innerHTML=campaignToolBar()+campaignProgress() +heading('Abstimmung')+chamber('','result')+senateLiveSummary(s)+`<div class="pan">${answerOutcomeView(s.result)}<button class="ch" onclick="dend()">Weiter</button></div>`;
   return;
  }
- A.innerHTML=heading('Frage '+(s.step+1)+' von 4')+chamber(q.w,'question')+`<div class="pan senate-question-panel"><div class="cat">${hierarchyStoryText(q.w)}</div><p>„${hierarchyStoryText(q.t)}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})" ${!senateReplyAvailable(s,i,q)?'disabled':''}><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(q.a[index][0])}</button>`).join('')}</div>`+campaignToolBar()+campaignProgress();
+ A.innerHTML=heading('Frage '+(s.step+1)+' von 4')+chamber(q.w,'question')+senateLiveSummary(s,hierarchyStoryText(q.w))+`<div class="pan senate-question-panel"><div class="cat">${hierarchyStoryText(q.w)}</div><p>„${hierarchyStoryText(q.t)}“</p>${countdownMarkup(questionTime())}${s.order.map((index,i)=>`<button class="ch" onclick="dans(${i})" ${!senateReplyAvailable(s,i,q)?'disabled':''}><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(q.a[index][0])}</button>`).join('')}</div>`+campaignToolBar()+campaignProgress();
  runCountdown(s.deadline,questionTime(),()=>dans(-1));
 }
 function countdownMarkup(seconds){
@@ -3102,8 +3137,8 @@ function senateChamberView(){
  }
  return view;
 }
-function senateChamberMarkup(){
- const view=senateChamberView(),votes=senateVotes(),majority=senateMajority(votes);
+function senateChamberMarkup(votes){
+ const view=senateChamberView(),majority=senateMajority(votes);
  const stances=delegates.map((_,i)=>g.delegates[i].until>g.r?'suspended':senateDelegateVote(i));
  const suspended=stances.reduce((sum,stance,i)=>sum+(stance==='suspended'?senateDelegationCapacity[i]:0),0);
  const colors={...votes,abstain:votes.abstain-suspended,suspended};
@@ -3323,7 +3358,10 @@ function senatePanel(){
     ' · '+tr('Zustimmung','For')+' '+localizedNumber(entry.senateBallot.loyal)+' · '+tr('Ablehnung','Against')+' '+localizedNumber(entry.senateBallot.against)+
     ' · '+tr('Enthaltung','Abstained')+' '+localizedNumber(entry.senateBallot.abstain)+'</p>':'<p>'+(/\d+ dafür · \d+ dagegen · \d+ Enthaltungen/.test(entry.result)?
     tr('Frühere Sitzarchitektur · ','Earlier seat architecture · ')+localizedNumber(senateLegacySeatTotal)+' · ':'')+journalText(entry.result)+'</p>')+'</li>').join('')+'</ol></details>':'';
- Q2(senateChamberMarkup()+'<section class="pan" data-untranslated><p>'+schedule+'</p>'+acl("sn")+archive+'</section>');
+ const remaining=Math.max(0,g.nd-g.r),remainingText=remaining===0?tr('Sitzung ist fällig','Session due'):
+  remaining===1?tr('In einer Runde','In one round'):
+  tr('In '+localizedNumber(remaining)+' Runden','In '+localizedNumber(remaining)+' rounds');
+ Q2(senateChamberMarkup(seats)+'<section class="pan" data-untranslated><p>'+schedule+' · '+remainingText+'</p>'+acl("sn")+archive+'</section>');
  const root=$('#mn .senate-command');
  root.querySelector('[data-senate-profiles]').innerHTML=cards;
  senateBindChamber(root);
