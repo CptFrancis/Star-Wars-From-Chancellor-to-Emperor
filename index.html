@@ -4462,6 +4462,8 @@ function orderDecision(choice,step){
  const report=complete?'Order 66 gelingt vollständig. Einzelne Jedi entkommen.':'Order 66 gelingt teilweise. Mehrere Jedi entkommen mit ihren Verbündeten.';
  recordCampaign('Order 66',report);
  g.R.jed=complete?0:25;
+ const press=pressState();
+ if(press)press.foundingBulletin={round:g.r,dooku:archive.dooku[1]==='Verstorben'};
  legacyFoundEmpire(complete?1:0);
 }
 function chancellorCoup(){
@@ -44915,7 +44917,7 @@ const pressPuzzleCatalogSource={general:`0|AST|Teil eines Baumes, der aus dem St
 2|SCARIF|Ort des imperialen Archivs mit den Todessternplänen|=|Site of the Imperial archive holding the Death Star plans
 2|YAVIN|Gasriese, dessen vierter Mond die Rebellenbasis aus Episode IV beherbergt|=|Gas giant whose fourth moon houses the Rebel base in Episode IV`};
 
-const pressPuzzleVersion=1,pressCatalogVersion=1;
+const pressPuzzleVersion=2,pressCatalogVersion=2;
 const pressPuzzleSizes=[10,15,20];
 const pressPuzzleThemes={general:['Allgemeinwissen','General knowledge'],star:['Star Wars','Star Wars']};
 const pressPuzzleTypes={classic:['Klassisch','Classic'],swedish:['Schwedenrätsel','Swedish crossword']};
@@ -44925,13 +44927,106 @@ function pressPuzzleNormalize(value){
  return String(value).toUpperCase().replace(/Ä/g,'AE').replace(/Ö/g,'OE').replace(/Ü/g,'UE')
   .normalize('NFD').replace(/\p{M}/gu,'').replace(/[^A-Z]/g,'');
 }
-const pressPuzzleCatalog=Object.fromEntries(Object.entries(pressPuzzleCatalogSource).map(([theme,rows])=>[
+const pressReadCatalog=source=>Object.fromEntries(Object.entries(source).map(([theme,rows])=>[
  theme,rows.split('\n').map((line,i)=>{
   const [level,de,deClue,en,enClue]=line.split('|');
   return {id:theme+'-'+(i+1),level:Number(level),de:[pressPuzzleNormalize(de),deClue],en:[pressPuzzleNormalize(en==='='?de:en),enClue]};
  })
 ]));
-const pressPuzzleIndex=new Map(Object.values(pressPuzzleCatalog).flat().map(row=>[row.id,row]));
+const pressOriginalCatalog=pressReadCatalog(pressPuzzleCatalogSource);
+const pressCatalogAdditions={general:`0|APFEL|Frucht, aus deren Saft Most hergestellt wird|APPLE|Fruit classically pressed to make cider
+0|BANANE|Gelbe Frucht mit gebogener Form|BANANA|Curved yellow fruit that grows in bunches
+0|ESEL|Langohren tragender Verwandter des Pferdes|DONKEY|Long-eared relative of the horse
+0|FUCHS|Rotbrauner Wildhund mit buschigem Schwanz|FOX|Wild canid with a reddish coat and bushy tail
+0|WAL|Meeressäuger, der durch ein Blasloch atmet|WHALE|Marine mammal that breathes through a blowhole
+0|LINDE|Laubbaum, dessen Blüten oft für Tee genutzt werden|LINDEN|Tree whose flowers are used in herbal tea
+0|GLAS|Sprödes Material gewöhnlicher Fensterscheiben|GLASS|Brittle material used for ordinary window panes
+0|KERZE|Wachslicht mit einem Docht|CANDLE|Wax light with a wick
+0|STEIN|Kleines festes Stück Gestein|STONE|Small solid piece of rock
+0|NEBEL|Wolke in unmittelbarer Bodennähe|FOG|Cloud at ground level
+0|FLUSS|Natürliches, größeres Fließgewässer|RIVER|Natural watercourse larger than a stream
+0|NORDEN|Haupthimmelsrichtung gegenüber dem Süden|NORTH|Cardinal direction opposite south
+0|GABEL|Essbesteck mit Zinken|FORK|Eating utensil with prongs
+0|MÜNZE|Metallstück, das als Geld dient|COIN|Piece of metal used as money
+0|LEITER|Gerät mit Sprossen zum Hinaufsteigen|LADDER|Equipment with rungs for climbing
+1|STROM|Gerichteter Fluss elektrischer Ladung, kurz|CURRENT|Flow of electric charge
+1|AGAVE|Pflanzengattung, aus der Tequila gewonnen wird|AGAVE|Plant genus used in the production of tequila
+1|FLORA|Gesamtheit der Pflanzen eines Gebiets|FLORA|Plant life of a particular area
+1|FAUNA|Gesamtheit der Tierwelt eines Gebiets|FAUNA|Animal life of a particular area
+1|PYRAMIDE|Körper mit polygonaler Grundfläche und einer Spitze|PYRAMID|Solid with a polygonal base and triangular faces meeting at a point
+1|TANGENTE|Gerade, die einen Kreis in genau einem Punkt berührt|TANGENT|Straight line touching a circle at just one point
+1|BLÄTTERTEIG|Teig mit vielen durch eingearbeitetes Fett getrennten Schichten|PUFF PASTRY|Pastry made from layers of dough separated by fat
+1|OKAPI|Zentralafrikanischer Verwandter der Giraffe mit gestreiften Beinen|OKAPI|Central African relative of the giraffe with striped legs
+1|ESTUAR|Trichterförmige Flussmündung unter Gezeiteneinfluss|ESTUARY|Tidal mouth of a river
+1|ECHO|Wiederholung eines Schalls durch Reflexion|ECHO|Repetition of sound caused by reflection
+1|EPOS|Langes erzählendes Gedicht, etwa die Ilias|EPIC|Long narrative poem such as the Iliad
+1|PASTELL|Farbmittel in Stiftform mit wenig Bindemittel|PASTEL|Pigment stick made with a small amount of binder
+1|LOT|Senkrechte Linie oder Werkzeug zu ihrer Bestimmung|PLUMB LINE|Cord and weight used to establish a vertical line
+1|MIKROFON|Wandler für Schall in ein elektrisches Signal|MICROPHONE|Transducer that converts sound into an electrical signal
+1|HELIX|Räumliche Schraubenlinie|HELIX|Three-dimensional curve winding around an axis
+2|OSMIUM|Eines der dichtesten Metalle, Symbol Os|OSMIUM|One of the densest metals, symbol Os
+2|ILMENIT|Wichtiges Titanerz mit der Formel FeTiO3|ILMENITE|Major titanium ore with the formula FeTiO3
+2|AZIMUT|Winkel einer Richtung in der Horizontalebene|AZIMUTH|Angle of a bearing in the horizontal plane
+2|ION|Elektrisch geladenes Atom oder Molekül|ION|Electrically charged atom or molecule
+2|QUASAR|Extrem leuchtkräftiger aktiver Galaxienkern|QUASAR|Extremely luminous active galactic nucleus
+2|NIOB|Übergangsmetall mit Elementsymbol Nb|NIOBIUM|Transition metal with the symbol Nb
+2|TAKTSTRICH|Senkrechter Strich, der Takte im Notensystem trennt|BAR LINE|Vertical line separating measures on a musical staff
+2|OBOE|Holzblasinstrument mit Doppelrohrblatt, das im Orchester oft den Stimmton angibt|OBOE|Double-reed instrument that often gives an orchestra its tuning note
+2|ELISION|Auslassung eines Lautes beim Sprechen|ELISION|Omission of a sound in speech
+2|TRITONUS|Intervall aus drei Ganztonschritten|TRITONE|Musical interval spanning three whole tones
+2|LACUNA|Fachwort für eine Lücke in überliefertem Text|LACUNA|Gap in a transmitted text
+2|ISOBAR|Linie gleichen Luftdrucks auf einer Wetterkarte|ISOBAR|Line of equal atmospheric pressure on a weather map
+2|ADVERB|Wortart, zu der oft Angaben wie heute oder dort gehören|ADVERB|Part of speech that includes words such as often and there
+2|FALZ|Umgebogene Kante oder Falte in Papier|CREASE|Line left in paper by folding
+2|RUBIDIUM|Alkalimetall mit dem Symbol Rb|RUBIDIUM|Alkali metal with the symbol Rb`,star:`0|SKYWALKER|Nachname von Luke und Anakin|=|Surname shared by Luke and Anakin
+0|ORGANA|Bails Familienname|=|Bail’s family name
+0|SOLO|Hans Nachname|=|Han’s surname
+0|PALPATINE|Name des Kanzlers, der das Imperium gründet|=|Name of the Chancellor who founds the Empire
+0|KENOBI|Nachname von Obi-Wan|=|Obi-Wan’s surname
+0|FETT|Nachname, den Jango und Boba teilen|=|Surname shared by Jango and Boba
+0|TANO|Nachname von Ahsoka|=|Ahsoka’s surname
+0|FALKE|Der Millennium ___, Schiff von Han Solo|FALCON|The Millennium ___, Han Solo’s ship
+0|SENAT|Versammlung der Senatoren auf Coruscant|SENATE|Assembly of senators on Coruscant
+0|TODESSTERN|Kampfstation mit einem planetenzerstörenden Superlaser|DEATH STAR|Battle station armed with a planet-destroying superlaser
+0|KLON|Genetische Kopie, wie die Soldaten von Kamino|CLONE|Genetic copy, like the troopers produced on Kamino
+0|KREDIT|Geliehenes Geld, das auch im Bankenclan-Menü vorkommt|LOAN|Borrowed money, also found in the Banking Clan menu
+0|IMPERIUM|Staatsform, die Palpatine nach der Republik ausruft|EMPIRE|State that Palpatine proclaims after the Republic
+0|REBELL|Mitglied des Aufstands gegen das Imperium|REBEL|Member of the uprising against the Empire
+0|HOLOGRAMM|Projektion wie Leias Nachricht an Obi-Wan|HOLOGRAM|Projection like Leia’s message to Obi-Wan
+1|AMIDALA|Name, unter dem Padmé Königin von Naboo wurde|=|Name under which Padmé became Queen of Naboo
+1|CALRISSIAN|Nachname von Lando|=|Lando’s surname
+1|JINN|Nachname von Qui-Gon|=|Qui-Gon’s surname
+1|TIE|Abkürzung von Twin Ion Engine|=|Abbreviation of Twin Ion Engine
+1|MANDALORE|Heimatwelt, über die Herzogin Satine regiert|=|Homeworld ruled by Duchess Satine
+1|KUAT|Galaktischer Werftstandort mit vier Buchstaben|=|Galactic shipyard world with four letters
+1|FONDOR|Werftsystem aus dem Spiel, dessen Name mit F beginnt|=|Shipyard system in the game whose name begins with F
+1|CORVETTE|Schiffstyp der Tantive IV, ohne Klassenbezeichnung|CORVETTE|Ship type of Tantive IV, without the class designation
+1|TANTIVE|Name von Leias Schiff vor der römischen Vier|=|Name of Leia’s ship before the Roman numeral IV
+1|TWI LEK|Spezies von Hera Syndulla|=|Hera Syndulla’s species
+1|HERA|Vorname der Pilotin Syndulla|=|Given name of the pilot Syndulla
+1|EZRA|Vorname des Jedi-Lehrlings Bridger|=|Given name of the Jedi apprentice Bridger
+1|KANAN|Vorname, unter dem sich Jedi Jarrus vorstellt|=|Given name used by Jedi Jarrus
+1|ZEB|Spitzname von Garazeb Orrelios|=|Nickname of Garazeb Orrelios
+1|THRAWN|Name des Chiss-Großadmirals|=|Name of the Chiss Grand Admiral
+2|KRENNIC|Nachname des Direktors aus Rogue One|=|Surname of the director in Rogue One
+2|ERSO|Nachname von Galen und Jyn|=|Surname shared by Galen and Jyn
+2|MALBUS|Nachname von Baze aus Rogue One|=|Surname of Baze from Rogue One
+2|IMWE|Nachname von Chirrut, ohne Akzent|=|Surname of Chirrut, without accents
+2|ORRELIOS|Nachname von Garazeb, genannt Zeb|=|Surname of Garazeb, also known as Zeb
+2|WREN|Nachname der mandalorianischen Kämpferin Sabine|=|Surname of the Mandalorian fighter Sabine
+2|BRIDGER|Nachname von Ezra|=|Ezra’s surname
+2|JARRUS|Nachname, den der Jedi Kanan benutzt|=|Surname used by Jedi Kanan
+2|SYNDULLA|Familienname von Hera und Cham|=|Surname shared by Hera and Cham
+2|YULAREN|Nachname des Admirals mit Vornamen Wullf|=|Surname of the admiral whose first name is Wullf
+2|OPRESS|Nachname von Mauls Bruder Savage|=|Surname of Maul’s brother Savage
+2|KRYZE|Familienname von Satine und Bo-Katan|=|Surname shared by Satine and Bo-Katan
+2|CHISS|Spezies von Großadmiral Thrawn|=|Species of Grand Admiral Thrawn
+2|BACTA|Heilsubstanz im Tank, in dem Luke nach Hoth gepflegt wird|=|Healing substance in the tank where Luke recovers after Hoth
+2|KORRIBAN|Alternativer Name von Moraband|=|Alternate name for Moraband`};
+const pressPuzzleCatalog=pressReadCatalog(Object.fromEntries(Object.entries(pressPuzzleCatalogSource).map(([theme,rows])=>
+ [theme,rows+'\n'+pressCatalogAdditions[theme]])));
+const pressCatalogIndex=catalog=>new Map(Object.values(catalog).flat().map(row=>[row.id,row]));
+const pressPuzzleIndex=pressCatalogIndex(pressPuzzleCatalog);
 function pressDay(date=new Date()){
  return [String(date.getFullYear()).padStart(4,'0'),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 }
@@ -45072,7 +45167,7 @@ function pressPuzzleReadGrid(grid){
  const numbers=new Map([...starts].sort((a,b)=>a-b).map((position,index)=>[position,index+1]));
  return {solution,paths,cellWords,clueWords,numbers};
 }
-function pressGeneratePuzzle(day,settings){
+function pressGeneratePuzzle(day,settings,attempts=3){
  const config=pressPuzzleConfig(settings,settings?.language);
  if(!Number.isFinite(pressDayNumber(day)))throw new RangeError('Invalid crossword date');
  const {theme,type,level,size,language}=config;
@@ -45089,7 +45184,7 @@ function pressGeneratePuzzle(day,settings){
  const permitted=pool.filter(word=>!forbidden.has(word));
  const target={10:11,15:20,20:29}[size];
  let best=null;
- for(let attempt=0;attempt<3;attempt++){
+ for(let attempt=0;attempt<attempts;attempt++){
   const shuffled=pressPuzzleShuffle(permitted,random);
   const anchor=anchors[Math.floor(random()*anchors.length)]??shuffled[0];
   const grid=pressPuzzleBuild(size,type,[anchor,...shuffled.filter(word=>word!==anchor)],random,target);
@@ -45138,7 +45233,7 @@ function pressCleanPuzzleRecord(day,record){
   eligible:record.eligible,assisted:record.assisted,record:record.record===true,
   revealed:Array.isArray(record.revealed)?[...new Set(record.revealed.filter(i=>Number.isSafeInteger(i)&&read.solution[i]))]:[]};
 }
-const pressStoredCatalogs=new Map([[1,pressPuzzleIndex]]);
+const pressStoredCatalogs=new Map([[1,pressCatalogIndex(pressOriginalCatalog)],[2,pressPuzzleIndex]]);
 function pressUnpackPuzzle(record){
  if(!record?.packed||!record.grid||!pressPuzzleSizes.includes(record.grid.size)||typeof record.fill!=='string'||
     record.fill.length>record.grid.size**2||!Array.isArray(record.grid.words))return record;
@@ -45195,8 +45290,8 @@ function pressWritePuzzle(day,id,transform){
  return pressSaveVault({...previous,latest:day===pressDay()&&day>previous.latest?day:previous.latest,
   days:{...previous.days,[day]:next}})?next:null;
 }
-function pressCreatePuzzle(day,config,previous=null,forceArchive=false){
- const grid=pressGeneratePuzzle(day,config),now=pressDay(),latest=pressVault().latest;
+function pressCreatePuzzle(day,config,previous=null,forceArchive=false,grid=pressGeneratePuzzle(day,config)){
+ const now=pressDay(),latest=pressVault().latest;
  return {config,grid,fill:'.'.repeat(config.size*config.size),status:'playing',elapsed:0,hints:previous?.hints??0,
   attempts:(previous?.attempts??0)+1,changed:Date.now(),eligible:!forceArchive&&!previous&&day===now&&(!latest||day>=latest),
   assisted:false,record:false,revealed:[]};
@@ -45263,7 +45358,8 @@ const pressKnownNewsTypes={
  opening:['politics',95],empire:['politics',110],resistance:['politics',95],dissolved:['politics',100],
  vote:['politics',60],mandate:['diplomacy',93],control:['military',65],mandalore:['diplomacy',95],
  bank:['economy',85],accord:['diplomacy',72],yards:['industry',76],statement:['politics',56],bankRecovery:['economy',73],
-  crisis:['diplomacy',76],independence:['society',82],trade:['economy',72],victory:['military',106]
+  crisis:['diplomacy',76],independence:['society',82],trade:['economy',72],victory:['military',106],
+  deathNotice:['politics',97],jediCouncil:['politics',96],battle:['military',94],correction:['politics',92]
 };
 const pressBankPublicStatus=new Set(['liquidation','supervision','controlled']);
 const pressBankNotices={liquidation:'liquidation',supervision:'supervision',takeover:'controlled',recovery:'recovery'};
@@ -45274,8 +45370,14 @@ const pressOfficialSources=new Map([
  ['A local council declares independence','independence']
 ]);
 const pressPublicSpeakers=new Map([
- ['Padmé Amidala','padme'],['Bail Organa','bail'],['Riyo Chuchi','chuchi'],['Mas Amedda','amedda']
+ ['Senatorin Chuchi','chuchi'],['Padmé Amidala','padme'],['Bail Organa','bail'],['Riyo Chuchi','chuchi'],['Mas Amedda','amedda']
 ]);
+const pressPublicQuestionIds=['p1','p2','b1','b2','s1','m1'];
+function pressQuestionQuote(question){
+ if(!pressPublicRow(question))return;
+ return pressPublicQuestionIds.find(id=>DQ[id].w===question.speaker&&
+  (DQ[id].t===question.prompt||localizeText(DQ[id].t)===question.prompt));
+}
 function pressActiveFeeds(save=g){
  const active=['times','markets'];
  if(!save.im.on)active.push('republic','separatists');
@@ -45325,6 +45427,12 @@ function pressCollect(kind){
  };
  if(!old&&!g.im.on&&g.r===1)propose('opening','opening');
  if(current.imperial&&(!old||!old.imperial)&&(kind==='era'||old))propose('empire','empire');
+ const bulletin=state.foundingBulletin;
+ if(current.imperial&&kind==='era'&&bulletin?.round===g.r){
+  propose('founding:jedi','jediCouncil');
+  if(bulletin.dooku===true)propose('founding:dooku','deathNotice',{speaker:'dooku'});
+  delete state.foundingBulletin;
+ }
  if(current.rebels&&!old?.rebels)propose('rebels','resistance');
  if(old?.senate&&current.imperial&&!current.senate)propose('imperial-senate','dissolved');
  for(const row of g.banking?.records??[]){
@@ -45342,6 +45450,15 @@ function pressCollect(kind){
    propose('control:'+g.r+':'+world+':'+after,story,{world,before,after,...(related?{related:related.id}:{})});
   }
  }
+ for(const row of g.galactic?.transitions??[]){
+  if(!old||!pressPublicRow(row)||!Number.isSafeInteger(row.round)||row.round<old.round||row.round>g.r||
+     !['conquest','failed'].includes(row.cause)||!Number.isSafeInteger(row.world)||!(PD[row.world]?.[4]>=8)||
+     !pressKnownWorldOwners.has(row.side)||!pressKnownWorldOwners.has(row.other)||row.side===row.other)continue;
+  const won=row.cause==='conquest';
+  if(current.worlds[row.world]!== (won?row.side:row.other))continue;
+  propose(['battle',row.round,row.world,row.side,row.other,row.cause].join(':'),'battle',
+   {world:row.world,side:row.side,other:row.other,won});
+ }
  for(const row of g.galactic?.news??[]){
   if(!pressPublicRow(row)||!Number.isInteger(row.round)||row.round>g.r||row.round<(old?.round??g.r))continue;
   const title=Array.isArray(row.label)?row.label[1]:'';
@@ -45355,16 +45472,32 @@ function pressCollect(kind){
  }
  const publicFinal=['rep','sep','control','absolute'].includes(g.ov)?g.ov:'';
  if(kind==='final'&&publicFinal)propose('ending:'+publicFinal,'victory',{result:publicFinal});
- const sessions=g.journal.sessions;
- for(let index=old?.seenSession??sessions.length;index<sessions.length;index++){
-  const entry=sessions[index];
+ const sessions=g.journal.sessions,publishedVotes=new Map();
+ for(const issue of state.issues.filter(pressSafeIssue)){
+  for(const row of issue.articles){
+   if(['vote','mandate','correction'].includes(row?.type)&&pressSafeArticle(row))publishedVotes.set(row.reference,{issue,row});
+  }
+ }
+ for(const [index,entry] of sessions.entries()){
+  const previous=publishedVotes.get(entry?.id);
+  if(!previous&&index<(old?.seenSession??sessions.length))continue;
   if(!pressPublicRow(entry)||entry.faction!=='rep'||typeof entry.id!=='string'||entry.round>g.r||!entry.senateBallot)continue;
   const ballot=senateArchivedResult(entry),type=entry.senateBallot.type;
   if(!ballot||!Number.isInteger(type)||type<0||type>=sessionTypes.length)continue;
-  propose('senate:'+entry.id,type===shadowSenateType?'mandate':'vote',{
-   session:type,reference:entry.id,round:entry.round,for:ballot.loyal,against:ballot.against,abstain:ballot.abstain,passed:ballot.won});
-  const speaker=(entry.questions??[]).find(question=>pressPublicRow(question)&&pressPublicSpeakers.has(question.speaker));
-  if(speaker)propose('public-statement:'+entry.id,'statement',{speaker:pressPublicSpeakers.get(speaker.speaker),session:type,reference:entry.id});
+  const tally={session:type,reference:entry.id,round:entry.round,for:ballot.loyal,against:ballot.against,abstain:ballot.abstain,passed:ballot.won};
+  if(previous){
+   const {row,issue}=previous;
+   if(['for','against','abstain','passed'].some(field=>row[field]!==tally[field])){
+    propose('correction:'+issue.id+':'+entry.id,'correction',{...tally,related:issue.id,
+     prior:{for:row.for,against:row.against,abstain:row.abstain}});
+   }
+   continue;
+  }
+  propose('senate:'+entry.id,type===shadowSenateType?'mandate':'vote',tally);
+  const speakers=(Array.isArray(entry.questions)?entry.questions:[]).filter(question=>pressPublicRow(question)&&pressPublicSpeakers.has(question.speaker));
+  const quoted=speakers.find(pressQuestionQuote),speaker=quoted??speakers[0];
+  if(speaker)propose('public-statement:'+entry.id,'statement',{speaker:pressPublicSpeakers.get(speaker.speaker),session:type,
+   reference:entry.id,...(quoted?{question:pressQuestionQuote(quoted)}:{})});
  }
  // A session opened but not resolved remains eligible on the next settled round.
  current.seenSession=sessions.findIndex(row=>row.faction==='rep'&&pressPublicRow(row)&&!row.result&&row.round>=g.r-1);
@@ -45393,19 +45526,26 @@ function pressSafeArticle(row){
  if(!row||!Object.hasOwn(pressKnownNewsTypes,row.type)||typeof row.key!=='string'||row.key.length>160)return false;
  if(['control','mandalore','yards'].includes(row.type))return Number.isSafeInteger(row.world)&&Boolean(PD[row.world])&&
   pressKnownWorldOwners.has(row.before)&&pressKnownWorldOwners.has(row.after);
- if(['vote','mandate'].includes(row.type)){
+ if(['vote','mandate','correction'].includes(row.type)){
+  if(row.type==='correction'&&(!/^press-\d+$/.test(row.related)||!row.prior||
+    !['for','against','abstain'].every(key=>pressNonnegative(row.prior[key],1024))||
+    ![56,1024].includes(row.prior.for+row.prior.against+row.prior.abstain)))return false;
   return Number.isInteger(row.session)&&row.session>=0&&row.session<sessionTypes.length&&typeof row.reference==='string'&&
    ['for','against','abstain'].every(key=>pressNonnegative(row[key],1024))&&[56,1024].includes(row.for+row.against+row.abstain)&&
    row.passed===(row.for>row.against);
  }
  if(row.type==='bank')return pressBankPublicStatus.has(row.state);
  if(row.type==='statement')return [...pressPublicSpeakers.values()].includes(row.speaker)&&Number.isInteger(row.session)&&
-  row.session>=0&&row.session<sessionTypes.length&&typeof row.reference==='string';
+  row.session>=0&&row.session<sessionTypes.length&&typeof row.reference==='string'&&
+  (row.question===undefined||pressPublicQuestionIds.includes(row.question)&&pressPublicSpeakers.get(DQ[row.question].w)===row.speaker);
+ if(row.type==='deathNotice')return row.speaker==='dooku';
+ if(row.type==='battle')return Number.isSafeInteger(row.world)&&Boolean(PD[row.world])&&typeof row.won==='boolean'&&
+  pressKnownWorldOwners.has(row.side)&&pressKnownWorldOwners.has(row.other)&&row.side!==row.other;
  if(['accord','crisis'].includes(row.type))return pressKnownWorldOwners.has(row.side)&&pressKnownWorldOwners.has(row.other)&&row.side!==row.other;
  if(row.type==='independence')return Number.isSafeInteger(row.world)&&Boolean(PD[row.world]);
  if(row.type==='trade')return row.world===null||Number.isSafeInteger(row.world)&&Boolean(PD[row.world]);
  if(row.type==='victory')return ['rep','sep','control','absolute'].includes(row.result);
- return ['opening','empire','resistance','dissolved','bankRecovery'].includes(row.type);
+ return ['opening','empire','resistance','dissolved','bankRecovery','jediCouncil'].includes(row.type);
 }
 function pressHistoricalYear(issue){
  if(issue.calendar==='yavin')return tr('Schlachtjahr von Yavin','Year of the Battle of Yavin');
@@ -45414,7 +45554,7 @@ function pressHistoricalYear(issue){
 function pressArticle(row,feed){
  const nomination=tr('Bestätigte Nachricht','Confirmed report');
  const head=(de,en)=>tr(de,en),name=(id)=>galacticName(id);
- let title,lead,detail='',type=nomination;
+ let title,lead,detail='',quote='',type=nomination;
  if(row.type==='opening'){
   title=head('Die Klonkriege beginnen','The Clone Wars begin');
   lead=head('Die Republik und die Separatisten treten als gegnerische Mächte an. Diese Ausgabe dokumentiert den Beginn der Kampagne.',
@@ -45425,6 +45565,27 @@ function pressArticle(row,feed){
    'The Galactic Empire has been founded. The Republic era of this campaign has ended.');
   detail=head('Frühere republikanische und separatistische Ausgaben bleiben im Archiv verfügbar.',
    'Earlier Republic and Separatist editions remain available in the archive.');
+ }else if(row.type==='deathNotice'){
+  title=head('Imperiale Regierung meldet den Tod von Count Dooku','Imperial government announces the death of Count Dooku');
+  lead=head('Die Regierung hat bei der Staatsgründung den Tod des früheren separatistischen Anführers bekannt gegeben.',
+   'At the founding of the Empire, the government announced the death of the former Separatist leader.');
+  detail=head('Die Mitteilung nennt weder den Ort noch die Umstände seines Todes.',
+   'The announcement gives neither the location nor the circumstances of his death.');
+  type=head('Amtliche Mitteilung','Official announcement');
+ }else if(row.type==='jediCouncil'){
+  title=head('Der Jedi-Rat verliert seine öffentliche Rolle','The Jedi Council loses its public role');
+  lead=head('Mit dem Ende der Republik endet auch die offizielle Rolle des Jedi-Rats innerhalb ihrer Institutionen.',
+   'The end of the Republic also ends the Jedi Council’s official role within its institutions.');
+  detail=head('Die neue Regierung und der Imperiale Senat übernehmen die öffentlichen Staatsgeschäfte.',
+   'The new government and the Imperial Senate take over public affairs.');
+ }else if(row.type==='battle'){
+  const world=PD[row.world][0],side=name(row.side),other=name(row.other);
+  title=row.won?head('Schlacht um '+world+' endet mit Kontrollwechsel','Battle for '+world+' ends in a change of control'):
+   head('Angriff auf '+world+' scheitert','Assault on '+world+' fails');
+  lead=row.won?head(side+' übernimmt die Kontrolle über '+world+'.',side+' takes control of '+world+'.'):
+   head(other+' hält '+world+' nach dem Angriff durch '+side+'.',other+' holds '+world+' after the assault by '+side+'.');
+  detail=head('Die Meldung beruht auf dem öffentlichen territorialen Verlauf. Truppenstärken und Einsatzpläne sind nicht Teil des Berichts.',
+   'This report is based on the public territorial record. It does not disclose force strength or operational plans.');
  }else if(row.type==='resistance'){
   title=head('Die Rebellenallianz tritt öffentlich in Erscheinung','The Rebel Alliance emerges publicly');
   lead=head('Die Allianz erscheint als eigenständige Macht auf der öffentlichen galaktischen Karte.',
@@ -45482,6 +45643,16 @@ function pressArticle(row,feed){
   title=head(actor+' ergreift im Senat das Wort',actor+' takes the floor in the Senate');
   lead=head('Das öffentliche Protokoll dokumentiert den Beitrag in der Sitzung „'+localizeText(sessionTypes[row.session][0])+'“.',
    'The public record documents the appearance in “'+localizeText(sessionTypes[row.session][0])+'”.');
+  if(row.question)quote=localizeText(DQ[row.question].t);
+ }else if(row.type==='correction'){
+  title=head('Richtigstellung zum veröffentlichten Abstimmungsergebnis','Correction to the published vote result');
+  lead=head('Das öffentliche Sitzungsprotokoll weist für dieselbe Abstimmung korrigierte Zahlen aus. Die ursprüngliche Meldung bleibt im Archiv.',
+   'The public session record gives revised figures for the same vote. The original report remains in the archive.');
+  detail=head('Ursprünglich '+[row.prior.for,row.prior.against,row.prior.abstain].map(value=>localizedNumber(value)).join(' / ')+
+   '. Korrigiert '+[row.for,row.against,row.abstain].map(value=>localizedNumber(value)).join(' / ')+' (dafür / dagegen / Enthaltung).',
+   'Originally '+[row.prior.for,row.prior.against,row.prior.abstain].map(value=>localizedNumber(value)).join(' / ')+
+   '. Corrected to '+[row.for,row.against,row.abstain].map(value=>localizedNumber(value)).join(' / ')+' (for / against / abstained).');
+  type=head('Richtigstellung','Correction');
  }else if(row.type==='victory'){
   const winner=row.result==='rep'?name('rep'):row.result==='sep'?name('sep'):name('imp');
   title=head(winner+' entscheidet den Konflikt für sich',winner+' prevails in the conflict');
@@ -45511,7 +45682,17 @@ function pressArticle(row,feed){
   rebel:['Der Rebellenfunk bewertet die Meldung aus Sicht der politischen Selbstbestimmung.',
    'Rebel broadcasters assess the news from the perspective of political self-determination.']
  };
- return {title,lead,detail,type,comment:tr(...angles[feed]),desk:pressKnownNewsTypes[row.type][0]};
+ const desk=pressKnownNewsTypes[row.type][0];
+ if(row.type==='vote'){
+  if(feed==='republic')title=row.passed?head('Senat gibt der Republik ein Mandat','Senate gives the Republic a mandate'):
+   head('Republikanische Vorlage erhält keine Mehrheit','Republic motion falls short of a majority');
+  if(feed==='separatists')title=head('Abstimmung offenbart Kräfteverhältnis auf Coruscant','Vote reveals balance of power on Coruscant');
+ }
+ if(feed==='markets'&&(row.type==='bank'||row.type==='bankRecovery')){
+  detail=head('Für Mitglieder und Kreditnehmer ist maßgeblich, welcher Aufsichtsstatus im öffentlichen Bankenprotokoll vermerkt ist.',
+   'For members and borrowers, the key detail is the oversight status recorded in the public banking record.');
+ }
+ return {title,lead,detail,quote,type,comment:tr(...angles[feed]),desk};
 }
 
 
@@ -45652,9 +45833,9 @@ function pressPuzzleMarkup({print=false,mode='clean'}={}){
  return intro+'<div class="press-puzzle-tools">'+(day!==today?'<button type="button" data-puzzle-date="'+today+'">'+tr('Tagesrätsel öffnen','Open today’s crossword')+'</button>':'')+
   (day!==today?'<span>'+tr('Archiv · ohne Tageswertung','Archive · no daily credit')+'</span>':'')+'</div>'+grid+
   '<p data-puzzle-message role="status">'+guideEscape(pressPuzzleMessage)+'</p>'+
-  '<details data-press-detail="stats"><summary>'+tr('Meine Rätselstatistik','My crossword statistics')+'</summary>'+pressPuzzleStatsMarkup()+'</details>'+
+  '<details data-press-detail="stats"><summary>'+tr('Meine Rätselstatistik','My crossword statistics')+'</summary><div data-puzzle-stats></div></details>'+
   '<details data-press-detail="dates"><summary>'+tr('Rätselkalender und Archiv','Crossword calendar and archive')+'</summary>'+
-  pressPuzzleCalendar()+'<form data-puzzle-date-form><label>'+tr('Datum öffnen','Open date')+' <input type="date" name="date" required max="'+today+
+  '<div data-puzzle-calendar></div><form data-puzzle-date-form><label>'+tr('Datum öffnen','Open date')+' <input type="date" name="date" required max="'+today+
   '" value="'+day+'"></label><button>'+tr('Öffnen','Open')+'</button></form></details>'+
   '<details><summary>'+tr('Rätseldaten verwalten','Manage crossword data')+'</summary>'+
   '<div class="press-puzzle-actions"><button type="button" data-puzzle-action="export">'+tr('Rätseldaten exportieren','Export crossword data')+'</button>'+
@@ -45703,6 +45884,31 @@ function pressPuzzleDownload(){
  if(!text)return;
  const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),link=document.createElement('a');
  link.href=url;link.download='galactic-times-crosswords-'+pressDay()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function pressGenerateResponsive(day,config){
+ if(typeof Worker!=='function')return Promise.resolve().then(()=>pressGeneratePuzzle(day,config));
+ const source=[
+  'const pressPuzzleVersion='+pressPuzzleVersion+',pressCatalogVersion='+pressCatalogVersion+';',
+  'const pressPuzzleSizes='+JSON.stringify(pressPuzzleSizes)+',pressPuzzleTypes='+JSON.stringify(pressPuzzleTypes)+
+   ',pressPuzzleThemes='+JSON.stringify(pressPuzzleThemes)+',pressPuzzleCatalog='+JSON.stringify(pressPuzzleCatalog)+';',
+  ...[pressDayNumber,pressPuzzleConfig,pressPuzzleRandom,pressPuzzleShuffle,pressPuzzlePosition,pressPuzzleBuild,
+   pressPuzzleReadGrid,pressGeneratePuzzle].map(fn=>fn.toString()),
+  'onmessage=({data})=>{try{postMessage({grid:pressGeneratePuzzle(...data)});}catch(error){postMessage({error:error.message});}};'
+ ].join('\n');
+ const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+ return new Promise((resolve,reject)=>{
+  let worker;
+  const close=()=>{worker?.terminate();URL.revokeObjectURL(url);};
+  try{
+   worker=new Worker(url);
+   worker.onmessage=({data})=>{close();if(data.grid)resolve(data.grid);else reject(new Error(data.error));};
+   worker.onerror=event=>{
+    event.preventDefault();close();
+    try{resolve(pressGeneratePuzzle(day,config));}catch(error){reject(error);}
+   };
+   worker.postMessage([day,config]);
+  }catch{close();try{resolve(pressGeneratePuzzle(day,config));}catch(error){reject(error);}}
+ });
 }
 function pressPuzzleBind(root){
  const day=pressPuzzleDay||pressDay(),row=pressVault().days[day],layout=row&&pressPuzzleReadGrid(row.grid);
@@ -45836,21 +46042,28 @@ function pressPuzzleBind(root){
    return config;
   };
   form.addEventListener('change',update);update();
-  form.addEventListener('submit',event=>{
+  form.addEventListener('submit',async event=>{
    event.preventDefault();
-   if(pressVaultUnavailable)return;
+   if(pressVaultUnavailable||form.getAttribute('aria-busy')==='true')return;
    const original=readCurrent(),config=update();
    if(original?.status&&original.status!=='playing')return;
    if(original&&pressRecordKey(config)===pressRecordKey(original.config)&&config.timer===original.config.timer)return;
    if(original&&!confirm(tr('Die neue Konfiguration ersetzt deine bisherigen Eingaben. Dieser Versuch zählt weder für die Serie noch für Bestzeiten. Fortfahren?',
     'This replaces your entries. The replacement does not count towards streaks or personal bests. Continue?')))return;
    pressPuzzlePause();
+   form.setAttribute('aria-busy','true');
+   const submit=form.querySelector('button[type=submit]');
+   submit.disabled=true;
+   announce('Das Rätsel wird erstellt.','Building the crossword.');
    try{
-    const next=pressWritePuzzle(day,original?.grid.id??null,old=>pressCreatePuzzle(day,config,old));
+    const grid=await pressGenerateResponsive(day,config);
+    if(!root.isConnected)return;
+    const next=pressWritePuzzle(day,original?.grid.id??null,old=>pressCreatePuzzle(day,config,old,false,grid));
     if(!next){pressPuzzleStorageError();message.textContent=pressPuzzleMessage;return;}
     const store=pressVault();pressSaveVault({...store,defaults:config});
     pressPuzzleCell=pressPuzzleWord=-1;pressPuzzleWrong.clear();pressPuzzleMessage='';pressRender();
    }catch{announce('Das Rätsel konnte nicht erstellt werden.','The crossword could not be created.');}
+   finally{form.removeAttribute('aria-busy');submit.disabled=false;}
   });
  }
  root.addEventListener('click',event=>{
@@ -45901,6 +46114,12 @@ function pressPuzzleBind(root){
   const reveal=action==='reveal-letter'?[pressPuzzleCell]:action==='reveal-word'?slots:all;
   commit(reveal.map(i=>[i,layout.solution[i]]),{hint:true,force:action==='reveal-grid'});
  });
+ for(const [selector,render] of [['[data-puzzle-stats]',pressPuzzleStatsMarkup],['[data-puzzle-calendar]',pressPuzzleCalendar]]){
+  const element=root.querySelector(selector),details=element.closest('details');
+  const paint=()=>{if(details.open)element.innerHTML=render();};
+  details.addEventListener('toggle',paint);
+  paint();
+ }
  root.querySelector('[data-puzzle-date-form]').addEventListener('submit',event=>{
   event.preventDefault();pressPuzzleDateSelect(new FormData(event.target).get('date'));
  });
@@ -45983,15 +46202,17 @@ function pressArticleMarkup(row,feed,issue,lead=false,print=false){
  const text=pressArticle(row,feed),heading=lead?'h3':'h4',key=pressReadingKey(issue,feed,row);
  return '<article class="press-story'+(lead?' press-lead':'')+'"><p class="press-kicker">'+tr(...pressDesks[text.desk])+' · '+guideEscape(text.type)+'</p>'+
   '<'+heading+'>'+guideEscape(text.title)+'</'+heading+'><div class="press-story-prose"><p>'+guideEscape(text.lead)+'</p>'+
-  (text.detail?'<p>'+guideEscape(text.detail)+'</p>':'')+'</div>'+
-  (lead&&['vote','mandate'].includes(row.type)?pressChart(row):'')+
+  (text.detail?'<p>'+guideEscape(text.detail)+'</p>':'')+
+  (text.quote?'<blockquote>'+guideEscape(text.quote)+'</blockquote>':'')+'</div>'+
+  (lead&&['vote','mandate','correction'].includes(row.type)?pressChart(row):'')+
   (!print?'<div class="press-story-tools"><button type="button" data-press-star="'+guideEscape(key)+'" aria-pressed="'+pressReading().stars.includes(key)+'">'+
    tr('Lesezeichen','Bookmark')+'</button>'+
    (row.speaker?'<button type="button" data-press-person="'+row.speaker+'">'+tr('Charakterprofil','Character profile')+'</button>':'')+
    (Number.isInteger(row.world)?'<button type="button" data-press-world="'+row.world+'">'+tr('System auf der Karte','System on map')+'</button>':'')+
    (row.reference?'<button type="button" data-press-session="'+guideEscape(row.reference)+'">'+tr('Sitzungsprotokoll','Session record')+'</button>':'')+
    (row.related&&pressValidIssues().some(item=>item.id===row.related)?'<button type="button" data-press-issue="'+guideEscape(row.related)+
-    '" data-press-edition-feed="'+feed+'">'+tr('Frühere Meldung','Earlier report')+'</button>':'')+'</div>':'')+'</article>';
+    '" data-press-edition-feed="'+feed+'">'+(row.type==='correction'?tr('Ursprüngliche Meldung','Original report'):
+     tr('Frühere Meldung','Earlier report'))+'</button>':'')+'</div>':'')+'</article>';
 }
 function pressPageMarkup(issue,feed,page,{print=false,mode='clean'}={}){
  const service=pressFeeds[feed],rows=pressPageArticles(issue,feed,page);
@@ -46025,9 +46246,9 @@ function pressPageMarkup(issue,feed,page,{print=false,mode='clean'}={}){
  return '<section class="press-paper" data-press-paper="'+page+'">'+masthead+content+
   '<footer class="press-paper-footer"><span>'+guideEscape(service[0])+'</span><span>'+pageNumber+'</span></footer></section>';
 }
-function pressArchiveMatches(issue,filter){
+function pressArchiveMatches(issue,filter,read){
  if(filter.special&&!issue.special||filter.epoch&&String(issue.epoch)!==filter.epoch)return [];
- const read=pressReading(),query=guideNormalize(filter.query);
+ const query=guideNormalize(filter.query);
  return issue.feeds.filter(feed=>Object.hasOwn(pressFeeds,feed)&&(!filter.feed||feed===filter.feed)).flatMap(feed=>{
   const articles=issue.articles.filter(pressSafeArticle).filter(row=>{
    const text=pressArticle(row,feed),key=pressReadingKey(issue,feed,row);
@@ -46038,8 +46259,9 @@ function pressArchiveMatches(issue,filter){
  });
 }
 function pressArchiveList(all){
- const matched=(pressArchiveFilter.order==='old'?all:[...all].reverse()).flatMap(issue=>pressArchiveMatches(issue,pressArchiveFilter));
- const result=matched.slice(0,pressLimit),reads=pressReading();
+ const reads=pressReading();
+ const matched=(pressArchiveFilter.order==='old'?all:[...all].reverse()).flatMap(issue=>pressArchiveMatches(issue,pressArchiveFilter,reads));
+ const result=matched.slice(0,pressLimit);
  return '<div class="press-archives">'+(result.length?result.map(({issue,feed,articles})=>{
    const key=pressReadingKey(issue,feed);
    return '<div class="press-archive-row"><button type="button" data-press-issue="'+issue.id+'" data-press-edition-feed="'+feed+'">'+
@@ -46065,7 +46287,7 @@ function pressArchiveMarkup(all){
   '<label><input type="checkbox" data-press-filter="star" '+(filter.star?'checked':'')+'> '+tr('Favoriten und Lesezeichen','Favourites and bookmarks')+'</label>'+
   '<label><input type="checkbox" data-press-filter="special" '+(filter.special?'checked':'')+'> '+tr('Sonderausgaben','Special editions')+'</label>'+
   '<button type="button" data-press-mark-all>'+tr('Alles als gelesen markieren','Mark all as read')+'</button></div>'+
-  '<div data-press-archive-list>'+pressArchiveList(all)+'</div></details>';
+  '<div data-press-archive-list></div></details>';
 }
 function pressPrint(issue,feed,which,mode){
  const prior=document.querySelector('#press-print-root');prior?.remove();
@@ -46137,8 +46359,11 @@ function pressRender(){
  if(pressFull){root.tabIndex=-1;root.focus({preventScroll:true});}
  pressMarkCurrent(issue,feed,pressPageArticles(issue,feed,pressPage));
  const archive=root.querySelector('.press-archive');
- archive.addEventListener('toggle',()=>{pressArchiveOpen=archive.open;});
- const redraw=()=>root.querySelector('[data-press-archive-list]').innerHTML=pressArchiveList(all);
+ const redraw=()=>{
+  if(archive.open)root.querySelector('[data-press-archive-list]').innerHTML=pressArchiveList(all);
+ };
+ archive.addEventListener('toggle',()=>{pressArchiveOpen=archive.open;redraw();});
+ redraw();
  for(const field of root.querySelectorAll('[data-press-filter]'))field.addEventListener(field.type==='search'?'input':'change',()=>{
   pressArchiveFilter[field.dataset.pressFilter]=field.type==='checkbox'?field.checked:field.value;pressLimit=18;redraw();
  });
