@@ -2615,6 +2615,27 @@ html[data-suite-locked] .strategy-window-frame [data-suite-dock]{pointer-events:
 [data-suite-stack-tabs] button{font-size:.83em;margin:0;padding:.28rem .4rem}
 [data-suite-stack-tabs] button[aria-pressed=true]{color:#ffe0a6;border-color:#96784f;background:#332b24}
 
+
+.suite-linked-window{
+ top:calc(var(--strategy-hud-bottom,6.5rem) + .55rem);bottom:auto;
+ width:min(21rem,calc(100vw - 2*var(--strategy-inset)));max-height:calc(100dvh - var(--strategy-hud-bottom,6.5rem) - 4.1rem);
+}
+.suite-linked-window[data-suite-linked=yard]{left:auto;right:var(--strategy-inset)}
+.suite-linked-window [data-galactic-income]{font-size:.87em}
+@media(max-width:720px){
+ .suite-linked-window{top:auto;bottom:calc(var(--strategy-inset) + var(--strategy-toolbar-height,3rem) + .4rem);max-height:33dvh}
+ .suite-linked-window[data-suite-linked=economy]:has(~ .suite-linked-window[data-suite-linked=yard]:not([hidden])){
+  bottom:calc(var(--strategy-inset) + var(--strategy-toolbar-height,3rem) + 35dvh)
+ }
+}
+
+.suite-companion-head{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;padding:.65rem 1rem;background:#101b2a;color:#ecf2fa;border-bottom:1px solid #2f4359}
+.suite-companion-head :is(button,select){margin:0}
+.suite-companion-head [data-suite-raise]{margin-inline-start:auto}
+[data-strategy-companion] [data-strategy-toggle]{display:none}
+.suite-companion-wait{max-width:48rem;margin:1rem auto}
+details[data-suite-forecast]{margin:.75rem 0;padding:.6rem .8rem;border:1px solid #3c5169;border-radius:.45rem;background:#111b29;color:#e3edf8}
+details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast] li>div{color:#b4c6de}
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -2870,7 +2891,7 @@ const SC=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" aria-labe
 </svg>`;
 
 /* ===== SPIELLOGIK ===== */
-const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(cfg.a)writeCampaignSave()},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
+const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(suiteCompanion){suiteCompanion.changed(g);return;}if(cfg.a)writeCampaignSave();suiteExternalSchedule()},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
 function campaignEffectPool(key){
  return key in g.R?g.R:key in g.S?g.S:key in g.o?g.o:key in g.im?g.im:key in g.cv?g.cv:g;
 }
@@ -2997,7 +3018,7 @@ function endRound(){
  g.rep=roundReport('Lagebericht','Runde '+g.r,
   [['Frontlage',g.fro>55?'Die Republik drängt vor':g.fro<45?'Die Separatisten drängen vor':'Die Front ist ausgeglichen'],['Politische Bedrohung (Padmé &amp; Bail)',thr()+'/100']],
   [['Republik',g.st.inc,re,R.kas],['Separatisten',g.st.si,se,S.res]],
-  [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]],causes.rows);g.m='rep';statCampaignData().republicBudget=[ri,g.st.inc-ri,si,g.st.si-si];statsSnapshot('end');if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
+  [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]],causes.rows);g.m='rep';galacticCaptureHistory();statCampaignData().republicBudget=[ri,g.st.inc-ri,si,g.st.si-si];statsSnapshot('end');if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
 const chancellorControlLimits={confidence:0,opposition:95,oppositionConfidence:30,loyalty:0,identity:100};
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  const limit=chancellorControlLimits;
@@ -3013,12 +3034,12 @@ function upd(){const t=$('#tp'),y=$('#eyes');
  if(t)t.innerHTML=`Runde <b>${g.r}</b>`;
  refreshConflict();
  if(y)y.setAttribute('opacity',(.1+g.ver/110).toFixed(2));commandRefresh();}
-function go(){inG=1;if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
+function go(){inG=1;if(suiteCompanion){suiteCompanionHeader();if(suiteCompanionWaiting())return;}if(g.ov)return over();document.body.classList.toggle('imperial',!!g.im.on);if(g.im.on)return imperialGo();if(g.campaign.transition)return orderPanel();if(g.sitting)return deb();if(g.office)tab='lage';
  A.innerHTML=commandShell(TB);
  upd();tabv()}
 function lage(){$('#mn').innerHTML=commandRepublicDashboard();upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
-function bd(i,v){if(![0,1].includes(i)||![0,1,2].includes(v))return;g.b[i]=v;tabv()}
-function tabv(){if(tab!=='press'){pressPuzzlePause();pressFull=false;}try{return renderCampaignPanel()}finally{commandRefresh();}}
+function bd(i,v){if(![0,1].includes(i)||![0,1,2].includes(v))return;g.b[i]=v;suiteCompanion?.changed(g);suiteExternalSchedule();tabv()}
+function tabv(){if(suiteCompanion){suiteCompanionHeader();if(suiteCompanionWaiting())return;}if(tab!=='press'){pressPuzzlePause();pressFull=false;}try{return renderCampaignPanel()}finally{commandRefresh();}}
 function renderCampaignPanel(){if(tab==='press')return pressRender();if((tab==='mil'||tab==='army')&&warShipyardActive())return warShipyardDesk();if(tab==='factions')return galacticFactionDesk();if(tab==='units')return expansionDesk();if(tab==='shadow')return shadowPanel();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil'&&warMilitaryFleetView())Q(warMilitaryNavigation()+warCloneFleetPanel());else if(tab=='mil')Q(warMilitaryNavigation()+warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
@@ -6459,7 +6480,7 @@ function imperialEnd(){
   [['Rebellenbedrohung',m.rb+'/100'],['Stabilität',m.st+'/100']],
   [['Imperium',m.i1,m.i2,m.ik]],
   [['Warnungen',alerts],['Wirtschaft und Systeme',finance],['Widerstand',resistance],['Charaktere',people]],causes.rows);
- g.m='rep';VH='';statsSnapshot('end');auto();
+ g.m='rep';VH='';galacticCaptureHistory();statsSnapshot('end');auto();
 }
 function campaignThrone(){
  $('#mn').innerHTML=commandImperialDashboard();
@@ -6509,6 +6530,7 @@ function imperialGo(){
 }
 
 function loadGameData(x,key=null,skipInitialAutosave=false){
+ if(suiteCompanion){suiteCompanion.load(x,key,skipInitialAutosave);return;}
  const keepStrategy=strategyState.enabled;
  menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=key;
  strategyState.enabled=keepStrategy;
@@ -7749,7 +7771,7 @@ function atlasGraphic(strategy=null){
  let underlay=live?atlasUnderlay.replace(/\batlas(Glow|Grid|Cloud)\b/g,'strategyAtlas$1'):atlasUnderlay;
  if(enhanced&&!suiteOpt('stars'))underlay=underlay.replace(atlasStars,'');
  const history=!live&&galacticFrame(),projection=strategy?.projection??1;
- const old=enhanced?suiteHistoryFrames()[suiteHistoric]:null;
+ const frames=enhanced?suiteHistoryFrames():[],old=frames[suiteHistoric],compare=frames[suiteHistoricTarget];
  return `<svg id="${chart}" viewBox="0 0 ${atlasW*projection} ${atlasH}" aria-label="${tr('Galaktische Sternenkarte','Galactic star map')}" role="group">
  ${live?'<g transform="scale('+projection+' 1)">':''}${underlay}<g class="atlas-routes">${atlasRouteMarkup}</g>
  ${(strategy?.mode==='military'||strategy?.mode==='supply'||enhanced&&suiteOpt('secondLayer')==='supply')&&
@@ -7761,7 +7783,7 @@ function atlasGraphic(strategy=null){
   const owner=galacticDisplayOwner(i,live),selected=i===(strategy?.world??PS),spot=selected?5.5:priority?3.5:2.1;
   const privateMap=enhanced&&suiteOpt('streamer');
   const war=history||privateMap?'':warMapStatus(i,active,side),layer=galacticMapClassValue(i,active,shadowIntel.get(i),strategy);
-  const filtered=enhanced&&!suiteWorldFilter(i,active,old);
+  const filtered=enhanced&&!suiteWorldFilter(i,active,old,compare);
   const fill=privateMap?suiteStyleColor(owner):layer.color||(enhanced?suiteStyleColor(owner):galacticColor(owner));
   return `<g class="atlas-world${filtered?' suite-filtered':''}${selected?' atlas-selected':''}${priority?' atlas-major':''}${atlasLandmarkNames.has(name)?' atlas-landmark':''}" data-atlas-world="${i}" data-owner="${guideEscape(owner)}" aria-label="${guideEscape(name)}">
   ${enhanced?suiteTooltip(i,owner,active,war,layer.title):`<title>${guideEscape(name)} · ${guideEscape(atlasOwnerLabel(owner))}${war?' · '+war:''}${layer.title?' · '+guideEscape(layer.title):''}</title>`}
@@ -7770,7 +7792,7 @@ function atlasGraphic(strategy=null){
   ${selected?`<circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#f8e7c5" stroke-width="1.5"/>`:''}
   ${i===strategy?.eventWorld?`<circle class="strategy-event-ring" cx="${x}" cy="${y}" r="15"/>`: ''}
   <circle cx="${x}" cy="${y}" r="${spot}" fill="${fill}" stroke="${owner==='Bankenclan'?'#86b59d':'#131926'}" stroke-width="1"/>
-  ${galacticSystemBoundary(x,y,spot,owner,strategy?.mode,enhanced?suiteStyleColor(owner):null)}${privateMap?'':shadowAtlasMarker(shadowIntel.get(i),x,y,spot)}${privateMap?'':warAtlasYardMarker(i,side,x,y,spot,live)}${enhanced?suiteWorldSvg(i,x,y,spot,active,old,shadowIntel.get(i),strategy?.eventWorld):''}<text x="${x+7}" y="${y-6}" class="atlas-system-label">${guideEscape(name)}</text></g>`;
+  ${galacticSystemBoundary(x,y,spot,owner,strategy?.mode,enhanced?suiteStyleColor(owner):null)}${privateMap?'':shadowAtlasMarker(shadowIntel.get(i),x,y,spot)}${privateMap?'':warAtlasYardMarker(i,side,x,y,spot,live)}${enhanced?suiteWorldSvg(i,x,y,spot,active,old,shadowIntel.get(i),strategy?.eventWorld,compare):''}<text x="${x+7}" y="${y-6}" class="atlas-system-label">${guideEscape(name)}</text></g>`;
  }).join('')}</svg>`;
 }
 function atlasSelectMarkup(systems=atlasAlphabetic){
@@ -22981,19 +23003,23 @@ function warBuildOrderCard(job){
   (job.id!=null?'<button type="button" class="danger" data-yard-cancel-build="'+job.id+'">'+warL('Bauabbruch prüfen','Review cancellation')+'</button>':'')+
   '</article>';
 }
-function warShipyardBuild(view,rows,active){
- if(!active)return '<p>'+warL('Die Werftaufträge dieser Fraktion sind archiviert.','This faction’s shipyard orders are archived.')+'</p>';
- const imp=view.faction==='imp',c=g.im.c;
- const orders=imp?c.builds.filter(job=>fleetUnits.includes(job.k)).map(job=>({
-  id:job.order?.id??warLegacyBuildToken(job),name:warShipyardClass('imp',job.k)+' · '+job.quantity,
+function warProductionOrders(faction){
+ if(!warSides().includes(faction))return [];
+ const c=g.im.c;
+ return faction==='imp'?c.builds.filter(job=>fleetUnits.includes(job.k)).map(job=>({
+  id:job.order?.id??warLegacyBuildToken(job),kind:job.k,name:warShipyardClass('imp',job.k)+' · '+job.quantity,
   remaining:Math.max(0,warBuildCompletion(job)-c.turn),due:g.r+Math.max(0,warBuildCompletion(job)-c.turn),yard:job.yard,
   start:job.order?g.r-c.turn+job.order.started:null,paid:job.order?.paid,
   rush:warConstructionRushQuote('imp',job.order?.id)
- })):warCloneBuildPipeline(view.faction).map((ship,_,pipeline)=>({
-  id:ship.id,name:ship.name+(ship.build?.order?' · '+warL('Auftrag','Order')+' '+ship.build.order:''),remaining:ship.repairAt-g.r,due:ship.repairAt,yard:ship.yard,
-  start:ship.build?.started,paid:ship.build?.paid,rush:warConstructionRushQuote(view.faction,ship.id,pipeline),
+ })):warCloneBuildPipeline(faction).map((ship,_,pipeline)=>({
+  id:ship.id,kind:ship.kind,order:ship.build?.order,name:ship.name+(ship.build?.order?' · '+warL('Auftrag','Order')+' '+ship.build.order:''),remaining:ship.repairAt-g.r,due:ship.repairAt,yard:ship.yard,
+  start:ship.build?.started,paid:ship.build?.paid,rush:warConstructionRushQuote(faction,ship.id,pipeline),
   promote:ship.build?.started>g.r&&pipeline.some(row=>row.build?.started>g.r&&row.repairAt<ship.repairAt)
  }));
+}
+function warShipyardBuild(view,rows,active){
+ if(!active)return '<p>'+warL('Die Werftaufträge dieser Fraktion sind archiviert.','This faction’s shipyard orders are archived.')+'</p>';
+ const imp=view.faction==='imp',orders=warProductionOrders(view.faction);
  const catalogue=imp?unitPlans.flatMap(([kind],index)=>fleetUnits.includes(kind)
   ?[{...warImperialBuildQuote(index),index}]:[]):Object.keys(warCloneFleets[view.faction]).map(kind=>({
   ...warCloneBuildQuote(view.faction,kind),index:kind
@@ -41310,9 +41336,10 @@ function galacticCaptureHistory(){
  galacticObserveTenures(s,codes);
  const last=s.history.at(-1),epoch=g.campaign.epoch;
  const presence=galacticPresence();
- const row={round:g.r,epoch,codes,date:campaignDate(),seats:Object.fromEntries(galacticFactionIds()
+ const blocks=g.pn.map((p,i)=>p.b>0?String.fromCharCode(i+1024):'').join('');
+ const row={round:g.r,epoch,codes,blocks,date:campaignDate(),seats:Object.fromEntries(galacticFactionIds()
   .filter(id=>galacticKinds[id]||galacticPolity(id)).map(id=>[id,galacticSeat(id,presence[id],false)]).filter(([,seat])=>seat>=0))};
- if(last?.codes===codes&&last.epoch===epoch&&last.date===row.date&&JSON.stringify(last.seats)===JSON.stringify(row.seats))return;
+ if(last?.round===row.round&&last.codes===codes&&last.blocks===blocks&&last.epoch===epoch&&last.date===row.date&&JSON.stringify(last.seats)===JSON.stringify(row.seats))return;
  if(last?.round===g.r&&last.epoch===epoch)s.history[s.history.length-1]=row;
  else {s.history.push(row);if(s.history.length>85)galacticArchiveFrame(s,s.history.shift());}
 }
@@ -41870,6 +41897,7 @@ function galacticValidSave(save){
    a&&id(a.civilian)&&id(a.military)&&a.civilian!==a.military&&round(a.round)))&&
   state.history.every((r,i)=>round(r.round)&&r.round>=(state.history[i-1]?.round??0)&&Number.isInteger(r.epoch)&&r.epoch>=1&&r.epoch<=6&&
    typeof r.codes==='string'&&r.codes.length===save.pn?.length&&[...r.codes].every(c=>galacticDecode(c.charCodeAt(0),save))&&
+   galacticBlockedFrameValid(r.blocks,save.pn?.length)&&
    (r.date===undefined||typeof r.date==='string'&&r.date.length<80)&&
    (r.seats===undefined||map(r.seats)&&Object.entries(r.seats).every(([f,i])=>id(f)&&Number.isInteger(i)&&i>=0&&i<PD.length)))&&
   map(state.pacts)&&Object.keys(state.pacts).length<=90&&Object.entries(state.pacts).every(([key,p])=>p&&id(p.a)&&id(p.b)&&p.a!==p.b&&
@@ -41952,10 +41980,10 @@ function galacticArchivedFrames(archive){
  const cached=galacticHistoryCache.get(archive);
  if(cached?.length===archive.entries.length+1)return cached;
  const frames=[archive.base];
- for(const [round,epoch,date,seats,diff] of archive.entries){
+ for(const [round,epoch,date,seats,diff,blocks] of archive.entries){
   const previous=frames.at(-1),codes=previous.codes.split('');
   for(let i=0;i<diff.length;i+=2)codes[diff.charCodeAt(i)-1024]=diff[i+1];
-  frames.push({round,epoch,date,seats:seats??previous.seats,codes:codes.join('')});
+  frames.push({round,epoch,date,seats:seats??previous.seats,codes:codes.join(''),...(blocks===undefined?{}:{blocks})});
  }
  galacticHistoryCache.set(archive,frames);
  return frames;
@@ -41970,11 +41998,24 @@ function galacticArchiveFrame(state,frame){
  for(let i=0;i<frame.codes.length;i++)if(previous.codes[i]!==frame.codes[i])
   diff+=String.fromCharCode(i+1024)+frame.codes[i];
  const sameSeats=JSON.stringify(previous.seats)===JSON.stringify(frame.seats);
- archive.entries.push([frame.round,frame.epoch,frame.date??null,sameSeats?null:frame.seats??{},diff]);
+ const entry=[frame.round,frame.epoch,frame.date??null,sameSeats?null:frame.seats??{},diff];
+ if(frame.blocks!==undefined)entry.push(frame.blocks);
+ archive.entries.push(entry);
  frames.push(frame);
 }
 function galacticHistory(state=g.galactic){
  return state?[...galacticArchivedFrames(state.historyArchive),...state.history]:[];
+}
+function galacticBlockedFrameValid(blocks,length){
+ if(blocks===undefined)return true;
+ if(typeof blocks!=='string'||blocks.length>length)return false;
+ let previous=-1;
+ for(let i=0;i<blocks.length;i++){
+  const world=blocks.charCodeAt(i)-1024;
+  if(world<=previous||world>=length)return false;
+  previous=world;
+ }
+ return true;
 }
 function galacticArchiveValid(save){
  const {historyArchive,history}=save.galactic;
@@ -41987,11 +42028,12 @@ function galacticArchiveValid(save){
   Number.isInteger(epoch)&&epoch>=1&&epoch<=6&&(date==null||typeof date==='string'&&date.length<80);
  const base=historyArchive?.base,entries=historyArchive?.entries;
  if(!base||!legal(base.round,base.epoch,base.date)||!seats(base.seats)||
-    typeof base.codes!=='string'||base.codes.length!==length||![...base.codes].every(code)||!Array.isArray(entries))return false;
+    typeof base.codes!=='string'||base.codes.length!==length||![...base.codes].every(code)||!galacticBlockedFrameValid(base.blocks,length)||!Array.isArray(entries))return false;
  let previous=base.round;
  for(const entry of entries){
-  if(!Array.isArray(entry)||entry.length!==5)return false;
-  const [round,epoch,date,knownSeats,diff]=entry;
+  if(!Array.isArray(entry)||![5,6].includes(entry.length))return false;
+  const [round,epoch,date,knownSeats,diff,blocks]=entry;
+  if(!galacticBlockedFrameValid(blocks,length))return false;
   if(!legal(round,epoch,date)||round<previous||!seats(knownSeats)||typeof diff!=='string'||diff.length%2||diff.length>length*2)return false;
   let world=-1;
   for(let i=0;i<diff.length;i+=2){
@@ -48840,6 +48882,7 @@ function strategyToggle(button){
  strategyState.window='';
  strategyState.tab=tab;
  if(strategyStageActive())strategyRefreshStage();else strategyRefresh();
+ suiteSyncForecast();
  const focus=strategyState.enabled?strategySurface?.querySelector('[data-strategy-toggle]'):A.querySelector('[data-strategy-toggle]');
  (focus??button)?.focus({preventScroll:true});
 }
@@ -49047,6 +49090,7 @@ function strategyWindowsSync(){
   ['tools',A.querySelector('#strategy-tools-window:not([hidden])'),tr('Spielbereiche und Werkzeuge','Game sections and tools')],
   ['split',A.querySelector('[data-strategy-split-window]:not([hidden])'),tr('Zweitansicht','Second pane')],
   ['system',strategySurface.querySelector('[data-strategy-detail]:not([hidden])'),tr('Systemdetails','System details')],
+  ...Object.entries(suiteLinkedLabels).map(([id,label])=>['linked-'+id,strategySurface.querySelector('[data-suite-linked="'+id+'"]:not([hidden])'),tr(...label)]),
   ['stage',A.querySelector('.strategy-stage'),strategyWindowTitle()]
  ].filter(([,node])=>node&&node.getClientRects().length);
  const present=new Map(candidates.map(([key,node])=>[key,node]));
@@ -49246,6 +49290,8 @@ function strategyMakePanel(){
   '<button type="button" data-strategy-zoom="1" data-strategy-item="zoom-in" aria-label="'+tr('Vergrößern','Zoom in')+'">+</button>'+
   '<button type="button" data-strategy-zoom="0" data-strategy-item="zoom-fit" aria-label="'+tr('Gesamte Galaxis anzeigen','Fit the entire galaxy')+'">'+tr('Übersicht','Fit map')+'</button></div>'+
   '<div class="strategy-legend" data-strategy-legend data-strategy-item="legend"></div><div class="strategy-detail" data-strategy-detail hidden></div>'+
+  '<div class="strategy-detail suite-linked-window" data-suite-linked="economy" hidden></div>'+
+  '<div class="strategy-detail suite-linked-window" data-suite-linked="yard" hidden></div>'+
   '<div class="strategy-window-layer" data-strategy-window-layer></div>'+
   '<button type="button" class="suite-minimap" data-suite-mini aria-label="'+tr('Miniaturkarte, Ausschnitt wählen','Minimap, choose a view')+
   '" hidden><canvas width="170" height="116"></canvas></button><div class="suite-context-map" data-suite-pop hidden></div>'+
@@ -49436,6 +49482,7 @@ function strategyBind(panel){
   else if(button.dataset.suiteAction==='alerts')suiteOpen('intelligence');
   else if(button.dataset.suiteAction==='dismiss-alert')panel.querySelector('[data-suite-notice]').hidden=true;
   else if(button.dataset.suiteAction==='event-focus')suiteSelectWorld(strategyEventWorld(),true,'center');
+  else if(button.dataset.suiteLinkedAction)suiteLinkedAction(button.dataset.suiteLinkedAction,button.dataset.suiteValue);
   else if(button.dataset.suiteWorldAction)suiteWorldAction(button.dataset.suiteWorldAction,Number(button.dataset.world),button.dataset.suiteOperation);
   else if(button.hasAttribute('data-suite-mini')){
    const mini=button.querySelector('canvas'),rect=mini.getBoundingClientRect();
@@ -49534,6 +49581,9 @@ function strategyRefreshStage(){
 }
 function strategyInit(){
  new MutationObserver(strategyRefreshStage).observe(A,{childList:true});
+ new MutationObserver(records=>{
+  if((strategyState.enabled||suiteCompanion)&&records.some(record=>record.target===A||record.target.id==='ev'||record.target.id==='mn'))suiteSyncForecast();
+ }).observe(A,{childList:true,subtree:true});
  document.addEventListener('keydown',event=>{
   if(event.defaultPrevented||!strategyState.enabled||!strategySurface||document.querySelector('dialog[open]')||
     event.target.matches?.('input,select,textarea,[contenteditable=true]'))return;
@@ -49649,8 +49699,9 @@ let suitePhase=suiteSaved.phase&&typeof suiteSaved.phase==='object'?suiteSaved.p
 let suiteEra='',suiteUndo=null,suitePhaseApplying=false;
 let suiteUi=null,suiteDialogApi=null,suiteTab='profiles',suiteSearch='';
 let suiteCamera=[],suiteCameraIndex=-1,suiteTravel=false,suiteCameraTimer=0,suiteCameraGame=null;
-let suiteMode='normal',suitePick=[],suiteCompare=[],suiteHistoric=-1,suiteHidden=false,suiteInitial=null;
-let suitePopup=null,suitePopupKey='',suitePopupMirrorTimer=0,suitePopupWatch=null,suitePopupDocumentWatch=null;
+let suiteMode='normal',suitePick=[],suiteCompare=[],suiteHistoric=-1,suiteHistoricTarget=-1,suiteHidden=false,suiteInitial=null;
+let suitePopup=null,suitePopupKey='',suitePopupToken='',suitePopupMirrorTimer=0;
+let suiteCompanion=null,suiteCompanionSeen=null,suiteCompanionHostTimer=0;
 let suiteBoard=null,suiteBoardKey='';
 const suiteOpt=id=>suitePrefs.options[id];
 function suiteBoardState(){
@@ -49661,7 +49712,7 @@ function suiteBoardState(){
  suiteBoard={notes:data.notes&&typeof data.notes==='object'?data.notes:{},
   tasks:Array.isArray(data.tasks)?data.tasks:[],watch:Array.isArray(data.watch)?data.watch:[],bookmarks:Array.isArray(data.bookmarks)?data.bookmarks:[],
   filters:Array.isArray(data.filters)?data.filters:[],plans:Array.isArray(data.plans)?data.plans:[],snapshots:Array.isArray(data.snapshots)?data.snapshots:[],
-  notices:Array.isArray(data.notices)?data.notices:[],
+  notices:Array.isArray(data.notices)?data.notices:[],linked:data.linked&&typeof data.linked==='object'?data.linked:{},
   start:typeof data.start==='string'?data.start:''};
  return suiteBoard;
 }
@@ -49741,20 +49792,26 @@ function suiteRecordRound(){
  board.snapshots=board.snapshots.slice(-90);
  suiteBoardSave();
 }
-function suiteCurrentChanges(id,old){
- if(!old)return {owner:false,block:false};
- const baseline=suiteBoardState().snapshots.find(row=>row.round===old.round&&row.epoch===old.epoch&&row.side===strategySide());
- const owner=galacticDecode(old.codes.charCodeAt(id))!==galacticPublicOwner(id);
- const known=galacticStatus(id,strategySide(),[]).own;
- return {owner,block:Boolean(baseline&&known&&Boolean(g.pn[id]?.b)!==baseline.blocks.includes(id))};
+function suiteHistoricalBlockade(id,frame){
+ if(!frame)return Boolean(g.pn[id]?.b);
+ if(typeof frame.blocks==='string')return frame.blocks.includes(String.fromCharCode(id+1024));
+ const baseline=suiteBoardState().snapshots.find(row=>row.round===frame.round&&row.epoch===frame.epoch&&row.side===strategySide());
+ if(baseline&&galacticDecode(frame.codes.charCodeAt(id))===strategySide())return baseline.blocks.includes(id);
+ return null;
 }
-function suiteWorldFilter(i,active,old){
+function suiteCurrentChanges(id,old,target=null){
+ if(!old)return {owner:false,block:false};
+ const owner=galacticDecode(old.codes.charCodeAt(id))!==(target?galacticDecode(target.codes.charCodeAt(id)):galacticPublicOwner(id));
+ const before=suiteHistoricalBlockade(id,old),after=suiteHistoricalBlockade(id,target);
+ return {owner,block:before!==null&&after!==null&&before!==after};
+}
+function suiteWorldFilter(i,active,old,compare){
  switch(suitePrefs.filter){
   case 'owned':return galacticPublicOwner(i)===strategySide();
   case 'yards':return Boolean(warAtlasYard(i,strategySide(),true));
   case 'blockades':return Boolean(g.pn[i]?.b)&&galacticPublicOwner(i)===strategySide();
   case 'operations':return Boolean(active.get(i)?.some(o=>galacticCanSeeOperation(o,strategySide())));
-  case 'changed':{const d=suiteCurrentChanges(i,old);return d.owner||d.block;}
+  case 'changed':{const d=suiteCurrentChanges(i,old,compare);return d.owner||d.block;}
   default:return true;
  }
 }
@@ -49793,33 +49850,126 @@ function suiteAlerts(){
 function suiteMetricText(value){
  return value===null||value===undefined?'—':typeof value==='number'?localizedNumber(value):String(value);
 }
-function suiteEventPreview(){
- const id=g.q?.[g.qi];
- if(g.m!=='ev'||suiteOpt('streamer'))return '';
- const event=ev(id);
- if(!event||event.deb||event.seconds||event.special)return '';
- const offer=galacticOffer();
- if(offer){
-  const rows=galacticEventStories[offer.index][2].map((_,index)=>{
-   const decision=galacticEventDecision(offer.index,index),plan=galacticEventPlan(offer,decision);
-   return '<li><b>'+String.fromCharCode(65+index)+'</b> '+suiteEsc(galacticEventSummary(plan.states))+
-    (decision.cost?' · '+suiteEsc(fiscalCredits(decision.cost)):'')+'</li>';
-  });
-  return '<p>'+tr('Schauplatz','Location')+' <b>'+suiteEsc(PD[offer.world][0])+'</b></p><ul>'+rows.join('')+'</ul>';
- }
- const choices=event.ch??[];
- const world=strategyEventWorld();
- const effectNames={...LB,kas:tr('Republikanische Staatskasse','Republic treasury'),res:tr('Separatistische Staatskasse','Separatist treasury'),ik:tr('Imperiale Staatskasse','Imperial treasury')};
- const rows=choices.map((choice,index)=>{
-  if(typeof choice.e!=='string')return '';
-  const effect=[...choice.e.matchAll(/([a-z]+)([+-]\d+)/gi)].map(([,key,delta])=>suiteEsc(effectNames[key]??key)+' '+suiteEsc(delta)).join(' · ');
-  if(!effect)return '';
-  return '<li><b>'+String.fromCharCode(65+index)+'</b> '+effect+(choice.p!==undefined&&choice.p!==null?' · '+tr('Bei Erfolg','On success'):'')+
-   (choice.d||choice.h||choice.f?' · '+tr('Weitere Folgen möglich','Further effects possible'):'')+'</li>';
- }).filter(Boolean);
- return (world>=0?'<p>'+tr('Schauplatz','Location')+' <b>'+suiteEsc(PD[world][0])+'</b></p>':'')+(rows.length?'<ul>'+rows.join('')+'</ul>':'');
+function suitePreviewEffects(value,imperial=false){
+ const names={...LB,kas:tr('Republikanische Staatskasse','Republic treasury'),res:tr('Separatistische Staatskasse','Separatist treasury'),ik:tr('Imperiale Staatskasse','Imperial treasury')};
+ return [...String(value??'').matchAll(/([a-z]+)([+-]\d+)/g)].map(([,key,amount])=>{
+  const delta=imperial&&imperialEffectRoute(key)?Number(amount):campaignEffectAmount(key,Number(amount));
+  return (names[key]??key)+' '+(delta>=0?'+':'')+localizedNumber(delta);
+ });
 }
-
+function suitePreviewFiscal(side,index){
+ const choice=fiscalHearingQuestion(side).q[index];
+ if(!choice)return null;
+ const quote=choice.id==='close'?null:fiscalQuote(side,choice.id,choice.amount);
+ const effects=[];
+ if(quote?.cash)effects.push(tr('Staatskasse','Treasury')+' '+(quote.cash>0?'+':'−')+fiscalCredits(Math.abs(quote.cash)));
+ if(quote?.term)effects.push(tr('Laufzeit','Term')+' '+localizedNumber(quote.term)+' '+tr('Runden','rounds'));
+ return {label:choice.label,effects,available:choice.available};
+}
+function suiteEventPreview(){
+ if(!g||g.ov||suiteOpt('streamer'))return '';
+ const conditional=tr('Weitere Folgen hängen vom Spielverlauf ab.','Further effects depend on how the game unfolds.');
+ const votes=tr('Die Abstimmung hängt auch von den übrigen Antworten ab.','The vote also depends on the other answers.');
+ const timed=tr('Bei Zeitablauf greift die vorgesehene Folge für eine unbeantwortete Frage.','On timeout, the unanswered-question consequence applies.');
+ const cost=x=>tr('Kosten','Cost')+' '+fiscalCredits(x);
+ let rows=[],world=-1,note='';
+ const transition=g.campaign.transition,sitting=g.sitting,audience=g.im.c?.audience;
+ if(transition){
+  rows=(orderStageAt(transition.step)?.[2]??[]).map(([label,,effect])=>({label,effects:suitePreviewEffects(effect),available:fiscalCanAffordEffect(effect)}));
+  note=tr('Der Ausgang des Übergangs hängt von allen Schritten ab.','The outcome of the transition depends on all stages.');
+ }else if(sitting){
+  const q=sitting.stage==='question'&&senateQuestion(sitting.question);
+  if(!q)return '';
+  rows=(sitting.order??[]).map((index,i)=>sitting.question===fiscalSenateId?suitePreviewFiscal('rep',index):
+   {label:q.a[index][0],effects:suitePreviewEffects(q.a[index][1]),available:senateReplyAvailable(sitting,i,q)});
+  note=votes+' '+timed;
+ }else if(audience){
+  const row=audience.stage==='question'&&hearingById(audience.step===1?(audience.followUp||audience.id):audience.id);
+  if(!row)return '';
+  rows=(audience.order??[]).map(index=>row[0]===fiscalHearingId?suitePreviewFiscal('imp',index):
+   {label:row[4][index*2],effects:suitePreviewEffects(row[4][index*2+1],true)});
+  note=timed;
+ }else if(g.m==='ev'){
+  const event=ev(g.q?.[g.qi]),offer=galacticOffer();
+  if(!event||event.quiet)return '';
+  if(offer){
+   world=offer.world;
+   rows=galacticEventStories[offer.index][2].map((choice,index)=>{
+    const decision=galacticEventDecision(offer.index,index),plan=galacticEventPlan(offer,decision);
+    return {label:tr(...galacticEventDecisions[choice][0]),effects:[galacticEventSummary(plan.states),...(decision.cost?[cost(decision.cost)]:[])],
+     available:!decision.cost||fiscalModel(offer.side).available>=decision.cost};
+   });
+  }else if(event.id==='warDispatch'){
+   const operation=warCurrentBrief();
+   if(!operation)return '';
+   const restriction=warOperationRestriction(operation);
+   rows=warBriefOptions(operation).map(([action,de,en])=>{
+    const expense=action==='resupply'?warResupplyQuote(operation)?.cost:action==='budget'?200:0;
+    return {label:warL(de,en),effects:expense?[cost(expense)]:[],available:warDispatchAvailable(operation,action,restriction)};
+   });
+   note=conditional;
+  }else if(event.id===fiscalSeparatistId){
+   rows=fiscalHearingQuestion('sep').q.map((_,index)=>suitePreviewFiscal('sep',index));
+   note=conditional;
+  }else if(event.id===bankingBriefId){
+   const row=bankingActiveBrief();
+   if(!row)return '';
+   rows=row[4].map((key,index)=>{
+    const [label,,expense]=bankLevers[key];
+    return {label:tr(...label),effects:expense?[cost(expense)]:[],available:bankingCaseAnswer(g.banking.brief.side,row[0],index,true)};
+   });
+   note=conditional;
+  }else if(event.id===hierarchyBriefId){
+   const entry=hierarchyBrief();
+   if(!entry)return '';
+   const {b,row}=entry,plan=hierarchyPlan(b.id,row[4],row[5]);
+   const alternate=b.alternate&&hierarchyPlan(b.alternate,row[4],row[5]);
+   const fallback=[
+    [plan?tr(...hierarchyActionNames[row[4]]):tr('Vorschlag annehmen','Approve recommendation'),plan],
+    [b.alternate?tr('Alternative ernennen','Appoint alternative'):tr('Weitere Prüfung','Further review'),alternate],
+    [tr('Bisherigen Kurs beibehalten','Maintain current course'),null],
+    [tr('Entscheidung vertagen','Defer decision'),null]
+   ];
+   rows=fallback.map(([label,option],index)=>({label,effects:option?.cost?[cost(option.cost)]:[],available:index===0?Boolean(plan):index===1&&b.alternate?Boolean(alternate):undefined}));
+   note=conditional;
+  }else if(!event.deb&&!event.special){
+   world=strategyEventWorld();
+   rows=(event.ch??[]).map((choice,index)=>({
+    label:choice.t,effects:suitePreviewEffects(choice.e,g.im.on),available:choice.available!==false&&
+     (!event.expansionSubject||Boolean(expansionDecisionRecord(event,index)))&&fiscalCanAffordEffect(choice.e||''),
+    hint:choice.p!=null?tr('Bei Erfolg','On success'):choice.d||choice.h||choice.f||choice.z?tr('Weitere Folgen möglich','Further effects possible'):''
+   }));
+   if(event.seconds)note=timed;
+  }
+ }
+ if(!rows.length)return '';
+ const visible=rows.map((row,index)=>{
+  if(!row)return '';
+  const label=typeof row.label==='string'?hierarchyStoryText(PP(row.label)):'';
+  const effects=row.effects.filter(Boolean).join(' · ');
+  const availability=row.available===false?tr('Derzeit nicht verfügbar','Currently unavailable'):'';
+  return '<li><b>'+String.fromCharCode(65+index)+(label?' · '+suiteEsc(label):'')+'</b>'+
+   '<div>'+suiteEsc([effects,availability,row.hint].filter(Boolean).join(' · ')||
+    tr('Keine unmittelbare Zahl angegeben','No immediate numerical effect specified'))+'</div></li>';
+ }).join('');
+ return (world>=0?'<p>'+tr('Schauplatz','Location')+' <b>'+suiteEsc(PD[world][0])+'</b></p>':'')+'<ul>'+visible+'</ul>'+
+  (note?'<p>'+suiteEsc(note)+'</p>':'');
+}
+function suiteSyncForecast(){
+ if(!g||!inG||!strategyState.enabled&&!suiteCompanion){A.querySelector('[data-suite-forecast]')?.remove();return;}
+ const target=A.querySelector('#ev,.senate-question-panel')??A.querySelector(
+  'button[onclick^="orderDecision("],button[onclick^="audienceAnswer("],.pan:has(.command-timed)')?.closest('.pan');
+ if(!target)return;
+ let details=target.querySelector(':scope > [data-suite-forecast]');
+ const html=suiteEventPreview();
+ if(!html){details?.remove();return;}
+ if(!details){
+  details=document.createElement('details');details.dataset.suiteForecast='';
+  details.innerHTML='<summary>'+tr('Vorschau der Folgen','Consequence preview')+'</summary><div></div>';
+  target.append(details);
+ }
+ if(details.lastElementChild.innerHTML!==html)details.lastElementChild.innerHTML=html;
+}
 
 const suiteRow=(id,label,control)=>'<div class="suite-setting" data-suite-setting="'+suiteEsc(id)+'"><span>'+suiteEsc(label)+'</span>'+control+'</div>';
 const suiteOption=(value,label)=>'<option value="'+suiteEsc(value)+'">'+suiteEsc(label)+'</option>';
@@ -49905,7 +50055,7 @@ function suiteReportHtml(){
 }
 function suiteIntelligencePane(){
  const checks=(group,keys,current)=>'<div class="suite-wrap">'+keys.map(key=>suiteCheck(group,key,current.includes(key),suiteT(key))).join('')+'</div>';
- return suiteFieldGroups.intelligence.map(suiteField).join('')+suiteHeading('Statusleiste','Status bar')+
+ return suiteFieldGroups.intelligence.map(suiteField).join('')+suiteHeading('Gekoppelte Planetenfenster','Linked planet panels')+suiteLinkedToolbar()+suiteHeading('Statusleiste','Status bar')+
   checks('hud',suiteHudKeys,suitePrefs.hud)+suiteHeading('Meldungen hervorheben','Highlight alerts')+
   checks('alerts',suiteEventKeys,suitePrefs.alerts)+suiteHeading('Ziel der Meldungen','Alert destination')+
   suiteEventKeys.map(key=>suiteRow('channel-'+key,suiteT(key),suiteSelect('channel-'+key,[
@@ -49929,7 +50079,19 @@ function suitePlanningPane(){
  const tasks=board.tasks.map((row,i)=>'<li>'+suiteEsc((row.done?'✓ ':row.round<=g.r?'! ':'')+PD[row.world]?.[0]+' · '+tr('Runde','Round')+' '+row.round+' · '+row.text)+' '+
   suiteButton('task-done',row.done?tr('Wieder öffnen','Reopen'):tr('Erledigt','Done'),i)+' '+suiteButton('task-remove',tr('Entfernen','Remove'),i)+'</li>').join('');
  const vessels=warVesselInventory(side).map(row=>row.ship),people=commandPeople();
+ const formations=suiteWatchedFormations(side),builds=suiteTrackedBuilds(side);
  const watches=board.watch.map((row,i)=>{
+  if(row.kind==='formation'){
+   const fleet=formations.find(entry=>entry.id===row.id);
+   return item(fleet?fleet.name+' · '+fleet.ships+' '+tr('Schiffe','ships')+' · '+fleet.orders+' '+tr('laufende Einsätze','active operations'):
+    row.text+' · '+tr('In dieser Perspektive nicht verfügbar','Unavailable from this perspective'),'watch-remove',i);
+  }
+  if(row.kind==='build'){
+   const order=builds.find(entry=>entry.watchId===row.id);
+   return item(order?order.name+' · '+tr('Fertigstellung in Runde','Due in round')+' '+order.due+
+    (Number.isInteger(order.yard)?' · '+PD[order.yard][0]:''):
+    row.text+' · '+tr('Nicht mehr in der laufenden Warteschlange','No longer in the active queue'),'watch-remove',i);
+  }
   if(row.kind==='vessel'){
    const ship=vessels.find(entry=>entry.id===row.id);
    return item(ship?ship.name+' · '+tr('Schaden','Damage')+' '+localizedPercent(ship.damage??0)+(row.text?' · '+row.text:''):
@@ -49980,7 +50142,12 @@ function suitePlanningPane(){
    suiteButton('watch-vessel',tr('Schiff beobachten','Watch vessel'))+'</div>':'')+
   '<div class="suite-bar"><select data-suite-input="watch-person" aria-label="'+suiteEsc(tr('Charakter wählen','Choose character'))+'">'+
   people.map(person=>suiteOption(person.id,person.name)).join('')+'</select>'+suiteButton('watch-person',tr('Charakter beobachten','Watch character'))+
-  '</div><ul>'+watches+'</ul>';
+  '</div><div class="suite-bar"><select data-suite-input="watch-formation" aria-label="'+
+   suiteEsc(tr('Flottenverband wählen','Choose fleet formation'))+'">'+formations.map(row=>suiteOption(row.id,row.name)).join('')+'</select>'+
+  suiteButton('watch-formation',tr('Flottenverband beobachten','Watch fleet formation'))+'</div>'+
+  (builds.length?'<div class="suite-bar"><select data-suite-input="watch-build" aria-label="'+suiteEsc(tr('Bauauftrag wählen','Choose build order'))+'">'+
+   builds.map(row=>suiteOption(row.watchId,row.name+' · '+tr('Runde','Round')+' '+row.due)).join('')+'</select>'+
+   suiteButton('watch-build',tr('Bauauftrag beobachten','Watch build order'))+'</div>':'')+'<ul>'+watches+'</ul>';
 }
 function suiteHistoryPane(){
  const board=suiteBoardState(),history=suiteHistoryFrames();
@@ -49994,6 +50161,7 @@ function suiteHistoryPane(){
   suiteInput('bookmark',tr('Name des Ausschnitts','Bookmark name'))+suiteButton('bookmark-save',tr('Ausschnitt merken','Save view'))+'</div><ul>'+marks+'</ul>'+
   suiteHeading('Historischer Kartenvergleich','Historical map comparison')+suiteRow('history',tr('Karte mit Runde vergleichen','Compare map with a round'),
    suiteSelect('history',[[-1,tr('Aus','Off')],...historical],suiteHistoric))+
+  suiteRow('history-target',tr('Zweite Vergleichsrunde','Second comparison round'),suiteSelect('history-target',[[-1,tr('Aktuelle Runde','Current round')],...historical],suiteHistoricTarget))+
   (suiteHistoric>=0?'<p>'+tr('Gold markiert Kontrollwechsel, Rot bekannte Änderungen bei Blockaden.','Gold marks changes of control, red marks known blockade changes.')+'</p>':'')+
   suiteHeading('Systemvergleich','System comparison')+'<div class="suite-bar">'+suiteChoiceWorld('compare-a',tr('Erstes System','First system'))+
    suiteChoiceWorld('compare-b',tr('Zweites System','Second system'))+suiteButton('compare',tr('Vergleichen','Compare'))+'</div>'+
@@ -50055,7 +50223,7 @@ function suiteOpen(section=suiteTab){
   if(button?.dataset.suiteTab){suiteTab=button.dataset.suiteTab;suiteSearch='';suiteUi.querySelector('[data-suite-search]').value='';suiteRenderDialog();}
   if(button?.dataset.suiteAction)suiteDialogAction(button.dataset.suiteAction,button.dataset.suiteValue);
  };
- suiteRenderDialog();modal.open();
+ modal.open();suiteRenderDialog();
 }
 function suiteSay(message){
  const status=suiteUi?.querySelector('[data-suite-status]')??strategySurface?.querySelector('[data-suite-status-map]');
@@ -50095,7 +50263,10 @@ function suiteDialogChange(event){
  }
  if(field==='active-profile'){if(el.value)suiteApplyProfile(el.value);else{suiteActive='';suiteSave();}suiteUpdate();suiteRenderDialog();return;}
  if(field.startsWith('profile-')){suitePhase[field.slice(8)]=el.value;suiteSave();return;}
- if(field==='history'){suiteHistoric=Number(el.value);suiteUpdate();return;}
+ if(field==='history'||field==='history-target'){
+  if(field==='history')suiteHistoric=Number(el.value);else suiteHistoricTarget=Number(el.value);
+  suiteUpdate();return;
+ }
  suiteRemember();
  if(field==='filter')suitePrefs.filter=el.value;
  else if(field.startsWith('channel-'))suitePrefs.channels[field.slice(8)]=el.value;
@@ -50130,6 +50301,7 @@ function suiteDialogAction(action,value){
   }
   case 'export':suiteProfileExport();return;
   case 'layout':suiteDialogApi.close();strategyEditLayout();return;
+  case 'linked-toggle':if(Object.hasOwn(suiteLinkedView,value))suiteLinkedView[value]=!suiteLinkedView[value];break;
   case 'pane-font':{
    const key=suiteVal('pane-font-target'),size=Number(suiteVal('pane-font-value'));
    if(!key||!Number.isFinite(size))return;
@@ -50180,6 +50352,16 @@ function suiteDialogAction(action,value){
   case 'watch-operation':suiteWatchAdd('operation',Number(suiteVal('watch-order')));break;
   case 'watch-vessel':suiteWatchAdd('vessel',Number(suiteVal('watch-vessel')),name('vessel-note'),suiteVal('vessel-color'));break;
   case 'watch-person':suiteWatchAdd('person',suiteVal('watch-person'));break;
+  case 'watch-formation':{
+   const fleet=suiteWatchedFormations(strategySide()).find(row=>row.id===suiteVal('watch-formation'));
+   if(fleet)suiteWatchAdd('formation',fleet.id,fleet.name);
+   break;
+  }
+  case 'watch-build':{
+   const order=suiteTrackedBuilds(strategySide()).find(row=>row.watchId===suiteVal('watch-build'));
+   if(order)suiteWatchAdd('build',order.watchId,order.name);
+   break;
+  }
   case 'watch-remove':board.watch.splice(index,1);suiteBoardSave();break;
   case 'go-world':suiteDialogApi.close();suiteSelectWorld(index,true,'detail');return;
   case 'camera-back':suiteCameraStep(-1);break;
@@ -50204,9 +50386,96 @@ function suiteDialogAction(action,value){
   suiteRenderDialog();
  }
 }
+
+/* Linked planet panels and watch entries keep their target separate from the current tab. */
+const suiteLinkedLabels={economy:['Planetenwirtschaft','Planet economy'],yard:['Planetenwerft','Planet shipyard']};
+const suiteLinkedView={economy:false,yard:false};
+function suiteLinkedTarget(id){
+ const value=suiteBoardState().linked[id];
+ return expansionCampaignWorld(value)?value:strategyState.world;
+}
+function suiteLinkedToolbar(){
+ return '<div class="suite-bar">'+Object.entries(suiteLinkedLabels).map(([id,label])=>
+  suiteButton('linked-toggle',(suiteLinkedView[id]?tr('Schließen','Close'):tr('Öffnen','Open'))+' · '+tr(...label),id)).join('')+'</div>';
+}
+function suiteLinkedBody(id,world){
+ const side=strategySide(),p=g.pn[world],d=PD[world],where=atlasLocations[world];
+ const own=galacticOwnerId(world)===side;
+ const yard=warAtlasYard(world,side,true);
+ const anchored=expansionCampaignWorld(suiteBoardState().linked[id]);
+ const button=(action,label)=>'<button type="button" data-suite-linked-action="'+action+'" data-suite-value="'+id+'">'+suiteEsc(label)+'</button>';
+ const line=(de,en,value)=>'<div><dt>'+tr(de,en)+'</dt><dd>'+suiteEsc(value)+'</dd></div>';
+ let content='';
+ if(id==='economy'){
+  const publicValue=galacticStatus(world,side,[]).economy;
+  content='<dl>'+line('Wirtschaftsgewicht','Economic weight',publicValue+'/10')+
+   line('Handelsrouten','Trade routes',galacticCorridors.filter(route=>route.worlds.includes(world)).length)+
+   (own?line('Aktueller Ertrag','Current revenue',fiscalCredits(planetIncome(p,world))):'')+'</dl>'+
+   (own?galacticLocalIncome(world)+galacticIndustrialContribution(world,side):
+    '<p class="strategy-caption">'+tr('Für diesen Planeten sind die öffentlichen Wirtschaftsdaten verfügbar.','Public economic information is available for this planet.')+'</p>');
+ }else if(yard?.own){
+  const info=warShipyardSiteInfo(side,world);
+  content='<dl>'+line('Anlagenzustand','Facility status',info.ready?tr('Einsatzbereit','Operational'):tr('Betrieb eingeschränkt','Restricted'))+
+   line('Bauaufträge','Construction orders',info.builds)+line('Modernisierungen','Refits',info.refits)+
+   line('Reparaturplätze','Repair slots',info.slots)+'</dl>'+
+   '<p class="strategy-caption">'+suiteEsc(info.classes.map(kind=>warShipyardClass(side,kind)).join(' · ')||'—')+'</p>'+
+   '<div class="strategy-actions">'+button('yard',tr('Werftverwaltung öffnen','Open shipyard management'))+'</div>';
+ }else{
+  content='<p>'+tr('Für deine Fraktion ist an diesem Standort keine eigene Werft verfügbar.','There is no owned shipyard at this site for your faction.')+'</p>';
+ }
+ return '<div data-untranslated><p class="strategy-caption">'+suiteEsc(localizeText(where.region))+' · '+suiteEsc(atlasGridLabel(where))+'</p>'+
+  '<h3>'+suiteEsc(d[0])+'</h3><p class="strategy-caption">'+(anchored?tr('Fixiert','Pinned'):tr('Folgt der Kartenauswahl','Follows map selection'))+'</p></div>'+
+  content+'<div class="strategy-actions">'+button('pin',anchored?tr('Kartenauswahl folgen','Follow map selection'):tr('Auf diesen Planeten fixieren','Pin to this world'))+
+  button('close',tr('Fenster schließen','Close panel'))+'</div>';
+}
+function suiteLinkedRefresh(panel){
+ for(const [id,on] of Object.entries(suiteLinkedView)){
+  const element=panel.querySelector('[data-suite-linked="'+id+'"]'),world=suiteLinkedTarget(id);
+  element.hidden=!on||!expansionCampaignWorld(world)||strategyStageActive()||suiteOpt('streamer');
+  if(element.hidden)continue;
+  const html=suiteLinkedBody(id,world);
+  if(element.innerHTML!==html)element.innerHTML=html;
+ }
+}
+function suiteLinkedAction(action,id){
+ if(!Object.hasOwn(suiteLinkedView,id)||!strategySurface)return;
+ const board=suiteBoardState(),world=suiteLinkedTarget(id);
+ if(action==='close')suiteLinkedView[id]=false;
+ if(action==='pin'){
+  if(expansionCampaignWorld(board.linked[id]))delete board.linked[id];
+  else if(expansionCampaignWorld(world))board.linked[id]=world;
+  suiteBoardSave();
+ }
+ if(action==='yard'&&expansionCampaignWorld(world)&&warAtlasYard(world,strategySide(),true)?.own&&!warBlocked()){
+  strategyState.window='game';warOpenShipyard('sites',strategySide(),'all',world);return;
+ }
+ suiteLinkedRefresh(strategySurface);strategyWindowsSync();
+}
+function suiteFormationName(side,slot){return tr('Flottenverband','Fleet formation')+' '+localizedNumber(slot+1)+' · '+warFleetBerthLabel(side,slot);}
+function suiteWatchedFormations(side){
+ return [0,1,2].map(slot=>{
+  const ships=warVesselInventory(side).filter(row=>row.formation===slot);
+  const operations=warData().operations.filter(row=>row.faction===side&&row.formation===slot&&warActive(row));
+  return {id:side+':'+slot,side,slot,name:suiteFormationName(side,slot),ships:ships.length,orders:operations.length};
+ });
+}
+function suiteTrackedBuilds(side){
+ const rows=warProductionOrders(side);
+ if(side==='imp')return rows.map(row=>({...row,watchId:side+':'+row.id}));
+ const grouped=new Map();
+ for(const row of rows){
+  const id=side+':'+(row.order??'ship-'+row.id),prior=grouped.get(id);
+  if(prior){
+   prior.due=Math.max(prior.due,row.due);
+   prior.remaining=Math.max(prior.remaining,row.remaining);
+   prior.quantity++;
+  }else grouped.set(id,{...row,watchId:id,quantity:1,name:warShipyardClass(side,row.kind)});
+ }
+ return [...grouped.values()];
+}
 function suiteWatchAdd(kind,id,text='',color=''){
  const board=suiteBoardState();
- if(kind==='person'?typeof id!=='string'||!id:!Number.isInteger(id))return;
+ if(['person','formation','build'].includes(kind)?typeof id!=='string'||!id:!Number.isInteger(id))return;
  const safeColor=/^#[0-9a-f]{6}$/i.test(color)?color:'';
  const existing=board.watch.find(row=>row.kind===kind&&row.id===id);
  if(existing){if(text)existing.text=text;if(safeColor)existing.color=safeColor;}
@@ -50254,7 +50523,7 @@ function suiteBookmark(name){
 }
 function suiteFitStart(){
  const board=suiteBoardState();
- if(suiteCameraGame!==g){suiteCameraGame=g;suiteCamera=[];suiteCameraIndex=-1;suiteHistoric=-1;suitePick=[];suiteCompare=[];suiteMode='normal';}
+ if(suiteCameraGame!==g){suiteCameraGame=g;suiteCamera=[];suiteCameraIndex=-1;suiteHistoric=-1;suiteHistoricTarget=-1;suitePick=[];suiteCompare=[];suiteMode='normal';}
  if(suiteInitial===suiteBoardKey)return;
  suiteInitial=suiteBoardKey;
  const mark=board.bookmarks.find(row=>row.name===board.start);
@@ -50393,6 +50662,7 @@ function suiteDeliverAlerts(panel,alerts){
 }
 function suitePaintExtras(panel){
  const root=document.documentElement;
+ suiteLinkedRefresh(panel);
  const flags={'data-suite-no-glow':!suiteOpt('glow'),'data-suite-no-motion':!suiteOpt('motion'),'data-suite-private':suiteOpt('streamer'),
   'data-suite-locked':suiteOpt('lockLayout'),'data-suite-panels-hidden':suiteHidden};
  for(const [key,value] of Object.entries(flags))root.toggleAttribute(key,value);
@@ -50471,9 +50741,9 @@ function suiteExtraMapSvg(projection){
  }).join('');
  return '<g class="suite-tactical-marks">'+paths+selection+'</g>';
 }
-function suiteWorldSvg(i,x,y,spot,active,old,shadow,eventWorld){
+function suiteWorldSvg(i,x,y,spot,active,old,shadow,eventWorld,compare){
  const board=suiteBoardState(),isPrivate=suiteOpt('streamer');
- const change=suiteCurrentChanges(i,old),note=!isPrivate?board.notes[i]:null,due=!isPrivate?board.tasks.some(row=>row.world===i&&!row.done&&row.round<=g.r):false;
+ const change=suiteCurrentChanges(i,old,compare),note=!isPrivate?board.notes[i]:null,due=!isPrivate?board.tasks.some(row=>row.world===i&&!row.done&&row.round<=g.r):false;
  const next=suiteOpt('secondLayer');
  const overlay=next!=='none'?galacticMapClassValue(i,active,shadow,{side:strategySide(),mode:next,extended:true}):null;
  const metric=suiteOpt('labelMetric');
@@ -50513,99 +50783,147 @@ function suitePopupStopIfNeeded(){
  if(!strategyState.enabled&&suitePopup)suiteExternalClose();
 }
 function suiteExternalSchedule(){
+ if(!suitePopup)return;
  clearTimeout(suitePopupMirrorTimer);
- suitePopupMirrorTimer=setTimeout(suiteExternalRender,70);
+ suitePopupMirrorTimer=setTimeout(()=>{
+  if(!suitePopup||suitePopup.closed||suiteOpt('streamer')){suiteExternalClose();return;}
+  try{suitePopup.__strategyCompanionRefresh?.(suitePopupToken);}catch{}
+ },70);
 }
 function suiteExternalClose(){
- suitePopupWatch?.disconnect();suitePopupWatch=null;
- suitePopupDocumentWatch?.disconnect();suitePopupDocumentWatch=null;
  clearTimeout(suitePopupMirrorTimer);
  if(suitePopup&&!suitePopup.closed)suitePopup.close();
- suitePopup=null;suitePopupKey='';
+ suitePopup=null;suitePopupToken='';suitePopupKey='';
 }
-function suiteExternalRender(){
- if(!suitePopup||suitePopup.closed||suiteOpt('streamer')){suiteExternalClose();return;}
- const doc=suitePopup.document,app=doc.getElementById('app');
- if(!app)return;
- const sourceDialog=[...document.querySelectorAll('dialog[open]')].filter(el=>!el.matches('.suite-dialog,.strategy-layout-editor')).at(-1);
- const live=tab===suitePopupKey,Acontent=A.querySelector('#mn');
- app.replaceChildren();
- if(!live||!Acontent){
-  const message=doc.createElement('p');message.textContent=tr('Wähle den Bereich erneut, um ihn hier live zu öffnen.','Choose the section again to open it here live.');
-  app.append(message);return;
- }
- const source=sourceDialog??Acontent,copy=source.cloneNode(true);
- copy.removeAttribute('data-strategy-window');copy.removeAttribute('data-strategy-window-managed');copy.removeAttribute('data-strategy-window-placed');
- copy.removeAttribute('data-strategy-window-front');copy.removeAttribute('style');
- for(const el of [copy,...copy.querySelectorAll('*')]){
-  for(const name of el.getAttributeNames())if(/^on/i.test(name))el.removeAttribute(name);
- }
- copy.querySelectorAll('script,iframe,object,embed,[data-suite-report]').forEach(node=>node.remove());
- const query='button,input,textarea,select,summary,a,canvas';
- const original=[...source.querySelectorAll(query)],replica=[...copy.querySelectorAll(query)];
- if(original.length===replica.length)replica.forEach((element,index)=>{
-  const prior=original[index];
-  if(element.tagName==='CANVAS'){
-   const context=element.getContext('2d');
-   if(context&&prior.width&&prior.height)context.drawImage(prior,0,0);
-   return;
-  }
-  if(element.matches('input[type=file]')){element.disabled=true;return;}
-  if(element.matches('input,textarea,select')){
-   element.value=prior.value; if(element.matches('input[type=checkbox],input[type=radio]'))element.checked=prior.checked;
-   for(const name of ['input','change'])element.addEventListener(name,()=>{
-    if(!prior.isConnected)return;
-    prior.value=element.value;if(element.matches('input[type=checkbox],input[type=radio]'))prior.checked=element.checked;
-    prior.dispatchEvent(new Event(name,{bubbles:true}));
-    if(name==='change')suiteExternalSchedule();
-   });
-   element.addEventListener('keydown',event=>{
-    if(event.key==='Enter'&&prior.isConnected){prior.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));suiteExternalSchedule();}
-   });
-  }else if(element.matches('summary')){
-   element.addEventListener('click',()=>{if(prior.isConnected)prior.parentElement.open=!prior.parentElement.open;});
-  }else element.addEventListener('click',event=>{event.preventDefault();if(prior.isConnected){prior.click();suiteExternalSchedule();}});
- });
- copy.addEventListener('submit',event=>{
-  event.preventDefault();
-  const pos=[...copy.querySelectorAll('form')].indexOf(event.target);
-  const target=source.querySelectorAll('form')[pos];
-  if(target?.isConnected)target.requestSubmit();
- });
- app.append(copy);
+function suiteDecisionStamp(){
+ return JSON.stringify([g?statCampaignData().created:null,g?.r,g?.m,g?.qi,g?.q?.[g.qi],g?.n,g?.office?.deadline,g?.sitting?.deadline,
+  g?.im?.c?.audience?.deadline,g?.campaign?.transition?.step,Boolean(g?.ov)]);
 }
 function suiteOpenExternal(key){
- if(!commandCanNavigate()||suiteOpt('streamer')){suiteMapStatus(tr('In dieser Lage ist das zweite Fenster gesperrt.','The second window is unavailable in this state.'));return;}
- if(!commandTabs().some(item=>item.key===key))return;
- if(!suitePopup||suitePopup.closed){
-  suitePopup=window.open('','galactic-second-screen','popup,width=900,height=780');
-  if(!suitePopup){suiteMapStatus(tr('Der Browser hat das zweite Fenster blockiert.','The browser blocked the second window.'));return;}
+ if(suiteCompanion||!commandCanNavigate()||suiteOpt('streamer')){
+  suiteMapStatus(tr('In dieser Lage ist das zweite Fenster gesperrt.','The second window is unavailable in this state.'));return;
  }
- const doc=suitePopup.document;
- doc.documentElement.lang=gameLanguage;doc.title=tr('Galaktisches Kommando · Zweiter Bildschirm','Galactic command · Second display');
- doc.head.replaceChildren();doc.body.replaceChildren();
- const style=doc.createElement('style');style.textContent=document.querySelector('style').textContent+
-  '\n.suite-remote{display:flex;flex-wrap:wrap;gap:.5rem;padding:.75rem;align-items:center;background:#101b2a;color:#ecf2fa}.suite-remote button,.suite-remote select{margin:0}.suite-remote-note{padding:0 .75rem;color:#c5d5e6} #app dialog{position:static;display:block;margin:auto;max-height:none;transform:none}.strategy-layout-editor,[data-strategy-toggle]{display:none}';
- doc.head.append(style);doc.body.className=document.body.className;
- const head=doc.createElement('header');head.className='suite-remote';
- const title=doc.createElement('strong');title.textContent=tr('Zweiter Bildschirm','Second display');head.append(title);
- const select=doc.createElement('select');select.setAttribute('aria-label',tr('Spielbereich','Game section'));
- select.innerHTML=commandTabs().map(item=>suiteOption(item.key,item.label)).join('');select.value=key;head.append(select);
- const show=doc.createElement('button');show.textContent=tr('Bereich anzeigen','Show section');head.append(show);
- show.onclick=()=>{suitePopupKey=select.value;strategyOpenGame(suitePopupKey);strategyState.window='';strategySyncWindows();suiteExternalSchedule();};
- select.onchange=show.onclick;
- const note=doc.createElement('p');note.className='suite-remote-note';note.textContent=tr('Live-Ansicht derselben Kampagne. Dialoge und Befehle verwenden das Hauptfenster.','Live view of the same campaign. Dialogs and commands use the main window.');
- const app=doc.createElement('div');app.id='app';
- doc.body.append(head,note,app);
- suitePopupKey=key;show.onclick();
- suitePopupWatch?.disconnect();
- suitePopupWatch=new MutationObserver(suiteExternalSchedule);suitePopupWatch.observe(A,{childList:true,subtree:true});
- suitePopupDocumentWatch?.disconnect();
- suitePopupDocumentWatch=new MutationObserver(suiteExternalSchedule);
- suitePopupDocumentWatch.observe(document.body,{childList:true});
- suitePopup.focus();
+ if(!commandTabs().some(item=>item.key===key))return;
+ suitePopupKey=key;
+ if(suitePopup&&!suitePopup.closed){
+  try{suitePopup.__strategyCompanionRefresh?.(suitePopupToken,key);suitePopup.focus();}catch{}
+  return;
+ }
+ suitePopupToken=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16)).join('-');
+ const url=new URL(location.href);
+ url.hash='';url.searchParams.set('strategy-companion',suitePopupToken);
+ const local=location.protocol==='file:';
+ suitePopup=window.open(local?'about:blank':url.href,'galactic-second-screen','popup,width=930,height=830');
+ if(!suitePopup){suiteExternalClose();suiteMapStatus(tr('Der Browser hat das zweite Fenster blockiert.','The browser blocked the second window.'));return;}
+ if(local){
+  const doc=suitePopup.document;
+  doc.open();doc.write('<!doctype html><html><head></head><body><div id="app"></div></body></html>');doc.close();
+  const base=doc.createElement('base');base.href=location.href;doc.head.append(base);
+  for(const node of document.head.querySelectorAll('meta,style'))doc.head.append(doc.importNode(node,true));
+  suitePopup.__strategyCompanionBootstrap=suitePopupToken;
+  const script=doc.createElement('script');script.textContent=document.scripts[0].textContent;doc.body.append(script);
+ }
 }
-
+window.__strategyCompanionAttach=(token,source)=>{
+ if(!token||token!==suitePopupToken||source!==suitePopup||!strategyState.enabled||!commandCanNavigate()||suiteOpt('streamer'))return null;
+ const authorized=()=>source===suitePopup&&token===suitePopupToken&&strategyState.enabled&&g&&!suiteOpt('streamer');
+ const decisions={pick:i=>pick(i),next:()=>nextEvent(),continue:()=>nx(),round:()=>round(),imperialRound:()=>imperialRound(),
+  galactic:i=>galacticEventAnswer(i),banking:i=>bankingBriefAnswer(i),hierarchy:i=>hierarchyBriefAnswer(i)};
+ return Object.freeze({
+  initial:suitePopupKey,
+  state:()=>authorized()?g:null,
+  stamp:()=>authorized()?suiteDecisionStamp():null,
+  command:(action,args,stamp)=>{
+   if(!authorized()||stamp!==suiteDecisionStamp()||!commandCanNavigate()||!Object.hasOwn(decisions,action))return;
+   const argsDecision=['pick','galactic','banking','hierarchy'].includes(action);
+   if(argsDecision&&(g.m!=='ev'||!Number.isInteger(args[0])||args[0]<0||args[0]>4))return;
+   if(action==='continue'&&g.m!=='fx')return;
+   if(action==='next'&&(g.m!=='ev'||!ev(g.q[g.qi]).quiet))return;
+   if((action==='round'||action==='imperialRound')&&(g.m!=='rep'||Boolean(g.im.on)!==(action==='imperialRound')))return;
+   decisions[action](...args);suiteExternalSchedule();
+  },
+  beginStage:()=>{
+   if(!authorized()||!commandCanNavigate())return;
+   const event=g.m==='ev'&&ev(g.q[g.qi]);
+   if(event&&(event.deb||event.seconds||event.special)){tab=g.im.on?'throne':'lage';go();suiteExternalSchedule();}
+  },
+  changed:state=>{
+   if(!authorized()||state!==g)return;
+   auto();
+   clearTimeout(suiteCompanionHostTimer);
+   suiteCompanionHostTimer=setTimeout(()=>{
+    if(authorized()&&g===state&&commandCanNavigate()&&!document.querySelector('dialog[open]'))go();
+   },90);
+  },
+  load:(x,key,skip)=>{if(authorized()){loadGameData(x,key,skip);suiteExternalSchedule();}}
+ });
+};
+function suiteCompanionWaiting(){
+ const event=g?.m==='ev'&&ev(g.q[g.qi]);
+ const staged=event&&(event.deb||event.seconds||event.special)&&tab===(g.im.on?'throne':'lage');
+ const waiting=!commandCanNavigate()||staged;
+ if(staged&&commandCanNavigate())suiteCompanion.beginStage();
+ if(!waiting)return false;
+ const preview=g?suiteEventPreview():'';
+ A.innerHTML='<section class="pan suite-companion-wait"><h2>'+tr('Kampagne im Hauptfenster','Campaign in the main window')+'</h2><p>'+
+  (g?.ov?tr('Die Kampagne ist beendet.','The campaign has ended.'):
+   tr('Setze die laufende Entscheidung im Hauptfenster fort. Dein gewählter Spielbereich erscheint anschließend wieder.','Continue the current decision in the main window. Your selected section will return afterwards.'))+
+  '</p>'+preview+'<button type="button" data-suite-raise>'+tr('Zum Hauptfenster','Go to main window')+'</button></section>';
+ A.querySelector('[data-suite-raise]').onclick=()=>opener?.focus();
+ return true;
+}
+function suiteCompanionHeader(){
+ const select=document.querySelector('[data-suite-companion-tab]');
+ if(!select)return;
+ const html=commandTabs().map(item=>suiteOption(item.key,item.label)).join('');
+ if(select.innerHTML!==html)select.innerHTML=html;
+ select.value=tab;
+ select.disabled=!commandCanNavigate();
+}
+function suiteCompanionStart(){
+ const token=window.__strategyCompanionBootstrap??new URLSearchParams(location.search).get('strategy-companion');
+ delete window.__strategyCompanionBootstrap;
+ if(!token)return false;
+ let bridge;
+ try{bridge=opener?.__strategyCompanionAttach(token,window);}catch{}
+ g=bridge?.state();
+ if(!g){
+  A.innerHTML='<section class="pan"><p>'+tr('Öffne den zweiten Bildschirm über die experimentelle Karte im Hauptfenster.','Open the second display from the experimental map in the main window.')+'</p></section>';
+  return true;
+ }
+ suiteCompanion=bridge;
+ inG=1;displayLanguage(g.language||gameLanguage);tab=bridge.initial;
+ document.documentElement.dataset.strategyCompanion='';
+ document.title=tr('Galaktisches Kommando · Zweiter Bildschirm','Galactic command · Second display');
+ const header=document.createElement('header');
+ header.className='suite-companion-head';
+ header.innerHTML='<strong>'+tr('Zweiter Bildschirm','Second display')+'</strong><select data-suite-companion-tab aria-label="'+
+  tr('Spielbereich','Game section')+'"></select><button type="button" data-suite-raise>'+tr('Hauptfenster','Main window')+'</button>';
+ A.before(header);
+ header.querySelector('select').onchange=event=>commandNavigate(event.target.value);
+ header.querySelector('[data-suite-raise]').onclick=()=>opener?.focus();
+ const issue=(action,args=[])=>bridge.command(action,args,suiteCompanionSeen);
+ pick=i=>issue('pick',[i]);nx=()=>issue('continue');nextEvent=()=>issue('next');round=()=>issue('round');
+ imperialRound=()=>issue('imperialRound');galacticEventAnswer=i=>issue('galactic',[i]);
+ bankingBriefAnswer=i=>issue('banking',[i]);hierarchyBriefAnswer=i=>issue('hierarchy',[i]);
+ home=()=>window.close();
+ window.__strategyCompanionRefresh=(received,key)=>{
+  if(received!==token)return;
+  const state=bridge.state();
+  if(!state){window.close();return;}
+  const stamp=bridge.stamp();
+  const staged=state!==g||stamp!==suiteCompanionSeen;
+  if(!staged&&!key&&(document.querySelector('dialog[open]')||A.contains(document.activeElement)&&document.activeElement.matches('input,textarea,select,[contenteditable=true]')))return;
+  g=state;
+  if(key&&commandTabs().some(item=>item.key===key))tab=key;
+  if(!commandTabs().some(item=>item.key===tab))tab=g.im.on?'throne':'lage';
+  suiteCompanionSeen=stamp;
+  if(staged||key||!A.querySelector('#mn'))go();else tabv();
+ };
+ suiteCompanionSeen=bridge.stamp();
+ go();
+ return true;
+}
 
 function suiteBindMap(chart,panel,point){
  let drag=null,lastClick=null,hold=0;
@@ -50677,8 +50995,7 @@ function suiteBindMap(chart,panel,point){
  chart.onpointerleave=()=>{if(drag&&!drag.moved)clear();};
 }
 
-initializeLanguage();uiControlsInit();strategyInit();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();registerShadowEnding();registerShadowSenate();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();registerShadowStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();menuInit();home();
-recoverInterruptedSaveWrites();cleanInterruptedExtendedSaves();
+initializeLanguage();uiControlsInit();strategyInit();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();registerShadowEnding();registerShadowSenate();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();registerShadowStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();menuInit();if(!suiteCompanionStart()){home();recoverInterruptedSaveWrites();cleanInterruptedExtendedSaves();}
 </script></body></html>
 
 
