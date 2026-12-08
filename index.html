@@ -129,6 +129,8 @@ body.imperial .guide-tutorial{--training-accent:#f0b2b9;--training-edge:#9b535e;
 .guide-tutorial progress{accent-color:var(--training-accent)}
 .training-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.55rem;align-items:center}
 .training-head button{font-size:.77rem}
+.guide-tutorial :focus-visible,.training-center :focus-visible,.training-launcher:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.training-target.training-target{outline-style:dashed!important}
 .training-head p,.training-phase{color:#adbdcc;font-size:.8rem}
 .training-symbol{display:grid;place-items:center;width:2.1rem;height:2.1rem;position:relative;color:var(--training-accent);
  border:1px solid var(--training-edge);border-radius:50%;font-size:1.3rem}
@@ -186,6 +188,12 @@ body:has(.guide-tutorial[data-training-intensity=strong]:not([hidden])) .trainin
 .training-metrics dd{margin:0;color:#d9eef8;font-variant-numeric:tabular-nums}
 dialog[data-training-outcome=success] [data-training-result]{animation:training-appear .22s ease-out;border-inline-start:2px solid #71cdb0;padding-inline-start:.6rem}
 @media(prefers-reduced-motion:reduce){dialog [data-training-result]{animation:none!important}}
+ 
+.training-contact-choice{margin:.5rem 0;border:1px solid currentColor;border-radius:.3rem}
+.training-contact-choice p{margin:.2rem 0 .45rem}
+.training-contact-choice button{margin-inline-end:.3rem;margin-bottom:.3rem}
+
+body:not([data-training-audiences]) [data-training-contact]{display:none}
 .guide-tutorial-head{display:flex;justify-content:space-between;gap:.5rem}
 .guide-tutorial p{font-size:.92rem;margin:.18rem 0}
 .guide-tutorial .guide-task{color:var(--guide-accent)}
@@ -31295,6 +31303,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  };
  function render(){
   handbookChapter=selected;
+  if(selected==='hierarchy')trainingRecordDialog('hierarchy');
   dialog.querySelectorAll('[data-guide-chapter]').forEach(button=>{
    if(button.dataset.guideChapter===selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
   });
@@ -31558,55 +31567,55 @@ function tutorialStop(){
 }
 /* Masterprompt 23. Tutorial progress is independent of campaign saves and simulations. */
 const galacticTrainingSteps=[{"id":"welcome","number":1,"version":1,"kind":"info","topic":"basics","chapter":"intro","title":["Willkommen, Oberster Kanzler","Welcome, Supreme Chancellor"],"text":["Du führst die Republik und nimmst zugleich Einfluss auf die Separatisten. Achte auf die öffentlichen Folgen deiner Entscheidungen und schütze deine Doppelrolle.","You lead the Republic while influencing the Separatists. Consider the public consequences of your decisions and protect your double role."],"task":["Einführung bestätigen.","Acknowledge the briefing."]},
- {"id":"command-center","number":2,"version":1,"kind":"ui","topic":"basics","chapter":"basics","title":["Die galaktische Kommandozentrale","The galactic command center"],"text":["Navigation, Rundenkopf, Statuskarten und Entscheidungen gehören zur selben Kampagne.","Navigation, the round header, status cards and decisions all belong to the same campaign."],"task":["Öffne die Hauptübersicht und die Hilfe zu einem Statuswert.","Open the overview and the help for a status value."]},
+ {"id":"command-center","number":2,"version":1,"kind":"ui","topic":"basics","chapter":"basics","title":["Die galaktische Kommandozentrale","The galactic command center"],"text":["Navigation, Rundenkopf, Statuskarten und Entscheidungen gehören zur selben Kampagne.","Navigation, the round header, status cards and decisions all belong to the same campaign."],"task":["Erkunde Hauptnavigation, Entscheidungsbereich, Statusanzeigen, Fraktionskarten, Bedrohungen und Erläuterungen im Rundgang.","Explore navigation, the decision area, status displays, faction cards, threats and explanations on the guided tour."]},
  {"id":"navigation","number":3,"version":1,"kind":"ui","topic":"basics","chapter":"basics","title":["Spielansichten und Navigation","Views and navigation"],"text":["Die Ansichten ändern die Darstellung. Ein Reiterwechsel berechnet keine neue Runde.","Views change how the game is presented. Switching tabs does not advance the round."],"task":["Wechsle die Spielansicht oder öffne zwei verschiedene Spielbereiche.","Switch views or open two different game sections."]},
  {"id":"double-role","number":4,"version":1,"kind":"ui","topic":"basics","chapter":"chancellor","title":["Palpatines Doppelrolle","Palpatine’s double role"],"text":["Beide Kriegsparteien haben eigene Staatskassen und eigene Interessen. Die offene Unterstützung einer Seite beeinflusst die andere.","Both sides have their own treasuries and interests. Openly supporting one side affects the other."],"task":["Öffne Details je eines republikanischen und separatistischen Statuswerts.","Open details for a Republic and a Separatist status value."]},
- {"id":"decisions","number":5,"version":1,"kind":"sim","topic":"basics","chapter":"chancellor","title":["Entscheidungen und Konsequenzen","Decisions and consequences"],"text":["Prüfe kurzfristige Vorteile gegen mögliche Folgen in anderen Systemen.","Weigh immediate gains against consequences elsewhere."],"task":["Vergleiche zwei Antworten und entscheide in der Übung.","Compare two responses and decide in the exercise."]},
- {"id":"rounds","number":6,"version":1,"kind":"sim","topic":"basics","chapter":"chancellor","title":["Runden und Kampagnenfortschritt","Rounds and campaign progress"],"text":["Die Abrechnung fasst Ausgaben, Einnahmen und Entwicklungen verschiedener Bereiche zusammen.","Settlement summarizes expenses, revenue and developments across game systems."],"task":["Führe eine isolierte Trainingsabrechnung durch.","Run an isolated training settlement."]},
- {"id":"status","number":7,"version":1,"kind":"ui","topic":"basics","chapter":"basics","title":["Machtverhältnis und Statusanzeigen","Balance of power and indicators"],"text":["Politische, militärische und finanzielle Werte haben unterschiedliche Einheiten. Die Detailansicht erklärt den jeweiligen Maßstab.","Political, military and financial indicators use different units. Their details explain each measure."],"task":["Öffne die Detailansicht eines Statuswerts.","Open the details of a status value."]},
+ {"id":"decisions","number":5,"version":1,"kind":"sim","topic":"basics","chapter":"chancellor","title":["Entscheidungen und Konsequenzen","Decisions and consequences"],"text":["Ereignisse bieten Antworten mit unterschiedlichen Kosten und Folgen. Eine Sofortmaßnahme kann ein Problem lösen und später die Kasse oder den politischen Rückhalt belasten. Vergleiche bei jeder Antwort, welche Fraktion jetzt profitiert und wer die Folgen in kommenden Runden trägt.","Events offer responses with different costs and consequences. An immediate measure may solve one problem and weaken the treasury or the political position later. For each response, check which faction benefits now and who bears the cost in later rounds."],"task":["Vergleiche zwei Antworten und entscheide in der Übung.","Compare two responses and decide in the exercise."]},
+ {"id":"rounds","number":6,"version":1,"kind":"sim","topic":"basics","chapter":"chancellor","title":["Runden und Kampagnenfortschritt","Rounds and campaign progress"],"text":["Mit dem Rundenabschluss werden Einnahmen, fällige Zahlungen und laufende Aufträge abgerechnet. Neue Ereignisse können folgen. Operationen schreiten voran und entsandte Charaktere werden erst nach Mission, Reise oder Rückkehr wieder verfügbar.","Ending a round settles revenue, payments and ongoing orders. New events can follow. Operations advance, and assigned characters become available again only after their mission, travel or return is complete."],"task":["Führe eine isolierte Trainingsabrechnung durch.","Run an isolated training settlement."]},
+ {"id":"status","number":7,"version":1,"kind":"ui","topic":"basics","chapter":"basics","title":["Machtverhältnis und Statusanzeigen","Balance of power and indicators"],"text":["Die Leiste zwischen den Fraktionen zeigt ihr relatives Machtverhältnis. Die Statuskarten zeigen davon getrennt politische Kennzahlen, militärische Stärke und verfügbare Credits. Öffne eine Erläuterung, bevor du Werte mit unterschiedlichen Einheiten vergleichst.","The bar between factions shows their relative balance of power. The status cards separately show political indicators, military strength and available credits. Open an explanation before comparing figures that use different units."],"task":["Öffne die Detailansicht eines Statuswerts.","Open the details of a status value."]},
  {"id":"credits","number":8,"version":1,"kind":"ui","topic":"economy","chapter":"finance-guide","title":["Credits und Fraktionsfinanzen","Credits and faction finances"],"text":["Eine positive Bilanz und ein ausreichender verfügbarer Bestand sind unterschiedliche Dinge. Vergleiche beide Fraktionen.","A surplus and sufficient available cash are different things. Compare the factions."],"task":["Öffne in der Wirtschaft die Haushaltsprognosen der Republik und der Separatisten.","Open the Republic and Separatist budget forecasts in Economy."]},
- {"id":"senate","number":9,"version":1,"kind":"ui","topic":"politics","chapter":"senate","title":["Der Galaktische Senat","The Galactic Senate"],"text":["Die Kammer zeigt die Sitze und ihre Ausrichtung. Die aktuell benötigte Mehrheit hängt vom Abstimmungsverfahren ab.","The chamber shows seats and their alignments. The current majority requirement depends on the voting rules."],"task":["Wähle im Senat einen Sitz oder eine Delegation aus.","Select a seat or a delegation in the Senate."]},
+ {"id":"senate","number":9,"version":1,"kind":"ui","topic":"politics","chapter":"senate","title":["Der Galaktische Senat","The Galactic Senate"],"text":["Die Senatskammer umfasst 1.024 Sitze. Sitzfarben zeigen die politische Ausrichtung, und die Delegationsansicht zeigt die Sitzgewichte. Die erforderliche Mehrheit richtet sich nach dem konkreten Abstimmungsverfahren. Senatsvertrauen und zugesagte Stimmen geben unterschiedliche Informationen.","The Senate chamber has 1,024 seats. Seat colors indicate alignment, and the delegation view shows voting weight. The required majority depends on the specific voting rules. Senate trust and pledged votes convey different information."],"task":["Wähle im Senat einen Sitz oder eine Delegation aus.","Select a seat or a delegation in the Senate."]},
  {"id":"characters","number":10,"version":1,"kind":"ui","topic":"people","chapter":"personnel-guide","title":["Charaktere und Loyalität","Characters and loyalty"],"text":["Loyalität, Vertrauen und Einfluss sind separate Werte. Das Profil zeigt bekannte Ursachen und den Einsatzstatus.","Loyalty, trust and influence are separate ratings. The profile shows known causes and availability."],"task":["Öffne ein Charakterprofil.","Open a character profile."]},
  {"id":"map","number":11,"version":1,"kind":"practice","topic":"territory","chapter":"map","title":["Die galaktische Karte","The galactic map"],"text":["Die Auswahl eines Systems kostet keine Credits. Kontrolle, Garnison und Werftstandort helfen bei der Lagebeurteilung.","Selecting a system costs no credits. Control, garrison and shipyard location help assess it."],"task":["Wähle ein System oder nutze die Kartenübung.","Select a system or use the map exercise."]},
  {"id":"military","number":12,"version":1,"kind":"ui","topic":"military","chapter":"military-command","title":["Militärische Grundlagen","Military fundamentals"],"text":["Flotten und Bodentruppen erfüllen unterschiedliche Funktionen. Verfügbarkeit und Reserven begrenzen neue Aufträge.","Fleets and ground forces serve different roles. Availability and reserves constrain new orders."],"task":["Öffne ein Flotten- oder Einheitenprofil.","Open a fleet or unit profile."]},
- {"id":"hologram","number":13,"version":1,"kind":"sim","topic":"people","chapter":"basics","title":["Holografische Kommunikation","Holographic communication"],"text":["Ein Kontakt muss erreichbar sein. Eine verfügbare Hologrammverbindung ist keine persönliche Audienz.","A contact must be reachable. An available hologram link is different from an in-person audience."],"task":["Wähle in der Übung eine geeignete Verbindung.","Choose a suitable channel in the exercise."]},
+ {"id":"hologram","number":13,"version":1,"kind":"sim","topic":"people","chapter":"basics","title":["Holografische Kommunikation","Holographic communication"],"text":["Das Kontaktverzeichnis zeigt bekannte Aufenthaltsorte und erreichbare Gesprächswege. Ein Hologramm kann eine räumliche Trennung überbrücken. Eine persönliche Audienz hängt vom Ort und der Verfügbarkeit ab. Vertrauliche Kontakte müssen über den zur jeweiligen Identität passenden Kanal angesprochen werden.","The contact directory shows known locations and available ways to speak. A hologram can bridge distance. An in-person audience depends on location and availability. Confidential contacts must be reached through the channel appropriate to the identity in use."],"task":["Wähle in der Übung eine geeignete Verbindung.","Choose a suitable channel in the exercise."]},
  {"id":"settings","number":14,"version":1,"kind":"ui","topic":"basics","chapter":"basics","title":["Einstellungen und Spielstände","Settings and saves"],"text":["Vorschau, Verwerfen und Übernehmen haben unterschiedliche Funktionen. Die Spielstandübersicht verwaltet Kampagnenstände.","Preview, Discard and Apply serve different purposes. The save manager handles campaign files."],"task":["Öffne Einstellungen und Spielstandübersicht.","Open Settings and the save manager."]},
  {"id":"basics-complete","number":15,"version":1,"kind":"info","topic":"basics","chapter":"intro","title":["Abschluss der Grundausbildung","Basic training complete"],"text":["Du kennst die wichtigsten Anzeigen. Nutze das Ausbildungszentrum, um einzelne Themen später zu wiederholen.","You know the main screens. Revisit individual subjects later in the Training Center."],"task":["Grundausbildung abschließen.","Finish basic training."]},
- {"id":"opposition","number":16,"version":1,"kind":"ui","topic":"politics","chapter":"senate","title":["Politische Opposition","Political opposition"],"text":["Rückhalt, Glaubwürdigkeit, Ermittlungen und Allianzen tragen zur Stärke der Opposition bei.","Support, credibility, investigations and alliances contribute to the opposition’s strength."],"task":["Öffne die Oppositionsübersicht.","Open the opposition overview."]},
- {"id":"delegates","number":17,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Senatoren und politische Einflussnahme","Senators and political influence"],"text":["Delegationen vertreten eigene Interessen und bringen unterschiedliche Sitzgewichte ein.","Delegations have their own interests and command different numbers of seats."],"task":["Wähle eine Maßnahme für eine unentschlossene Delegation.","Choose an approach to an undecided delegation."]},
- {"id":"votes","number":18,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Senatsabstimmungen und Mehrheiten","Senate votes and majorities"],"text":["Bei der Übung zählen Enthaltungen nicht als Ja- oder Nein-Stimmen. Prüfe die Schwelle nach jeder Änderung.","In the exercise, abstentions count as neither yes nor no. Check the threshold after each change."],"task":["Beurteile die simulierte Mehrheit.","Assess the simulated majority."]},
- {"id":"live-senate","number":19,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Live-Senatsdebatten","Live Senate debates"],"text":["Der Countdown einer Frage hängt vom Schwierigkeitsgrad ab. Lies die Antwortoptionen, bevor du dich festlegst.","The countdown depends on difficulty. Read the choices before committing."],"task":["Beantworte die Frage innerhalb der Übungsfrist.","Answer the question within the training deadline."]},
- {"id":"emergency","number":20,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Notstandsvollmachten und politische Krisen","Emergency powers and political crises"],"text":["Mehr Vollmachten können kurzfristig helfen und zugleich die Opposition oder Ermittlungen stärken.","Broader powers can help immediately while strengthening opposition or scrutiny."],"task":["Wäge eine Krisenmaßnahme ab.","Weigh a response to the crisis."]},
- {"id":"relationships","number":21,"version":1,"kind":"ui","topic":"people","chapter":"personnel-guide","title":["Charakterpersönlichkeiten und Beziehungen","Character personalities and relationships"],"text":["Eignung hängt von Fähigkeiten, Persönlichkeit, Beziehungen und Verfügbarkeit ab.","Suitability depends on skills, personality, relationships and availability."],"task":["Öffne zwei unterschiedliche Charakterprofile.","Open two different character profiles."]},
- {"id":"ranks","number":22,"version":1,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Ränge und Hierarchien","Ranks and hierarchies"],"text":["Rang und Amt bestimmen Zuständigkeiten. Ein hoher Rang allein garantiert keine Eignung für einen Auftrag.","Rank and office define authority. High rank alone does not make someone suitable for a mission."],"task":["Triff eine isolierte Personalentscheidung.","Make an isolated personnel decision."]},
- {"id":"assignments","number":23,"version":1,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Charakterentsendungen und Verfügbarkeit","Character deployment and availability"],"text":["Ein gebundener oder nicht verfügbarer Charakter kann einen zweiten Auftrag nicht zuverlässig übernehmen.","A committed or unavailable character cannot reliably take a second assignment."],"task":["Wähle eine geeignete, verfügbare Person.","Choose a suitable, available person."]},
- {"id":"audiences","number":24,"version":1,"kind":"ui","topic":"people","chapter":"communications","title":["Persönliche Audienzen und vertrauliche Kommunikation","Personal audiences and confidential communication"],"text":["Der Aufenthaltsort und die Erreichbarkeit bestimmen, welche Gesprächsform sinnvoll ist.","Location and availability determine which form of communication makes sense."],"task":["Öffne die Verfügbarkeit eines Kontakts und prüfe die möglichen Gesprächswege.","Expand a contact’s availability and check the available ways to speak to them."]},
+ {"id":"opposition","number":16,"version":1,"kind":"ui","topic":"politics","chapter":"senate","title":["Politische Opposition","Political opposition"],"text":["Padmé Amidala und Bail Organa gehören zu den politischen Gegenspielern der Kanzlerschaft. Rückhalt, Glaubwürdigkeit, Ermittlungen und Allianzen bestimmen, wie viel Druck die Opposition ausüben kann. Vergleiche ihre Entwicklung mit dem Senatsvertrauen, bevor du weitere politische Maßnahmen bewertest.","Padmé Amidala and Bail Organa are among the political opponents of the Chancellor's office. Support, credibility, investigations and alliances determine how much pressure the opposition can apply. Compare its development with Senate trust before judging further political measures."],"task":["Öffne die Oppositionsübersicht.","Open the opposition overview."]},
+ {"id":"delegates","number":17,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Senatoren und politische Einflussnahme","Senators and political influence"],"text":["Senatoren und Delegationen vertreten eigene Interessen und bringen unterschiedliche Sitzgewichte ein. Verhandlungen können Einwände berücksichtigen. Bestechung und Manipulation bergen politische Risiken. Eine unentschlossene Delegation zählt erst nach ihrer tatsächlichen Stimmabgabe zur Mehrheit.","Senators and delegations have their own interests and different voting weights. Negotiations can address objections. Bribery and manipulation carry political risks. An undecided delegation contributes to the majority only when it actually votes."],"task":["Wähle eine Maßnahme für eine unentschlossene Delegation.","Choose an approach to an undecided delegation."]},
+ {"id":"votes","number":18,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Senatsabstimmungen und Mehrheiten","Senate votes and majorities"],"text":["Prüfe zuerst Sitzverteilung und Stimmberechtigung. In dieser simulierten Abstimmung richtet sich die Mehrheit nach den gültigen Ja- und Nein-Stimmen. Enthaltungen werden gesondert angezeigt. Eine absolute Mehrheit aller Sitze wäre ein anderes Verfahren.","Check seat distribution and voting eligibility first. This simulated vote uses a majority of valid yes and no votes. Abstentions are shown separately. An absolute majority of all seats would be a different procedure."],"task":["Beurteile die simulierte Mehrheit.","Assess the simulated majority."]},
+ {"id":"live-senate","number":19,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Live-Senatsdebatten","Live Senate debates"],"text":["Je nach Schwierigkeit stehen 25, 15 oder 10 Sekunden zur Verfügung. Eine Antwort wird einmal gewertet und kann politische Folgen haben. Läuft die Zeit vorher ab, behandelt das Spiel die Frage als unbeantwortet. Der Trainingscountdown läuft unabhängig von einer echten Senatssitzung.","Depending on difficulty, you have 25, 15 or 10 seconds. An answer is processed once and can have political consequences. If time runs out first, the question is recorded as unanswered. The training clock runs independently of a live Senate session."],"task":["Beantworte die Frage innerhalb der Übungsfrist.","Answer the question within the training deadline."]},
+ {"id":"emergency","number":20,"version":1,"kind":"sim","topic":"politics","chapter":"senate","title":["Notstandsvollmachten und politische Krisen","Emergency powers and political crises"],"text":["Notstandsvollmachten bündeln politische Macht und können akute Entscheidungen erleichtern. Fehlende Kontrolle kann den Widerstand erhöhen. Ermittlungen und Misstrauensanträge können die Kanzlerschaft gefährden. Prüfe, welche Maßnahme im konkreten Fall nötig ist und wie sie begrenzt werden kann.","Emergency powers concentrate political authority and can help the Chancellor act in a crisis. A lack of oversight can increase opposition. Investigations and votes of no confidence can threaten the Chancellor's office. Check what the situation requires and how narrowly the measure can be defined."],"task":["Wäge eine Krisenmaßnahme ab.","Weigh a response to the crisis."]},
+ {"id":"relationships","number":21,"version":1,"kind":"ui","topic":"people","chapter":"personnel-guide","title":["Charakterpersönlichkeiten und Beziehungen","Character personalities and relationships"],"text":["Vergleiche bei beiden Profilen Ziele, Persönlichkeit, Fähigkeiten und aktuelle Verfügbarkeit. Beziehungen und Rivalitäten verändern die Zusammenarbeit. Loyalität oder eine gute Beziehung allein belegen keine Eignung für einen bestimmten Auftrag.","Compare both profiles for goals, personality, abilities and current availability. Relationships and rivalries affect cooperation. Loyalty or a good relationship alone does not establish suitability for a particular assignment."],"task":["Öffne zwei unterschiedliche Charakterprofile.","Open two different character profiles."]},
+ {"id":"ranks","number":22,"version":1,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Ränge und Hierarchien","Ranks and hierarchies"],"text":["Militärische Ränge und politische Ämter legen unterschiedliche Verantwortungsbereiche fest. Die Hierarchien unterscheiden sich je nach Epoche. Beförderungen und Degradierungen ändern die formale Stellung. Für einen konkreten Auftrag sind außerdem Fähigkeiten und Erfahrung entscheidend.","Military ranks and political offices define different responsibilities. Hierarchies vary by era. Promotions and demotions change formal standing. Abilities and experience also matter for a particular assignment."],"task":["Sieh dir die Ranghierarchie an und triff dann eine isolierte Personalentscheidung.","Review the rank hierarchy, then make an isolated personnel decision."]},
+ {"id":"assignments","number":23,"version":1,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Charakterentsendungen und Verfügbarkeit","Character deployment and availability"],"text":["Eine Entsendung bindet einen Charakter für den Auftrag und gegebenenfalls für Anreise und Rückkehr. Prüfe, ab wann die Person wieder verfügbar ist und ob eine Sperrfrist gilt. Wähle unter verfügbaren Kandidaten nach Eignung und Erfahrung.","An assignment commits a character for the mission and, where applicable, for travel and return. Check when they will become available again and whether a cooldown applies. Choose among available candidates by suitability and experience."],"task":["Wähle eine geeignete, verfügbare Person.","Choose a suitable, available person."]},
+ {"id":"audiences","number":24,"version":1,"kind":"ui","topic":"people","chapter":"communications","title":["Persönliche Audienzen und vertrauliche Kommunikation","Personal audiences and confidential communication"],"text":["Der Aufenthaltsort und die Erreichbarkeit bestimmen, welche Gesprächsform sinnvoll ist.","Location and availability determine which form of communication makes sense."],"task":["Prüfe bei einem Kontakt die Gesprächswege und wähle in der Assistenz eine verfügbare Gesprächsart.","Review a contact’s options and choose an available way to speak through the assistant."]},
  {"id":"authority","number":25,"version":1,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Beratung und Entscheidungsgewalt","Advice and decision-making authority"],"text":["Der Charakter berät. Der Spieler entscheidet. Der Charakter führt den genehmigten Auftrag aus.","The character advises. The player decides. The character carries out the approved order."],"task":["Prüfe einen Vorschlag und erteile oder verweigere die Freigabe.","Review a proposal and grant or withhold authorization."]},
  {"id":"budget","number":26,"version":1,"kind":"ui","topic":"economy","chapter":"finance-guide","title":["Einnahmen, Ausgaben und Haushaltsplanung","Revenue, expenses and budgeting"],"text":["Vergleiche Prognosen mit der letzten Abrechnung. Wiederkehrende Ausgaben unterscheiden sich von Einmalzahlungen.","Compare forecasts with the last settlement. Recurring expenses differ from one-off payments."],"task":["Öffne die Haushaltsprognose einer Fraktion und vergleiche Einnahmen und laufende Kosten.","Open a faction’s budget forecast and compare revenue with planned operating costs."]},
  {"id":"bank","number":27,"version":1,"kind":"ui","topic":"economy","chapter":"banking","title":["Intergalaktischer Bankenclan","InterGalactic Banking Clan"],"text":["Die Bank führt eigene Bilanzen. Kreditbedingungen, Einlagen und verfügbare Mittel haben getrennte Auswirkungen.","The bank has its own accounts. Loan terms, deposits and liquidity have different effects."],"task":["Öffne den Bankenclan und einen seiner Finanzbereiche.","Open the Banking Clan and one of its financial sections."]},
  {"id":"loans","number":28,"version":1,"kind":"sim","topic":"economy","chapter":"finance-guide","title":["Kredite, Schulden und Finanzrisiken","Loans, debt and financial risk"],"text":["Kredite schaffen sofort Liquidität. Tilgung und Zinsen belasten spätere Runden.","Loans provide immediate liquidity. Repayments and interest burden later rounds."],"task":["Vergleiche zwei Finanzierungen.","Compare two financing options."]},
- {"id":"financial-crisis","number":29,"version":1,"kind":"sim","topic":"economy","chapter":"finance-guide","title":["Finanzkrisen und Stabilisierung","Financial crises and stabilization"],"text":["Liquidität, offene Verpflichtungen und politischer Rückhalt müssen gemeinsam betrachtet werden.","Consider liquidity, outstanding obligations and political support together."],"task":["Stabilisiere den Trainingshaushalt.","Stabilize the training budget."]},
- {"id":"trade","number":30,"version":1,"kind":"practice","topic":"economy","chapter":"map","title":["Handel, Ressourcen und wirtschaftlicher Einfluss","Trade, resources and economic influence"],"text":["Handelsrouten und territoriale Erträge helfen bei der Haushaltsplanung. Prüfe die Kosten eines Eingriffs.","Trade routes and territorial revenue inform budgeting. Check the cost of intervention."],"task":["Untersuche ein System oder nutze die Handelsübung.","Inspect a system or use the trade exercise."]},
+ {"id":"financial-crisis","number":29,"version":1,"kind":"sim","topic":"economy","chapter":"finance-guide","title":["Finanzkrisen und Stabilisierung","Financial crises and stabilization"],"text":["Eine geringe Kasse wird kritisch, wenn fällige Ausgaben und Schuldendienst nicht bezahlt werden können. Prüfe laufende Verpflichtungen, freie Reserven und eine mögliche Anpassung des Haushalts. Zahlungsrückstände können weitere Spielbereiche belasten und bleiben auch nach einer kurzfristigen Hilfe relevant.","A low treasury becomes critical when expenses and debt service cannot be paid. Check ongoing commitments, available reserves and whether the budget can be adjusted. Arrears can affect other systems and may remain after short-term assistance."],"task":["Stabilisiere den Trainingshaushalt.","Stabilize the training budget."]},
+ {"id":"trade","number":30,"version":1,"kind":"practice","topic":"economy","chapter":"map","title":["Handel, Ressourcen und wirtschaftlicher Einfluss","Trade, resources and economic influence"],"text":["Handelsrouten verbinden wirtschaftlich und militärisch wichtige Systeme. Ressourcen, Kontrolle und Zugang beeinflussen Erträge und Versorgung. Nutze den Wirtschaftsmodus, um wirtschaftlichen Einfluss zu prüfen, und vergleiche ihn mit der politischen Kontrolle oder dem Verlauf der Route.","Trade routes connect economically and militarily important systems. Resources, control and access affect revenue and supply. Use the economy layer to examine influence and compare it with political control or the route itself."],"task":["Untersuche ein System in der Wirtschaftsansicht der Karte oder nutze die Handelsübung.","Inspect a system in the map's economy layer or use the trade exercise."]},
  {"id":"registry","number":31,"version":1,"kind":"ui","topic":"military","chapter":"shipyard-guide","title":["Flottenverwaltung und Schiffsregister","Fleet management and ship registry"],"text":["Einzelne Schiffe haben Status, Zustand und gegebenenfalls eine Flottenzuweisung.","Individual ships have a status, condition and, where applicable, a fleet assignment."],"task":["Öffne ein Schiffsprofil im Register.","Open a ship profile in the registry."]},
- {"id":"shipbuilding","number":32,"version":1,"kind":"sim","topic":"military","chapter":"shipyard-guide","title":["Schiffswerften und Schiffsbau","Shipyards and shipbuilding"],"text":["Bauplätze, Ressourcen und Fertigstellungszeit begrenzen neue Aufträge.","Berths, resources and completion time constrain new orders."],"task":["Plane einen isolierten Schiffsbauauftrag.","Plan an isolated construction order."]},
- {"id":"repairs","number":33,"version":1,"kind":"sim","topic":"military","chapter":"shipyard-guide","title":["Reparaturen, Wartung und Reserve","Repairs, maintenance and reserve"],"text":["Reparatur, Wartung und Flottenzuweisung sind verschiedene Vorgänge. Ein beschädigtes Schiff ist nicht automatisch einsatzbereit.","Repairs, maintenance and fleet assignment are separate processes. A damaged ship is not automatically ready."],"task":["Priorisiere eine Reparatur im Training.","Prioritize a repair in training."]},
- {"id":"operations","number":34,"version":1,"kind":"sim","topic":"military","chapter":"military-command","title":["Militärische Operationsplanung","Military operations planning"],"text":["Plane Ziel, verfügbare Kräfte, Kosten und Versorgung, bevor du einen Auftrag genehmigst.","Plan the objective, available forces, cost and supply before authorizing an operation."],"task":["Bereite einen Einsatz in der Übung vor.","Prepare an operation in the exercise."]},
- {"id":"occupation","number":35,"version":1,"kind":"sim","topic":"military","chapter":"military-command","title":["Planeteneroberung und Besatzung","Planetary conquest and occupation"],"text":["Ein militärischer Erfolg beendet die Arbeit nicht. Versorgung und Stabilität sind nach der Einnahme weiter zu sichern.","A military victory is not the end of the task. Supply and stability still need attention after capture."],"task":["Durchlaufe die vorbereitende und die anschließende Trainingsphase.","Complete the preparation and follow-up training phases."]},
- {"id":"logistics","number":36,"version":1,"kind":"sim","topic":"military","chapter":"military-command","title":["Militärischer Nachschub und Logistik","Military supply and logistics"],"text":["Die Versorgung kann einen Einsatz begrenzen, selbst wenn genügend Schiffe und Bodentruppen bereitstehen.","Supply can constrain an operation even when enough ships and troops are available."],"task":["Wähle eine tragfähige Nachschubplanung.","Choose a sustainable supply plan."]},
+ {"id":"shipbuilding","number":32,"version":1,"kind":"sim","topic":"military","chapter":"shipyard-guide","title":["Schiffswerften und Schiffsbau","Shipyards and shipbuilding"],"text":["Standorte und freie Bauplätze bestimmen, welche Aufträge eine Werft abarbeiten kann. Vergleiche den Preis und die Bauzeit mit der Warteschlange und dem erwarteten Bedarf. Ein Bauauftrag bindet Ressourcen vor der Fertigstellung.","Location and available production slots determine which orders a shipyard can handle. Compare cost and build time with the queue and expected demand. A construction order commits resources before the ship is finished."],"task":["Plane einen isolierten Schiffsbauauftrag.","Plan an isolated construction order."]},
+ {"id":"repairs","number":33,"version":1,"kind":"sim","topic":"military","chapter":"shipyard-guide","title":["Reparaturen, Wartung und Reserve","Repairs, maintenance and reserve"],"text":["Prüfe die Zustandsanzeige und den Reparaturstatus, bevor du ein Schiff für einen Einsatz einplanst. Wartung, Reparatur und Zuweisung aus der Reserve erfüllen verschiedene Aufgaben. Eine mögliche Beschleunigung hat eigene Kosten. Die verfügbaren Optionen stehen in der Werftansicht.","Check the condition and repair status before assigning a ship to an operation. Maintenance, repairs and assigning ships from reserve serve different purposes. Where acceleration is available, it has a separate cost. The shipyard shows the available options."],"task":["Priorisiere eine Reparatur im Training.","Prioritize a repair in training."]},
+ {"id":"operations","number":34,"version":1,"kind":"sim","topic":"military","chapter":"military-command","title":["Militärische Operationsplanung","Military operations planning"],"text":["Wähle zuerst ein Ziel und prüfe seine Verteidigung. Geeignete Flotten, verfügbare Kommandanten, Dauer, Kosten und Versorgung bestimmen, ob sich ein Auftrag tragen lässt. Vergleiche die erwartete Erfolgschance mit dem Risiko, weitere Kräfte zu binden.","Choose an objective first and check its defenses. Suitable fleets, available commanders, duration, cost and supply determine whether an operation is viable. Weigh the estimated chance of success against the risk of committing further forces."],"task":["Bereite einen Einsatz in der Übung vor.","Prepare an operation in the exercise."]},
+ {"id":"occupation","number":35,"version":1,"kind":"sim","topic":"military","chapter":"military-command","title":["Planeteneroberung und Besatzung","Planetary conquest and occupation"],"text":["Eine Planeteneroberung ist ein mehrstufiger Einsatz. Verteidigung und Gegenoffensiven können den Fortschritt beeinflussen. Nach der Einnahme sichern Nachschub und Verwaltung die Besatzung. Geringe Stabilität lässt Raum für Widerstand.","Capturing a planet is a multi-stage operation. Defenses and counteroffensives can affect progress. After capture, supply and administration sustain the occupation. Low stability gives resistance room to grow."],"task":["Durchlaufe die vorbereitende und die anschließende Trainingsphase.","Complete the preparation and follow-up training phases."]},
+ {"id":"logistics","number":36,"version":1,"kind":"sim","topic":"military","chapter":"military-command","title":["Militärischer Nachschub und Logistik","Military supply and logistics"],"text":["Hyperraumrouten und strategische Infrastruktur verbinden Stützpunkte und Einsatzkräfte. Unterbrochene Versorgung kann die Einsatzbereitschaft einschränken und zusätzliche Ressourcen binden. Prüfe deshalb den Nachschubweg zusammen mit der verfügbaren Truppenstärke.","Hyperspace routes and strategic infrastructure connect bases and deployed forces. Interrupted supply can restrict readiness and tie up additional resources. Check the supply route alongside available troop strength."],"task":["Wähle eine tragfähige Nachschubplanung.","Choose a sustainable supply plan."]},
  {"id":"map-modes","number":37,"version":1,"kind":"ui","topic":"territory","chapter":"map","title":["Erweiterte Kartenfunktionen","Advanced map functions"],"text":["Kartenmodi zeigen unterschiedliche Aspekte desselben Systems. Lies die Legende vor einem Vergleich.","Map modes highlight different aspects of the same system. Read the legend before comparing."],"task":["Wechsle den Kartenmodus und wähle ein System.","Change map mode and select a system."]},
- {"id":"diplomacy","number":38,"version":1,"kind":"sim","topic":"territory","chapter":"map","title":["Fraktionen und Diplomatie","Factions and diplomacy"],"text":["Verlässliche Vereinbarungen berücksichtigen Interessen beider Seiten und kontrollierbare Verpflichtungen.","Reliable agreements account for both sides’ interests and commitments that can be verified."],"task":["Verhandle eine simulierte Vereinbarung.","Negotiate a simulated agreement."]},
+ {"id":"diplomacy","number":38,"version":1,"kind":"sim","topic":"territory","chapter":"map","title":["Fraktionen und Diplomatie","Factions and diplomacy"],"text":["Prüfe Beziehungen, Rivalitäten und Neutralität, bevor du einem Bündnis oder Vertrag zustimmst. Unabhängige Fraktionen verfolgen eigene Interessen. Bestehende Verpflichtungen können spätere militärische und politische Handlungsmöglichkeiten einschränken.","Check relations, rivalries and neutrality before agreeing to an alliance or treaty. Independent factions have their own interests. Existing commitments can restrict later military and political options."],"task":["Verhandle eine simulierte Vereinbarung.","Negotiate a simulated agreement."]},
  {"id":"territories","number":39,"version":1,"kind":"ui","topic":"territory","chapter":"map","title":["Territorien und strategischer Einfluss","Territories and strategic influence"],"text":["Besitz, militärische Präsenz und wirtschaftlicher Einfluss sind nicht identisch.","Ownership, military presence and economic influence are not the same."],"task":["Untersuche zwei verschiedene Systeme auf der Karte.","Inspect two different systems on the map."]},
- {"id":"covert","number":40,"version":1,"kind":"sim","topic":"security","chapter":"covert","title":["Geheimoperationen und Spionage","Covert operations and espionage"],"text":["Erfolgschance und Entdeckungsrisiko sind getrennte Größen. Kosten fallen auch bei einem Fehlschlag an.","Success and detection are separate risks. Failed operations can still incur costs."],"task":["Wäge zwei verdeckte Vorgehensweisen ab.","Compare two covert approaches."]},
- {"id":"investigations","number":41,"version":1,"kind":"sim","topic":"security","chapter":"covert","title":["Ermittlungen und Schutz der Doppelidentität","Investigations and protecting your double identity"],"text":["Jedi und politische Opposition verfolgen getrennte Spuren. Prüfe, welche Spur den größeren unmittelbaren Druck erzeugt.","The Jedi and political opposition follow separate leads. Check which investigation poses the more immediate pressure."],"task":["Priorisiere eine Gegenmaßnahme in der Übung.","Prioritize a response in training."]},
- {"id":"mandalore","number":42,"version":1,"kind":"sim","topic":"security","chapter":"shadow-collective","title":["Schattenkollektiv und Mandalore","Shadow Collective and Mandalore"],"text":["Reagiere auf bestätigte Meldungen. Bekannte Bedrohung und unbestätigter Verdacht verlangen unterschiedliche Antworten.","Respond to confirmed reports. Established threats and unconfirmed suspicions call for different responses."],"task":["Bewerte die simulierte Krise auf Mandalore.","Assess the simulated Mandalore crisis."]},
- {"id":"threats","number":43,"version":1,"kind":"sim","topic":"security","chapter":"covert","title":["Bedrohungen, Krisen und Verrat","Threats, crises and betrayal"],"text":["Priorisiere Bedrohungen nach Dringlichkeit und möglichen Folgewirkungen.","Prioritize threats by urgency and consequences."],"task":["Ordne die Krisenmaßnahmen nach ihrer Dringlichkeit.","Prioritize the crisis responses."]},
+ {"id":"covert","number":40,"version":1,"kind":"sim","topic":"security","chapter":"covert","title":["Geheimoperationen und Spionage","Covert operations and espionage"],"text":["Spionage liefert Informationen, während Sabotage und verdeckte Einflussnahme andere Ziele verfolgen. Prüfe Missionskosten, Erfolgschance und Entdeckungsrisiko getrennt. Auch ein fehlgeschlagener vertraulicher Auftrag kann Ressourcen kosten und Verdacht hervorrufen.","Espionage gathers intelligence, whereas sabotage and covert influence pursue other objectives. Assess cost, chance of success and risk of discovery separately. A failed confidential operation can still cost resources and raise suspicion."],"task":["Wäge zwei verdeckte Vorgehensweisen ab.","Compare two covert approaches."]},
+ {"id":"investigations","number":41,"version":1,"kind":"sim","topic":"security","chapter":"covert","title":["Ermittlungen und Schutz der Doppelidentität","Investigations and protecting your double identity"],"text":["Jedi und politische Gegner verfolgen unterschiedliche Ermittlungen. Achte auf bestätigte Hinweise, Verdacht und tatsächlichen Fortschritt. Reagiere auf die unmittelbarste Gefahr für die Doppelidentität, bevor du weitere verdeckte Mittel bindest.","The Jedi and political opponents pursue different investigations. Watch confirmed evidence, suspicion and actual progress. Address the most immediate threat to your dual identity before committing more covert resources."],"task":["Priorisiere eine Gegenmaßnahme in der Übung.","Prioritize a response in training."]},
+ {"id":"mandalore","number":42,"version":1,"kind":"sim","topic":"security","chapter":"shadow-collective","title":["Schattenkollektiv und Mandalore","Shadow Collective and Mandalore"],"text":["Mandalore, Death Watch und Darth Mauls Shadow Collective verfolgen eigene Interessen. Unterscheide tatsächliche Vorfälle von Vermutungen und prüfe die diplomatische Zuständigkeit vor einer Intervention. Unbedachte Eingriffe können politische Risiken für Palpatine und Anakin erhöhen.","Mandalore, Death Watch and Darth Maul's Shadow Collective have different interests. Separate actual incidents from suspicions and check diplomatic authority before intervening. A poorly judged intervention can increase political risk for Palpatine and Anakin."],"task":["Bewerte die simulierte Krise auf Mandalore.","Assess the simulated Mandalore crisis."]},
+ {"id":"threats","number":43,"version":1,"kind":"sim","topic":"security","chapter":"covert","title":["Bedrohungen, Krisen und Verrat","Threats, crises and betrayal"],"text":["Prüfe politische Entwicklung, militärischen Druck und wirtschaftliche Risiken gemeinsam. Berücksichtige bei Warnungen vor Verrat, ob der Verdacht bestätigt ist und welche Identität gefährdet wäre. Priorisiere eine unmittelbar eskalierende Bedrohung vor einem längerfristigen, noch unbestätigten Risiko.","Assess political developments, military pressure and economic risks together. When betrayal is suspected, consider whether the warning is confirmed and which identity is exposed. Prioritize a threat already escalating over a longer-term, unconfirmed risk."],"task":["Ordne die Krisenmaßnahmen nach ihrer Dringlichkeit.","Prioritize the crisis responses."]},
  {"id":"news","number":44,"version":1,"kind":"ui","topic":"basics","chapter":"basics","title":["HoloNet, Zeitungen und galaktische Informationen","HoloNet, newspapers and galactic information"],"text":["Empfänger und Papierzeitungen zeigen bestätigte Meldungen. Das Archiv hält ältere Ausgaben bereit.","The receiver and paper editions show confirmed reports. The archive keeps older editions."],"task":["Stelle einen Sender ein, wechsle das Programm und öffne eine Papierausgabe.","Tune a station, change programmes and open a paper edition."]},
- {"id":"statistics","number":45,"version":1,"kind":"ui","topic":"basics","chapter":"analysis-guide","title":["Statistikzentrum und Gesamtanalyse","Statistics center and strategic analysis"],"text":["Vergleiche Kennzahlen über mehrere Abrechnungen. Eine einzelne Veränderung beweist keinen langfristigen Trend.","Compare metrics across settlements. A single change does not establish a long-term trend."],"task":["Wähle zwei verschiedene statistische Kennzahlen.","Select two different statistics."]},
- {"id":"order66","number":46,"version":1,"kind":"sim","topic":"imperial","chapter":"order","title":["Order 66 und der Übergang zum Imperium","Order 66 and the transition to the Empire"],"text":["Die Übergangsphase hat eigene Voraussetzungen. Die Übung erläutert, wie sich Zuständigkeiten und Prioritäten ändern.","The transition has its own prerequisites. The exercise demonstrates how responsibilities and priorities change."],"task":["Prüfe die vorbereitenden Schritte in der isolierten Übung.","Review the preparatory steps in the isolated exercise."]},
+ {"id":"statistics","number":45,"version":1,"kind":"ui","topic":"basics","chapter":"analysis-guide","title":["Statistikzentrum und Gesamtanalyse","Statistics center and strategic analysis"],"text":["Vergleiche Kennzahlen über mehrere Abrechnungen. Eine einzelne Veränderung beweist keinen langfristigen Trend.","Compare metrics across settlements. A single change does not establish a long-term trend."],"task":["Wähle zwei verschiedene Kennzahlen im Statistikdiagramm oder füge eine Vergleichsreihe hinzu.","Select two different chart indicators or add a comparison series."]},
+ {"id":"order66","number":46,"version":1,"kind":"sim","topic":"imperial","chapter":"order","title":["Order 66 und der Übergang zum Imperium","Order 66 and the transition to the Empire"],"text":["Wenn der Übergang freigeschaltet ist, zeigt das Spiel die tatsächlich erfüllten Voraussetzungen für Order 66 und die noch offenen Vorbereitungen. Die Entscheidung birgt politische und militärische Risiken. Beim Übergang verändern sich Fraktionen, Zuständigkeiten und Prioritäten. Diese Übung löst den Übergang nicht aus.","Once the transition is unlocked, the game shows which prerequisites for Order 66 are met and what preparation remains. The decision carries political and military risks. The transition changes factions, responsibilities and priorities. This exercise cannot trigger the transition."],"task":["Prüfe die vorbereitenden Schritte in der isolierten Übung.","Review the preparatory steps in the isolated exercise."]},
  {"id":"imperial-center","number":47,"version":1,"kind":"ui","topic":"imperial","chapter":"empire","title":["Die imperiale Kommandozentrale","The Imperial command center"],"text":["Die imperiale Übersicht führt neue Behörden, Einnahmen und Bedrohungen zusammen.","The Imperial overview brings new authorities, revenue and threats together."],"task":["Öffne zwei imperiale Verwaltungsbereiche.","Open two Imperial administration sections."]},
- {"id":"vader","number":48,"version":1,"kind":"sim","topic":"imperial","chapter":"vader","title":["Darth Vader, Jedi-Jagd und Skywalker-Familie","Darth Vader, the Jedi hunt and the Skywalker family"],"text":["Aufträge, Loyalität und Familienbindungen beeinflussen Vaders Einsatzmöglichkeiten.","Orders, loyalty and family ties affect Vader’s availability for assignments."],"task":["Plane eine isolierte imperiale Mission.","Plan an isolated Imperial assignment."]},
- {"id":"rebellion","number":49,"version":1,"kind":"sim","topic":"imperial","chapter":"rebellion","title":["Rebellenallianz und galaktischer Bürgerkrieg","Rebel Alliance and Galactic Civil War"],"text":["Die Allianz wirkt über Flotten, Führung und Zellen. Ein Erfolg gegen einen Bereich beendet die Bedrohung nicht automatisch.","The Alliance operates through fleets, leaders and cells. Success on one front does not automatically end the threat."],"task":["Wähle eine Gegenmaßnahme in der imperialen Übung.","Choose a response in the Imperial exercise."]},
- {"id":"absolute","number":50,"version":1,"kind":"info","topic":"imperial","chapter":"victory","title":["Der Weg zur absoluten Macht","The road to absolute power"],"text":["Prüfe alle Kampagnenziele gemeinsam. Ein erreichter Zwischenstand kann sich später ändern.","Check all campaign objectives together. Milestones can be reversed later."],"task":["Schließe die Ausbildung ab oder wiederhole eine Übung.","Finish training or revisit an exercise."]}];
+ {"id":"vader","number":48,"version":1,"kind":"sim","topic":"imperial","chapter":"vader","title":["Darth Vader, Jedi-Jagd und Skywalker-Familie","Darth Vader, the Jedi hunt and the Skywalker family"],"text":["Wenn Darth Vader in der Kampagne vorhanden ist, prüfe seine Verfügbarkeit und Bindung an laufende Missionen vor einer Jedi-Jagd. Andere imperiale Charaktere können je nach Auftrag Alternativen sein. Familienbindungen und frühere Entscheidungen können den Verlauf verändern.","If Darth Vader is present in the campaign, check his availability and existing commitments before assigning him to a Jedi hunt. Other Imperial characters may be alternatives depending on the mission. Family ties and earlier choices can change the outcome."],"task":["Plane eine isolierte imperiale Mission.","Plan an isolated Imperial assignment."]},
+ {"id":"rebellion","number":49,"version":1,"kind":"sim","topic":"imperial","chapter":"rebellion","title":["Rebellenallianz und galaktischer Bürgerkrieg","Rebel Alliance and Galactic Civil War"],"text":["Die Rebellenallianz stützt sich auf Führung, Flotten, Zellen und Einflussgebiete. Aufstände und Widerstand können die imperiale Kontrolle schwächen. Wähle je nach Bedrohung zwischen Absicherung der Besatzung, Aufklärung und einer geeigneten militärischen Gegenmaßnahme.","The Rebel Alliance relies on leadership, fleets, cells and areas of influence. Uprisings and resistance can weaken Imperial control. Choose between stabilizing the occupation, gathering intelligence and an appropriate military response according to the threat."],"task":["Wähle eine Gegenmaßnahme in der imperialen Übung.","Choose a response in the Imperial exercise."]},
+ {"id":"absolute","number":50,"version":1,"kind":"info","topic":"imperial","chapter":"victory","title":["Der Weg zur absoluten Macht","The road to absolute power"],"text":["Der Sieg verlangt sowohl die Niederlage der Rebellenallianz als auch die Ausschaltung oder dauerhafte Bindung der Skywalker-Familie nach den Kampagnenregeln. Das Zielmenü zeigt die tatsächlich geltenden Bedingungen. Prüfe dafür politische Kontrolle, laufende Ausgaben und militärische Stabilität in jeder Runde.","Victory requires both defeating the Rebel Alliance and neutralizing the Skywalker family or securing their lasting allegiance under the campaign rules. The objectives screen lists the actual conditions. Review political control, recurring expenses and military stability each round."],"task":["Schließe die Ausbildung ab oder wiederhole eine Übung.","Finish training or revisit an exercise."]}];
 const galacticTrainingScenarios={"decisions":{"domain":"crisis","prompt":["Die Versorgung stockt und die Öffentlichkeit verlangt Antworten.","Supply is faltering and the public wants answers."],"options":[["Gezielte Hilfe bewilligen","Authorize targeted aid"],["Alle Mittel für die Front reservieren","Keep all funds for the front"]],"reason":["Erst den Engpass beheben. Eine reine Militärlösung lässt das zivile Problem bestehen.","Address the bottleneck first. A purely military response leaves the civilian problem unresolved."]},
  "rounds":{"domain":"economy","prompt":["Die Übung startet mit 180 Credits und einer fälligen Zahlung von 95 Credits.","Training starts with 180 credits and a payment of 95 credits due."],"options":[["Zahlung und Einnahmen gemeinsam abrechnen","Settle the payment and revenue together"],["Nur die Einnahmen zählen","Count revenue alone"]],"reason":["Der Endbestand muss sowohl die Zahlung als auch die Einnahmen berücksichtigen.","The closing balance must include both the payment and incoming revenue."]},
  "hologram":{"domain":"diplomacy","prompt":["Ein Kontakt ist auf einem anderen Planeten erreichbar.","A contact on another planet is available."],"options":[["Hologrammverbindung verwenden","Use the hologram link"],["Unausweichlich eine persönliche Audienz verlangen","Insist on an in-person audience"]],"reason":["Eine verfügbare Fernverbindung kann genutzt werden, während eine persönliche Begegnung vom Aufenthaltsort abhängt.","An available remote link can be used, while an in-person meeting depends on location."]},
@@ -31618,25 +31627,27 @@ const galacticTrainingScenarios={"decisions":{"domain":"crisis","prompt":["Die V
  "ranks":{"domain":"personnel","prompt":["Eine Stelle verlangt Leitungserfahrung und formale Befehlsgewalt.","An assignment requires leadership experience and formal authority."],"options":[["Zuständigkeit und Erfahrung gemeinsam prüfen","Check authority and experience together"],["Allein nach persönlicher Nähe auswählen","Choose solely by personal closeness"]],"reason":["Vertrauen ist nützlich, ersetzt aber weder Zuständigkeit noch Erfahrung.","Trust helps but does not replace authority or experience."]},
  "assignments":{"domain":"personnel","prompt":["Ein erfahrener Kommandant ist bereits gebunden. Eine geeignete Stellvertretung ist frei.","An experienced commander is already committed. A suitable deputy is available."],"options":[["Verfügbare Stellvertretung einplanen","Plan for the available deputy"],["Den gebundenen Kommandanten doppelt einplanen","Double-book the committed commander"]],"reason":["Die Verfügbarkeit muss vor der Freigabe geprüft werden.","Check availability before authorizing an order."]},
  "authority":{"domain":"personnel","prompt":["Eine Beraterin empfiehlt einen teuren Einsatz. Die Aufklärung ist lückenhaft.","An advisor proposes a costly deployment. Intelligence is incomplete."],"options":[["Freigabe zurückstellen und Berichte anfordern","Withhold approval and request reports"],["Die Empfehlung als Auftrag behandeln","Treat the advice as an order"]],"reason":["Erst die Spielerfreigabe macht einen Vorschlag zum Auftrag.","Only player approval turns a proposal into an order."]},
- "loans":{"domain":"economy","prompt":["Zwei Kredite bringen denselben Betrag. Angebot A kostet 25, Angebot B 60 Credits Zinsen.","Two loans provide the same funds. Offer A costs 25 credits in interest and offer B costs 60."],"options":[["Bei sonst gleichen Bedingungen Angebot A wählen","Choose A if all other terms are equal"],["Nur die Auszahlung vergleichen","Compare only the principal disbursed"]],"reason":["Die günstigere Rückzahlung entlastet den kommenden Haushalt.","A cheaper repayment eases pressure on the next budget."]},
+ "loans":{"domain":"economy","prompt":["Zwei Kredite bringen denselben Betrag. Angebot A kostet 25, Angebot B 60 Credits Zinsen.","Two loans provide the same funds. Offer A costs 25 credits in interest and offer B costs 60."],"options":[["Bei sonst gleichen Bedingungen Angebot A wählen","Choose A if all other terms are equal"],["Angebot B trotz höherer Zinsen wählen","Choose offer B despite its higher interest"]],"reason":["Die günstigere Rückzahlung entlastet den kommenden Haushalt.","A cheaper repayment eases pressure on the next budget."]},
  "financial-crisis":{"domain":"crisis","prompt":["Die Staatskasse ist knapp und Nachschub sowie freiwillige Ausgaben konkurrieren.","The treasury is tight and supplies compete with discretionary spending."],"options":[["Nachschub priorisieren und freiwillige Ausgaben verschieben","Prioritize supply and defer discretionary spending"],["Neue ungesicherte Verpflichtungen eingehen","Take on new unsecured commitments"]],"reason":["Zuerst fällige Verpflichtungen und kritische Versorgung sichern.","Address obligations due and protect essential supply first."]},
  "trade":{"domain":"economy","prompt":["Eine Handelsroute verspricht 35 Credits Überschuss. Ihre Absicherung kostet 20 Credits.","A trade route promises a 35-credit surplus. Protection costs 20 credits."],"options":[["Nettoertrag von 15 Credits bewerten","Evaluate the net return of 15 credits"],["35 Credits als freien Ertrag buchen","Book 35 credits as disposable return"]],"reason":["Kosten müssen vom erwarteten Ertrag abgezogen werden.","Costs must be deducted from expected returns."]},
- "shipbuilding":{"domain":"military","prompt":["Die Werft hat einen freien Bauplatz. Eine Reparatur nutzt eine getrennte Kapazität.","The shipyard has one open construction berth. Repairs use separate capacity."],"options":[["Bauplatz, Kosten und Fertigstellung prüfen","Check the berth, costs and completion time"],["Den Auftrag ohne freie Baukapazität planen","Plan the order without construction capacity"]],"reason":["Ein bestätigter Auftrag braucht freie Kapazität und finanzierbare Kosten.","An approved order needs capacity and affordable costs."]},
- "repairs":{"domain":"military","prompt":["Ein beschädigtes Schiff wird bald für einen Einsatz benötigt. Ein zweites Schiff hat nur leichte Schäden.","A damaged ship will soon be needed. Another ship has only light damage."],"options":[["Einsatzkritisches Schiff zuerst prüfen und reparieren","Inspect and repair the mission-critical ship first"],["Beschädigtes Schiff sofort ohne Diagnose einsetzen","Deploy the damaged ship without diagnostics"]],"reason":["Dringlichkeit hängt vom Zustand und vom geplanten Einsatz ab.","Urgency depends on condition and the planned operation."]},
+ "shipbuilding":{"domain":"military","prompt":["Die Werft hat einen freien Bauplatz. Der Bau eines Schiffs kostet 240 Credits und dauert drei Runden. Reparaturen nutzen getrennte Plätze.","The shipyard has one open construction berth. A ship costs 240 credits and takes three rounds. Repairs use separate capacity."],"options":[["Einen Bauplatz für einen Auftrag reservieren","Reserve one berth for one construction order"],["Zwei gleichzeitige Aufträge auf demselben Bauplatz einplanen","Schedule two simultaneous orders on the same berth"]],"reason":["Ein bestätigter Auftrag braucht freie Kapazität und finanzierbare Kosten.","An approved order needs capacity and affordable costs."]},
+ "repairs":{"domain":"military","prompt":["Das einsatzkritische Schiff hat 42 Prozent Strukturzustand. Beim zweiten Schiff sind es 85 Prozent.","The mission-critical ship has 42 percent structural integrity. The other ship is at 85 percent."],"options":[["Einsatzkritisches Schiff zuerst prüfen und reparieren","Inspect and repair the mission-critical ship first"],["Beschädigtes Schiff sofort ohne Diagnose einsetzen","Deploy the damaged ship without diagnostics"]],"reason":["Dringlichkeit hängt vom Zustand und vom geplanten Einsatz ab.","Urgency depends on condition and the planned operation."]},
  "operations":{"domain":"military","prompt":["Von 60 verfügbaren Flottenpunkten sind 25 für eine andere Operation gebunden.","Of 60 fleet points, 25 are committed to another operation."],"options":[["Mit höchstens 35 freien Punkten planen","Plan with at most 35 free points"],["Alle 60 Punkte einplanen","Allocate all 60 points"]],"reason":["Verplante Kräfte stehen nicht für einen zweiten Einsatz bereit.","Committed forces cannot be allocated to a second operation."]},
  "occupation":{"domain":"military","prompt":["Die Zielwelt ist militärisch erreichbar. Versorgung und Ordnung müssen nach dem Erfolg weiter gesichert werden.","The target world is militarily reachable. Supply and order will still need attention after victory."],"options":[["Aufklärung und Versorgung für den Einsatz planen","Plan reconnaissance and supply for the operation"],["Ausschließlich die Angriffsstärke berücksichtigen","Consider attack strength alone"]],"reason":["Eine Operation verbindet Einsatzfähigkeit vor dem Angriff und Stabilisierung nach der Einnahme.","An operation links readiness before the attack to stabilization after capture."]},
  "logistics":{"domain":"military","prompt":["Zwei Einsatzpläne haben ähnliche Kräfte, aber nur einer hält eine Nachschubroute offen.","Two plans have similar forces, but only one maintains a supply route."],"options":[["Den versorgbaren Plan wählen","Choose the plan with a viable supply line"],["Nur die größte nominelle Flotte wählen","Choose only the largest nominal fleet"]],"reason":["Ohne Nachschub kann Stärke auf dem Papier zur falschen Risikobewertung führen.","Without supplies, strength on paper may give a misleading risk estimate."]},
  "diplomacy":{"domain":"diplomacy","prompt":["Eine neutrale Delegation fordert überprüfbare Lieferzusagen.","A neutral delegation asks for verifiable delivery commitments."],"options":[["Ein kontrollierbares Abkommen anbieten","Offer a verifiable agreement"],["Eine Zusage ohne Nachweismöglichkeit geben","Make a promise that cannot be verified"]],"reason":["Überprüfbare Zusagen machen Erwartungen für beide Seiten nachvollziehbar.","Verifiable commitments clarify expectations for both sides."]},
  "covert":{"domain":"covert","prompt":["Die Verdeckung eines Auftrags ist wichtiger als ein kleiner Vorteil bei der Erfolgschance.","Concealment matters more than a small gain in the chance of success."],"options":[["Den Auftrag mit geringerem Entdeckungsrisiko planen","Plan the operation with lower detection risk"],["Nur die Erfolgswahrscheinlichkeit maximieren","Maximize the success chance alone"]],"reason":["Entdeckungsrisiko ist eine eigene Größe mit politischen Folgen.","Detection is a distinct risk with political consequences."]},
  "investigations":{"domain":"covert","prompt":["Zwei Ermittlungen laufen parallel. Die Jedi-Spur ist deutlich weiter fortgeschritten.","Two investigations run in parallel. The Jedi lead is much further advanced."],"options":[["Die unmittelbar kritischere Spur priorisieren","Prioritize the more immediate investigation"],["Beide Untersuchungen als eine Kennzahl behandeln","Treat both investigations as one measure"]],"reason":["Unterschiedliche Ermittlungen können getrennte Gegenmaßnahmen erfordern.","Separate investigations can require separate responses."]},
- "mandalore":{"domain":"crisis","prompt":["Es gibt bestätigte Unruhen, aber ungesicherte Meldungen über ihre Urheber.","Unrest is confirmed, but reports about who caused it remain unverified."],"options":[["Bestätigte Lage bewerten und weitere Informationen anfordern","Assess confirmed facts and request more information"],["Unbestätigte Meldungen als Beweis behandeln","Treat unverified reports as evidence"]],"reason":["Verlässliche Informationen verhindern Entscheidungen auf falscher Grundlage.","Reliable information prevents decisions based on false premises."]},
+ "mandalore":{"domain":"crisis","prompt":["Auf dem neutralen Mandalore gibt es belegte Unruhen. Der Aufklärungsstand liegt bei 40. Für eine Expedition sind mindestens 45 erforderlich. Die übrigen Voraussetzungen wären erfüllt.","Unrest is confirmed on neutral Mandalore. Intelligence is at 40. An expedition requires at least 45. The other prerequisites would be satisfied."],"options":[["Bestätigte Lage bewerten und zunächst Aufklärung verbessern","Assess the confirmed situation and improve intelligence first"],["Eine Expedition trotz fehlender Aufklärung autorisieren","Authorize an expedition despite insufficient intelligence"]],"reason":["Belegte Unruhen ersetzen keine Aufklärung. Die Expedition bleibt gesperrt, bis der Aufklärungsstand und alle weiteren Voraussetzungen erfüllt sind.","Confirmed unrest does not replace intelligence. The expedition remains unavailable until intelligence and the other prerequisites are satisfied."]},
  "threats":{"domain":"crisis","prompt":["Eine fällige Verpflichtung, eine politische Warnung und ein unbestätigtes Gerücht liegen vor.","A payment is due, a political warning is active and a rumor remains unconfirmed."],"options":[["Zeitkritische und bestätigte Risiken zuerst behandeln","Handle urgent and confirmed risks first"],["Alle Maßnahmen an einem Gerücht ausrichten","Base every response on the rumor"]],"reason":["Dringlichkeit und Beleglage helfen bei der sinnvollen Reihenfolge.","Urgency and evidence help establish a sensible order."]},
  "order66":{"domain":"crisis","prompt":["Vor dem Übergang fehlen Vorbereitung und politische Voraussetzungen.","Preparation and political prerequisites are incomplete before the transition."],"options":[["Voraussetzungen und Folgen zunächst prüfen","Check prerequisites and consequences first"],["Den Übergang für automatisch halten","Assume the transition is automatic"]],"reason":["Der Übergang setzt eine bewusste Entscheidung und den tatsächlichen Kampagnenzustand voraus.","The transition depends on a deliberate decision and the actual campaign state."]},
  "vader":{"domain":"personnel","prompt":["Vader kann einen Auftrag übernehmen, aber eine Familienfrage wirkt sich auf seine Haltung aus.","Vader can take an assignment, but a family matter affects his stance."],"options":[["Haltung und Verfügbarkeit vor dem Auftrag prüfen","Review his stance and availability before assigning him"],["Nur seinen Rang berücksichtigen","Consider his rank alone"]],"reason":["Rang, Verfügbarkeit und Loyalität beleuchten verschiedene Aspekte derselben Entscheidung.","Rank, availability and loyalty illuminate different aspects of the decision."]},
  "rebellion":{"domain":"military","prompt":["Die imperiale Flotte kennt ein Rebellenziel, die Standorte mehrerer Zellen sind aber unbestätigt.","The Imperial fleet knows one Rebel target, while several cells remain unconfirmed."],"options":[["Bekanntes Ziel und Aufklärungsbedarf getrennt planen","Plan for the known target and intelligence needs separately"],["Einen Flottenerfolg mit der Auflösung aller Zellen gleichsetzen","Equate fleet victory with dismantling every cell"]],"reason":["Eine Gegenmaßnahme wirkt auf ihr tatsächliches Ziel und nicht automatisch auf sämtliche Netze.","A response affects its actual target and does not automatically dismantle every network."]},
  "basics-complete":{"domain":"quiz","prompt":["Was löst eine neue Kampagnenrunde aus?","What advances the campaign by one round?"],"options":[["Die laufende Runde abschließen","Complete the current round"],["Einen anderen Reiter öffnen","Open another tab"]],"reason":["Navigation und Rundenfortschritt haben verschiedene Funktionen.","Navigation and turn progression serve different purposes."]},
- "absolute":{"domain":"quiz","prompt":["Was ist bei der Abschlussplanung entscheidend?","What matters when planning the conclusion?"],"options":[["Alle Siegbedingungen zusammen prüfen","Check all victory conditions together"],["Nur die größte Flotte ausbauen","Expand only the largest fleet"]],"reason":["Ein einzelner Erfolg ersetzt die übrigen Bedingungen nicht.","A single success does not replace the other conditions."]}};
-const trainingStepsById=new Map(galacticTrainingSteps.map(step=>[step.id,step]));
+ "absolute":{"domain":"quiz","prompt":["Was ist bei der Abschlussplanung entscheidend?","What matters when planning the conclusion?"],"options":[["Alle Siegbedingungen zusammen prüfen","Check all victory conditions together"],["Nur die größte Flotte ausbauen","Expand only the largest fleet"]],"reason":["Ein einzelner Erfolg ersetzt die übrigen Bedingungen nicht.","A single success does not replace the other conditions."]},
+ "fleet-budget-review":{"domain":"economy","prompt":["Nach allen fälligen Zahlungen bleiben 210 Credits. Die Reserve von 100 Credits soll erhalten bleiben. Welche der beiden vorgesehenen Missionen von gleicher Priorität passt in den Haushalt?","After outstanding payments, 210 credits remain. You must retain a reserve of 100 credits. Which of the two proposed missions of equal priority fits the budget?"],"options":[["Aufklärung für 85 Credits","Reconnaissance for 85 credits"],["Begleitschutz für 145 Credits","Escort duty for 145 credits"]],"reason":["Bei der Aufklärung bleiben 125 Credits. Beim Begleitschutz bleiben 65 Credits und die vorgegebene Reserve wird unterschritten.","Reconnaissance leaves 125 credits. Escort duty leaves 65 credits, below the required reserve."]}};
+const trainingAdditions=[{"id":"fleet-budget-review","version":1,"kind":"sim","topic":"economy","chapter":"finance-guide","title":["Flottenkosten vor einem Einsatz","Fleet costs before deployment"],"text":["Die Haushaltsprognose erfasst fällige Zahlungen. Ein weiterer Einsatz kann den verfügbaren Bestand und die Reserve binden.","The budget forecast includes upcoming payments. Another operation can tie up available funds and reserves."],"task":["Vergleiche bei unveränderter Reserve die beiden Angebote.","Compare both proposals while keeping the reserve intact."]}];
+const trainingStepsById=new Map([...galacticTrainingSteps,...trainingAdditions].map(step=>[step.id,step]));
 const trainingTargets={
  'command-center':[['lage'],'[data-status-info]'],'navigation':[['lage','map'],'[data-strategy-toggle]'],
  'double-role':[['lage'],'[data-status-info]'],'status':[['lage'],'[data-status-info]'],
@@ -31646,7 +31657,7 @@ const trainingTargets={
  'settings':[['lage'],'[data-command-tool=settings],[data-command-tool=save],[data-command-tool=load]'],
  'opposition':[['opp'],null],'delegates':[['sen'],null],'votes':[['sen'],null],'live-senate':[['sen'],null],'emergency':[['sen','opp'],null],
  'relationships':[['cha'],'button[data-roster-id]'],'ranks':[['personnel'],null],'assignments':[['personnel','cha'],null],
- 'audiences':[['comms','cha'],'[data-training-contact] > summary,[data-cc-contact]'],
+ 'audiences':[['comms','cha'],'[data-training-contact],[data-cc-contact]'],
  'authority':[['personnel','cha'],null],'budget':[['wirt'],'[data-training-budget] > summary'],'bank':[['bank'],'[data-bank-side]'],
  'loans':[['bank','wirt'],null],'financial-crisis':[['wirt'],null],'trade':[['map'],'[data-atlas-world],#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]'],
  'registry':[['mil'],'[data-yard-tab=registry],[data-yard-open]'],'shipbuilding':[['mil'],null],'repairs':[['mil'],null],
@@ -31655,7 +31666,7 @@ const trainingTargets={
  'diplomacy':[['factions','bez'],null],'territories':[['map'],'[data-atlas-world],#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]'],
  'covert':[['ops'],null],'investigations':[['ivs'],null],'mandalore':[['shadow'],null],'threats':[['lage','ivs'],null],
  'news':[['press'],'[data-receiver-selector],[data-press-appearance=theme]'],
- 'statistics':[['stat'],'[data-stat-series],[data-stat-action="category"]'],
+ 'statistics':[['stat'],'[data-stat-series],[data-stat-field="metric"],[data-stat-field="compare"],[data-stat-action="category"]'],
  'order66':[['o66','throne'],null],'imperial-center':[['throne','gov','economy','army'],null],
  'vader':[['vader','inq','sky'],null],'rebellion':[['rebels','isb','intel'],null],'absolute':[['goals'],null]
 };
@@ -31680,7 +31691,7 @@ function trainingPreferences(){
   key==='intensity'?(['subtle','normal','strong'].includes(raw[key])?raw[key]:value):
   typeof raw[key]===typeof value?raw[key]:value]));
 }
-const trainingRecord=variant=>({variant,result:{},seen:{},history:[],queue:[],current:null,minimized:false,ended:false});
+const trainingRecord=variant=>({variant,result:{},seen:{},history:[],queue:[],current:null,automatic:null,minimized:false,ended:false});
 const trainingData=(()=>{
  const stored=trainingRead(trainingStoreKey,{});
  const learned=Object.fromEntries(Object.entries(stored?.learned??{}).filter(([id,value])=>
@@ -31695,14 +31706,24 @@ const trainingData=(()=>{
    ['completed','skipped'].includes(item.result)&&Number.isFinite(item.at)&&Math.abs(item.at)<8.64e15).slice(-120):[];
   normalized.queue=Array.isArray(row.queue)?[...new Set(row.queue.filter(id=>trainingStepsById.has(id)&&!normalized.result[id]))]:[];
   normalized.current=trainingStepsById.has(row.current)?row.current:null;
+  normalized.automatic=row.automatic===normalized.current?normalized.current:null;
   normalized.minimized=row.minimized===true;normalized.ended=row.ended===true;
   return [[key,normalized]];
  }));
- return {campaigns,learned};
+ const knownAdditions=Object.fromEntries(trainingAdditions.map(({id,version})=>[id,stored?.knownAdditions?.[id]===version?version:0]));
+ return {campaigns,learned,knownAdditions};
 })();
 let trainingContext=null,trainingReplay=null,trainingModal=null,trainingExercise=null,trainingTimer=0,trainingLayoutFrame=0;
-let trainingLastView='',trainingHint=0,trainingHighlighted=[],trainingSignature='';
-let trainingRevealFrame=0,trainingRevealNode=null,trainingRevealText='',trainingFeedbackTimer=0;
+let trainingLastView='',trainingHint=0,trainingHighlighted=[],trainingSignature='',trainingFullExplanation=null;
+let trainingRevealFrame=0,trainingRevealNode=null,trainingRevealText='',trainingFeedbackTimer=0,trainingAudioTimer=0,trainingContactChoice=null,trainingTour=-1;
+const trainingTourAreas=[
+ ['.command-nav',['Hauptnavigation','Main navigation']],
+ ['.command-event',['Entscheidungsbereich','Decision area']],
+ ['.command-status-rail',['Statusanzeigen','Status displays']],
+ ['[data-command-card=primary]',['Fraktionsinformationen','Faction information']],
+ ['[data-command-card=threats]',['Bedrohungen','Threats']],
+ ['[data-status-info]',['Erläuterungen zu den Statuswerten','Details about status indicators']]
+];
 const trainingFeedback=document.createElement('output');
 trainingFeedback.className='training-feedback';trainingFeedback.hidden=true;
 trainingFeedback.dataset.untranslated='';
@@ -31731,17 +31752,27 @@ function trainingAnimateExplanation(){
 function trainingClearFeedback(){
  clearTimeout(trainingFeedbackTimer);trainingFeedbackTimer=0;trainingFeedback.hidden=true;
 }
+function trainingCue(kind){
+ const prefs=menuPreferences();
+ if(!trainingPreferences().sound||!prefs.sound||!menuCue(kind,prefs,true))return;
+ const context=menuAudio.context,tone=menuAudio.tones.values().next().value;
+ clearTimeout(trainingAudioTimer);
+ // Some browsers can suspend Web Audio before dispatching the oscillator's ended event.
+ trainingAudioTimer=setTimeout(()=>{
+  trainingAudioTimer=0;
+  if(menuAudio.context===context&&menuAudio.tones.size===1&&menuAudio.tones.has(tone)&&!menuAudioVisible())menuReleaseAudio();
+ },650);
+}
 function trainingShowFeedback(step){
  const phase=[15,45,50].includes(step.number);
- trainingFeedback.textContent=phase?tr('Ausbildungsphase abgeschlossen','Training phase completed'):
+ trainingFeedback.textContent=step.number===50?tr('Galaktische Ausbildung abgeschlossen. Das Schicksal der Galaxis liegt in deinen Händen.','Galactic training complete. The fate of the galaxy is in your hands.'):
+  phase?tr('Ausbildungsphase abgeschlossen','Training phase completed'):
   tr('Tutorialschritt abgeschlossen','Tutorial step completed');
  trainingFeedback.dataset.phase=String(phase);
  trainingFeedback.hidden=false;
  clearTimeout(trainingFeedbackTimer);
  trainingFeedbackTimer=setTimeout(trainingClearFeedback,phase?1600:1100);
- if(trainingPreferences().sound&&menuPreferences().sound){
-  menuCue(phase?'confirm':'select',menuPreferences(),true);
- }
+ trainingCue(phase?'confirm':'select');
 }
 const trainingBadge=document.createElement('button');
 trainingBadge.type='button';trainingBadge.className='training-launcher';trainingBadge.hidden=true;
@@ -31774,6 +31805,7 @@ function trainingInitialize(variant){
  trainingSave();trainingRefresh();
 }
 function trainingUnlocked(step){
+ if(!step.number)return true;
  if(step.number<46)return true;
  return Boolean(inG&&g&&(g.im?.on||step.number===46&&g.campaign?.transition));
 }
@@ -31782,6 +31814,11 @@ function trainingAvailable(step){
  const [tabs,selector]=trainingTargets[step.id]??[[],null];
  if(step.number===46)return Boolean(g?.campaign?.transition||g?.im?.on);
  if(step.number<=15)return true;
+ if(step.id==='registry'||step.id==='shipbuilding'||step.id==='repairs'){
+  return tabs.includes(tab)&&Boolean(A.querySelector('[data-yard-tab="'+
+   ({registry:'registry',shipbuilding:'building',repairs:'repairs'})[step.id]+'"][aria-pressed=true]'));
+ }
+ if(step.id==='live-senate')return tab==='sen'&&Boolean(A.querySelector('[data-senate-seat],[data-senate-delegate-select]'));
  return tabs.includes(tab)||Boolean(selector&&A.querySelector(selector));
 }
 function trainingCurrent(){
@@ -31803,9 +31840,10 @@ function trainingComplete(result){
    if(state.history.length>120)state.history.shift();
   }
   state.current=step.number<15?galacticTrainingSteps[step.number].id:null;
-  if(step.number===15&&state.variant==='short'||step.number===50)state.ended=true;
+  state.automatic=null;
+  if(step.number===15&&state.variant==='short'||galacticTrainingSteps.every(row=>state.result[row.id]))state.ended=true;
  }
- trainingHint=0;trainingSave();trainingRefresh();
+ trainingHint=0;trainingTour=-1;trainingFullExplanation=null;trainingSave();trainingRefresh();
 }
 function trainingResetExercise(){
  clearInterval(trainingTimer);trainingTimer=0;trainingExercise=null;
@@ -31821,7 +31859,7 @@ function trainingFinishMode(){
 function trainingObserveView(){
  const key=trainingCampaignKey();
  if(key!==trainingContext){
-  trainingContext=key;trainingLastView='';trainingHint=0;trainingClearFeedback();
+  trainingContext=key;trainingLastView='';trainingHint=0;trainingFullExplanation=null;trainingContactChoice=null;trainingTour=-1;trainingClearFeedback();
   trainingReplay=null;trainingResetExercise();
   if(key&&!trainingData.campaigns[key]&&g?.guideTraining?.republic?.done?.includes(4)&&!trainingData.learned.map){
    trainingData.learned.map=true;trainingSave();
@@ -31836,11 +31874,13 @@ function trainingObserveView(){
 }
 function trainingValidated(step,state){
  if(step.kind==='info')return true;
- if(step.kind==='sim')return Boolean(trainingExercise?.id===step.id&&trainingExercise.finished&&trainingExercise.choice===0&&trainingExercise.choice===0);
  const marks=(trainingReplay??state)?.seen??{};
- const done=marks['done:'+step.id];
- if(step.kind==='practice'&&trainingExercise?.id===step.id&&trainingExercise.finished&&trainingExercise.choice===0&&trainingExercise.choice===0)return true;
- if(done)return true;
+ if(step.id==='ranks'&&!marks.hierarchy)return false;
+ if(marks['done:'+step.id])return true;
+ if(step.kind==='sim'||step.kind==='practice'){
+  if(trainingExercise?.id===step.id&&trainingExercise.finished&&trainingExercise.choice===0&&trainingExercise.choice===0)return true;
+  if(step.kind==='sim')return false;
+ }
  if(step.id==='navigation'){
   const keys=Object.keys(marks);
   return keys.filter(key=>key.startsWith('tab:')).length>=2||
@@ -31858,15 +31898,25 @@ function trainingWatch(){
  const state=trainingState(),prefs=trainingPreferences();
  if(!state||state.variant!=='full'||state.ended||!prefs.context||timedGuideScreen())return;
  if(galacticTrainingSteps.slice(0,15).some(step=>!state.result[step.id])&&!g.im.on)return;
+ const active=trainingStepsById.get(state.automatic);
+ if(active&&state.current===active.id&&!state.minimized&&!trainingAvailable(active)&&!trainingValidated(active,state)){
+  if(!state.queue.includes(active.id))state.queue.push(active.id);
+  state.current=null;state.automatic=null;trainingHint=0;trainingSave();
+ }
  const candidates=galacticTrainingSteps.slice(15).filter(step=>!state.result[step.id]&&state.current!==step.id&&
    !state.queue.includes(step.id)&&trainingAvailable(step)&&
    (step.number>=46||!g.im.on));
  if(candidates.length){state.queue.push(...candidates.map(step=>step.id));trainingSave();}
  if(state.current||state.minimized||!state.queue.length)return;
  const index=state.queue.findIndex(id=>trainingAvailable(trainingStepsById.get(id)));
- if(index>=0){state.current=state.queue.splice(index,1)[0];trainingSave();}
+ if(index>=0){state.current=state.queue.splice(index,1)[0];state.automatic=state.current;trainingSave();}
 }
 function trainingSelectTargets(step){
+ if(step.id==='command-center'&&trainingTour>=0){
+  const area=trainingTourAreas[trainingTour];
+  const target=area&&[...A.querySelectorAll(area[0])].find(el=>el.getClientRects().length&&!el.closest('[hidden]'));
+  if(target)return [target];
+ }
  const [tabs,selector]=trainingTargets[step.id]??[[],null];
  const strategy=strategyState.enabled&&strategySurface?.isConnected?strategySurface:null;
  const mapTarget=strategy&&tabs.includes('map')?strategy.querySelectorAll('[data-strategy-search-left],[data-strategy-mode][aria-pressed=true]'):[];
@@ -31923,20 +31973,25 @@ function trainingRefresh(){
   !document.querySelector('dialog[open]')&&trainingUnlocked(step));
  if(!visible||trainingHighlighted.some(el=>!el.isConnected))trainingClearHighlights();
  guideTutorialPanel.hidden=!visible;
+ document.body.toggleAttribute('data-training-audiences',visible&&step?.id==='audiences');
  trainingBadge.hidden=!safe||!inG||Boolean(visible)||!(step||prefs.help);
  trainingBadge.textContent=step?tr('Ausbildung fortsetzen','Resume training'):tr('Ausbildungszentrum','Training Center');
  if(!safe)trainingClearFeedback();
  if(!visible){trainingFinishReveal();trainingSignature='';return;}
  const complete=trainingValidated(step,current.state);
- const signature=[step.id,complete,gameLanguage,trainingHint,JSON.stringify(prefs),current.state?.variant,current.state?.history.length,Boolean(trainingReplay)].join('|');
+ const condensed=complete&&step.kind!=='info'&&trainingFullExplanation!==step.id&&!trainingReplay;
+ const contact=step.id==='audiences'&&!complete&&trainingContactChoice?.isConnected?trainingContactChoice:null;
+ const signature=[step.id,complete,condensed,trainingTour,contact?.dataset.trainingContact,gameLanguage,trainingHint,JSON.stringify(prefs),current.state?.variant,current.state?.history.length,Boolean(trainingReplay)].join('|');
  if(trainingSignature!==signature){
   const newExplanation=!trainingSignature.startsWith(step.id+'|')||
    guideTutorialPanel.querySelector('[data-training-ink]')?.textContent!==tr(...step.text)&&!trainingRevealNode;
   const wasTyping=guideTutorialPanel.dataset.trainingTyping==='true';
+  const focused=guideTutorialPanel.contains(document.activeElement)?document.activeElement.dataset.trainingAction:null;
   trainingFinishReveal();
   trainingSignature=signature;
-  trainingPanelMarkup(step,current.state,complete,prefs);
-  if((newExplanation||!wasTyping)&&guideTutorialPanel.dataset.trainingTyping==='true')trainingAnimateExplanation();
+  trainingPanelMarkup(step,current.state,complete,prefs,condensed,contact);
+  if(focused)(guideTutorialPanel.querySelector('[data-training-action="'+focused+'"]:enabled:not([hidden])')??guideTutorialPanel.querySelector('h2')).focus({preventScroll:true});
+  if(!condensed&&(newExplanation||!wasTyping)&&guideTutorialPanel.dataset.trainingTyping==='true')trainingAnimateExplanation();
  }
  const targets=prefs.intensity==='subtle'&&trainingHint<3?[]:trainingSelectTargets(step);
  if(targets.some((el,i)=>el!==trainingHighlighted[i])||targets.length!==trainingHighlighted.length){
@@ -31947,15 +32002,23 @@ function trainingRefresh(){
  if(!targets.length){guideTutorialPanel.style.removeProperty('left');guideTutorialPanel.style.removeProperty('top');}
  trainingQueuePosition();
 }
-function trainingPanelMarkup(step,state,complete,prefs){
+function trainingPanelMarkup(step,state,complete,prefs,condensed,contact){
  const total=state?.variant==='short'?15:50;
  const nextLabel=step.number===15&&total===15||step.number===50?['Abschließen','Finish']:['Weiter','Next'];
  const button=(id,de,en,enabled=true)=>'<button type="button" data-training-action="'+id+'"'+(enabled?'':' disabled')+'>'+trainingText(de,en)+'</button>';
  guideTutorialPanel.dataset.trainingMotion=String(prefs.motion&&commandPrefs.animations);
  guideTutorialPanel.dataset.trainingTyping=String(prefs.typing&&prefs.motion&&commandPrefs.animations);
  guideTutorialPanel.dataset.trainingIntensity=prefs.intensity;
+ guideTutorialPanel.setAttribute('role','region');
  guideTutorialPanel.setAttribute('aria-label',tr('Galaktisches Assistenzsystem','Galactic Assistance System'));
- const hint=trainingHint?'<p class="training-hint">'+trainingPair(step.task)+(trainingHint>1?' '+trainingPair(step.text):'')+'</p>':'';
+ const hint=trainingHint?'<div class="training-hint"><strong>'+trainingText('Hinweis','Hint')+' '+trainingHint+'/3</strong><p>'+
+  trainingPair(step.task)+(trainingHint>1?' '+trainingPair(step.text):'')+'</p>'+
+  (trainingHint===3&&galacticTrainingScenarios[step.id]?'<p>'+trainingText('Öffne die Übung und vergleiche die Konsequenzvorschauen vor der Auswahl.',
+   'Open the exercise and compare the consequence previews before choosing.')+'</p>':'')+'</div>':'';
+ const contactPrompt=contact?trainingContactPrompt(contact,button):'';
+ const tour=step.id==='command-center'?trainingTourPanel(button):'';
+ const explanation=condensed?trainingText('Du hast die Aufgabe bereits ausgeführt. Bestätige sie oder öffne die vollständige Erklärung.',
+  'You have already performed the task. Confirm it or open the full explanation.'):trainingPair(step.text);
  guideTutorialPanel.innerHTML='<header class="training-head"><span class="training-symbol" aria-hidden="true">◇</span><div><strong>'+
   trainingText('Galaktisches Assistenzsystem','Galactic Assistance System')+'</strong><p>'+
   trainingText('Assistenzsystem online','Assistance system online')+'</p></div>'+
@@ -31963,20 +32026,38 @@ function trainingPanelMarkup(step,state,complete,prefs){
   trainingText('Schritt','Step')+' '+step.number+' / '+total+'</p><progress aria-label="'+
   trainingText('Ausbildungsfortschritt','Training progress')+'" value="'+(state?Object.values(state.result).filter(result=>result==='completed').length:0)+
   '" max="'+total+'"></progress><h2 tabindex="-1">'+trainingPair(step.title)+'</h2><p class="training-explanation"><span class="training-sr-only">'+
-  trainingPair(step.text)+'</span><span data-training-ink aria-hidden="true">'+trainingPair(step.text)+
+  explanation+'</span><span data-training-ink aria-hidden="true">'+explanation+
   '</span></p><button type="button" data-training-action="reveal" hidden>'+trainingText('Text sofort anzeigen','Show full text')+'</button>'+
   (trainingData.learned[step.id]&&!complete?'<p>'+trainingText('Bereits geübt. Du kannst den Schritt wiederholen.',
    'Practised before. You can repeat this lesson.')+'</p>':'')+'<p class="guide-task"><strong>'+trainingText('Aktuelle Aufgabe','Current task')+'</strong> '+trainingPair(step.task)+'</p>'+
   '<p role="status">'+(step.kind==='info'?'':complete?trainingText('Aufgabe erfüllt.','Task met.'):
-    trainingText('Aufgabe offen.','Task pending.'))+'</p>'+hint+
+    trainingText('Aufgabe offen.','Task pending.'))+'</p>'+hint+contactPrompt+tour+
   '<div class="guide-tutorial-actions">'+(state&&step.number>1&&step.number<=15?button('back','Zurück','Back'):'')+
-  button('next',...nextLabel,complete)+button('hint','Hinweis','Hint')+
+  button('next',...(condensed?['Lernziel bestätigen','Confirm objective']:nextLabel),complete)+button('hint','Hinweis','Hint')+
+  (condensed?button('full','Vollständige Erklärung','Full explanation'):'')+
   (trainingHint>=3?button('navigate','Zum Bereich','Go to section'):'')+
+  (step.id==='ranks'?button('hierarchy','Ranghierarchie ansehen','View rank hierarchy'):'')+
   (galacticTrainingScenarios[step.id]?button('exercise','Übung öffnen','Open exercise'):'')+
   (step.number===15||step.number===50?button('center','Freiwillige Übungen','Optional exercises'):'')+
   button('skip','Überspringen','Skip')+button('later','Später','Later')+button('end','Tutorial beenden','End tutorial')+'</div>';
 }
-const trainingPhase=step=>step.number<=15?trainingText('Einführung','Introduction'):
+function trainingTourPanel(button){
+ if(trainingTour<0)return button('tour','Kommandozentrale erkunden','Explore the command center');
+ const area=trainingTourAreas[trainingTour];
+ return '<section class="training-hint" data-training-tour aria-live="polite"><strong>'+
+  (trainingTour+1)+' / '+trainingTourAreas.length+' · '+trainingPair(area[1])+'</strong>'+
+  button('tour',trainingTour===trainingTourAreas.length-1?'Rundgang abschließen':'Nächster Bereich',
+   trainingTour===trainingTourAreas.length-1?'Finish tour':'Next area')+'</section>';
+}
+function trainingContactPrompt(contact,button){
+ const availability=contact.dataset.trainingContact;
+ return '<fieldset class="training-contact-choice"><legend>'+trainingText('Geeigneten Gesprächsweg wählen','Choose an available way to speak')+
+  '</legend><p>'+trainingText('Die Auswahl dient der Übung und eröffnet kein Gespräch.','This training choice does not start a conversation.')+'</p>'+
+  button('contact-personal','Persönliche Audienz','In-person audience')+
+  button('contact-holo','Hologrammverbindung','Hologram link')+
+  (availability==='none'?button('contact-none','Auf Verfügbarkeit warten','Wait until available'):'')+'</fieldset>';
+}
+const trainingPhase=step=>!step.number?trainingText('Freiwilliges Zusatzmodul','Optional training module'):step.number<=15?trainingText('Einführung','Introduction'):
  step.number<=45?trainingText('Republikanische Kampagne','Republic campaign'):trainingText('Imperiale Kampagne','Imperial campaign');
 guideTutorialPanel.dataset.untranslated='';
 guideTutorialPanel.addEventListener('click',event=>{
@@ -31986,6 +32067,22 @@ guideTutorialPanel.addEventListener('click',event=>{
  if(id==='next'&&trainingValidated(step,state))trainingComplete('completed');
  else if(id==='skip')trainingComplete('skipped');
  else if(id==='back'&&state&&step.number>1&&step.number<=15){state.current=galacticTrainingSteps[step.number-2].id;trainingHint=0;trainingSave();trainingRefresh();}
+ else if(id==='tour'){
+  if(trainingTour===trainingTourAreas.length-1){
+   trainingTour=-1;trainingRecordDialog('done:command-center');return;
+  }
+  if(tab!=='lage'&&commandCanNavigate())commandNavigate('lage');
+  trainingTour++;
+  trainingRefresh();
+  requestAnimationFrame(()=>trainingSelectTargets(step)[0]?.scrollIntoView({block:'nearest',inline:'nearest'}));
+ }
+ else if(id==='hierarchy')openHandbook('hierarchy',null,trainingRefresh);
+ else if(id.startsWith('contact-')&&trainingContactChoice?.isConnected){
+  const value=id.slice(8);
+  if(trainingContactChoice.dataset.trainingContact.split(',').includes(value))trainingRecordDialog('done:audiences');
+  else guideTutorialPanel.querySelector('[role=status]').textContent=tr('Dieser Gesprächsweg ist für den ausgewählten Kontakt derzeit nicht verfügbar.','This option is currently unavailable for the selected contact.');
+ }
+ else if(id==='full'){trainingFullExplanation=step.id;trainingRefresh();}
  else if(id==='reveal')trainingFinishReveal();
  else if(id==='hint'){trainingHint=Math.min(3,trainingHint+1);trainingRefresh();}
  else if(id==='navigate')trainingNavigate(step);
@@ -32004,7 +32101,11 @@ function trainingNavigate(step){
   const key=tabs.find(value=>commandTabs().some(item=>item.key===value));
   if(key&&commandCanNavigate()&&(!['mil','army'].includes(key)||!warFleetViews.has(g)))commandNavigate(key);
  }
- requestAnimationFrame(()=>trainingSelectTargets(step)[0]?.scrollIntoView({block:'nearest',inline:'nearest'}));
+ requestAnimationFrame(()=>{
+  const target=trainingSelectTargets(step)[0];
+  target?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(target?.matches('button,select,input,summary,[tabindex]'))target.focus({preventScroll:true});
+ });
 }
 trainingBadge.addEventListener('click',()=>{
  const current=trainingCurrent();
@@ -32029,6 +32130,9 @@ document.addEventListener('click',event=>{
  if(!event.isTrusted||!inG||!trainingFlightSafe())return;
  const element=event.target.closest('button,[data-atlas-world],[data-senate-seat]'),state=trainingReplay??trainingState();
  if(!element||!state||element.closest('.guide-tutorial,[data-training-center]'))return;
+ if(element.matches('[data-training-contact]')&&trainingCurrent()?.step?.id==='audiences'){
+  trainingContactChoice=element;trainingRefresh();return;
+ }
  const before=tab;
  queueMicrotask(()=>{
   const marks=state.seen,prior=Object.keys(marks).length,metric=element.closest('[data-status-info]');
@@ -32040,7 +32144,7 @@ document.addEventListener('click',event=>{
   }
   for(const [id,[tabs,selector]] of Object.entries(trainingTargets)){
    if(!selector||!tabs.includes(before)||!element.matches(selector))continue;
-   if(['navigation','double-role','settings','relationships','territories','map-modes','news','statistics','registry','credits','budget','audiences','military'].includes(id))continue;
+   if(['navigation','double-role','settings','relationships','territories','map-modes','news','statistics','registry','credits','budget','audiences','military','trade'].includes(id))continue;
    marks['done:'+id]=true;
   }
   if(['mil','army'].includes(before)&&element.matches('[data-yard-open]'))marks['done:registry']=true;
@@ -32050,8 +32154,7 @@ document.addEventListener('click',event=>{
   const person=element.closest('button[data-roster-id]')?.dataset.rosterId;
   if(person)marks['person:'+person]=true;
   const world=element.closest('[data-atlas-world]')?.dataset.atlasWorld;
-  if(world)trainingMarkWorld(marks,world);
-  if(before==='stat'&&element.matches('[data-stat-action="category"]'))trainingMarkSeries(marks,'category:'+element.dataset.value);
+  if(world)trainingMarkWorld(marks,world,document.querySelector('#galactic-mode')?.value==='economy');
   if(Object.keys(marks).filter(key=>key.startsWith('person:')).length>1)marks['done:relationships']=true;
   if(Object.keys(marks).length!==prior)trainingSave();
   trainingRefresh();
@@ -32066,17 +32169,25 @@ document.addEventListener('change',event=>{
   state.seen['map:mode']=true;
   if(state.seen['map:world'])state.seen['done:map-modes']=true;
  }
- if(tab==='map'&&el.matches('#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]'))trainingMarkWorld(state.seen,el.value);
- if(tab==='stat'&&el.matches('[data-stat-series]'))trainingMarkSeries(state.seen,'metric:'+el.dataset.statSeries);
+ if(tab==='map'&&el.matches('#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]')){
+  trainingMarkWorld(state.seen,el.value,document.querySelector('#galactic-mode')?.value==='economy');
+ }
+ if(tab==='stat'&&el.matches('[data-stat-series],[data-stat-field="metric"],[data-stat-field="compare"]')){
+  const primary=A.querySelector('[data-stat-field="metric"]')?.value;
+  if(primary)trainingMarkSeries(state.seen,primary);
+  const metrics=el.matches('[data-stat-field="compare"]')?[...el.selectedOptions].map(option=>option.value):
+   [el.dataset.statSeries??el.value];
+  for(const metric of metrics)trainingMarkSeries(state.seen,metric);
+ }
  queueMicrotask(()=>{trainingSave();trainingRefresh();});
 },{capture:true});
 document.addEventListener('toggle',event=>{
- if(!event.isTrusted||!inG||!trainingFlightSafe()||!event.target.open)return;
+ if(!event.isTrusted||!inG||!trainingFlightSafe())return;
  const state=trainingReplay??trainingState();
  if(!state)return;
  const detail=event.target;
+ if(!detail.open)return;
  if(detail.matches('[data-training-budget]'))state.seen['forecast:'+detail.dataset.trainingBudget]=true;
- else if(detail.matches('[data-training-contact]'))state.seen['done:audiences']=true;
  else if(tab==='units'&&detail.matches('[data-unit-card] > details'))state.seen['done:military']=true;
  else return;
  trainingSave();trainingRefresh();
@@ -32085,7 +32196,7 @@ function trainingStrategyWorld(world){
  if(!trainingFlightSafe())return;
  const state=trainingReplay??trainingState();
  if(!state)return;
- trainingMarkWorld(state.seen,String(world));
+ trainingMarkWorld(state.seen,String(world),strategyState.mode==='economy');
  trainingSave();trainingRefresh();
 }
 function trainingStrategyView(mode=false){
@@ -32098,8 +32209,9 @@ function trainingStrategyView(mode=false){
  }
  trainingRefresh();
 }
-function trainingMarkWorld(marks,world){
+function trainingMarkWorld(marks,world,economy=false){
  if(world==='')return;
+ if(economy)marks['done:trade']=true;
  marks['world:'+world]=true;
  marks['map:world']=true;
  marks['done:map']=true;
@@ -32107,8 +32219,9 @@ function trainingMarkWorld(marks,world){
  if(Object.keys(marks).filter(key=>key.startsWith('world:')).length>1)marks['done:territories']=true;
 }
 function trainingMarkSeries(marks,series){
- marks['series:'+series]=true;
- const keys=Object.keys(marks).filter(key=>key.startsWith('series:'));
+ if(!series)return;
+ marks['series:metric:'+series]=true;
+ const keys=Object.keys(marks).filter(key=>key.startsWith('series:metric:'));
  if(keys.length>1)marks['done:statistics']=true;
 }
 function trainingRecordDialog(kind){
@@ -32147,6 +32260,25 @@ const trainingModels={
  crisis:{labels:[['Stabilität','Stability'],['Krisendruck','Crisis pressure']],base:[40,50],changes:[[12,-10],[-5,12]]},
  personnel:{labels:[['Eignung','Suitability'],['Verfügbarkeit','Availability']],base:[44,45],changes:[[12,15],[4,-23]]}
 };
+// Metrics for exercises with amounts stated in the question.
+const trainingNumberModels={
+ rounds:{labels:[['Kontostand','Cash balance'],['Offene Zahlung','Outstanding payment']],
+  base:[180,95],outcomes:[[125,0],[220,95]]},
+ loans:{labels:[['Zinskosten Angebot A','Interest on offer A'],['Zinskosten Angebot B','Interest on offer B']],
+  base:[25,60],outcomes:[[25,60],[25,60]]},
+ trade:{labels:[['Überschuss nach eingeplanten Kosten','Surplus after accounted costs'],['Nicht eingeplante Kosten','Unaccounted costs']],
+  base:[35,20],outcomes:[[15,0],[35,20]]},
+ operations:{labels:[['Flottenstärke','Fleet strength'],['Für andere Operation reserviert','Reserved for another operation'],['Für neuen Einsatz eingeplant','Allocated to the new operation']],
+  base:[60,25,0],outcomes:[[60,25,35],[60,25,60]]},
+ shipbuilding:{labels:[['Freie Bauplätze','Open construction berths'],['Verfügbare Mittel','Available funds'],['Dauer in Runden','Rounds to complete']],
+  base:[1,360,0],outcomes:[[0,120,3],[1,360,0]]},
+ repairs:{labels:[['Zustand des benötigten Schiffs','Condition of the required ship'],['Zustand des zweiten Schiffs','Condition of the second ship']],
+  base:[42,85],outcomes:[[42,85],[42,85]]},
+ mandalore:{labels:[['Aufklärungsstand','Intelligence level'],['Mindestaufklärung für die Expedition','Minimum intelligence for the expedition']],
+  base:[40,45],outcomes:[[45,45],[40,45]]},
+ 'fleet-budget-review':{labels:[['Verfügbare Mittel','Available funds'],['Mindestreserve','Minimum reserve']],
+  base:[210,100],outcomes:[[125,100],[65,100]]}
+};
 function trainingModelMarkup(model,values){
  if(!model)return '';
  return '<dl class="training-metrics">'+model.labels.map((label,i)=>'<div><dt>'+trainingPair(label)+
@@ -32165,7 +32297,7 @@ function trainingOpenExercise(step,returnTo=null){
  trainingModal=modal;trainingClearHighlights();guideTutorialPanel.hidden=true;
  const {dialog}=modal;
  dialog.dataset.untranslated='';
- const scenario=galacticTrainingScenarios[step.id],model=trainingModels[scenario.domain],duration=step.id==='live-senate'?(DF[inG?g.d:cfg.d]?.seconds??15):0;
+ const scenario=galacticTrainingScenarios[step.id],model=trainingNumberModels[step.id]??trainingModels[scenario.domain],duration=step.id==='live-senate'?(DF[inG?g.d:cfg.d]?.seconds??15):0;
  let run;
  const reset=()=>{
   clearInterval(trainingTimer);trainingTimer=0;
@@ -32181,17 +32313,21 @@ function trainingOpenExercise(step,returnTo=null){
  };
  const finish=index=>{
   if(run.finished||!trainingFlightSafe())return;
-  if(step.id==='occupation'&&run.phase===0&&index===0){
+  if(['occupation','threats'].includes(step.id)&&run.phase===0&&index===0){
    run.phase=1;run.model=project(index);render();return;
   }
   run.finished=true;run.choice=index;
   run.model=project(index);
   dialog.dataset.trainingOutcome=index===0?'success':index===-1?'timeout':'retry';
   clearInterval(trainingTimer);trainingTimer=0;
-  if(index===0&&trainingPreferences().sound&&menuPreferences().sound)menuCue('select',menuPreferences(),true);
+  if(index===0)trainingCue('select');
   render();dialog.querySelector('[data-training-result]').focus();
  };
- const project=index=>model?run.model.map((value,i)=>Math.max(0,value+(model.changes[index===0?0:1][i]))):null;
+ const project=index=>{
+  const choice=index===0?0:1;
+  return model?.outcomes?[...model.outcomes[choice]]:
+   model?run.model.map((value,i)=>Math.max(0,value+model.changes[choice][i])):null;
+ };
  const forecast=index=>{
   if(step.id==='votes'){
    const majority=senateMajority({loyal:490,against:470,abstain:64});
@@ -32200,6 +32336,14 @@ function trainingOpenExercise(step,returnTo=null){
   if(step.id==='rounds')return index===0?trainingText('180 + 40 − 95 = 125 Credits','180 + 40 − 95 = 125 credits'):
    trainingText('220 Credits vor der noch offenen Zahlung','220 credits before the outstanding payment');
   if(step.id==='loans')return index===0?trainingText('Zinsen: 25 Credits','Interest: 25 credits'):trainingText('Zinsen: 60 Credits','Interest: 60 credits');
+  if(step.id==='fleet-budget-review')return index===0?trainingText('125 Credits verbleiben.','125 credits remain.'):
+   trainingText('65 Credits verbleiben.','65 credits remain.');
+  if(step.id==='shipbuilding')return index===0?trainingText('240 Credits gebunden. Fertigstellung nach drei Trainingsrunden.','240 credits committed. Completes after three training rounds.'):
+   trainingText('Die ausgewählte Werft hat keinen zweiten Bauplatz.','The selected yard has no second construction berth.');
+  if(step.id==='repairs')return index===0?trainingText('Reparatur vorgemerkt. Der Zustand steigt erst mit der Reparatur.','Repair scheduled. Condition improves only once repairs take place.'):
+   trainingText('Das Schiff bleibt beschädigt. Eine Freigabe ersetzt keine Reparatur.','The ship remains damaged. Clearance does not repair it.');
+  if(step.id==='mandalore')return index===0?trainingText('Die Mindestaufklärung ist in diesem Trainingsszenario erreicht. Prüfe die übrigen Voraussetzungen vor der Freigabe.','This training scenario meets the intelligence threshold. Check the remaining prerequisites before approval.'):
+   trainingText('Die Expedition bleibt wegen unzureichender Aufklärung gesperrt.','The expedition remains unavailable because intelligence is insufficient.');
   if(step.id==='trade')return index===0?trainingText('Nettoertrag: 15 Credits','Net return: 15 credits'):trainingText('Kosten von 20 Credits offen','20 credits in outstanding costs');
   if(step.id==='operations')return index===0?trainingText('35 freie Flottenpunkte','35 free fleet points'):trainingText('25 Flottenpunkte doppelt gebunden','25 fleet points committed twice');
   return index===0?trainingText('Die Maßnahme berücksichtigt das genannte Hindernis.','This response addresses the stated constraint.'):
@@ -32207,9 +32351,12 @@ function trainingOpenExercise(step,returnTo=null){
  };
  const render=()=>{
   const question=step.id==='occupation'&&run.phase===1?trainingText('Das System ist eingenommen. Welche Folge solltest du zuerst absichern?',
-   'The system is captured. What should you secure first?'):trainingPair(scenario.prompt);
+   'The system is captured. What should you secure first?'):step.id==='threats'&&run.phase===1?
+   trainingText('Die fällige Zahlung ist gesichert. Eine belegte Untersuchung gefährdet deine Identität. Welche Priorität setzt du jetzt?',
+    'The payment is secured. A documented investigation threatens your identity. What do you prioritize now?'):trainingPair(scenario.prompt);
   const choices=step.id==='occupation'&&run.phase===1?
-   [['Nachschub und Stabilität sichern','Secure supply and stability'],['Den Standort ohne Versorgung belassen','Leave the system without supplies']]:scenario.options;
+   [['Nachschub und Stabilität sichern','Secure supply and stability'],['Den Standort ohne Versorgung belassen','Leave the system without supplies']]:step.id==='threats'&&run.phase===1?
+   [['Die akute Untersuchung prüfen und eindämmen','Investigate and contain the immediate inquiry'],['Das unbestätigte Gerücht zuerst verfolgen','Pursue the unconfirmed rumor first']]:scenario.options;
   dialog.innerHTML='<header class="training-center-head"><h2>'+trainingPair(step.title)+'</h2><button type="button" data-training-exit>'+
    trainingText('Schließen','Close')+'</button></header><main class="training-center-body">'+
    '<p class="training-note">'+trainingText('Trainingsdaten · keine Kampagnenfolgen','Training data · no campaign effects')+'</p>'+
@@ -32222,7 +32369,10 @@ function trainingOpenExercise(step,returnTo=null){
     '<section tabindex="-1" data-training-result role="status"><h3>'+
     (run.choice<0?trainingText('Zeit abgelaufen','Time expired'):run.choice===0?trainingText('Aufgabe gelöst','Exercise solved'):
      trainingText('Versuche es erneut oder vergleiche die Folgen.','Try again or compare the consequences.'))+'</h3>'+
-    '<p>'+trainingPair(scenario.reason)+'</p><p>'+forecast(0)+' · '+forecast(1)+'</p></section>')+
+    '<p>'+trainingPair(scenario.reason)+'</p><p>'+forecast(0)+' · '+forecast(1)+'</p>'+
+    (run.choice>0?'<details><summary>'+trainingText('Typischen Fehler nachvollziehen','Review a common mistake')+'</summary><p>'+
+     trainingText('Gewählt','Chosen')+' · '+trainingPair(choices[run.choice])+'</p><p>'+
+     trainingText('Geeignete Alternative','Suitable alternative')+' · '+trainingPair(choices[0])+'</p></details>':'')+'</section>')+
    '<footer class="guide-tutorial-actions"><button type="button" data-training-reset-exercise>'+trainingText('Übung zurücksetzen','Reset exercise')+
    '</button>'+(run.finished?'<button type="button" data-training-accept>'+trainingText('Übung beenden','Finish exercise')+'</button>':'')+'</footer></main>';
  };
@@ -32234,7 +32384,7 @@ function trainingOpenExercise(step,returnTo=null){
   else if(button.hasAttribute('data-training-accept')){
    if(run.finished&&run.choice===0){
     trainingData.learned[step.id]=true;
-    const state=trainingState();
+    const state=trainingReplay??trainingState();
     if(state){state.seen['done:'+step.id]=true;}
     trainingSave();
    }
@@ -32271,7 +32421,7 @@ function trainingCenter(mode='steps',selectedId=null){
  dialog.innerHTML='<header class="training-center-head"><h2>'+withKey('Galaktisches Ausbildungszentrum','Galactic Training Center')+'</h2>'+
   button('close','Schließen','Close')+'</header><div class="training-center-body">'+
   '<nav class="training-center-tabs" aria-label="'+withKey('Ausbildungsbereiche','Training sections')+'">'+
-  button('steps','Schritte','Lessons')+button('free','Freies Training','Free training')+button('history','Verlauf','History')+'</nav>'+
+  button('steps','Schritte','Lessons')+button('free','Freies Training','Free training')+button('additions','Zusatzmodule','Optional modules')+button('history','Verlauf','History')+'</nav>'+
   '<p data-training-progress></p><div class="training-filters"><label>'+withKey('Suchen','Search')+' <input type="search" data-training-search></label>'+
   '<label>'+withKey('Thema','Topic')+' <select data-training-topic><option value="">'+withKey('Alle Themen','All topics')+'</option>'+
   Object.entries(trainingNames).map(([id,label])=>'<option value="'+id+'">'+trainingPair(label)+'</option>').join('')+'</select></label>'+
@@ -32288,7 +32438,11 @@ function trainingCenter(mode='steps',selectedId=null){
   const skipped=Object.values(state?.result??{}).filter(value=>value==='skipped').length;
   const total=state?.variant==='short'?15:50;
   dialog.querySelector('[data-training-progress]').textContent=tr('Abgeschlossen','Completed')+' '+completed+' / '+total+
-   ' · '+tr('Übersprungen','Skipped')+' '+skipped+' · '+tr('Global geübt','Practised globally')+' '+Object.keys(trainingData.learned).length+' / 50';
+   ' · '+tr('Übersprungen','Skipped')+' '+skipped+' · '+tr('Global geübt','Practised globally')+' '+
+   galacticTrainingSteps.filter(step=>trainingData.learned[step.id]).length+' / 50';
+  const unseen=trainingAdditions.filter(step=>trainingData.knownAdditions[step.id]!==step.version).length;
+  const additions=dialog.querySelector('[data-training-center-action=additions]');
+  additions.textContent=tr('Zusatzmodule','Optional modules')+(unseen?' · '+unseen+' '+tr('neu','new'):'');
   const detail=dialog.querySelector('[data-training-detail]'),list=dialog.querySelector('[data-training-lessons]');
   dialog.querySelector('.training-filters').hidden=mode==='history';
   for(const entry of dialog.querySelectorAll('.training-center-tabs button'))
@@ -32301,7 +32455,7 @@ function trainingCenter(mode='steps',selectedId=null){
    }).join(''):'<li>'+withKey('Der Verlauf ist leer.','No training history yet.')+'</li>';
    detail.replaceChildren();return;
   }
-  const visible=galacticTrainingSteps.filter(step=>{
+  const visible=(mode==='additions'?trainingAdditions:galacticTrainingSteps).filter(step=>{
    const locked=!trainingUnlocked(step);
    const itemStatus=locked?'locked':state?.result[step.id]??'open';
    const text=locked?trainingPhase(step):[tr(...step.title),tr(...step.text),tr(...step.task)].join(' ');
@@ -32311,13 +32465,13 @@ function trainingCenter(mode='steps',selectedId=null){
   const step=visible.find(row=>row.id===selected)??visible[0];
   selected=step?.id;
   list.innerHTML=visible.length?visible.map(row=>'<li><button type="button" data-training-center-action="select" data-training-id="'+row.id+
-   '" aria-current="'+(row===step?'true':'false')+'"><strong>'+row.number+'. '+
+   '" aria-current="'+(row===step?'true':'false')+'"><strong>'+(row.number?row.number+'. ':'')+
    (trainingUnlocked(row)?trainingPair(row.title):withKey('Gesperrter Schritt','Locked lesson'))+'</strong><small>'+
    trainingEntryLabel(row,state)+'</small></button></li>').join(''):'<li>'+withKey('Keine passenden Schritte.','No matching lessons.')+'</li>';
   if(!step){detail.replaceChildren();return;}
   detail.innerHTML='<p>'+trainingPhase(step)+'</p><h3>'+(trainingUnlocked(step)?trainingPair(step.title):withKey('Gesperrter Schritt','Locked lesson'))+
    '</h3>'+(trainingUnlocked(step)?'<p>'+trainingPair(step.text)+'</p><p>'+trainingPair(step.task)+'</p>'+
-   '<div class="guide-tutorial-actions">'+(inG?button('review','Schritt ansehen','Review lesson',step.id):'')+
+   '<div class="guide-tutorial-actions">'+(inG&&step.number?button('review','Schritt ansehen','Review lesson',step.id):'')+
    (galacticTrainingScenarios[step.id]?button('practice','Üben','Practise',step.id):'')+
    button('handbook','Spielanleitung öffnen','Open game manual',step.id)+'</div>':
    '<p>'+withKey('Dieser Inhalt wird im passenden Kampagnenabschnitt freigeschaltet.',
@@ -32335,11 +32489,12 @@ function trainingCenter(mode='steps',selectedId=null){
   if(!action||!trainingFlightSafe())return;
   const step=trainingStepsById.get(id),state=trainingState();
   if(action==='close')modal.close();
-  else if(['steps','free','history'].includes(action)){mode=action;render();}
+  else if(['steps','free','additions','history'].includes(action)){mode=action;render();}
   else if(action==='select'){selected=id;render();dialog.querySelector('[aria-current=true]')?.focus();}
   else if(action==='review'&&step&&trainingUnlocked(step)){
    modal.close();trainingReplay={id,seen:{}};trainingHint=0;trainingRefresh();
   }else if(action==='practice'&&step&&trainingUnlocked(step)){
+   if(!step.number){trainingData.knownAdditions[step.id]=step.version;trainingSave();}
    modal.close();trainingOpenExercise(step,()=>trainingCenter(mode,id));
   }else if(action==='handbook'&&step&&trainingUnlocked(step)){
    modal.close();openHandbook(step.chapter);
@@ -32368,6 +32523,7 @@ function trainingModeApplied(variant){
  }
  if(state.variant===variant)return;
  state.variant=variant;
+ state.automatic=null;
  state.minimized=false;
  if(variant==='off'){
   state.current=null;state.ended=true;
@@ -50316,8 +50472,9 @@ function holoMain(){
 }
 function holoContactMarkup(c){
  const can=!holoTimed(),id=c.id,reason=holoPublicReason(c);
- return holoIdentity(c)+'<details data-training-contact><summary>'+holoSafe('Verfügbarkeit','Availability')+'</summary><p>'+
-  (c.remote?holoSafe('Erreichbar','Available'):holoSafe('Nicht erreichbar','Unavailable'))+(reason==='away'&&holoKnownWorld(c)!=null?'':' · '+holoLabel(reason))+'</p></details>'+
+ return holoIdentity(c)+'<p>'+holoSafe('Verfügbarkeit','Availability')+' · '+
+  (c.remote?holoSafe('Erreichbar','Available'):holoSafe('Nicht erreichbar','Unavailable'))+(reason==='away'&&holoKnownWorld(c)!=null?'':' · '+holoLabel(reason))+'</p>'+
+  '<button type="button" data-training-contact="'+([c.personal?'personal':'',c.remote?'holo':''].filter(Boolean).join(',')||'none')+'">'+tr('Gesprächsweg prüfen','Review contact options')+'</button>'+
   '<div class="war-actions"><button type="button" onclick="holoOpen(\''+id+'\',\'personal\')" '+(can&&c.personal?'':'disabled')+'>'+holoLabel('personal')+'</button>'+
   '<button type="button" onclick="holoOpen(\''+id+'\')" '+(can&&c.remote?'':'disabled')+'>'+holoSafe('Hologrammanruf starten','Start Hologram Call')+'</button></div>';
 }
