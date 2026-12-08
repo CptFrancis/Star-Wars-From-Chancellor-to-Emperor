@@ -2725,13 +2725,24 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
 .cinematic-intro-caption strong:empty{display:none}
 .cinematic-intro button{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));padding:.4em .8em;border-color:#a4a6b380;background:#070a15e6;color:#eef0f6;font:400 14px/1.5 Arial,sans-serif}
 .cinematic-intro [data-intro-enable-audio]{
- left:max(16px,env(safe-area-inset-left));right:auto;
- border-color:#e7bf73;background:#281d13;color:#fff0ca;
- box-shadow:0 0 6px #f4c46c99,0 0 19px #e6a84866;
+ inset:50% auto auto 50%;translate:-50% -50%;z-index:1;
+ width:max-content;max-width:calc(100% - 2rem);min-height:56px;padding:.65em 1.65em;
+ border:1px solid #e7bf73;border-radius:.55em;background:#281d13;color:#fff0ca;
+ font:600 clamp(1.25rem,3vmin,2rem)/1.25 Arial,sans-serif;text-align:center;white-space:normal;
+ box-shadow:0 0 10px #f4c46c80,0 0 24px #e6a84855;
+}
+.cinematic-intro:not([data-intro-reduced-motion]) [data-intro-enable-audio]{
+ animation:intro-sound-glow 2.8s ease-in-out infinite;
+}
+@keyframes intro-sound-glow{
+ 0%,100%{box-shadow:0 0 10px #f4c46c80,0 0 24px #e6a84855}
+ 50%{box-shadow:0 0 19px #ffe0a6bc,0 0 42px #f5bb6e8c}
 }
 .cinematic-intro [data-intro-enable-audio]:is(:hover,:focus-visible){
  border-color:#ffe4a0;background:#392716;
- box-shadow:0 0 9px #f4cf82b3,0 0 24px #e6a84880;
+}
+@media(prefers-reduced-motion:reduce){
+ .cinematic-intro [data-intro-enable-audio]{animation:none!important}
 }
 .cinematic-intro button:focus-visible{outline:2px solid #e7c68b;outline-offset:3px}
 .settings-cinematic{margin-block:1.2em .5em;padding-block-start:.8em;border-top:1px solid #54638066}
@@ -76273,6 +76284,7 @@ const cinematicIntro=(()=>{
   skip.textContent=tr('Intro überspringen','Skip Intro');
   dialog.append(canvas,caption,skip);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||!commandPrefs.animations||!menuPreferences().motion;
+  dialog.toggleAttribute('data-intro-reduced-motion',reduced);
   const origin=document.activeElement,scope=new AbortController(),listener={signal:scope.signal};
   const run={dialog,frame:0,timer:0,audio:null,automatic};
   let renderer;
