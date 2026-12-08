@@ -46470,17 +46470,99 @@ function pressPaperPoint(x,y,w,h,anchor,dir,draw,vertical,speed,reduced){
  const landing=1-contact*.50;
  return {x:x+nx*shift,y:y+ny*shift,z:Math.max(0,(lift-gravity+flutter)*landing)};
 }
+const pressNewsprint={gramsPerSquareMetre:45,widthMetres:.32,gravity:9.81,friction:.29};
+function pressPaperDepth(a,b,c,x,y,px,py,pz){
+ const ux=b[px]-a[px],uy=b[py]-a[py],vx=c[px]-a[px],vy=c[py]-a[py];
+ const det=ux*vy-uy*vx;
+ if(Math.abs(det)<.001)return -Infinity;
+ const dx=x-a[px],dy=y-a[py],u=(dx*vy-dy*vx)/det,v=(ux*dy-uy*dx)/det;
+ if(u<-.001||v<-.001||u+v>1.001)return -Infinity;
+ return a[pz]+u*(b[pz]-a[pz])+v*(c[pz]-a[pz]);
+}
+function pressPaperStackContact(point,dt,material){
+ // The sheet underneath is a damped support attached to the rest of the stack.
+ const separation=point.z-point.layerZ;
+ const contact=separation<material.gap;
+ if(contact){
+  const penetration=material.gap-separation;
+  point.layerV-=penetration*30*dt;
+  point.z=point.layerZ+material.gap;
+  point.velocityZ=Math.max(0,point.velocityZ);
+  const friction=1-Math.exp(-pressNewsprint.friction*24*dt);
+  point.x3+=(point.previousX-point.x3)*friction;
+  point.y3+=(point.previousY-point.y3)*friction;
+ }
+ point.layerV=(point.layerV+(-material.gap-point.layerZ)*190*dt)*Math.exp(-dt*12);
+ point.layerZ=pressPaperClamp(point.layerZ+point.layerV*dt,-material.gap*2.7,-material.gap);
+ point.z=Math.max(point.z,point.layerZ+material.gap);
+ return contact;
+}
+function pressPaperFoldContact(mesh,profile){
+ if(profile.samples<1)return 0;
+ const {points,triangles,buckets,cell}=mesh;
+ buckets.clear();
+ // Projected broad phase. Only overlapping, non-neighbouring parts of a fold
+ // participate; the analytical fold remains the contact model in Low.
+ for(const triangle of triangles){
+  const [a,b,c]=triangle;
+  const minZ=Math.min(a.z,b.z,c.z), maxZ=Math.max(a.z,b.z,c.z);
+  if(maxZ<mesh.material.gap*2&&Math.max(a.restZ,b.restZ,c.restZ)<mesh.material.gap*2)continue;
+  const ux=b.x3-a.x3,uy=b.y3-a.y3,vx=c.x3-a.x3,vy=c.y3-a.y3;
+  const determinant=ux*vy-uy*vx;
+  if(Math.abs(determinant)<.001)continue;
+  triangle.contact=[vy/determinant,-vx/determinant,-uy/determinant,ux/determinant];
+  const left=Math.floor(Math.min(a.x3,b.x3,c.x3)/cell),right=Math.floor(Math.max(a.x3,b.x3,c.x3)/cell);
+  const top=Math.floor(Math.min(a.y3,b.y3,c.y3)/cell),bottom=Math.floor(Math.max(a.y3,b.y3,c.y3)/cell);
+  if(right-left>4||bottom-top>4||maxZ-minZ>cell*4)continue;
+  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+   const key=y*65536+x;
+   let bucket=buckets.get(key);
+   if(!bucket){bucket=[];buckets.set(key,bucket);}
+   bucket.push(triangle);
+  }
+ }
+ let count=0;
+ const gap=mesh.material.gap;
+ for(const p of points){
+  if(p.fixed||p.restZ<gap*2)continue;
+  const key=Math.floor(p.y3/cell)*65536+Math.floor(p.x3/cell),options=buckets.get(key);
+  if(!options)continue;
+  let lower=-Infinity,upper=Infinity;
+  for(const triangle of options){
+   const [a,b,c]=triangle;
+   if(Math.abs(p.x-a.x)<mesh.stepX*1.6&&Math.abs(p.y-a.y)<mesh.stepY*1.6||
+      p===a||p===b||p===c)continue;
+   const dx=p.x3-a.x3,dy=p.y3-a.y3,[ux,uy,vx,vy]=triangle.contact;
+   const u=dx*ux+dy*uy,v=dx*vx+dy*vy;
+   if(u<-.001||v<-.001||u+v>1.001)continue;
+   const z=a.z+u*(b.z-a.z)+v*(c.z-a.z);
+   const target=a.restZ+u*(b.restZ-a.restZ)+v*(c.restZ-a.restZ);
+   if(p.restZ>target+gap*2)lower=Math.max(lower,z+gap);
+   else if(p.restZ<target-gap*2)upper=Math.min(upper,z-gap);
+  }
+  if(lower<=upper&&(p.z<lower||p.z>upper)){
+   const next=pressPaperClamp(p.z,Math.max(0,lower),Math.max(0,upper));
+   if(next!==p.z){p.z=next;p.velocityZ=0;count++;}
+  }
+ }
+ return count;
+}
 function pressPaperMesh(w,h,top,bottom,profile){
  const rows=Math.max(6,Math.min(profile.rows,Math.ceil(profile.rows*(bottom-top)/Math.max(w,1))));
- const points=[],faces=[],constraints=[];
- const stride=profile.cols+1;
+ const points=[],faces=[],constraints=[],triangles=[];
+ const stride=profile.cols+1,stepX=w/profile.cols,stepY=(bottom-top)/rows;
+ const scale=pressNewsprint.widthMetres/w;
+ const material={gap:Math.max(.32,w*.00042),mass:pressNewsprint.gramsPerSquareMetre/1000*stepX*stepY*scale*scale,
+  gravity:pressNewsprint.gravity/scale*.00062};
  for(let j=0;j<=rows;j++)for(let i=0;i<=profile.cols;i++){
   const x=w*i/profile.cols,y=top+(bottom-top)*j/rows;
-  points.push({x,y,x3:x,y3:y,screenX:x,screenY:y-top,z:0,velocityZ:0,fixed:false});
+  points.push({x,y,x3:x,y3:y,screenX:x,screenY:y-top,z:0,restZ:0,velocityZ:0,fixed:false,
+   previousX:x,previousY:y,layerZ:-material.gap,layerV:0});
  }
  for(let j=0;j<rows;j++)for(let i=0;i<profile.cols;i++){
   const a=j*(profile.cols+1)+i,b=a+1,c=a+profile.cols+1,d=c+1;
   faces.push({a,b,c,d,depth:0});
+  triangles.push([points[a],points[b],points[c]],[points[b],points[d],points[c]]);
  }
  for(let j=0;j<=rows;j++)for(let i=0;i<stride;i++){
   const a=points[j*stride+i];
@@ -46491,9 +46573,9 @@ function pressPaperMesh(w,h,top,bottom,profile){
    constraints.push({a,b,length:Math.hypot(a.x-b.x,a.y-b.y),tolerance});
   }
  }
- const shadowCols=Math.ceil(w/14),shadowRows=Math.ceil((bottom-top)/14);
- return {points,faces,constraints,shadowCols,shadowRows,
-  shadow:profile.samples>=3?new Float32Array(shadowCols*shadowRows):null};
+ const shadowStep=8,shadowCols=Math.ceil(w/shadowStep),shadowRows=Math.ceil((bottom-top)/shadowStep);
+ return {points,faces,constraints,triangles,material,stepX,stepY,cell:Math.max(stepX,stepY)*1.45,buckets:new Map(),
+  shadowStep,shadowCols,shadowRows,shadow:profile.samples>=3?new Float32Array(shadowCols*shadowRows):null};
 }
 function pressPaperSurface(mesh,w,h,crop,grab,profile,dt){
  for(const p of mesh.points){
@@ -46501,6 +46583,7 @@ function pressPaperSurface(mesh,w,h,crop,grab,profile,dt){
   const own=Math.hypot(p.x-(grab.dir===1?w:0),p.y-grab.anchor)<w*.085;
   const follow=own?1:1-Math.exp(-profile.spring*dt);
   p.fixed=own||origin.z===0;
+  p.restZ=origin.z;p.previousX=p.x3;p.previousY=p.y3;
   if(own||origin.z===0&&p.z<.12){
    p.x3=origin.x;p.y3=origin.y;p.z=origin.z;p.velocityZ=0;
   }else{
@@ -46508,10 +46591,10 @@ function pressPaperSurface(mesh,w,h,crop,grab,profile,dt){
    const glide=nearContact?follow*.58:follow;
    p.x3+=(origin.x-p.x3)*glide;
    p.y3+=(origin.y-p.y3)*glide;
-   const force=(origin.z-p.z)*profile.spring*9;
-   p.velocityZ=(p.velocityZ+(force-16)*dt)*Math.exp(-dt*14);
-   p.z=Math.max(0,p.z+p.velocityZ*dt);
-   if(p.z===0)p.velocityZ=0;
+   const {mass,gravity}=mesh.material;
+   const force=mass*((origin.z-p.z)*profile.spring*9-gravity);
+   p.velocityZ=(p.velocityZ+force/mass*dt)*Math.exp(-dt*14);
+   p.z+=p.velocityZ*dt;
   }
  }
  // Finite local stretch, shear and two-edge bend constraints. The analytic fold
@@ -46527,6 +46610,8 @@ function pressPaperSurface(mesh,w,h,crop,grab,profile,dt){
    if(!b.fixed){b.x3-=dx*scale;b.y3-=dy*scale;b.z=Math.max(0,b.z-dz*scale);}
   }
  }
+ for(const p of mesh.points)pressPaperStackContact(p,dt,mesh.material);
+ if(grab.draw>w*.065)pressPaperFoldContact(mesh,profile);
  for(const p of mesh.points){
   p.screenX=p.x3+(p.x3-w*.5)*p.z/(w*7);
   p.screenY=p.y3-crop+(p.y3-grab.anchor)*p.z/(Math.max(w,h)*7);
@@ -46662,21 +46747,62 @@ function pressPaperTriangle(ctx,img,a,b,c,w,height,top,rear){
  ctx.drawImage(img,0,0,w,height);ctx.restore();
 }
 function pressPaperCastShadow(mesh){
- const {shadow,shadowCols,shadowRows,faces,points}=mesh;
+ const {shadow,shadowCols,shadowRows,shadowStep,triangles}=mesh;
  shadow.fill(0);
- for(const face of faces){
-  if(face.depth<1)continue;
-  const a=points[face.a],d=points[face.d];
-  const dx=face.depth*.26,dy=face.depth*.21;
-  const left=pressPaperClamp(Math.floor((Math.min(a.screenX,d.screenX)+dx)/14),0,shadowCols-1);
-  const right=pressPaperClamp(Math.floor((Math.max(a.screenX,d.screenX)+dx)/14),0,shadowCols-1);
-  const top=pressPaperClamp(Math.floor((Math.min(a.screenY,d.screenY)+dy)/14),0,shadowRows-1);
-  const bottom=pressPaperClamp(Math.floor((Math.max(a.screenY,d.screenY)+dy)/14),0,shadowRows-1);
+ for(const triangle of triangles){
+  const [a,b,c]=triangle;
+  if(Math.max(a.z,b.z,c.z)<1)continue;
+  for(const point of triangle){
+   point.lightX=point.screenX+point.z*.26;
+   point.lightY=point.screenY+point.z*.21;
+  }
+  const left=pressPaperClamp(Math.floor(Math.min(a.lightX,b.lightX,c.lightX)/shadowStep),0,shadowCols-1);
+  const right=pressPaperClamp(Math.floor(Math.max(a.lightX,b.lightX,c.lightX)/shadowStep),0,shadowCols-1);
+  const top=pressPaperClamp(Math.floor(Math.min(a.lightY,b.lightY,c.lightY)/shadowStep),0,shadowRows-1);
+  const bottom=pressPaperClamp(Math.floor(Math.max(a.lightY,b.lightY,c.lightY)/shadowStep),0,shadowRows-1);
   for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
-   const index=row*shadowCols+col;
-   shadow[index]=Math.max(shadow[index],face.depth);
+   const z=pressPaperDepth(a,b,c,(col+.5)*shadowStep,(row+.5)*shadowStep,'lightX','lightY','z');
+   const i=row*shadowCols+col;
+   if(z>shadow[i])shadow[i]=z;
   }
  }
+}
+function pressPaperShadowAt(mesh,x,y,z,w){
+ const {shadow,shadowCols,shadowRows,shadowStep}=mesh;
+ const col=Math.floor((x+z*.26)/shadowStep),row=Math.floor((y+z*.21)/shadowStep);
+ let shade=0;
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+  if(col+dx<0||col+dx>=shadowCols||row+dy<0||row+dy>=shadowRows)continue;
+  const depth=shadow[(row+dy)*shadowCols+col+dx];
+  shade+=pressPaperClamp((depth-z-4)/(w*.12),0,1);
+ }
+ return shade*.022;
+}
+function pressPaperTone(light,rear,shade,shadow){
+ return (rear?.08:0)+light*shade+shadow;
+}
+function pressPaperPrintThrough(depth,light){
+ return depth>6&&light>.07?Math.min(.044,light*.046):0;
+}
+function pressPaperReceiverShadow(scene){
+ const {mesh}=scene,{shadow,shadowCols,shadowRows}=mesh;
+ if(!shadow)return;
+ if(!scene.receiverShadow){
+  const canvas=document.createElement('canvas');
+  canvas.width=shadowCols;canvas.height=shadowRows;
+  const context=canvas.getContext('2d');
+  if(!context)return;
+  scene.receiverShadow={canvas,context,pixels:context.createImageData(shadowCols,shadowRows)};
+ }
+ const {canvas,context,pixels}=scene.receiverShadow;
+ for(let i=0;i<shadow.length;i++){
+  const depth=shadow[i];
+  const a=i%shadowCols?shadow[i-1]:depth,b=i+1<shadow.length&&(i+1)%shadowCols?shadow[i+1]:depth;
+  const c=i>=shadowCols?shadow[i-shadowCols]:depth,d=i+shadowCols<shadow.length?shadow[i+shadowCols]:depth;
+  pixels.data[i*4+3]=Math.min(49,Math.max(0,((depth*2+a+b+c+d)/6-4)*.68));
+ }
+ context.putImageData(pixels,0,0);
+ scene.ctx.drawImage(canvas,0,0,shadowCols*mesh.shadowStep,shadowRows*mesh.shadowStep);
 }
 function pressPaperDraw(scene,grab,profile,dt){
  const {ctx,front,back,w,h,top,height,mesh}=scene;
@@ -46685,6 +46811,7 @@ function pressPaperDraw(scene,grab,profile,dt){
  if(mesh.shadow)pressPaperCastShadow(mesh);
  ctx.clearRect(0,0,w,height);
  ctx.drawImage(back,0,0,w,height);
+ pressPaperReceiverShadow(scene);
  const gripRadius=w*.14;
  const center=grab.dir===1?w-grab.draw*.38:grab.draw*.38;
  const shade=ctx.createLinearGradient(center-gripRadius,0,center+gripRadius,0);
@@ -46697,7 +46824,7 @@ function pressPaperDraw(scene,grab,profile,dt){
   const a=mesh.points[face.a],d=mesh.points[face.d];
   ctx.rect(a.x,a.y-top,d.x-a.x+.35,d.y-a.y+.35);
  }
- ctx.clip();ctx.drawImage(front,0,0,w,height);ctx.restore();
+ ctx.clip();ctx.drawImage(front,0,0,w,height);pressPaperReceiverShadow(scene);ctx.restore();
  for(const face of mesh.faces){
   if(face.flat)continue;
   const a=mesh.points[face.a],b=mesh.points[face.b],c=mesh.points[face.c],d=mesh.points[face.d];
@@ -46709,18 +46836,16 @@ function pressPaperDraw(scene,grab,profile,dt){
   const light=pressPaperClamp((a.z-b.z)/(w/profile.cols)*.42+(a.z-c.z)/(height/profile.rows)*.19,-1,1);
   let shadows=profile.samples>=2?Math.min(.08,face.depth/w*.35):0;
   if(mesh.shadow){
-   const col=pressPaperClamp(Math.floor((a.screenX+d.screenX)/28),0,mesh.shadowCols-1);
-   const row=pressPaperClamp(Math.floor((a.screenY+d.screenY)/28),0,mesh.shadowRows-1);
-   const occluder=mesh.shadow[row*mesh.shadowCols+col];
-   shadows+=pressPaperClamp((occluder-face.depth-7)/w,0,.13);
-   if(face.depth>6&&light>.07){
-    ctx.save();ctx.globalAlpha=Math.min(.044,light*.046);
+   shadows+=pressPaperShadowAt(mesh,(a.screenX+d.screenX)/2,(a.screenY+d.screenY)/2,face.depth,w);
+   const translucency=pressPaperPrintThrough(face.depth,light);
+   if(translucency){
+    ctx.save();ctx.globalAlpha=translucency;
     pressPaperTriangle(ctx,rear?front:back,a,b,c,w,height,top,rear);
     pressPaperTriangle(ctx,rear?front:back,b,d,c,w,height,top,rear);
     ctx.restore();
    }
   }
-  const tone=(rear?.08:0)+light*profile.shade+shadows;
+  const tone=pressPaperTone(light,rear,profile.shade,shadows);
   if(Math.abs(tone)>.012){
    ctx.fillStyle=tone>0?'rgba(5,9,13,'+tone+')':'rgba(255,244,213,'+Math.min(.16,-tone*.48)+')';
    ctx.beginPath();ctx.moveTo(a.screenX,a.screenY);ctx.lineTo(b.screenX,b.screenY);
