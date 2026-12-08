@@ -47632,22 +47632,27 @@ function pressPaperBind(root,issue,feed){
   if(!root.isConnected)destroy();
  });
  observer.observe(document.querySelector('#app')||document.body,{childList:true,subtree:true});
+ const sizeObserver=new ResizeObserver(checkGeometry);
+ function detachPointer(grab){
+  const pointer=grab.pointer;
+  grab.pointer=null;
+  sizeObserver.disconnect();
+  if(pointer!==null&&grab.grip.hasPointerCapture?.(pointer)){
+   try{grab.grip.releasePointerCapture(pointer);}catch{}
+  }
+  grab.grip.removeAttribute('data-gripping');
+ }
  function releaseScene(){
   if(frame){cancelAnimationFrame(frame);frame=0;}
   const previous=active;
   active=null;last=0;
-  if(previous){
-   if(previous.pointer!=null&&previous.grip.hasPointerCapture?.(previous.pointer)){
-    try{previous.grip.releasePointerCapture(previous.pointer);}catch{}
-   }
-   previous.grip.removeAttribute('data-gripping');
-  }
+  if(previous)detachPointer(previous);
   stage.replaceChildren();
   delete stack.dataset.paperFallback;delete stack.dataset.paperDrawing;
   stack.removeAttribute('style');
  }
  function destroy(){
-  lifecycle.abort();observer.disconnect();releaseScene();
+  lifecycle.abort();observer.disconnect();sizeObserver.disconnect();releaseScene();
   if(pressPaperController===destroy)pressPaperController=null;
  }
  pressPaperController=destroy;
@@ -47707,6 +47712,7 @@ function pressPaperBind(root,issue,feed){
  function paint(now){
   frame=0;const grab=active;
   if(!grab||!root.isConnected||startingPage!==pressPage||tab!=='press'){releaseScene();return;}
+  if(grab.phase==='drag'&&!checkGeometry())return;
   const since=last?now-last:16.7,dt=pressPaperClamp(since/1000,.004,.034);
   last=now;
   let follow=false;
@@ -47754,13 +47760,16 @@ function pressPaperBind(root,issue,feed){
     grab.scene.canvas.remove();grab.scene=null;delete stack.dataset.paperDrawing;fallback(grab);
    }
   }else fallback(grab);
+  grab.paintedY=grab.y;
   if(follow)nextFrame();
  }
  function settle(commit,keyboard=false){
   const grab=active;
   if(!grab)return;
-  grab.pointer=null;delete grab.grip.dataset.gripping;
-  grab.phase='settle';grab.started=performance.now();grab.from=grab.draw;grab.fromY=grab.y;
+  grab.returning=grab.phase==='drag'&&!commit;
+  grab.phase='settle';grab.started=performance.now();grab.from=grab.draw;
+  grab.fromY=grab.returning?(grab.paintedY??0):grab.y;
+  detachPointer(grab);
   grab.target=commit?grab.w*1.35:0;grab.committed=commit;grab.keyboard=keyboard;
   const remaining=Math.abs(grab.target-grab.from)/grab.w;
   grab.duration=pressAppearance.motion?
@@ -47769,9 +47778,34 @@ function pressPaperBind(root,issue,feed){
   if(grab.from>12||commit)pressPaperRustle(commit?.55:.25);
   nextFrame();
  }
+ function abortTurn(animate=true){
+  if(!active)return;
+  if(!animate||document.hidden||!root.isConnected||tab!=='press'){releaseScene();return;}
+  if(active.phase==='drag'){settle(false);return;}
+  if(!active.returning)releaseScene();
+ }
+ function checkGeometry(){
+  if(active?.phase!=='drag')return true;
+  // Measure the original border box. The canvas and the fallback clip never change this box.
+  const current=paper.getBoundingClientRect(),initial=active.bounds;
+  if(['left','top','width','height'].every(key=>Math.abs(current[key]-initial[key])<.5))return true;
+  abortTurn(false);return false;
+ }
+ function mouseInside(event,grab){
+  if(grab.pointerType!=='mouse')return true;
+  const {clientX:x,clientY:y}=event,{left,right,top,bottom}=grab.bounds;
+  const viewport=window.visualViewport;
+  const viewLeft=viewport?.offsetLeft??0,viewTop=viewport?.offsetTop??0;
+  const viewRight=viewLeft+(viewport?.width??document.documentElement.clientWidth);
+  const viewBottom=viewTop+(viewport?.height??document.documentElement.clientHeight);
+  return x>=left&&x<=right&&y>=top&&y<=bottom&&x>viewLeft&&x<viewRight&&y>viewTop&&y<viewBottom &&
+   stack.contains(document.elementFromPoint(x,y));
+ }
  function move(event){
   const grab=active;
   if(!grab||grab.pointer!==event.pointerId)return;
+  if(!checkGeometry())return;
+  if(!mouseInside(event,grab)||(grab.pointerType==='mouse'&&!(event.buttons&1))){abortTurn();return;}
   const now=performance.now(),delta=(grab.startX-event.clientX)*grab.dir/grab.scale;
   const y=(event.clientY-grab.startY)/grab.scale;
   const ms=Math.max(8,now-grab.eventAt);
@@ -47784,40 +47818,43 @@ function pressPaperBind(root,issue,feed){
   }
   nextFrame();
  }
- function finish(event,allow){
+ function finish(event){
   const grab=active;
   if(!grab||grab.pointer!==event.pointerId)return;
+  if(!checkGeometry())return;
+  if(!mouseInside(event,grab)){abortTurn();return;}
   const dx=(grab.startX-event.clientX)*grab.dir/grab.scale,dy=(event.clientY-grab.startY)/grab.scale;
   const velocity=performance.now()-grab.eventAt<135?grab.velocity:0;
-  settle(allow&&pressPaperCommit(grab.w,dx,dy,velocity));
+  settle(pressPaperCommit(grab.w,dx,dy,velocity));
  }
+ function cancelPointer(event){if(active?.pointer===event.pointerId)abortTurn();}
+ const busy=()=>active?.phase==='drag'||active?.committed||active?.returning;
  for(const grip of stack.querySelectorAll('.press-grip')){
   listen(grip,'pointerenter',event=>{
-   if(event.pointerType!=='mouse'||active||!pressAppearance.motion||!commandPrefs.animations||reduced.matches)return;
+   if(event.pointerType!=='mouse'||event.buttons||active||!pressAppearance.motion||!commandPrefs.animations||reduced.matches)return;
    active=prepare(grip);
    if(active){active.target=Math.min(13,active.w*.029);nextFrame();}
   });
   listen(grip,'pointerleave',()=>{if(active?.phase==='hover'&&active.grip===grip)settle(false);});
   listen(grip,'pointerdown',event=>{
-   if(event.button!==0||!event.isPrimary||active?.phase==='drag'||active?.committed)return;
+   if(event.button!==0||!event.isPrimary||busy())return;
    event.preventDefault();
    const help=root.querySelector('.press-paper-help');
    if(help)help.style.visibility='hidden';
    if(active?.grip!==grip||active.phase!=='hover'){releaseScene();active=prepare(grip);}
    if(!active)return;
    const now=performance.now();
-   Object.assign(active,{phase:'drag',pointer:event.pointerId,startX:event.clientX,startY:event.clientY,
+   Object.assign(active,{phase:'drag',pointer:event.pointerId,pointerType:event.pointerType,
+    bounds:paper.getBoundingClientRect(),startX:event.clientX,startY:event.clientY,
     lastX:0,target:0,eventAt:now,lastSound:now,measured:0,elapsed:0,renderCost:0});
+   sizeObserver.observe(paper,{box:'border-box'});
    grip.dataset.gripping='';
    try{grip.setPointerCapture(event.pointerId);}catch{}
    pressPaperRustle(.34);nextFrame();
   });
-  listen(grip,'pointermove',move);
-  listen(grip,'pointerup',event=>finish(event,true));
-  listen(grip,'pointercancel',event=>finish(event,false));
-  listen(grip,'lostpointercapture',event=>finish(event,false));
+  listen(grip,'lostpointercapture',cancelPointer);
   function accessibleTurn(event){
-   if(active?.phase==='drag'||active?.committed)return;
+   if(busy())return;
    event.preventDefault();
    releaseScene();active=prepare(grip);
    if(active){active.draw=active.w*.27;settle(true,true);}
@@ -47827,13 +47864,26 @@ function pressPaperBind(root,issue,feed){
   });
   listen(grip,'click',event=>{if(event.detail===0)accessibleTurn(event);});
  }
- listen(window,'blur',releaseScene);
- listen(window,'pagehide',releaseScene);
- listen(window,'resize',releaseScene);
- listen(window,'scroll',()=>{if(active?.phase==='hover')releaseScene();},{capture:true,passive:true});
- listen(reduced,'change',releaseScene);
- listen(document,'visibilitychange',()=>{if(document.hidden)releaseScene();});
- listen(window,'keydown',event=>{if(active&&event.key==='Escape')releaseScene();},{capture:true});
+ // Window listeners also cover engines that could not capture this pointer.
+ listen(window,'pointermove',move);
+ listen(window,'pointerup',finish);
+ listen(window,'pointercancel',cancelPointer);
+ listen(window,'pointerout',event=>{
+  if(event.pointerType==='mouse'&&event.relatedTarget===null)cancelPointer(event);
+ });
+ listen(window,'blur',()=>abortTurn());
+ listen(window,'pagehide',()=>abortTurn(false));
+ listen(window,'resize',()=>abortTurn(false));
+ if(window.visualViewport)listen(window.visualViewport,'resize',()=>abortTurn(false));
+ listen(window,'scroll',()=>{if(active?.phase==='hover')releaseScene();else checkGeometry();},{capture:true,passive:true});
+ listen(reduced,'change',()=>abortTurn(false));
+ listen(document,'visibilitychange',()=>{if(document.hidden)abortTurn(false);});
+ listen(window,'keydown',event=>{
+  if(event.key!=='Escape')return;
+  if(active?.phase==='drag'){
+   event.preventDefault();event.stopPropagation();abortTurn();
+  }else if(active)releaseScene();
+ },{capture:true});
 }
 
 function pressRender(){
