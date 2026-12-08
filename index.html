@@ -2475,6 +2475,33 @@ html[data-strategy-fullscreen][data-command-cinema] :is(.strategy-legend,.strate
  html[data-strategy-fullscreen] #app .strategy-tools-window .command-nav-heading{display:flex}
 }
 
+
+.strategy-map [data-strategy-layout-hidden]{display:none!important}
+.strategy-map[data-strategy-search-left] [data-strategy-layout-secondary]{flex-direction:row-reverse}
+.strategy-map[data-strategy-map-tools-right] :is(.strategy-toolbar,.strategy-legend){left:auto;right:var(--strategy-inset)}
+.strategy-map[data-strategy-map-tools-right] .strategy-zoom{right:auto;left:var(--strategy-inset)}
+.strategy-layout-editor{width:min(42rem,calc(100vw - 1.5rem))}
+.strategy-layout-editor[open]{display:flex;flex-direction:column;overflow:hidden}
+.strategy-layout-editor::backdrop{background:#07101b66;backdrop-filter:none}
+.strategy-layout-editor>:is(header,footer,[role=status]){flex:none}
+.strategy-layout-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+.strategy-map [data-strategy-layout-group=shortcuts]{max-height:min(28dvh,14rem);overflow:auto;overscroll-behavior:contain;max-width:100%;box-sizing:border-box}
+.strategy-layout-positions,.strategy-layout-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .8rem}
+.strategy-layout-add{display:flex;align-items:end;gap:.45rem;flex-wrap:wrap;margin:.35rem 0}
+.strategy-layout-add label{display:grid;min-width:0;gap:.25rem}
+.strategy-layout-positions label{display:grid;gap:.25rem;flex:1 1 11rem}
+.strategy-layout-extras{display:grid;gap:.35rem;padding:.35rem 0}
+.strategy-layout-check{display:inline-flex;align-items:center;gap:.35rem}
+.strategy-layout-editor .command-card-order [data-order-id]{flex-wrap:wrap}
+.strategy-layout-editor .command-card-order [data-order-id] strong{flex:1 1 9rem}
+.strategy-layout-actions{justify-content:flex-end;margin-top:.7rem}
+.strategy-layout-actions [data-layout-save]{font-weight:700}
+.strategy-layout-editor>[role=status]:empty{display:none}
+@media(max-width:600px){
+ .strategy-layout-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+ .strategy-layout-actions button{min-width:0;padding:.35rem .4rem;font-size:.84rem}
+}
+.strategy-map [data-strategy-layout-group=shortcuts]:not(:has(>button:not([hidden],[data-strategy-layout-hidden]))){display:none}
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -48391,6 +48418,195 @@ window.addEventListener('storage',event=>{
 
 /* ===== EXPERIMENTELLE STRATEGIEANSICHT ===== */
 const strategyModes=['political','military','economy','supply'];
+
+const strategyLayoutKey='sc_strategy_layout';
+const strategyLayoutGroups={
+ shortcuts:{label:['Schnellzugriff','Shortcuts'],items:{
+  decision:['Entscheidung oder Rundenbericht','Decision or round report'],
+  economy:['Wirtschaft','Economy'],military:['Militär','Military'],government:['Senat oder Regierung','Senate or Government'],
+  overview:['Lage & Status','Overview & status'],areas:['Alle Bereiche','All sections'],split:['Zweitansicht','Second pane']
+ }},
+ layers:{label:['Kartenebenen','Map layers'],items:Object.fromEntries(strategyModes.map(mode=>['layer-'+mode,galacticModes[mode]]))}
+};
+const strategyLayoutExtras={
+ next:['Nächste Runde','Next round'],readouts:['Runde, Datum, Staatskassen und Epoche','Round, date, treasuries and era'],
+ search:['Planetensuche','System search'],advanced:['Weitere Ebenen','More layers'],side:['Fraktionsperspektive','Faction perspective'],
+ 'zoom-out':['Verkleinern','Zoom out'],'zoom-in':['Vergrößern','Zoom in'],'zoom-fit':['Gesamtübersicht','Fit map'],
+ legend:['Kartenlegende','Map legend']
+};
+function strategyNormalizeLayout(raw){
+ const entries=Object.entries(strategyLayoutGroups);
+ const custom=Array.isArray(raw?.custom)?[...new Set(raw.custom.filter(key=>typeof key==='string'&&/^[a-z][a-z0-9-]*$/.test(key)))]:[];
+ const customItems=custom.map(key=>'menu-'+key);
+ const known=new Set([...Object.keys(strategyLayoutExtras),...entries.flatMap(([,group])=>Object.keys(group.items)),...customItems]);
+ return {
+  custom,
+  order:Object.fromEntries(entries.map(([id,group])=>{
+   const defaults=[...Object.keys(group.items),...(id==='shortcuts'?customItems:[])],saved=raw?.order?.[id];
+   const valid=Array.isArray(saved)?saved.filter(key=>defaults.includes(key)):[];
+   return [id,[...new Set([...valid,...defaults])]];
+  })),
+  hidden:Array.isArray(raw?.hidden)?[...new Set(raw.hidden.filter(key=>known.has(key)))]:[],
+  search:raw?.search==='left'?'left':'right',
+  tools:raw?.tools==='right'?'right':'left'
+ };
+}
+function strategyReadLayout(){
+ try{return strategyNormalizeLayout(JSON.parse(LS.get(strategyLayoutKey)));}
+ catch{return strategyNormalizeLayout();}
+}
+let strategyLayout=strategyReadLayout(),strategyLayoutDraft=null;
+function strategyLayoutShortcuts(panel,custom){
+ const commands=new Map(commandTabs().map(item=>[item.key,item.label]));
+ const row=panel.querySelector('[data-strategy-layout-group="shortcuts"]');
+ const buttons=new Map([...row.querySelectorAll('[data-strategy-custom]')].map(button=>[button.dataset.strategySection,button]));
+ for(const [key,button] of buttons)if(!custom.includes(key)||!commands.has(key))button.remove();
+ for(const key of custom){
+  if(!commands.has(key))continue;
+  const button=buttons.get(key)??document.createElement('button');
+  if(!button.isConnected){
+   button.type='button';
+   button.dataset.strategyCustom='';
+   button.dataset.strategyItem='menu-'+key;
+   button.dataset.strategySection=key;
+   row.append(button);
+  }
+  const label=commands.get(key);
+  if(button.textContent!==label)button.textContent=label;
+  button.hidden=strategyStageActive();
+ }
+}
+function strategyApplyLayout(panel){
+ if(!panel?.isConnected)return;
+ const layout=strategyLayoutDraft??strategyLayout;
+ strategyLayoutShortcuts(panel,layout.custom);
+ panel.toggleAttribute('data-strategy-search-left',layout.search==='left');
+ panel.toggleAttribute('data-strategy-map-tools-right',layout.tools==='right');
+ for(const item of panel.querySelectorAll('[data-strategy-item]')){
+  item.toggleAttribute('data-strategy-layout-hidden',layout.hidden.includes(item.dataset.strategyItem));
+ }
+ for(const [id,order] of Object.entries(layout.order)){
+  const container=panel.querySelector('[data-strategy-layout-group="'+id+'"]');
+  const nodes=new Map([...container.children].map(node=>[node.dataset.strategyItem,node]));
+  order.forEach((key,index)=>{
+   const node=nodes.get(key);
+   if(node&&node!==container.children[index])container.insertBefore(node,container.children[index]??null);
+  });
+ }
+ for(const group of panel.querySelectorAll('[data-strategy-layout-hide-empty]')){
+  group.toggleAttribute('data-strategy-layout-hidden',!group.querySelector('[data-strategy-item]:not([hidden],[data-strategy-layout-hidden])'));
+ }
+}
+function strategyEditLayout(){
+ if(!strategySurface)return;
+ const name=tr('Kartenlayout anpassen','Customize map layout');
+ const modal=makeGuideDialog(name,'command-dialog command-dashboard-editor strategy-layout-editor',false,()=>{
+  strategyLayoutDraft=null;
+  strategyApplyLayout(strategySurface);
+  strategySyncWindows();
+  if(strategySurface)strategyMeasure(strategySurface);
+ });
+ if(!modal)return;
+ const {dialog}=modal;
+ dialog.dataset.untranslated='';
+ strategyLayoutDraft=strategyNormalizeLayout(strategyLayout);
+ const label=id=>tr(...strategyLayoutExtras[id]);
+ const groupEntries=Object.entries(strategyLayoutGroups);
+ const sidePicker=(id,title)=>'<label>'+title+' <select data-layout-position="'+id+'">'+
+  '<option value="left">'+tr('Links','Left')+'</option><option value="right">'+tr('Rechts','Right')+'</option></select></label>';
+ dialog.innerHTML=commandModalHeading(name)+'<div class="strategy-layout-scroll">'+
+  '<p>'+tr('Blende Elemente ein oder aus. Die Pfeile und Ziehen ändern ihre Reihenfolge.','Show or hide controls. Use the arrows or drag to reorder them.')+'</p>'+
+  '<div class="strategy-layout-positions">'+sidePicker('search',tr('Planetensuche oben','Search at the top'))+
+  sidePicker('tools',tr('Kartensteuerung unten','Map controls at the bottom'))+'</div>'+
+  '<div class="command-editor-groups">'+groupEntries.map(([id,group],i)=>'<details'+(i===0?' open':'')+'><summary>'+
+   tr(...group.label)+'</summary>'+(id==='shortcuts'?'<div class="strategy-layout-add"><label>'+
+    tr('Spielbereich als Schnellzugriff','Pin a game section as a shortcut')+' <select data-layout-section></select></label>'+
+    '<button type="button" data-layout-add>'+tr('Hinzufügen','Add')+'</button></div>':'')+
+   '<ol class="command-card-order" data-layout-list="'+id+'"></ol></details>').join('')+
+  '<details><summary>'+tr('Weitere Elemente','Other elements')+'</summary><div class="strategy-layout-extras"></div></details></div></div>'+
+  '<p role="status" aria-live="polite"></p><footer class="strategy-layout-actions">'+
+  '<button type="button" data-layout-reset>'+tr('Standard wiederherstellen','Restore defaults')+'</button>'+
+  '<button type="button" data-layout-areas>'+tr('Alle Bereiche öffnen','Open all sections')+'</button>'+
+  '<button type="button" data-layout-cancel>'+tr('Abbrechen','Cancel')+'</button>'+
+  '<button type="button" data-layout-save>'+tr('Layout speichern','Save layout')+'</button></footer>';
+ const update=()=>{
+  strategyApplyLayout(strategySurface);
+  strategySyncWindows();
+  if(strategySurface)strategyMeasure(strategySurface);
+ };
+ const checkbox=(id,text,withName=false)=>'<label class="strategy-layout-check"><input type="checkbox" data-layout-show="'+id+
+  '"'+(strategyLayoutDraft.hidden.includes(id)?'':' checked')+(withName?'':' aria-label="'+
+   guideEscape(tr(text+' anzeigen','Show '+text))+'"')+'>'+guideEscape(withName?text:tr('Anzeigen','Show'))+'</label>';
+ function draw(){
+  const tabs=commandTabs(),otherTabs=commandTabs(g.im.on?TB:imperialTabs);
+  const titleByKey=new Map([...otherTabs,...tabs].map(item=>[item.key,item.label]));
+  const builtIn=new Set(['lage','throne','wirt','economy','mil','army','sen','gov']);
+  const available=tabs.filter(({key})=>!builtIn.has(key)&&!strategyLayoutDraft.custom.includes(key));
+  const sectionPicker=dialog.querySelector('[data-layout-section]');
+  sectionPicker.innerHTML=available.length?available.map(({key,label})=>'<option value="'+guideEscape(key)+'">'+guideEscape(label)+'</option>').join(''):
+   '<option value="">'+tr('Alle Spielbereiche hinzugefügt','All game sections added')+'</option>';
+  sectionPicker.disabled=!available.length;
+  dialog.querySelector('[data-layout-add]').disabled=!available.length;
+  for(const [id,group] of groupEntries){
+   const labels=Object.fromEntries(Object.entries(group.items).map(([key,title])=>[key,tr(...title)]));
+   const list=dialog.querySelector('[data-layout-list="'+id+'"]');
+   if(id==='shortcuts')for(const key of strategyLayoutDraft.custom)labels['menu-'+key]=titleByKey.get(key)??key;
+   commandBindOrderList(list,strategyLayoutDraft.order[id],labels,{extra:key=>checkbox(key,labels[key])+
+    (key.startsWith('menu-')?'<button type="button" data-layout-remove="'+guideEscape(key)+'" aria-label="'+
+     guideEscape(tr(labels[key]+' entfernen','Remove '+labels[key]))+'">×</button>':''),onMove:update});
+  }
+  dialog.querySelector('.strategy-layout-extras').innerHTML=Object.keys(strategyLayoutExtras).map(key=>checkbox(key,label(key),true)).join('');
+  for(const picker of dialog.querySelectorAll('[data-layout-position]'))picker.value=strategyLayoutDraft[picker.dataset.layoutPosition];
+ }
+ draw();
+ dialog.querySelector('[data-layout-add]').onclick=()=>{
+  const key=dialog.querySelector('[data-layout-section]').value;
+  if(!key)return;
+  strategyLayoutDraft.custom.push(key);
+  strategyLayoutDraft.order.shortcuts.push('menu-'+key);
+  draw();update();
+ };
+ dialog.addEventListener('click',event=>{
+  const id=event.target.closest('[data-layout-remove]')?.dataset.layoutRemove;
+  if(!id)return;
+  strategyLayoutDraft.custom=strategyLayoutDraft.custom.filter(key=>'menu-'+key!==id);
+  strategyLayoutDraft.order.shortcuts=strategyLayoutDraft.order.shortcuts.filter(key=>key!==id);
+  strategyLayoutDraft.hidden=strategyLayoutDraft.hidden.filter(key=>key!==id);
+  draw();update();
+  dialog.querySelector('[data-layout-section]').focus({preventScroll:true});
+ });
+ dialog.onchange=event=>{
+  const field=event.target;
+  const key=field.dataset.layoutShow,position=field.dataset.layoutPosition;
+  if(key){
+   const hidden=new Set(strategyLayoutDraft.hidden);
+   if(field.checked)hidden.delete(key);else hidden.add(key);
+   strategyLayoutDraft.hidden=[...hidden];
+  }else if(position)strategyLayoutDraft[position]=field.value;
+  else return;
+  update();
+ };
+ dialog.querySelector('[data-layout-reset]').onclick=()=>{
+  strategyLayoutDraft=strategyNormalizeLayout();
+  draw();update();
+  dialog.querySelector('[role=status]').textContent=tr('Standardlayout geladen.','Default layout loaded.');
+ };
+ dialog.querySelector('[data-layout-areas]').disabled=!commandCanNavigate();
+ dialog.querySelector('[data-layout-areas]').onclick=()=>{modal.close();strategyShowTools();};
+ dialog.querySelector('[data-layout-save]').onclick=()=>{
+  const saved=strategyNormalizeLayout(strategyLayoutDraft);
+  if(!LS.set(strategyLayoutKey,JSON.stringify(saved))){
+   dialog.querySelector('[role=status]').textContent=tr('Der Browser konnte das Layout nicht speichern.','The browser could not save the layout.');
+   return;
+  }
+  strategyLayout=saved;
+  modal.close();
+ };
+ dialog.querySelector('[data-layout-cancel]').onclick=modal.close;
+ dialog.querySelector('[data-command-close]').onclick=modal.close;
+ modal.open();
+ dialog.querySelector('[data-layout-position]').focus({preventScroll:true});
+}
 const strategyState={enabled:false,side:'',mode:'political',world:-1,eventKey:'',x:0,y:0,zoom:1,projection:1,window:'',tab:'',overview:false};
 const strategyTimed=()=>Boolean(inG&&g&&!g.ov&&(g.sitting||g.office||g.im.c?.audience));
 const strategyStageActive=()=>strategyTimed()||Boolean(inG&&g&&(g.campaign.transition||g.ov));
@@ -48570,23 +48786,23 @@ function strategyChrome(panel){
  const decision=panel.querySelector('[data-strategy-decision-link]');
  decision.textContent=strategyWindowTitle();
  decision.dataset.strategySection=homeTab;
- const shortcuts=panel.querySelector('[data-strategy-shortcuts]');
- const version=g.im.on?'imp':'rep',key=version+':'+gameLanguage;
- if(shortcuts.dataset.era!==key){
-  shortcuts.dataset.era=key;
-  shortcuts.innerHTML=[
-   [g.im.on?'economy':'wirt',tr('Wirtschaft','Economy')],
-   [g.im.on?'army':'mil',tr('Militär','Military')],
-   [g.im.on?'gov':'sen',tr(g.im.on?'Regierung':'Senat',g.im.on?'Government':'Senate')]
-  ].filter(([tabKey])=>commandTabs().some(item=>item.key===tabKey)).map(([tabKey,label])=>
-   '<button type="button" data-strategy-section="'+tabKey+'">'+label+'</button>').join('');
+ const shortcuts=[
+  ['economy',g.im.on?'economy':'wirt',tr('Wirtschaft','Economy')],
+  ['military',g.im.on?'army':'mil',tr('Militär','Military')],
+  ['government',g.im.on?'gov':'sen',tr(g.im.on?'Regierung':'Senat',g.im.on?'Government':'Senate')]
+ ];
+ for(const [id,tabKey,label] of shortcuts){
+  const button=panel.querySelector('[data-strategy-item="'+id+'"]');
+  button.dataset.strategySection=tabKey;
+  button.textContent=label;
+  button.hidden=stage||!commandTabs().some(item=>item.key===tabKey);
  }
  panel.querySelector('[data-strategy-readouts]').innerHTML='<span>'+tr('Runde','Round')+' <b>'+g.r+'</b></span><span>'+
   guideEscape(localizeText(campaignDate()))+'</span><span class="command-wallet" aria-label="'+
   tr('Staatskassen','Treasuries')+'">'+commandWalletMarkup()+'</span><span>'+tr('Epoche','Era')+' <b>'+g.campaign.epoch+'</b></span>';
  panel.querySelector('[data-strategy-next]').hidden=g.m!=='rep'||stage;
  panel.querySelector('[data-strategy-alert-count]').textContent=A.querySelector('[data-command-count]')?.textContent||'';
- shortcuts.hidden=stage;
+ strategyApplyLayout(panel);
  strategySyncWindows();
 }
 function strategyMakePanel(){
@@ -48599,31 +48815,33 @@ function strategyMakePanel(){
   '"><div data-strategy-graphic style="height:100%"></div></div>'+
   '<header class="strategy-hud"><div class="strategy-hud-row"><div class="strategy-brand">'+
   '<span class="strategy-brand-mark" aria-hidden="true">✦</span><b>'+tr('Galaktisches Kommando','Galactic command')+'</b></div>'+
-  '<div class="strategy-readouts" data-strategy-readouts></div>'+
-  '<div class="strategy-hud-controls"><button type="button" data-strategy-next>'+tr('Nächste Runde ›','Next round ›')+'</button>'+
+  '<div class="strategy-readouts" data-strategy-readouts data-strategy-item="readouts"></div>'+
+  '<div class="strategy-hud-controls"><button type="button" data-strategy-next data-strategy-item="next">'+tr('Nächste Runde ›','Next round ›')+'</button>'+
+  '<button type="button" data-strategy-layout aria-label="'+tr('Kartenlayout anpassen','Customize map layout')+'">'+tr('Layout','Layout')+'</button>'+
   '<button type="button" data-strategy-toggle aria-pressed="true" onclick="strategyToggle(this)">'+tr('Kommandozentrale','Command center')+'</button></div></div>'+
-  '<div class="strategy-hud-row"><div class="strategy-hud-controls"><button type="button" data-strategy-decision-link></button>'+
-  '<span class="strategy-hud-controls" data-strategy-shortcuts></span>'+
-  '<button type="button" data-strategy-overview>'+tr('Lage &amp; Status','Overview &amp; status')+'</button>'+
-  '<button type="button" data-strategy-tools aria-controls="strategy-tools-window">'+tr('Alle Bereiche','All sections')+
+  '<div class="strategy-hud-row" data-strategy-layout-secondary><div class="strategy-hud-controls" data-strategy-layout-group="shortcuts">'+
+  '<button type="button" data-strategy-item="decision" data-strategy-decision-link></button>'+
+  ['economy','military','government'].map(id=>'<button type="button" data-strategy-item="'+id+'"></button>').join('')+
+  '<button type="button" data-strategy-overview data-strategy-item="overview">'+tr('Lage &amp; Status','Overview &amp; status')+'</button>'+
+  '<button type="button" data-strategy-tools data-strategy-item="areas" aria-controls="strategy-tools-window">'+tr('Alle Bereiche','All sections')+
   '<b class="strategy-alert-count" data-strategy-alert-count></b></button>'+
-  '<button type="button" data-strategy-split hidden>'+tr('Zweitansicht','Second pane')+'</button>'+
+  '<button type="button" data-strategy-split data-strategy-item="split" hidden>'+tr('Zweitansicht','Second pane')+'</button>'+
   '<button type="button" data-strategy-dismiss hidden>'+tr('Fenster schließen ×','Close panel ×')+'</button></div>'+
-  '<div class="strategy-search" role="search"><input type="search" data-strategy-query list="strategy-system-names" autocomplete="off" aria-label="'+
+  '<div class="strategy-search" data-strategy-item="search" role="search"><input type="search" data-strategy-query list="strategy-system-names" autocomplete="off" aria-label="'+
   tr('System suchen','Find a system')+'" placeholder="'+tr('System suchen …','Find a system …')+'"><datalist id="strategy-system-names">'+
   atlasAlphabetic.map(i=>'<option value="'+guideEscape(PD[i][0])+'"></option>').join('')+'</datalist>'+
   '<button type="button" data-strategy-find>'+tr('Suchen','Search')+'</button></div></div>'+
-  '<p class="strategy-search-status" data-strategy-search-status aria-live="polite"></p></header>'+
-  '<div class="strategy-toolbar"><div class="strategy-layers" role="group" aria-label="'+tr('Kartenebenen','Map layers')+'">'+
-  strategyModes.map(mode=>'<button type="button" data-strategy-mode="'+mode+'">'+tr(...galacticModes[mode])+'</button>').join('')+
-  '</div><select data-strategy-layer aria-label="'+tr('Weitere Kartenebenen','More map layers')+'"><option value="">'+
+  '<p class="strategy-search-status" data-strategy-search-status data-strategy-item="search" aria-live="polite"></p></header>'+
+  '<div class="strategy-toolbar" data-strategy-layout-hide-empty><div class="strategy-layers" data-strategy-layout-group="layers" data-strategy-layout-hide-empty role="group" aria-label="'+tr('Kartenebenen','Map layers')+'">'+
+  strategyModes.map(mode=>'<button type="button" data-strategy-mode="'+mode+'" data-strategy-item="layer-'+mode+'">'+tr(...galacticModes[mode])+'</button>').join('')+
+  '</div><select data-strategy-layer data-strategy-item="advanced" aria-label="'+tr('Weitere Kartenebenen','More map layers')+'"><option value="">'+
   tr('Weitere Ebenen','More layers')+'</option>'+Object.entries(galacticModes).filter(([id])=>!strategyModes.includes(id)).map(([id,label])=>
-   '<option value="'+id+'">'+tr(...label)+'</option>').join('')+'</select><label data-strategy-perspective>'+
+   '<option value="'+id+'">'+tr(...label)+'</option>').join('')+'</select><label data-strategy-perspective data-strategy-item="side">'+
   tr('Perspektive','Perspective')+' <select data-strategy-side></select></label></div>'+
-  '<div class="strategy-zoom"><button type="button" data-strategy-zoom="-1" aria-label="'+tr('Verkleinern','Zoom out')+'">−</button>'+
-  '<button type="button" data-strategy-zoom="1" aria-label="'+tr('Vergrößern','Zoom in')+'">+</button>'+
-  '<button type="button" data-strategy-zoom="0" aria-label="'+tr('Gesamte Galaxis anzeigen','Fit the entire galaxy')+'">'+tr('Übersicht','Fit map')+'</button></div>'+
-  '<div class="strategy-legend" data-strategy-legend></div><div class="strategy-detail" data-strategy-detail hidden></div>';
+  '<div class="strategy-zoom" data-strategy-layout-hide-empty><button type="button" data-strategy-zoom="-1" data-strategy-item="zoom-out" aria-label="'+tr('Verkleinern','Zoom out')+'">−</button>'+
+  '<button type="button" data-strategy-zoom="1" data-strategy-item="zoom-in" aria-label="'+tr('Vergrößern','Zoom in')+'">+</button>'+
+  '<button type="button" data-strategy-zoom="0" data-strategy-item="zoom-fit" aria-label="'+tr('Gesamte Galaxis anzeigen','Fit the entire galaxy')+'">'+tr('Übersicht','Fit map')+'</button></div>'+
+  '<div class="strategy-legend" data-strategy-legend data-strategy-item="legend"></div><div class="strategy-detail" data-strategy-detail hidden></div>';
  strategyBind(panel);
  return panel;
 }
@@ -48789,7 +49007,8 @@ function strategyBind(panel){
  panel.onclick=event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  if(button.hasAttribute('data-strategy-dismiss'))strategyCloseWindow();
+  if(button.hasAttribute('data-strategy-layout'))strategyEditLayout();
+  else if(button.hasAttribute('data-strategy-dismiss'))strategyCloseWindow();
   else if(button.hasAttribute('data-strategy-tools'))strategyShowTools();
   else if(button.hasAttribute('data-strategy-overview'))strategyOpenGame(g.im.on?'throne':'lage',true);
   else if(button.hasAttribute('data-strategy-split'))strategyFocusSplit();
