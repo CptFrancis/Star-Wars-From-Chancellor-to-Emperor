@@ -117,7 +117,65 @@ button:disabled{opacity:.55;cursor:default}
 .story-choice .story-choice-footer{display:flex;justify-content:flex-end;margin-top:.9rem;padding-top:.7rem;border-top:1px solid var(--guide-edge)}
 .story-choice .story-choice-footer button{margin:0}
 .guide-learning{padding-bottom:clamp(11rem,32vh,19rem)}
-.guide-tutorial{position:fixed;z-index:3;inset:auto 10px 10px;margin:auto;width:min(650px,calc(100% - 20px));max-height:42dvh;overflow:auto;padding:.65rem .8rem}
+/* Galactic Assistance System */
+.guide-tutorial{--training-accent:#88dbf4;--training-edge:#4d9fb5;position:fixed;z-index:61;inset:auto 14px 14px auto;margin:0;
+ width:min(28rem,calc(100vw - 28px));max-height:46dvh;overflow:auto;padding:.75rem .85rem;
+ background:#101e2bf7;border:1px solid var(--training-edge);border-radius:.5rem;color:#e3edf8;
+ box-shadow:0 12px 32px #0008;box-sizing:border-box}
+.guide-tutorial[hidden],.training-launcher[hidden],.training-trace[hidden]{display:none}
+body.imperial .guide-tutorial{--training-accent:#f0b2b9;--training-edge:#9b535e;background:#211b23f7}
+.guide-tutorial h2{margin:.35rem 0;color:var(--training-accent);font-size:1.04rem}
+.guide-tutorial strong,.guide-tutorial .guide-task{color:var(--training-accent)}
+.guide-tutorial progress{accent-color:var(--training-accent)}
+.training-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.55rem;align-items:center}
+.training-head button{font-size:.77rem}
+.training-head p,.training-phase{color:#adbdcc;font-size:.8rem}
+.training-symbol{display:grid;place-items:center;width:2.1rem;height:2.1rem;position:relative;color:var(--training-accent);
+ border:1px solid var(--training-edge);border-radius:50%;font-size:1.3rem}
+.training-symbol::after{content:"";position:absolute;inset:2px;border:1px dashed currentColor;border-radius:inherit}
+[data-training-motion=true] .training-symbol::after{animation:training-orbit 12s linear infinite}
+[data-training-motion=true].guide-tutorial{animation:training-appear .16s ease-out}
+[data-training-typing=true] .training-explanation{animation:training-type .36s steps(6,end) both}
+@keyframes training-orbit{to{transform:rotate(360deg)}}
+@keyframes training-appear{from{transform:translateY(.25rem);opacity:.35}to{opacity:1}}
+@keyframes training-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.training-target{outline:2px solid #78daf1!important;outline-offset:3px}
+body.imperial .training-target{outline-color:#ed9ca8!important}
+body:has(.guide-tutorial[data-training-intensity=strong]:not([hidden])) .training-target{box-shadow:0 0 0 4px #78daf144}
+.training-trace{position:fixed;height:1px;background:#78daf188;transform-origin:left center;pointer-events:none;z-index:60}
+.training-launcher{position:fixed;right:.7rem;bottom:.7rem;z-index:61;background:#101e2b;color:#b8ebfb;border:1px solid #5191a7;padding:.45rem .7rem}
+.training-note{color:var(--guide-accent)}
+.training-center{width:min(66rem,95vw);max-height:min(90dvh,52rem);box-sizing:border-box}
+.training-center-head{display:flex;justify-content:space-between;align-items:center;gap:.7rem;margin-bottom:.6rem}
+.training-center-body{overflow:auto;max-height:73dvh;padding:.15rem}
+.training-center-tabs,.training-filters{display:flex;gap:.55rem;flex-wrap:wrap;margin:.6rem 0}
+.training-filters[hidden]{display:none}
+.training-filters label{display:grid;gap:.25rem}
+.training-center-tabs [aria-pressed=true],[data-training-lessons] [aria-current=true]{border-color:#82cde4;color:#c1efff}
+.training-center-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:1rem}
+[data-training-lessons]{list-style:none;padding:.2rem;margin:0;max-height:45dvh;overflow:auto}
+[data-training-lessons] li{margin:.35rem 0}
+[data-training-lessons] button{width:100%;display:flex;justify-content:space-between;gap:.45rem;text-align:start}
+[data-training-lessons] small{flex:none;color:#aabed2}
+[data-training-detail],.training-exercise-choices section{background:var(--guide-card,#141f2d);border:1px solid #415969;border-radius:.35rem;padding:.7rem}
+.training-exercise-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.5rem 0}
+.training-exercise-choices details{margin:.4rem 0}
+@media(min-width:950px){.guide-tutorial{max-height:48dvh}}
+@media(max-width:620px){
+ .training-center-grid,.training-exercise-choices{grid-template-columns:minmax(0,1fr)}
+ [data-training-lessons]{max-height:26dvh}
+ .training-head button{max-width:5.7rem;overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){
+ .guide-tutorial,.training-symbol::after,.training-explanation{animation:none!important}
+}
+
+.training-metrics{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
+.training-metrics div{flex:1 1 7rem;padding:.38rem;background:#1a2939;border:1px solid #3b5261;border-radius:.22rem}
+.training-metrics dt{font-size:.77rem;color:#b9c9d6}
+.training-metrics dd{margin:0;color:#d9eef8;font-variant-numeric:tabular-nums}
+dialog[data-training-outcome=success] [data-training-result]{animation:training-appear .22s ease-out;border-inline-start:2px solid #71cdb0;padding-inline-start:.6rem}
+@media(prefers-reduced-motion:reduce){dialog [data-training-result]{animation:none!important}}
 .guide-tutorial-head{display:flex;justify-content:space-between;gap:.5rem}
 .guide-tutorial p{font-size:.92rem;margin:.18rem 0}
 .guide-tutorial .guide-task{color:var(--guide-accent)}
@@ -31252,7 +31310,9 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
    const index=guideChapterIndex.get(selected),chapter=guideChapters[index];
    reading.innerHTML=`<h3 tabindex="-1" data-untranslated>${index+1}. ${guideEscape(guideLabel(chapter.title))}</h3>
    ${note?`<aside class="guide-note" data-untranslated><strong>${guideEscape(note[0])}</strong><p>${guideEscape(note[1])}</p></aside>`:''}
-   ${selected==='intro'?menuHandbookMarkup():''}
+   ${selected==='intro'?menuHandbookMarkup()+'<section data-untranslated><h4>'+tr('Ausbildungszentrum','Training Center')+
+    '</h4><p>'+tr('Wähle die Grundausbildung oder übe Entscheidungen mit isolierten Trainingsdaten.','Choose basic training or practise decisions with isolated training data.')+
+    '</p><button type="button" data-guide-training>'+tr('Ausbildungszentrum öffnen','Open Training Center')+'</button></section>':''}
    ${visibleGuideSections(chapter).map(section=>`<section${section[2]?' data-guide-spoiler':''}><h4 data-untranslated>${guideEscape(guideLabel(section[0]))}</h4>${guideContent(section)}</section>`).join('')}
    ${handbookMode==='safe'&&chapter.sections.some(section=>section[2])?'<p class="guide-muted" data-untranslated>'+tr('Weitere Details sind in der vollständigen Anleitung verfügbar.','More details are available in the complete guide.')+'</p>':''}
    <nav class="guide-page-nav" data-untranslated aria-label="${tr('Benachbarte Kapitel','Adjacent chapters')}">
@@ -31267,7 +31327,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null){
  }
  dialog.querySelector('.guide-close').onclick=modal.close;
  side.addEventListener('click',event=>{const chapter=event.target.closest('[data-guide-chapter]');if(chapter)choose(chapter.dataset.guideChapter);});
- reading.addEventListener('click',event=>{const link=event.target.closest('[data-guide-result]');if(link)choose(link.dataset.guideResult,link.dataset.guideEntry||'');});
+ reading.addEventListener('click',event=>{if(event.target.closest('[data-guide-training]')&&!timedGuideScreen()){modal.close();trainingCenter();return;}const link=event.target.closest('[data-guide-result]');if(link)choose(link.dataset.guideResult,link.dataset.guideEntry||'');});
  search.addEventListener('input',render);
  mode.addEventListener('change',()=>{setGuideMode(mode.value);render();});
  render();modal.open();
@@ -31417,7 +31477,7 @@ function chooseGameTutorial(){
  const modal=makeGuideDialog(tr('Neue Kampagne','New campaign'),'guide-choice new-campaign-dialog');
  if(!modal)return;
  const {dialog}=modal;
- dialog.innerHTML=`<header class="new-campaign-heading" data-untranslated><h2>${tr('Neue Kampagne','New campaign')}</h2><button type="button" data-training="cancel" aria-label="${tr('Schließen','Close')}">×</button></header><p class="new-campaign-intro" data-untranslated>${tr('Das Tutorial führt dich mit kurzen Aufgaben durch die wichtigsten Menüs. Du kannst Schritte überspringen oder das Tutorial jederzeit beenden.','The tutorial guides you through the main menus with short tasks. You can skip steps or end it at any time.')}</p>${difficultyPicker()}<fieldset class="new-campaign-handbook" aria-describedby="new-campaign-handbook-note" data-untranslated><legend>${tr('Spielanleitung (Pflichtauswahl)','Game manual (required)')}</legend><p id="new-campaign-handbook-note">${tr('Die vollständige Anleitung verrät spätere Kampagnenereignisse.','The complete guide reveals later campaign events.')}</p><div class="new-campaign-handbook-options"><label><input type="radio" name="campaign-handbook" value="safe" required> ${tr('Spoilerfreie Spielanleitung','Spoiler-free guide')}</label><label><input type="radio" name="campaign-handbook" value="full" required> ${tr('Vollständige Spielanleitung','Complete guide')}</label></div></fieldset><footer class="new-campaign-actions" data-untranslated><button type="button" data-training="yes" disabled>${tr('Mit Tutorial starten','Start with tutorial')}</button><button type="button" data-training="no" disabled>${tr('Ohne Tutorial starten','Start without tutorial')}</button></footer>`;
+ dialog.innerHTML=`<header class="new-campaign-heading" data-untranslated><h2>${tr('Neue Kampagne','New campaign')}</h2><button type="button" data-training="cancel" aria-label="${tr('Schließen','Close')}">×</button></header><p class="new-campaign-intro" data-untranslated>${tr('Das Tutorial führt dich mit kurzen Aufgaben durch die wichtigsten Menüs. Du kannst Schritte überspringen oder das Tutorial jederzeit beenden.','The tutorial guides you through the main menus with short tasks. You can skip steps or end it at any time.')}</p>${difficultyPicker()}<fieldset class="new-campaign-handbook" aria-describedby="new-campaign-handbook-note" data-untranslated><legend>${tr('Spielanleitung (Pflichtauswahl)','Game manual (required)')}</legend><p id="new-campaign-handbook-note">${tr('Die vollständige Anleitung verrät spätere Kampagnenereignisse.','The complete guide reveals later campaign events.')}</p><div class="new-campaign-handbook-options"><label><input type="radio" name="campaign-handbook" value="safe" required> ${tr('Spoilerfreie Spielanleitung','Spoiler-free guide')}</label><label><input type="radio" name="campaign-handbook" value="full" required> ${tr('Vollständige Spielanleitung','Complete guide')}</label></div></fieldset><footer class="new-campaign-actions" data-untranslated><button type="button" data-training="yes" disabled>${tr('Vollständiges Tutorial (50)','Full tutorial (50)')}</button><button type="button" data-training="short" disabled>${tr('Kurzes Tutorial (15)','Short tutorial (15)')}</button><button type="button" data-training="no" disabled>${tr('Ohne Tutorial starten','Start without tutorial')}</button></footer>`;
 
  const handbook=dialog.querySelector('.new-campaign-handbook');
  const startButtons=dialog.querySelectorAll('.new-campaign-actions button');
@@ -31426,7 +31486,7 @@ function chooseGameTutorial(){
  for(const button of startButtons)button.onclick=()=>{
   const mode=selectedMode();
   if(!dialog.open||(mode!=='safe'&&mode!=='full'))return;
-  const start=()=>neu(button.dataset.training==='yes');
+  const start=()=>{neu(false);trainingInitialize(button.dataset.training==='yes'?'full':button.dataset.training==='short'?'short':'off');};
   setGuideMode(mode);
   modal.close();
   if(firstCampaign)openHandbook('intro',null,start);
@@ -31486,33 +31546,733 @@ function tutorialStop(){
  if(!current||current.state.status!=='active')return;
  current.state.status='skipped';auto();refreshGuideTutorial();
 }
-function refreshGuideTutorial(){
- const current=currentTutorial();
- if(current?.kind==='imperial'&&current.state.status==='offered'&&!g.im.c.audience)offerImperialTutorial();
- const active=current?.state.status==='active';
- guideTutorialPanel.hidden=!active;
- document.body.classList.toggle('guide-learning',!!active);
- A.querySelectorAll('.guide-highlight').forEach(el=>el.classList.remove('guide-highlight'));
- if(!active)return;
- const {kind,state,steps}=current,lesson=steps[state.step];
- if(lesson.task&&!state.done.includes(state.step)&&tutorialTaskMet(lesson,state)){
-  state.done.push(state.step);auto();
- }
- const complete=!lesson.task||state.done.includes(state.step);
- const selector=lesson.focus||lesson.tabs.map(key=>`[data-guide-tab="${key}"]`).join(',');
- A.querySelectorAll(selector).forEach(el=>el.classList.add('guide-highlight'));
- if(lesson.planet&&tab==='map')A.querySelector('#mn select')?.classList.add('guide-highlight');
- const signature=[kind,state.step,complete,lesson.warPractice?tab:'',gameLanguage].join(':');
- if(guideTutorialPanel.dataset.rendered===signature)return;
- guideTutorialPanel.dataset.rendered=signature;
- guideTutorialPanel.innerHTML=`<div class="guide-tutorial-head"><strong>${Array.isArray(lesson.title)?tr(...lesson.title):lesson.title}</strong><span>Schritt ${state.step+1} von ${steps.length}</span></div>
- <progress aria-label="Tutorial-Fortschritt" value="${state.step+1}" max="${steps.length}"></progress>
- <p>${Array.isArray(lesson.text)?tr(...lesson.text):lesson.text}</p>${lesson.task?`<p class="guide-task" role="status">${complete?'✓ Aufgabe erfüllt.':Array.isArray(lesson.task)?tr(...lesson.task):lesson.task}</p>`:''}
- <div class="guide-tutorial-actions">${lesson.warPractice&&!complete&&tab==='mil'?`<button type="button" data-untranslated onclick="warPractice()">${tr('Übungsbefehl öffnen','Open practice order')}</button>`:''}<button type="button" onclick="tutorialMove(-1)" ${state.step===0?'disabled':''}>Zurück</button>
- <button type="button" onclick="tutorialMove(1)" ${complete?'':'disabled'}>${state.step===steps.length-1?'Abschließen':'Weiter'}</button>
- ${!complete?'<button type="button" onclick="tutorialMove(1,true)">Schritt überspringen</button>':''}
- <button type="button" onclick="tutorialStop()">Tutorial beenden</button></div>`;
+/* Masterprompt 23. Tutorial progress is independent of campaign saves and simulations. */
+const galacticTrainingSteps=[{"id":"welcome","number":1,"kind":"info","topic":"basics","chapter":"intro","title":["Willkommen, Oberster Kanzler","Welcome, Supreme Chancellor"],"text":["Du führst die Republik und nimmst zugleich Einfluss auf die Separatisten. Achte auf die öffentlichen Folgen deiner Entscheidungen und schütze deine Doppelrolle.","You lead the Republic while influencing the Separatists. Consider the public consequences of your decisions and protect your double role."],"task":["Einführung bestätigen.","Acknowledge the briefing."]},
+ {"id":"command-center","number":2,"kind":"ui","topic":"basics","chapter":"basics","title":["Die galaktische Kommandozentrale","The galactic command center"],"text":["Navigation, Rundenkopf, Statuskarten und Entscheidungen gehören zur selben Kampagne.","Navigation, the round header, status cards and decisions all belong to the same campaign."],"task":["Öffne die Hauptübersicht und die Hilfe zu einem Statuswert.","Open the overview and the help for a status value."]},
+ {"id":"navigation","number":3,"kind":"ui","topic":"basics","chapter":"basics","title":["Spielansichten und Navigation","Views and navigation"],"text":["Die Ansichten ändern die Darstellung. Ein Reiterwechsel berechnet keine neue Runde.","Views change how the game is presented. Switching tabs does not advance the round."],"task":["Öffne zwei verschiedene Spielbereiche.","Open two different game sections."]},
+ {"id":"double-role","number":4,"kind":"ui","topic":"basics","chapter":"chancellor","title":["Palpatines Doppelrolle","Palpatine’s double role"],"text":["Beide Kriegsparteien haben eigene Staatskassen und eigene Interessen. Die offene Unterstützung einer Seite beeinflusst die andere.","Both sides have their own treasuries and interests. Openly supporting one side affects the other."],"task":["Öffne Details je eines republikanischen und separatistischen Statuswerts.","Open details for a Republic and a Separatist status value."]},
+ {"id":"decisions","number":5,"kind":"sim","topic":"basics","chapter":"chancellor","title":["Entscheidungen und Konsequenzen","Decisions and consequences"],"text":["Prüfe kurzfristige Vorteile gegen mögliche Folgen in anderen Systemen.","Weigh immediate gains against consequences elsewhere."],"task":["Vergleiche zwei Antworten und entscheide in der Übung.","Compare two responses and decide in the exercise."]},
+ {"id":"rounds","number":6,"kind":"sim","topic":"basics","chapter":"chancellor","title":["Runden und Kampagnenfortschritt","Rounds and campaign progress"],"text":["Die Abrechnung fasst Ausgaben, Einnahmen und Entwicklungen verschiedener Bereiche zusammen.","Settlement summarizes expenses, revenue and developments across game systems."],"task":["Führe eine isolierte Trainingsabrechnung durch.","Run an isolated training settlement."]},
+ {"id":"status","number":7,"kind":"ui","topic":"basics","chapter":"basics","title":["Machtverhältnis und Statusanzeigen","Balance of power and indicators"],"text":["Politische, militärische und finanzielle Werte haben unterschiedliche Einheiten. Die Detailansicht erklärt den jeweiligen Maßstab.","Political, military and financial indicators use different units. Their details explain each measure."],"task":["Öffne die Detailansicht eines Statuswerts.","Open the details of a status value."]},
+ {"id":"credits","number":8,"kind":"ui","topic":"economy","chapter":"finance-guide","title":["Credits und Fraktionsfinanzen","Credits and faction finances"],"text":["Eine positive Bilanz und ein ausreichender verfügbarer Bestand sind unterschiedliche Dinge. Vergleiche beide Fraktionen.","A surplus and sufficient available cash are different things. Compare the factions."],"task":["Öffne Wirtschaft und prüfe die Finanzen.","Open Economy and review the finances."]},
+ {"id":"senate","number":9,"kind":"ui","topic":"politics","chapter":"senate","title":["Der Galaktische Senat","The Galactic Senate"],"text":["Die Kammer zeigt die Sitze und ihre Ausrichtung. Die aktuell benötigte Mehrheit hängt vom Abstimmungsverfahren ab.","The chamber shows seats and their alignments. The current majority requirement depends on the voting rules."],"task":["Wähle im Senat einen Sitz oder eine Delegation aus.","Select a seat or a delegation in the Senate."]},
+ {"id":"characters","number":10,"kind":"ui","topic":"people","chapter":"personnel-guide","title":["Charaktere und Loyalität","Characters and loyalty"],"text":["Loyalität, Vertrauen und Einfluss sind separate Werte. Das Profil zeigt bekannte Ursachen und den Einsatzstatus.","Loyalty, trust and influence are separate ratings. The profile shows known causes and availability."],"task":["Öffne ein Charakterprofil.","Open a character profile."]},
+ {"id":"map","number":11,"kind":"practice","topic":"territory","chapter":"map","title":["Die galaktische Karte","The galactic map"],"text":["Die Auswahl eines Systems kostet keine Credits. Kontrolle, Garnison und Werftstandort helfen bei der Lagebeurteilung.","Selecting a system costs no credits. Control, garrison and shipyard location help assess it."],"task":["Wähle ein System oder nutze die Kartenübung.","Select a system or use the map exercise."]},
+ {"id":"military","number":12,"kind":"ui","topic":"military","chapter":"military-command","title":["Militärische Grundlagen","Military fundamentals"],"text":["Flotten und Bodentruppen erfüllen unterschiedliche Funktionen. Verfügbarkeit und Reserven begrenzen neue Aufträge.","Fleets and ground forces serve different roles. Availability and reserves constrain new orders."],"task":["Öffne ein Flotten- oder Einheitenprofil.","Open a fleet or unit profile."]},
+ {"id":"hologram","number":13,"kind":"sim","topic":"people","chapter":"basics","title":["Holografische Kommunikation","Holographic communication"],"text":["Ein Kontakt muss erreichbar sein. Eine verfügbare Hologrammverbindung ist keine persönliche Audienz.","A contact must be reachable. An available hologram link is different from an in-person audience."],"task":["Wähle in der Übung eine geeignete Verbindung.","Choose a suitable channel in the exercise."]},
+ {"id":"settings","number":14,"kind":"ui","topic":"basics","chapter":"basics","title":["Einstellungen und Spielstände","Settings and saves"],"text":["Vorschau, Verwerfen und Übernehmen haben unterschiedliche Funktionen. Die Spielstandübersicht verwaltet Kampagnenstände.","Preview, Discard and Apply serve different purposes. The save manager handles campaign files."],"task":["Öffne Einstellungen und Spielstandübersicht.","Open Settings and the save manager."]},
+ {"id":"basics-complete","number":15,"kind":"info","topic":"basics","chapter":"intro","title":["Abschluss der Grundausbildung","Basic training complete"],"text":["Du kennst die wichtigsten Anzeigen. Nutze das Ausbildungszentrum, um einzelne Themen später zu wiederholen.","You know the main screens. Revisit individual subjects later in the Training Center."],"task":["Grundausbildung abschließen.","Finish basic training."]},
+ {"id":"opposition","number":16,"kind":"ui","topic":"politics","chapter":"senate","title":["Politische Opposition","Political opposition"],"text":["Rückhalt, Glaubwürdigkeit, Ermittlungen und Allianzen tragen zur Stärke der Opposition bei.","Support, credibility, investigations and alliances contribute to the opposition’s strength."],"task":["Öffne die Oppositionsübersicht.","Open the opposition overview."]},
+ {"id":"delegates","number":17,"kind":"sim","topic":"politics","chapter":"senate","title":["Senatoren und politische Einflussnahme","Senators and political influence"],"text":["Delegationen vertreten eigene Interessen und bringen unterschiedliche Sitzgewichte ein.","Delegations have their own interests and command different numbers of seats."],"task":["Wähle eine Maßnahme für eine unentschlossene Delegation.","Choose an approach to an undecided delegation."]},
+ {"id":"votes","number":18,"kind":"sim","topic":"politics","chapter":"senate","title":["Senatsabstimmungen und Mehrheiten","Senate votes and majorities"],"text":["Bei der Übung zählen Enthaltungen nicht als Ja- oder Nein-Stimmen. Prüfe die Schwelle nach jeder Änderung.","In the exercise, abstentions count as neither yes nor no. Check the threshold after each change."],"task":["Beurteile die simulierte Mehrheit.","Assess the simulated majority."]},
+ {"id":"live-senate","number":19,"kind":"sim","topic":"politics","chapter":"senate","title":["Live-Senatsdebatten","Live Senate debates"],"text":["Der Countdown einer Frage hängt vom Schwierigkeitsgrad ab. Lies die Antwortoptionen, bevor du dich festlegst.","The countdown depends on difficulty. Read the choices before committing."],"task":["Beantworte die Frage innerhalb der Übungsfrist.","Answer the question within the training deadline."]},
+ {"id":"emergency","number":20,"kind":"sim","topic":"politics","chapter":"senate","title":["Notstandsvollmachten und politische Krisen","Emergency powers and political crises"],"text":["Mehr Vollmachten können kurzfristig helfen und zugleich die Opposition oder Ermittlungen stärken.","Broader powers can help immediately while strengthening opposition or scrutiny."],"task":["Wäge eine Krisenmaßnahme ab.","Weigh a response to the crisis."]},
+ {"id":"relationships","number":21,"kind":"ui","topic":"people","chapter":"personnel-guide","title":["Charakterpersönlichkeiten und Beziehungen","Character personalities and relationships"],"text":["Eignung hängt von Fähigkeiten, Persönlichkeit, Beziehungen und Verfügbarkeit ab.","Suitability depends on skills, personality, relationships and availability."],"task":["Öffne zwei unterschiedliche Charakterprofile.","Open two different character profiles."]},
+ {"id":"ranks","number":22,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Ränge und Hierarchien","Ranks and hierarchies"],"text":["Rang und Amt bestimmen Zuständigkeiten. Ein hoher Rang allein garantiert keine Eignung für einen Auftrag.","Rank and office define authority. High rank alone does not make someone suitable for a mission."],"task":["Triff eine isolierte Personalentscheidung.","Make an isolated personnel decision."]},
+ {"id":"assignments","number":23,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Charakterentsendungen und Verfügbarkeit","Character deployment and availability"],"text":["Ein gebundener oder nicht verfügbarer Charakter kann einen zweiten Auftrag nicht zuverlässig übernehmen.","A committed or unavailable character cannot reliably take a second assignment."],"task":["Wähle eine geeignete, verfügbare Person.","Choose a suitable, available person."]},
+ {"id":"audiences","number":24,"kind":"ui","topic":"people","chapter":"communications","title":["Persönliche Audienzen und vertrauliche Kommunikation","Personal audiences and confidential communication"],"text":["Der Aufenthaltsort und die Erreichbarkeit bestimmen, welche Gesprächsform sinnvoll ist.","Location and availability determine which form of communication makes sense."],"task":["Wähle einen Kontakt und prüfe die angezeigte Erreichbarkeit.","Choose a contact and check their availability."]},
+ {"id":"authority","number":25,"kind":"sim","topic":"people","chapter":"personnel-guide","title":["Beratung und Entscheidungsgewalt","Advice and decision-making authority"],"text":["Der Charakter berät. Der Spieler entscheidet. Der Charakter führt den genehmigten Auftrag aus.","The character advises. The player decides. The character carries out the approved order."],"task":["Prüfe einen Vorschlag und erteile oder verweigere die Freigabe.","Review a proposal and grant or withhold authorization."]},
+ {"id":"budget","number":26,"kind":"ui","topic":"economy","chapter":"finance-guide","title":["Einnahmen, Ausgaben und Haushaltsplanung","Revenue, expenses and budgeting"],"text":["Vergleiche Prognosen mit der letzten Abrechnung. Wiederkehrende Ausgaben unterscheiden sich von Einmalzahlungen.","Compare forecasts with the last settlement. Recurring expenses differ from one-off payments."],"task":["Öffne die Finanzübersicht.","Open the financial overview."]},
+ {"id":"bank","number":27,"kind":"ui","topic":"economy","chapter":"banking","title":["Intergalaktischer Bankenclan","InterGalactic Banking Clan"],"text":["Die Bank führt eigene Bilanzen. Kreditbedingungen, Einlagen und verfügbare Mittel haben getrennte Auswirkungen.","The bank has its own accounts. Loan terms, deposits and liquidity have different effects."],"task":["Öffne den Bankenclan und einen seiner Finanzbereiche.","Open the Banking Clan and one of its financial sections."]},
+ {"id":"loans","number":28,"kind":"sim","topic":"economy","chapter":"finance-guide","title":["Kredite, Schulden und Finanzrisiken","Loans, debt and financial risk"],"text":["Kredite schaffen sofort Liquidität. Tilgung und Zinsen belasten spätere Runden.","Loans provide immediate liquidity. Repayments and interest burden later rounds."],"task":["Vergleiche zwei Finanzierungen.","Compare two financing options."]},
+ {"id":"financial-crisis","number":29,"kind":"sim","topic":"economy","chapter":"finance-guide","title":["Finanzkrisen und Stabilisierung","Financial crises and stabilization"],"text":["Liquidität, offene Verpflichtungen und politischer Rückhalt müssen gemeinsam betrachtet werden.","Consider liquidity, outstanding obligations and political support together."],"task":["Stabilisiere den Trainingshaushalt.","Stabilize the training budget."]},
+ {"id":"trade","number":30,"kind":"practice","topic":"economy","chapter":"map","title":["Handel, Ressourcen und wirtschaftlicher Einfluss","Trade, resources and economic influence"],"text":["Handelsrouten und territoriale Erträge helfen bei der Haushaltsplanung. Prüfe die Kosten eines Eingriffs.","Trade routes and territorial revenue inform budgeting. Check the cost of intervention."],"task":["Untersuche ein System oder nutze die Handelsübung.","Inspect a system or use the trade exercise."]},
+ {"id":"registry","number":31,"kind":"ui","topic":"military","chapter":"shipyard-guide","title":["Flottenverwaltung und Schiffsregister","Fleet management and ship registry"],"text":["Einzelne Schiffe haben Status, Zustand und gegebenenfalls eine Flottenzuweisung.","Individual ships have a status, condition and, where applicable, a fleet assignment."],"task":["Öffne ein Schiffsprofil im Register.","Open a ship profile in the registry."]},
+ {"id":"shipbuilding","number":32,"kind":"sim","topic":"military","chapter":"shipyard-guide","title":["Schiffswerften und Schiffsbau","Shipyards and shipbuilding"],"text":["Bauplätze, Ressourcen und Fertigstellungszeit begrenzen neue Aufträge.","Berths, resources and completion time constrain new orders."],"task":["Plane einen isolierten Schiffsbauauftrag.","Plan an isolated construction order."]},
+ {"id":"repairs","number":33,"kind":"sim","topic":"military","chapter":"shipyard-guide","title":["Reparaturen, Wartung und Reserve","Repairs, maintenance and reserve"],"text":["Reparatur, Wartung und Flottenzuweisung sind verschiedene Vorgänge. Ein beschädigtes Schiff ist nicht automatisch einsatzbereit.","Repairs, maintenance and fleet assignment are separate processes. A damaged ship is not automatically ready."],"task":["Priorisiere eine Reparatur im Training.","Prioritize a repair in training."]},
+ {"id":"operations","number":34,"kind":"sim","topic":"military","chapter":"military-command","title":["Militärische Operationsplanung","Military operations planning"],"text":["Plane Ziel, verfügbare Kräfte, Kosten und Versorgung, bevor du einen Auftrag genehmigst.","Plan the objective, available forces, cost and supply before authorizing an operation."],"task":["Bereite einen Einsatz in der Übung vor.","Prepare an operation in the exercise."]},
+ {"id":"occupation","number":35,"kind":"sim","topic":"military","chapter":"military-command","title":["Planeteneroberung und Besatzung","Planetary conquest and occupation"],"text":["Ein militärischer Erfolg beendet die Arbeit nicht. Versorgung und Stabilität sind nach der Einnahme weiter zu sichern.","A military victory is not the end of the task. Supply and stability still need attention after capture."],"task":["Durchlaufe die vorbereitende und die anschließende Trainingsphase.","Complete the preparation and follow-up training phases."]},
+ {"id":"logistics","number":36,"kind":"sim","topic":"military","chapter":"military-command","title":["Militärischer Nachschub und Logistik","Military supply and logistics"],"text":["Die Versorgung kann einen Einsatz begrenzen, selbst wenn genügend Schiffe und Bodentruppen bereitstehen.","Supply can constrain an operation even when enough ships and troops are available."],"task":["Wähle eine tragfähige Nachschubplanung.","Choose a sustainable supply plan."]},
+ {"id":"map-modes","number":37,"kind":"ui","topic":"territory","chapter":"map","title":["Erweiterte Kartenfunktionen","Advanced map functions"],"text":["Kartenmodi zeigen unterschiedliche Aspekte desselben Systems. Lies die Legende vor einem Vergleich.","Map modes highlight different aspects of the same system. Read the legend before comparing."],"task":["Wechsle den Kartenmodus und wähle ein System.","Change map mode and select a system."]},
+ {"id":"diplomacy","number":38,"kind":"sim","topic":"territory","chapter":"map","title":["Fraktionen und Diplomatie","Factions and diplomacy"],"text":["Verlässliche Vereinbarungen berücksichtigen Interessen beider Seiten und kontrollierbare Verpflichtungen.","Reliable agreements account for both sides’ interests and commitments that can be verified."],"task":["Verhandle eine simulierte Vereinbarung.","Negotiate a simulated agreement."]},
+ {"id":"territories","number":39,"kind":"ui","topic":"territory","chapter":"map","title":["Territorien und strategischer Einfluss","Territories and strategic influence"],"text":["Besitz, militärische Präsenz und wirtschaftlicher Einfluss sind nicht identisch.","Ownership, military presence and economic influence are not the same."],"task":["Untersuche zwei verschiedene Systeme auf der Karte.","Inspect two different systems on the map."]},
+ {"id":"covert","number":40,"kind":"sim","topic":"security","chapter":"covert","title":["Geheimoperationen und Spionage","Covert operations and espionage"],"text":["Erfolgschance und Entdeckungsrisiko sind getrennte Größen. Kosten fallen auch bei einem Fehlschlag an.","Success and detection are separate risks. Failed operations can still incur costs."],"task":["Wäge zwei verdeckte Vorgehensweisen ab.","Compare two covert approaches."]},
+ {"id":"investigations","number":41,"kind":"sim","topic":"security","chapter":"covert","title":["Ermittlungen und Schutz der Doppelidentität","Investigations and protecting your double identity"],"text":["Jedi und politische Opposition verfolgen getrennte Spuren. Prüfe, welche Spur den größeren unmittelbaren Druck erzeugt.","The Jedi and political opposition follow separate leads. Check which investigation poses the more immediate pressure."],"task":["Priorisiere eine Gegenmaßnahme in der Übung.","Prioritize a response in training."]},
+ {"id":"mandalore","number":42,"kind":"sim","topic":"security","chapter":"shadow-collective","title":["Schattenkollektiv und Mandalore","Shadow Collective and Mandalore"],"text":["Reagiere auf bestätigte Meldungen. Bekannte Bedrohung und unbestätigter Verdacht verlangen unterschiedliche Antworten.","Respond to confirmed reports. Established threats and unconfirmed suspicions call for different responses."],"task":["Bewerte die simulierte Krise auf Mandalore.","Assess the simulated Mandalore crisis."]},
+ {"id":"threats","number":43,"kind":"sim","topic":"security","chapter":"covert","title":["Bedrohungen, Krisen und Verrat","Threats, crises and betrayal"],"text":["Priorisiere Bedrohungen nach Dringlichkeit und möglichen Folgewirkungen.","Prioritize threats by urgency and consequences."],"task":["Ordne die Krisenmaßnahmen nach ihrer Dringlichkeit.","Prioritize the crisis responses."]},
+ {"id":"news","number":44,"kind":"ui","topic":"basics","chapter":"basics","title":["HoloNet, Zeitungen und galaktische Informationen","HoloNet, newspapers and galactic information"],"text":["Empfänger und Papierzeitungen zeigen bestätigte Meldungen. Das Archiv hält ältere Ausgaben bereit.","The receiver and paper editions show confirmed reports. The archive keeps older editions."],"task":["Stelle einen Sender ein, wechsle das Programm und öffne eine Papierausgabe.","Tune a station, change programmes and open a paper edition."]},
+ {"id":"statistics","number":45,"kind":"ui","topic":"basics","chapter":"analysis-guide","title":["Statistikzentrum und Gesamtanalyse","Statistics center and strategic analysis"],"text":["Vergleiche Kennzahlen über mehrere Abrechnungen. Eine einzelne Veränderung beweist keinen langfristigen Trend.","Compare metrics across settlements. A single change does not establish a long-term trend."],"task":["Wähle zwei verschiedene statistische Kennzahlen.","Select two different statistics."]},
+ {"id":"order66","number":46,"kind":"sim","topic":"imperial","chapter":"order","title":["Order 66 und der Übergang zum Imperium","Order 66 and the transition to the Empire"],"text":["Die Übergangsphase hat eigene Voraussetzungen. Die Übung erläutert, wie sich Zuständigkeiten und Prioritäten ändern.","The transition has its own prerequisites. The exercise demonstrates how responsibilities and priorities change."],"task":["Prüfe die vorbereitenden Schritte in der isolierten Übung.","Review the preparatory steps in the isolated exercise."]},
+ {"id":"imperial-center","number":47,"kind":"ui","topic":"imperial","chapter":"empire","title":["Die imperiale Kommandozentrale","The Imperial command center"],"text":["Die imperiale Übersicht führt neue Behörden, Einnahmen und Bedrohungen zusammen.","The Imperial overview brings new authorities, revenue and threats together."],"task":["Öffne zwei imperiale Verwaltungsbereiche.","Open two Imperial administration sections."]},
+ {"id":"vader","number":48,"kind":"sim","topic":"imperial","chapter":"vader","title":["Darth Vader, Jedi-Jagd und Skywalker-Familie","Darth Vader, the Jedi hunt and the Skywalker family"],"text":["Aufträge, Loyalität und Familienbindungen beeinflussen Vaders Einsatzmöglichkeiten.","Orders, loyalty and family ties affect Vader’s availability for assignments."],"task":["Plane eine isolierte imperiale Mission.","Plan an isolated Imperial assignment."]},
+ {"id":"rebellion","number":49,"kind":"sim","topic":"imperial","chapter":"rebellion","title":["Rebellenallianz und galaktischer Bürgerkrieg","Rebel Alliance and Galactic Civil War"],"text":["Die Allianz wirkt über Flotten, Führung und Zellen. Ein Erfolg gegen einen Bereich beendet die Bedrohung nicht automatisch.","The Alliance operates through fleets, leaders and cells. Success on one front does not automatically end the threat."],"task":["Wähle eine Gegenmaßnahme in der imperialen Übung.","Choose a response in the Imperial exercise."]},
+ {"id":"absolute","number":50,"kind":"info","topic":"imperial","chapter":"victory","title":["Der Weg zur absoluten Macht","The road to absolute power"],"text":["Prüfe alle Kampagnenziele gemeinsam. Ein erreichter Zwischenstand kann sich später ändern.","Check all campaign objectives together. Milestones can be reversed later."],"task":["Schließe die Ausbildung ab oder wiederhole eine Übung.","Finish training or revisit an exercise."]}];
+const galacticTrainingScenarios={"decisions":{"domain":"crisis","prompt":["Die Versorgung stockt und die Öffentlichkeit verlangt Antworten.","Supply is faltering and the public wants answers."],"options":[["Gezielte Hilfe bewilligen","Authorize targeted aid"],["Alle Mittel für die Front reservieren","Keep all funds for the front"]],"reason":["Erst den Engpass beheben. Eine reine Militärlösung lässt das zivile Problem bestehen.","Address the bottleneck first. A purely military response leaves the civilian problem unresolved."]},
+ "rounds":{"domain":"economy","prompt":["Die Übung startet mit 180 Credits und einer fälligen Zahlung von 95 Credits.","Training starts with 180 credits and a payment of 95 credits due."],"options":[["Zahlung und Einnahmen gemeinsam abrechnen","Settle the payment and revenue together"],["Nur die Einnahmen zählen","Count revenue alone"]],"reason":["Der Endbestand muss sowohl die Zahlung als auch die Einnahmen berücksichtigen.","The closing balance must include both the payment and incoming revenue."]},
+ "hologram":{"domain":"diplomacy","prompt":["Ein Kontakt ist auf einem anderen Planeten erreichbar.","A contact on another planet is available."],"options":[["Hologrammverbindung verwenden","Use the hologram link"],["Unausweichlich eine persönliche Audienz verlangen","Insist on an in-person audience"]],"reason":["Eine verfügbare Fernverbindung kann genutzt werden, während eine persönliche Begegnung vom Aufenthaltsort abhängt.","An available remote link can be used, while an in-person meeting depends on location."]},
+ "map":{"domain":"military","prompt":["Zwei Systeme liegen an derselben Route. Nur eines besitzt eine Werft und eine Garnison.","Two systems lie on the same route. Only one has a shipyard and a garrison."],"options":[["Details zu Werft und Garnison prüfen","Inspect shipyard and garrison details"],["Nur die Farbe auf der Karte beachten","Look only at the map color"]],"reason":["Die Details zeigen, warum zwei Systeme derselben Fraktion unterschiedliche strategische Rollen haben.","The details explain why two systems under the same faction play different strategic roles."]},
+ "delegates":{"domain":"senate","prompt":["Eine Delegation mit 38 Sitzen hat noch keine feste Position.","A 38-seat delegation remains undecided."],"options":[["Ihren sachlichen Einwand verhandeln","Negotiate over its substantive concern"],["Die 38 Sitze bereits als Ja-Stimmen buchen","Count its 38 seats as yes votes already"]],"reason":["Unentschiedene Delegationen zählen erst nach einer tatsächlichen Stimmabgabe zur Mehrheit.","Undecided delegations contribute to a majority only once they actually vote."]},
+ "votes":{"domain":"senate","prompt":["Die Übung zählt 490 Ja, 470 Nein und 64 Enthaltungen. Reicht das für diese Abstimmung?","The exercise counts 490 yes, 470 no and 64 abstentions. Is that enough for this vote?"],"options":[["Ja, die Mehrheit der gültigen Ja- und Nein-Stimmen liegt bei 481","Yes, a majority of yes and no votes requires 481"],["Nein, jede Abstimmung erfordert 513 Ja-Stimmen","No, every vote requires 513 yes votes"]],"reason":["Die Mehrheit dieser Abstimmung ergibt sich aus Ja und Nein. Eine absolute Mehrheit aller Sitze wäre ein anderes Verfahren.","This vote uses the yes and no totals. A majority of all seats would be a different procedure."]},
+ "live-senate":{"domain":"senate","prompt":["Welche Zusage beantwortet die Frage, wie der Senat die Vollmachten überprüfen kann?","Which commitment answers how the Senate can scrutinize emergency powers?"],"options":[["Eine regelmäßige Überprüfung durch den Senat zusagen","Commit to regular Senate review"],["Nur auf die militärische Bedrohung verweisen","Refer only to the military threat"],["Eine Haushaltsprüfung ohne eigene Zusage anregen","Suggest a budget review without making a commitment"],["Die Frage auf die nächste Sitzung vertagen","Defer the question to the next session"]],"reason":["Eine überprüfbare Zusage greift die Frage auf. Eine ausweichende Antwort kann das Vertrauen senken.","An accountable commitment addresses the question. An evasive answer can reduce trust."]},
+ "emergency":{"domain":"crisis","prompt":["Eine Krise verlangt schnelles Handeln. Der Senat fürchtet dauerhaften Machtverlust.","A crisis demands rapid action. The Senate fears a permanent loss of authority."],"options":[["Maßnahme befristen und Überprüfung vereinbaren","Set a time limit and agree to a review"],["Unbefristete Vollmachten ohne Kontrolle verlangen","Demand indefinite powers without oversight"]],"reason":["Befristung und Kontrolle können kurzfristige Handlungsfähigkeit mit politischem Rückhalt verbinden.","Time limits and oversight can balance immediate action with political support."]},
+ "ranks":{"domain":"personnel","prompt":["Eine Stelle verlangt Leitungserfahrung und formale Befehlsgewalt.","An assignment requires leadership experience and formal authority."],"options":[["Zuständigkeit und Erfahrung gemeinsam prüfen","Check authority and experience together"],["Allein nach persönlicher Nähe auswählen","Choose solely by personal closeness"]],"reason":["Vertrauen ist nützlich, ersetzt aber weder Zuständigkeit noch Erfahrung.","Trust helps but does not replace authority or experience."]},
+ "assignments":{"domain":"personnel","prompt":["Ein erfahrener Kommandant ist bereits gebunden. Eine geeignete Stellvertretung ist frei.","An experienced commander is already committed. A suitable deputy is available."],"options":[["Verfügbare Stellvertretung einplanen","Plan for the available deputy"],["Den gebundenen Kommandanten doppelt einplanen","Double-book the committed commander"]],"reason":["Die Verfügbarkeit muss vor der Freigabe geprüft werden.","Check availability before authorizing an order."]},
+ "authority":{"domain":"personnel","prompt":["Eine Beraterin empfiehlt einen teuren Einsatz. Die Aufklärung ist lückenhaft.","An advisor proposes a costly deployment. Intelligence is incomplete."],"options":[["Freigabe zurückstellen und Berichte anfordern","Withhold approval and request reports"],["Die Empfehlung als Auftrag behandeln","Treat the advice as an order"]],"reason":["Erst die Spielerfreigabe macht einen Vorschlag zum Auftrag.","Only player approval turns a proposal into an order."]},
+ "loans":{"domain":"economy","prompt":["Zwei Kredite bringen denselben Betrag. Angebot A kostet 25, Angebot B 60 Credits Zinsen.","Two loans provide the same funds. Offer A costs 25 credits in interest and offer B costs 60."],"options":[["Bei sonst gleichen Bedingungen Angebot A wählen","Choose A if all other terms are equal"],["Nur die Auszahlung vergleichen","Compare only the principal disbursed"]],"reason":["Die günstigere Rückzahlung entlastet den kommenden Haushalt.","A cheaper repayment eases pressure on the next budget."]},
+ "financial-crisis":{"domain":"crisis","prompt":["Die Staatskasse ist knapp und Nachschub sowie freiwillige Ausgaben konkurrieren.","The treasury is tight and supplies compete with discretionary spending."],"options":[["Nachschub priorisieren und freiwillige Ausgaben verschieben","Prioritize supply and defer discretionary spending"],["Neue ungesicherte Verpflichtungen eingehen","Take on new unsecured commitments"]],"reason":["Zuerst fällige Verpflichtungen und kritische Versorgung sichern.","Address obligations due and protect essential supply first."]},
+ "trade":{"domain":"economy","prompt":["Eine Handelsroute verspricht 35 Credits Überschuss. Ihre Absicherung kostet 20 Credits.","A trade route promises a 35-credit surplus. Protection costs 20 credits."],"options":[["Nettoertrag von 15 Credits bewerten","Evaluate the net return of 15 credits"],["35 Credits als freien Ertrag buchen","Book 35 credits as disposable return"]],"reason":["Kosten müssen vom erwarteten Ertrag abgezogen werden.","Costs must be deducted from expected returns."]},
+ "shipbuilding":{"domain":"military","prompt":["Die Werft hat einen freien Bauplatz. Eine Reparatur nutzt eine getrennte Kapazität.","The shipyard has one open construction berth. Repairs use separate capacity."],"options":[["Bauplatz, Kosten und Fertigstellung prüfen","Check the berth, costs and completion time"],["Den Auftrag ohne freie Baukapazität planen","Plan the order without construction capacity"]],"reason":["Ein bestätigter Auftrag braucht freie Kapazität und finanzierbare Kosten.","An approved order needs capacity and affordable costs."]},
+ "repairs":{"domain":"military","prompt":["Ein beschädigtes Schiff wird bald für einen Einsatz benötigt. Ein zweites Schiff hat nur leichte Schäden.","A damaged ship will soon be needed. Another ship has only light damage."],"options":[["Einsatzkritisches Schiff zuerst prüfen und reparieren","Inspect and repair the mission-critical ship first"],["Beschädigtes Schiff sofort ohne Diagnose einsetzen","Deploy the damaged ship without diagnostics"]],"reason":["Dringlichkeit hängt vom Zustand und vom geplanten Einsatz ab.","Urgency depends on condition and the planned operation."]},
+ "operations":{"domain":"military","prompt":["Von 60 verfügbaren Flottenpunkten sind 25 für eine andere Operation gebunden.","Of 60 fleet points, 25 are committed to another operation."],"options":[["Mit höchstens 35 freien Punkten planen","Plan with at most 35 free points"],["Alle 60 Punkte einplanen","Allocate all 60 points"]],"reason":["Verplante Kräfte stehen nicht für einen zweiten Einsatz bereit.","Committed forces cannot be allocated to a second operation."]},
+ "occupation":{"domain":"military","prompt":["Die Zielwelt ist militärisch erreichbar. Versorgung und Ordnung müssen nach dem Erfolg weiter gesichert werden.","The target world is militarily reachable. Supply and order will still need attention after victory."],"options":[["Aufklärung und Versorgung für den Einsatz planen","Plan reconnaissance and supply for the operation"],["Ausschließlich die Angriffsstärke berücksichtigen","Consider attack strength alone"]],"reason":["Eine Operation verbindet Einsatzfähigkeit vor dem Angriff und Stabilisierung nach der Einnahme.","An operation links readiness before the attack to stabilization after capture."]},
+ "logistics":{"domain":"military","prompt":["Zwei Einsatzpläne haben ähnliche Kräfte, aber nur einer hält eine Nachschubroute offen.","Two plans have similar forces, but only one maintains a supply route."],"options":[["Den versorgbaren Plan wählen","Choose the plan with a viable supply line"],["Nur die größte nominelle Flotte wählen","Choose only the largest nominal fleet"]],"reason":["Ohne Nachschub kann Stärke auf dem Papier zur falschen Risikobewertung führen.","Without supplies, strength on paper may give a misleading risk estimate."]},
+ "diplomacy":{"domain":"diplomacy","prompt":["Eine neutrale Delegation fordert überprüfbare Lieferzusagen.","A neutral delegation asks for verifiable delivery commitments."],"options":[["Ein kontrollierbares Abkommen anbieten","Offer a verifiable agreement"],["Eine Zusage ohne Nachweismöglichkeit geben","Make a promise that cannot be verified"]],"reason":["Überprüfbare Zusagen machen Erwartungen für beide Seiten nachvollziehbar.","Verifiable commitments clarify expectations for both sides."]},
+ "covert":{"domain":"covert","prompt":["Die Verdeckung eines Auftrags ist wichtiger als ein kleiner Vorteil bei der Erfolgschance.","Concealment matters more than a small gain in the chance of success."],"options":[["Den Auftrag mit geringerem Entdeckungsrisiko planen","Plan the operation with lower detection risk"],["Nur die Erfolgswahrscheinlichkeit maximieren","Maximize the success chance alone"]],"reason":["Entdeckungsrisiko ist eine eigene Größe mit politischen Folgen.","Detection is a distinct risk with political consequences."]},
+ "investigations":{"domain":"covert","prompt":["Zwei Ermittlungen laufen parallel. Die Jedi-Spur ist deutlich weiter fortgeschritten.","Two investigations run in parallel. The Jedi lead is much further advanced."],"options":[["Die unmittelbar kritischere Spur priorisieren","Prioritize the more immediate investigation"],["Beide Untersuchungen als eine Kennzahl behandeln","Treat both investigations as one measure"]],"reason":["Unterschiedliche Ermittlungen können getrennte Gegenmaßnahmen erfordern.","Separate investigations can require separate responses."]},
+ "mandalore":{"domain":"crisis","prompt":["Es gibt bestätigte Unruhen, aber ungesicherte Meldungen über ihre Urheber.","Unrest is confirmed, but reports about who caused it remain unverified."],"options":[["Bestätigte Lage bewerten und weitere Informationen anfordern","Assess confirmed facts and request more information"],["Unbestätigte Meldungen als Beweis behandeln","Treat unverified reports as evidence"]],"reason":["Verlässliche Informationen verhindern Entscheidungen auf falscher Grundlage.","Reliable information prevents decisions based on false premises."]},
+ "threats":{"domain":"crisis","prompt":["Eine fällige Verpflichtung, eine politische Warnung und ein unbestätigtes Gerücht liegen vor.","A payment is due, a political warning is active and a rumor remains unconfirmed."],"options":[["Zeitkritische und bestätigte Risiken zuerst behandeln","Handle urgent and confirmed risks first"],["Alle Maßnahmen an einem Gerücht ausrichten","Base every response on the rumor"]],"reason":["Dringlichkeit und Beleglage helfen bei der sinnvollen Reihenfolge.","Urgency and evidence help establish a sensible order."]},
+ "order66":{"domain":"crisis","prompt":["Vor dem Übergang fehlen Vorbereitung und politische Voraussetzungen.","Preparation and political prerequisites are incomplete before the transition."],"options":[["Voraussetzungen und Folgen zunächst prüfen","Check prerequisites and consequences first"],["Den Übergang für automatisch halten","Assume the transition is automatic"]],"reason":["Der Übergang setzt eine bewusste Entscheidung und den tatsächlichen Kampagnenzustand voraus.","The transition depends on a deliberate decision and the actual campaign state."]},
+ "vader":{"domain":"personnel","prompt":["Vader kann einen Auftrag übernehmen, aber eine Familienfrage wirkt sich auf seine Haltung aus.","Vader can take an assignment, but a family matter affects his stance."],"options":[["Haltung und Verfügbarkeit vor dem Auftrag prüfen","Review his stance and availability before assigning him"],["Nur seinen Rang berücksichtigen","Consider his rank alone"]],"reason":["Rang, Verfügbarkeit und Loyalität beleuchten verschiedene Aspekte derselben Entscheidung.","Rank, availability and loyalty illuminate different aspects of the decision."]},
+ "rebellion":{"domain":"military","prompt":["Die imperiale Flotte kennt ein Rebellenziel, die Standorte mehrerer Zellen sind aber unbestätigt.","The Imperial fleet knows one Rebel target, while several cells remain unconfirmed."],"options":[["Bekanntes Ziel und Aufklärungsbedarf getrennt planen","Plan for the known target and intelligence needs separately"],["Einen Flottenerfolg mit der Auflösung aller Zellen gleichsetzen","Equate fleet victory with dismantling every cell"]],"reason":["Eine Gegenmaßnahme wirkt auf ihr tatsächliches Ziel und nicht automatisch auf sämtliche Netze.","A response affects its actual target and does not automatically dismantle every network."]},
+ "basics-complete":{"domain":"quiz","prompt":["Was löst eine neue Kampagnenrunde aus?","What advances the campaign by one round?"],"options":[["Die laufende Runde abschließen","Complete the current round"],["Einen anderen Reiter öffnen","Open another tab"]],"reason":["Navigation und Rundenfortschritt haben verschiedene Funktionen.","Navigation and turn progression serve different purposes."]},
+ "absolute":{"domain":"quiz","prompt":["Was ist bei der Abschlussplanung entscheidend?","What matters when planning the conclusion?"],"options":[["Alle Siegbedingungen zusammen prüfen","Check all victory conditions together"],["Nur die größte Flotte ausbauen","Expand only the largest fleet"]],"reason":["Ein einzelner Erfolg ersetzt die übrigen Bedingungen nicht.","A single success does not replace the other conditions."]}};
+const trainingStepsById=new Map(galacticTrainingSteps.map(step=>[step.id,step]));
+const trainingTargets={
+ 'command-center':[['lage'],'[data-status-info]'],'navigation':[['lage','map'],null],
+ 'double-role':[['lage'],'[data-status-info]'],'status':[['lage'],'[data-status-info]'],
+ 'credits':[['wirt'],null],'senate':[['sen'],'[data-senate-seat],[data-senate-delegate-select]'],
+ 'characters':[['cha'],'button[data-roster-id]'],'map':[['map'],'[data-atlas-world],#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]'],
+ 'military':[['mil'],'[data-yard-tab],[data-yard-open],[data-clone-ship-register],button[onclick="warSelectMilitaryView(true)"],button[onclick^="warFleet"],button[onclick^="warShip"]'],
+ 'settings':[['lage'],'[data-command-tool=settings],[data-command-tool=save],[data-command-tool=load]'],
+ 'opposition':[['opp'],null],'delegates':[['sen'],null],'votes':[['sen'],null],'live-senate':[['sen'],null],'emergency':[['sen','opp'],null],
+ 'relationships':[['cha'],'button[data-roster-id]'],'ranks':[['personnel'],null],'assignments':[['personnel','cha'],null],
+ 'audiences':[['comms','cha'],'[data-cc-contact],[data-holo-command],button[onclick^="holoSelect"],button[onclick^="holoChoose"]'],
+ 'authority':[['personnel','cha'],null],'budget':[['wirt'],null],'bank':[['bank'],'[data-bank-side]'],
+ 'loans':[['bank','wirt'],null],'financial-crisis':[['wirt'],null],'trade':[['map'],'[data-atlas-world],#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]'],
+ 'registry':[['mil'],'[data-yard-tab=registry],[data-yard-open]'],'shipbuilding':[['mil'],null],'repairs':[['mil'],null],
+ 'operations':[['mil'],null],'occupation':[['mil','map'],null],'logistics':[['mil','map'],null],
+ 'map-modes':[['map'],'[data-atlas-world],#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="],#galactic-mode'],
+ 'diplomacy':[['factions','bez'],null],'territories':[['map'],'[data-atlas-world],#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]'],
+ 'covert':[['ops'],null],'investigations':[['ivs'],null],'mandalore':[['shadow'],null],'threats':[['lage','ivs'],null],
+ 'news':[['press'],'[data-receiver-selector],[data-press-appearance=theme]'],
+ 'statistics':[['stat'],'[data-stat-series],[data-stat-action="category"]'],
+ 'order66':[['o66','throne'],null],'imperial-center':[['throne','gov','economy','army'],null],
+ 'vader':[['vader','inq','sky'],null],'rebellion':[['rebels','isb','intel'],null],'absolute':[['goals'],null]
+};
+const trainingNames={
+ basics:['Einführung','Introduction'],politics:['Politik und Senat','Politics and Senate'],people:['Charaktere und Kommunikation','Characters and communications'],
+ economy:['Wirtschaft und Banken','Economy and banking'],military:['Militär und Werften','Military and shipyards'],
+ territory:['Karte und Diplomatie','Map and diplomacy'],security:['Ermittlungen und Krisen','Investigations and crises'],
+ imperial:['Imperiale Ausbildung','Imperial training']
+};
+const trainingDefault={variant:'full',context:true,help:false,motion:true,intensity:'normal',typing:false,sound:false};
+const trainingModes=[['full','Vollständiges Tutorial (50)','Full tutorial (50)'],['short','Kurzes Tutorial (15)','Short tutorial (15)'],['off','Ohne Tutorial','No tutorial']];
+const trainingStoreKey='sc_galactic_training_v1',trainingPrefsKey='sc_galactic_training_prefs';
+const trainingText=(de,en)=>guideEscape(tr(de,en));
+const trainingPair=pair=>trainingText(...pair);
+function trainingRead(key,fallback){
+ try{return JSON.parse(LS.get(key))??fallback;}catch{return fallback;}
 }
+function trainingPreferences(){
+ const raw=trainingRead(trainingPrefsKey,{});
+ return Object.fromEntries(Object.entries(trainingDefault).map(([key,value])=>[key,
+  key==='variant'?(trainingModes.some(([id])=>id===raw[key])?raw[key]:value):
+  key==='intensity'?(['subtle','normal','strong'].includes(raw[key])?raw[key]:value):
+  typeof raw[key]===typeof value?raw[key]:value]));
+}
+const trainingRecord=variant=>({variant,result:{},seen:{},history:[],queue:[],current:null,minimized:false,ended:false});
+const trainingData=(()=>{
+ const stored=trainingRead(trainingStoreKey,{});
+ const learned=Object.fromEntries(Object.entries(stored?.learned??{}).filter(([id,value])=>
+  value===true&&trainingStepsById.has(id)));
+ const campaigns=Object.fromEntries(Object.entries(stored?.campaigns??{}).flatMap(([key,row])=>{
+  if(!key.startsWith('campaign:')||!trainingModes.some(([id])=>id===row?.variant))return [];
+  const normalized=trainingRecord(row.variant);
+  normalized.result=Object.fromEntries(Object.entries(row.result??{}).filter(([id,status])=>
+   trainingStepsById.has(id)&&['completed','skipped'].includes(status)));
+  normalized.seen=Object.fromEntries(Object.entries(row.seen??{}).filter(([id,value])=>id.length<160&&value===true).slice(0,600));
+  normalized.history=Array.isArray(row.history)?row.history.filter(item=>trainingStepsById.has(item?.id)&&
+   ['completed','skipped'].includes(item.result)&&Number.isFinite(item.at)&&Math.abs(item.at)<8.64e15).slice(-120):[];
+  normalized.queue=Array.isArray(row.queue)?[...new Set(row.queue.filter(id=>trainingStepsById.has(id)&&!normalized.result[id]))]:[];
+  normalized.current=trainingStepsById.has(row.current)?row.current:null;
+  normalized.minimized=row.minimized===true;normalized.ended=row.ended===true;
+  return [[key,normalized]];
+ }));
+ return {campaigns,learned};
+})();
+let trainingContext=null,trainingReplay=null,trainingModal=null,trainingExercise=null,trainingTimer=0,trainingLayoutFrame=0;
+let trainingLastView='',trainingHint=0,trainingHighlighted=[],trainingSignature='';
+const trainingBadge=document.createElement('button');
+trainingBadge.type='button';trainingBadge.className='training-launcher';trainingBadge.hidden=true;
+trainingBadge.dataset.untranslated='';
+document.body.append(trainingBadge);
+const trainingTrace=document.createElement('div');
+trainingTrace.className='training-trace';trainingTrace.hidden=true;trainingTrace.setAttribute('aria-hidden','true');
+document.body.append(trainingTrace);
+function trainingCampaignKey(){
+ return inG&&g?.saveId?'campaign:'+String(g.saveId):null;
+}
+function trainingSave(){
+ LS.set(trainingStoreKey,JSON.stringify(trainingData));
+}
+function trainingState(){
+ const key=trainingCampaignKey();
+ if(!key)return null;
+ if(!Object.hasOwn(trainingData.campaigns,key))return null;
+ const state=trainingData.campaigns[key];
+ if(!state||!trainingModes.some(([id])=>id===state.variant))return null;
+ state.result??={};state.seen??={};state.history??=[];state.queue??=[];
+ return state;
+}
+function trainingInitialize(variant){
+ const key=trainingCampaignKey();
+ if(!key)return;
+ const state=trainingRecord(variant);
+ if(variant!=='off')state.current=galacticTrainingSteps[0].id;
+ trainingData.campaigns[key]=state;
+ trainingSave();trainingRefresh();
+}
+function trainingUnlocked(step){
+ if(step.number<46)return true;
+ return Boolean(inG&&g&&(g.im?.on||step.number===46&&g.campaign?.transition));
+}
+function trainingAvailable(step){
+ if(!trainingUnlocked(step))return false;
+ const [tabs,selector]=trainingTargets[step.id]??[[],null];
+ if(step.number===46)return Boolean(g?.campaign?.transition||g?.im?.on);
+ if(step.number<=15)return true;
+ return tabs.includes(tab)||Boolean(selector&&A.querySelector(selector));
+}
+function trainingCurrent(){
+ if(trainingReplay)return {step:trainingStepsById.get(trainingReplay.id),state:null};
+ const state=trainingState();
+ return state?.current&&!state.ended?{step:trainingStepsById.get(state.current),state}:null;
+}
+function trainingComplete(result){
+ const current=trainingCurrent();
+ if(!current?.step)return;
+ const {step,state}=current;
+ if(result==='completed')trainingData.learned[step.id]=true;
+ if(!state){
+  trainingReplay=null;
+ }else{
+  if(!state.result[step.id]||state.result[step.id]==='skipped'&&result==='completed'){
+   state.result[step.id]=result;
+   state.history.push({id:step.id,result,at:Date.now()});
+   if(state.history.length>120)state.history.shift();
+  }
+  state.current=step.number<15?galacticTrainingSteps[step.number].id:null;
+  if(step.number===15&&state.variant==='short'||step.number===50)state.ended=true;
+ }
+ trainingHint=0;trainingSave();trainingRefresh();
+}
+function trainingResetExercise(){
+ clearInterval(trainingTimer);trainingTimer=0;trainingExercise=null;
+}
+function trainingFinishMode(){
+ if(trainingReplay){trainingReplay=null;}
+ else{
+  const state=trainingState();
+  if(state){state.ended=true;state.queue=[];trainingSave();}
+ }
+ trainingHint=0;trainingResetExercise();trainingRefresh();
+}
+function trainingObserveView(){
+ const key=trainingCampaignKey();
+ if(key!==trainingContext){
+  trainingContext=key;trainingLastView='';trainingHint=0;
+  trainingReplay=null;trainingResetExercise();
+  if(key&&!trainingData.campaigns[key]&&g?.guideTraining?.republic?.done?.includes(4)&&!trainingData.learned.map){
+   trainingData.learned.map=true;trainingSave();
+  }
+ }
+ const state=trainingReplay??trainingState();
+ if(!state||!A.querySelector('#mn'))return;
+ const view=String(tab);
+ if(view===trainingLastView)return;
+ trainingLastView=view;
+ if(!state.seen['tab:'+view]){state.seen['tab:'+view]=true;trainingSave();}
+}
+function trainingValidated(step,state){
+ if(step.kind==='info')return true;
+ if(step.kind==='sim')return Boolean(trainingExercise?.id===step.id&&trainingExercise.finished&&trainingExercise.choice===0&&trainingExercise.choice===0);
+ const marks=(trainingReplay??state)?.seen??{};
+ const done=marks['done:'+step.id];
+ if(step.kind==='practice'&&trainingExercise?.id===step.id&&trainingExercise.finished&&trainingExercise.choice===0)return true;
+ if(done)return true;
+ if(step.id==='navigation')return Object.keys(marks).filter(key=>key.startsWith('tab:')).length>=2;
+ if(step.id==='settings')return marks.settings&&marks.saves;
+ if(step.id==='double-role')return marks['status:primary']&&marks['status:secondary'];
+ if(step.id==='imperial-center')return ['gov','economy','army','fleet'].filter(key=>marks['tab:'+key]).length>=2;
+ const [tabs,selector]=trainingTargets[step.id]??[[],null];
+ return !selector&&tabs.some(key=>marks['tab:'+key]);
+}
+function trainingWatch(){
+ const state=trainingState(),prefs=trainingPreferences();
+ if(!state||state.variant!=='full'||state.ended||!prefs.context||timedGuideScreen())return;
+ if(galacticTrainingSteps.slice(0,15).some(step=>!state.result[step.id])&&!g.im.on)return;
+ const candidates=galacticTrainingSteps.slice(15).filter(step=>!state.result[step.id]&&state.current!==step.id&&
+   !state.queue.includes(step.id)&&trainingAvailable(step)&&
+   (step.number>=46||!g.im.on));
+ if(candidates.length){state.queue.push(...candidates.map(step=>step.id));trainingSave();}
+ if(state.current||state.minimized||!state.queue.length)return;
+ const index=state.queue.findIndex(id=>trainingAvailable(trainingStepsById.get(id)));
+ if(index>=0){state.current=state.queue.splice(index,1)[0];trainingSave();}
+}
+function trainingSelectTargets(step){
+ const [tabs,selector]=trainingTargets[step.id]??[[],null];
+ const elements=selector&&tabs.includes(tab)?[...document.querySelectorAll(selector)]:[];
+ const inGame=elements.filter(el=>el.closest('#app')||el.closest('dialog[open]'));
+ return (inGame.length?inGame:tabs.flatMap(key=>[...A.querySelectorAll('[data-guide-tab="'+key+'"]')]))
+  .filter(el=>el.getClientRects().length&&!el.closest('[hidden]')).slice(0,3);
+}
+function trainingClearHighlights(){
+ for(const el of trainingHighlighted)el.classList.remove('training-target');
+ trainingHighlighted=[];trainingTrace.hidden=true;
+}
+function trainingPosition(){
+ trainingLayoutFrame=0;
+ if(guideTutorialPanel.hidden||!trainingHighlighted.length)return;
+ const rect=trainingHighlighted[0].getBoundingClientRect(),width=guideTutorialPanel.offsetWidth,height=guideTutorialPanel.offsetHeight;
+ const gap=14,clamp=(value,max)=>Math.max(gap,Math.min(value,max-gap));
+ let x=innerWidth-width-gap,y=innerHeight-height-gap;
+ if(rect.right+width+2*gap<innerWidth){x=rect.right+gap;y=clamp(rect.top,innerHeight-height);}
+ else if(rect.left-width-2*gap>0){x=rect.left-width-gap;y=clamp(rect.top,innerHeight-height);}
+ else if(rect.bottom+height+2*gap<innerHeight){x=clamp(rect.left,innerWidth-width);y=rect.bottom+gap;}
+ else if(rect.top-height-2*gap>0){x=clamp(rect.left,innerWidth-width);y=rect.top-height-gap;}
+ else if(rect.top>innerHeight/2)y=gap;
+ guideTutorialPanel.style.left=Math.max(gap,x)+'px';guideTutorialPanel.style.top=Math.max(gap,y)+'px';
+ trainingTrace.hidden=true;
+ if(innerWidth>=720&&rect.bottom>=0&&rect.top<=innerHeight&&rect.right>=0&&rect.left<=innerWidth){
+  const px=clamp(rect.left+rect.width/2,innerWidth),py=clamp(rect.top+rect.height/2,innerHeight);
+  const sx=rect.right<x?x:rect.left>x+width?x+width:x+width/2;
+  const sy=rect.bottom<y?y:rect.top>y+height?y+height:y+height/2;
+  if(rect.right<x||rect.left>x+width||rect.bottom<y||rect.top>y+height){
+   const dx=px-sx,dy=py-sy;
+   trainingTrace.style.cssText='left:'+sx+'px;top:'+sy+'px;width:'+Math.hypot(dx,dy)+'px;transform:rotate('+Math.atan2(dy,dx)+'rad)';
+   trainingTrace.hidden=false;
+  }
+ }
+}
+function trainingQueuePosition(){
+ if(!trainingLayoutFrame&&!guideTutorialPanel.hidden)trainingLayoutFrame=requestAnimationFrame(trainingPosition);
+}
+function trainingFlightSafe(){
+ return !timedGuideScreen()&&!A.querySelector('.command-timed');
+}
+function trainingRefresh(){
+ trainingObserveView();
+ const prefs=trainingPreferences(),safe=trainingFlightSafe();
+ if(safe)trainingWatch();
+ if(!safe&&trainingModal){
+  trainingModal.close();trainingModal=null;trainingResetExercise();
+ }
+ const current=trainingCurrent(),state=trainingState();
+ const step=current?.step,visible=Boolean(step&&!current.state?.minimized&&!trainingReplay?.minimized&&safe&&
+  !document.querySelector('dialog[open]')&&trainingUnlocked(step));
+ if(!visible||trainingHighlighted.some(el=>!el.isConnected))trainingClearHighlights();
+ guideTutorialPanel.hidden=!visible;
+ trainingBadge.hidden=!safe||!inG||Boolean(visible)||!(step||prefs.help);
+ trainingBadge.textContent=step?tr('Ausbildung fortsetzen','Resume training'):tr('Ausbildungszentrum','Training Center');
+ if(!visible){trainingSignature='';return;}
+ const complete=trainingValidated(step,current.state);
+ const signature=[step.id,complete,gameLanguage,trainingHint,JSON.stringify(prefs),current.state?.variant,current.state?.history.length,Boolean(trainingReplay)].join('|');
+ if(trainingSignature!==signature){
+  trainingSignature=signature;
+  trainingPanelMarkup(step,current.state,complete,prefs);
+ }
+ const targets=prefs.intensity==='subtle'&&trainingHint<3?[]:trainingSelectTargets(step);
+ if(targets.some((el,i)=>el!==trainingHighlighted[i])||targets.length!==trainingHighlighted.length){
+  trainingClearHighlights();
+  trainingHighlighted=targets;
+  targets.forEach(el=>el.classList.add('training-target'));
+ }
+ if(!targets.length){guideTutorialPanel.style.removeProperty('left');guideTutorialPanel.style.removeProperty('top');}
+ trainingQueuePosition();
+}
+function trainingPanelMarkup(step,state,complete,prefs){
+ const total=state?.variant==='short'?15:50;
+ const nextLabel=step.number===15&&total===15||step.number===50?['Abschließen','Finish']:['Weiter','Next'];
+ const button=(id,de,en,enabled=true)=>'<button type="button" data-training-action="'+id+'"'+(enabled?'':' disabled')+'>'+trainingText(de,en)+'</button>';
+ guideTutorialPanel.dataset.trainingMotion=String(prefs.motion&&commandPrefs.animations);
+ guideTutorialPanel.dataset.trainingTyping=String(prefs.typing&&prefs.motion&&commandPrefs.animations);
+ guideTutorialPanel.dataset.trainingIntensity=prefs.intensity;
+ guideTutorialPanel.setAttribute('aria-label',tr('Galaktisches Assistenzsystem','Galactic Assistance System'));
+ const hint=trainingHint?'<p class="training-hint">'+trainingPair(step.task)+(trainingHint>1?' '+trainingPair(step.text):'')+'</p>':'';
+ guideTutorialPanel.innerHTML='<header class="training-head"><span class="training-symbol" aria-hidden="true">◇</span><div><strong>'+
+  trainingText('Galaktisches Assistenzsystem','Galactic Assistance System')+'</strong><p>'+
+  trainingText('Assistenzsystem online','Assistance system online')+'</p></div>'+
+  button('minimize','Minimieren','Minimize')+'</header><p class="training-phase">'+trainingPhase(step)+' · '+
+  trainingText('Schritt','Step')+' '+step.number+' / '+total+'</p><progress aria-label="'+
+  trainingText('Ausbildungsfortschritt','Training progress')+'" value="'+(state?Object.values(state.result).filter(result=>result==='completed').length:0)+
+  '" max="'+total+'"></progress><h2 tabindex="-1">'+trainingPair(step.title)+'</h2><p class="training-explanation">'+trainingPair(step.text)+
+  '</p>'+(trainingData.learned[step.id]&&!complete?'<p>'+trainingText('Bereits geübt. Du kannst den Schritt wiederholen.',
+   'Practised before. You can repeat this lesson.')+'</p>':'')+'<p class="guide-task"><strong>'+trainingText('Aktuelle Aufgabe','Current task')+'</strong> '+trainingPair(step.task)+'</p>'+
+  '<p role="status">'+(step.kind==='info'?'':complete?trainingText('Aufgabe erfüllt.','Task met.'):
+    trainingText('Aufgabe offen.','Task pending.'))+'</p>'+hint+
+  '<div class="guide-tutorial-actions">'+(state&&step.number>1&&step.number<=15?button('back','Zurück','Back'):'')+
+  button('next',...nextLabel,complete)+button('hint','Hinweis','Hint')+
+  (trainingHint>=3?button('navigate','Zum Bereich','Go to section'):'')+
+  (galacticTrainingScenarios[step.id]?button('exercise','Übung öffnen','Open exercise'):'')+
+  (step.number===15||step.number===50?button('center','Freiwillige Übungen','Optional exercises'):'')+
+  button('skip','Überspringen','Skip')+button('later','Später','Later')+button('end','Tutorial beenden','End tutorial')+'</div>';
+}
+const trainingPhase=step=>step.number<=15?trainingText('Einführung','Introduction'):
+ step.number<=45?trainingText('Republikanische Kampagne','Republic campaign'):trainingText('Imperiale Kampagne','Imperial campaign');
+guideTutorialPanel.dataset.untranslated='';
+guideTutorialPanel.addEventListener('click',event=>{
+ const id=event.target.closest('button')?.dataset.trainingAction,current=trainingCurrent();
+ if(!id||!current?.step||!trainingFlightSafe())return;
+ const {step,state}=current;
+ if(id==='next'&&trainingValidated(step,state))trainingComplete('completed');
+ else if(id==='skip')trainingComplete('skipped');
+ else if(id==='back'&&state&&step.number>1&&step.number<=15){state.current=galacticTrainingSteps[step.number-2].id;trainingHint=0;trainingSave();trainingRefresh();}
+ else if(id==='hint'){trainingHint=Math.min(3,trainingHint+1);trainingRefresh();}
+ else if(id==='navigate')trainingNavigate(step);
+ else if(id==='exercise')trainingOpenExercise(step);
+ else if(id==='center')trainingCenter();
+ else if(id==='minimize'||id==='later'){
+  if(state)state.minimized=true;
+  else if(trainingReplay)trainingReplay.minimized=true;
+  trainingSave();trainingRefresh();
+ }else if(id==='end')trainingFinishMode();
+});
+function trainingNavigate(step){
+ if(!trainingFlightSafe())return;
+ const [tabs]=trainingTargets[step.id]??[[]];
+ if(!tabs.includes(tab)){
+  const key=tabs.find(value=>!['mil','army','press'].includes(value)&&A.querySelector('[data-guide-tab="'+value+'"]'));
+  if(key&&commandCanNavigate())commandNavigate(key);
+ }
+ requestAnimationFrame(()=>trainingSelectTargets(step)[0]?.scrollIntoView({block:'nearest',inline:'nearest'}));
+}
+trainingBadge.addEventListener('click',()=>{
+ const current=trainingCurrent();
+ if(current?.state){current.state.minimized=false;trainingSave();trainingRefresh();}
+ else if(trainingReplay){trainingReplay.minimized=false;trainingRefresh();}
+ else trainingCenter();
+});
+window.addEventListener('resize',trainingQueuePosition,{passive:true});
+window.addEventListener('scroll',trainingQueuePosition,{passive:true,capture:true});
+document.addEventListener('fullscreenchange',trainingQueuePosition);
+document.addEventListener('close',event=>{if(event.target instanceof HTMLDialogElement)queueMicrotask(trainingRefresh);},{capture:true});
+guideTutorialPanel.addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return;
+ event.stopPropagation();
+ const current=trainingCurrent();
+ if(current?.state){current.state.minimized=true;trainingSave();}
+ else if(trainingReplay)trainingReplay.minimized=true;
+ trainingRefresh();
+ trainingBadge.focus();
+});
+document.addEventListener('click',event=>{
+ if(!event.isTrusted||!inG||!trainingFlightSafe())return;
+ const element=event.target.closest('button,[data-atlas-world],[data-senate-seat]'),state=trainingReplay??trainingState();
+ if(!element||!state||element.closest('.guide-tutorial,[data-training-center]'))return;
+ const before=tab;
+ queueMicrotask(()=>{
+  const marks=state.seen,prior=Object.keys(marks).length,metric=element.closest('[data-status-info]');
+  if(metric){
+   const card=metric.closest('[data-command-card]')?.dataset.commandCard;
+   if(card)marks['status:'+card]=true;
+   marks['done:status']=true;
+   if(tab==='lage')marks['done:command-center']=true;
+  }
+  if(document.querySelector('#campaign-settings[open]'))marks.settings=true;
+  if(document.querySelector('#campaign-slots[open],.save-dialog[open]'))marks.saves=true;
+  for(const [id,[tabs,selector]] of Object.entries(trainingTargets)){
+   if(!selector||!tabs.includes(before)||!element.matches(selector))continue;
+   if(['double-role','settings','relationships','territories','map-modes','news','statistics','registry'].includes(id))continue;
+   marks['done:'+id]=true;
+  }
+  if(before==='mil'&&element.matches('[data-yard-open]'))marks['done:registry']=true;
+  const person=element.closest('button[data-roster-id]')?.dataset.rosterId;
+  if(person)marks['person:'+person]=true;
+  const world=element.closest('[data-atlas-world]')?.dataset.atlasWorld;
+  if(world)trainingMarkWorld(marks,world);
+  if(before==='stat'&&element.matches('[data-stat-action="category"]'))trainingMarkSeries(marks,'category:'+element.dataset.value);
+  if(Object.keys(marks).filter(key=>key.startsWith('person:')).length>1)marks['done:relationships']=true;
+  if(Object.keys(marks).length!==prior)trainingSave();
+  trainingRefresh();
+ });
+},{capture:true});
+document.addEventListener('change',event=>{
+ if(!event.isTrusted||!inG||!trainingFlightSafe())return;
+ const el=event.target,state=trainingReplay??trainingState();
+ if(!state)return;
+ if(el.matches('[data-press-appearance=theme]')&&el.value!=='holonet')state.seen['news:paper']=true;
+ if(tab==='map'&&el.matches('#galactic-mode')){
+  state.seen['map:mode']=true;
+  if(state.seen['map:world'])state.seen['done:map-modes']=true;
+ }
+ if(tab==='map'&&el.matches('#mn select[onchange^="atlasChoose("],#mn select[onchange*="PS="]'))trainingMarkWorld(state.seen,el.value);
+ if(tab==='stat'&&el.matches('[data-stat-series]'))trainingMarkSeries(state.seen,'metric:'+el.dataset.statSeries);
+ queueMicrotask(()=>{trainingSave();trainingRefresh();});
+},{capture:true});
+function trainingMarkWorld(marks,world){
+ if(world==='')return;
+ marks['world:'+world]=true;
+ marks['map:world']=true;
+ marks['done:map']=true;
+ if(marks['map:mode'])marks['done:map-modes']=true;
+ if(Object.keys(marks).filter(key=>key.startsWith('world:')).length>1)marks['done:territories']=true;
+}
+function trainingMarkSeries(marks,series){
+ marks['series:'+series]=true;
+ const keys=Object.keys(marks).filter(key=>key.startsWith('series:'));
+ if(keys.length>1)marks['done:statistics']=true;
+}
+function trainingRecordNews(previous,next){
+ const state=trainingReplay??trainingState();
+ if(!state||!next)return;
+ if(previous.feed!==next.feed)state.seen['news:station']=true;
+ if(previous.program!==next.program)state.seen['news:program']=true;
+ trainingFinalizeNews();trainingSave();trainingRefresh();
+}
+function trainingMarkPaper(){
+ const state=trainingReplay??trainingState();
+ if(!state)return;
+ state.seen['news:paper']=true;
+ trainingFinalizeNews();trainingSave();trainingRefresh();
+}
+function trainingFinalizeNews(){
+ const state=trainingReplay??trainingState();
+ if(state&&['station','program','paper'].every(key=>state.seen['news:'+key]))state.seen['done:news']=true;
+}
+
+
+// Each run owns a small, fictional model. Forecasting never updates it.
+const trainingModels={
+ senate:{labels:[['Zustimmung','Support'],['Oppositionsdruck','Opposition pressure']],base:[46,32],changes:[[8,-4],[-5,9]]},
+ economy:{labels:[['Liquiditätsreserve','Cash reserve'],['Fällige Kosten','Payments due']],base:[180,95],changes:[[40,0],[40,35]]},
+ military:{labels:[['Einsatzbereitschaft','Readiness'],['Nachschub','Supply']],base:[50,36],changes:[[9,8],[-6,-12]]},
+ diplomacy:{labels:[['Vertrauen','Trust'],['Vertragssicherheit','Agreement reliability']],base:[43,35],changes:[[10,13],[-4,-9]]},
+ covert:{labels:[['Aufklärung','Intelligence'],['Entdeckungsrisiko','Detection risk']],base:[45,45],changes:[[8,-15],[13,13]]},
+ crisis:{labels:[['Stabilität','Stability'],['Krisendruck','Crisis pressure']],base:[40,50],changes:[[12,-10],[-5,12]]},
+ personnel:{labels:[['Eignung','Suitability'],['Verfügbarkeit','Availability']],base:[44,45],changes:[[12,15],[4,-23]]}
+};
+function trainingModelMarkup(model,values){
+ if(!model)return '';
+ return '<dl class="training-metrics">'+model.labels.map((label,i)=>'<div><dt>'+trainingPair(label)+
+  '</dt><dd>'+localizedNumber(values[i])+'</dd></div>').join('')+'</dl>';
+}
+function trainingOpenExercise(step,returnTo=null){
+ if(!trainingFlightSafe()||!trainingUnlocked(step)||!galacticTrainingScenarios[step.id])return;
+ if(trainingModal?.dialog.open&&trainingExercise?.id===step.id)return;
+ if(trainingModal){trainingModal.close();trainingModal=null;}
+ const modal=makeGuideDialog(tr('Isolierte Ausbildungsübung','Isolated training exercise'),'training-center',false,()=>{
+  clearInterval(trainingTimer);trainingTimer=0;
+  if(trainingModal===modal)trainingModal=null;
+  trainingRefresh();
+ });
+ if(!modal)return;
+ trainingModal=modal;trainingClearHighlights();guideTutorialPanel.hidden=true;
+ const {dialog}=modal;
+ dialog.dataset.untranslated='';
+ const scenario=galacticTrainingScenarios[step.id],model=trainingModels[scenario.domain],duration=step.id==='live-senate'?(DF[inG?g.d:cfg.d]?.seconds??15):0;
+ let run;
+ const reset=()=>{
+  clearInterval(trainingTimer);trainingTimer=0;
+  delete dialog.dataset.trainingOutcome;
+  run={id:step.id,finished:false,choice:0,phase:0,model:model?[...model.base]:null,deadline:duration?performance.now()+duration*1000:0};
+  trainingExercise=run;render();
+  if(duration)trainingTimer=setInterval(()=>{
+   if(!dialog.open||!trainingFlightSafe()){clearInterval(trainingTimer);trainingTimer=0;return;}
+   const left=Math.max(0,Math.ceil((run.deadline-performance.now())/1000));
+   if(!left){finish(-1);return;}
+   dialog.querySelector('[data-training-clock]').value=left;
+  },100);
+ };
+ const finish=index=>{
+  if(run.finished||!trainingFlightSafe())return;
+  if(step.id==='occupation'&&run.phase===0&&index===0){
+   run.phase=1;run.model=project(index);render();return;
+  }
+  run.finished=true;run.choice=index;
+  run.model=project(index);
+  dialog.dataset.trainingOutcome=index===0?'success':index===-1?'timeout':'retry';
+  clearInterval(trainingTimer);trainingTimer=0;
+  if(index===0&&trainingPreferences().sound)menuCue('select',{sound:true,soundVolume:menuPreferences().soundVolume},true);
+  render();dialog.querySelector('[data-training-result]').focus();
+ };
+ const project=index=>model?run.model.map((value,i)=>Math.max(0,value+(model.changes[index===0?0:1][i]))):null;
+ const forecast=index=>{
+  if(step.id==='votes'){
+   const majority=senateMajority({loyal:490,against:470,abstain:64});
+   return trainingText('Ja: 490 · Nein: 470 · Erforderlich: ','Yes: 490 · No: 470 · Required: ')+majority.required;
+  }
+  if(step.id==='rounds')return index===0?trainingText('180 + 40 − 95 = 125 Credits','180 + 40 − 95 = 125 credits'):
+   trainingText('220 Credits vor der noch offenen Zahlung','220 credits before the outstanding payment');
+  if(step.id==='loans')return index===0?trainingText('Zinsen: 25 Credits','Interest: 25 credits'):trainingText('Zinsen: 60 Credits','Interest: 60 credits');
+  if(step.id==='trade')return index===0?trainingText('Nettoertrag: 15 Credits','Net return: 15 credits'):trainingText('Kosten von 20 Credits offen','20 credits in outstanding costs');
+  if(step.id==='operations')return index===0?trainingText('35 freie Flottenpunkte','35 free fleet points'):trainingText('25 Flottenpunkte doppelt gebunden','25 fleet points committed twice');
+  return index===0?trainingText('Die Maßnahme berücksichtigt das genannte Hindernis.','This response addresses the stated constraint.'):
+   trainingText('Ein genanntes Hindernis bleibt offen.','A stated constraint remains unresolved.');
+ };
+ const render=()=>{
+  const question=step.id==='occupation'&&run.phase===1?trainingText('Das System ist eingenommen. Welche Folge solltest du zuerst absichern?',
+   'The system is captured. What should you secure first?'):trainingPair(scenario.prompt);
+  const choices=step.id==='occupation'&&run.phase===1?
+   [['Nachschub und Stabilität sichern','Secure supply and stability'],['Den Standort ohne Versorgung belassen','Leave the system without supplies']]:scenario.options;
+  dialog.innerHTML='<header class="training-center-head"><h2>'+trainingPair(step.title)+'</h2><button type="button" data-training-exit>'+
+   trainingText('Schließen','Close')+'</button></header><main class="training-center-body">'+
+   '<p class="training-note">'+trainingText('Trainingsdaten · keine Kampagnenfolgen','Training data · no campaign effects')+'</p>'+
+   '<p>'+question+'</p>'+trainingModelMarkup(model,run.model)+(duration&&!run.finished?'<p>'+trainingText('Verbleibend','Remaining')+
+    ' <output data-training-clock>'+Math.ceil((run.deadline-performance.now())/1000)+'</output> s</p>':'')+
+   (!run.finished?'<div class="training-exercise-choices">'+choices.map((choice,index)=>'<section><h3>'+
+    trainingPair(choice)+'</h3><details><summary>'+trainingText('Konsequenzvorschau','Preview consequences')+
+    '</summary><p>'+forecast(index)+'</p>'+trainingModelMarkup(model,project(index))+'</details><button type="button" data-training-choice="'+index+'">'+
+    trainingText('Auswählen','Choose')+'</button></section>').join('')+'</div>':
+    '<section tabindex="-1" data-training-result role="status"><h3>'+
+    (run.choice<0?trainingText('Zeit abgelaufen','Time expired'):run.choice===0?trainingText('Aufgabe gelöst','Exercise solved'):
+     trainingText('Versuche es erneut oder vergleiche die Folgen.','Try again or compare the consequences.'))+'</h3>'+
+    '<p>'+trainingPair(scenario.reason)+'</p><p>'+forecast(0)+' · '+forecast(1)+'</p></section>')+
+   '<footer class="guide-tutorial-actions"><button type="button" data-training-reset-exercise>'+trainingText('Übung zurücksetzen','Reset exercise')+
+   '</button>'+(run.finished?'<button type="button" data-training-accept>'+trainingText('Übung beenden','Finish exercise')+'</button>':'')+'</footer></main>';
+ };
+ dialog.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||!trainingFlightSafe())return;
+  if(button.hasAttribute('data-training-exit')){modal.close();if(returnTo)returnTo();}
+  else if(button.hasAttribute('data-training-reset-exercise'))reset();
+  else if(button.hasAttribute('data-training-accept')){
+   if(run.finished&&run.choice===0){
+    trainingData.learned[step.id]=true;
+    const state=trainingState();
+    if(state){state.seen['done:'+step.id]=true;}
+    trainingSave();
+   }
+   modal.close();
+   if(returnTo)returnTo();
+  }else if(button.hasAttribute('data-training-choice')){
+   finish(duration&&performance.now()>=run.deadline?-1:Number(button.dataset.trainingChoice));
+  }
+ });
+ modal.open();reset();
+}
+function trainingEntryLabel(step,state){
+ if(!trainingUnlocked(step))return trainingText('Noch nicht freigeschaltet','Locked');
+ if(state?.result[step.id]==='completed')return trainingText('Abgeschlossen','Completed');
+ if(state?.result[step.id]==='skipped')return trainingText('Übersprungen','Skipped');
+ if(state?.current===step.id)return state.minimized?trainingText('Minimiert','Minimized'):trainingText('Aktiv','Active');
+ if(state?.queue.includes(step.id))return trainingText('Zurückgestellt','Deferred');
+ if(trainingData.learned[step.id])return trainingText('Bereits geübt','Practised before');
+ return trainingText('Verfügbar','Available');
+}
+function trainingCenter(mode='steps',selectedId=null){
+ if(!trainingFlightSafe()||trainingModal)return;
+ const modal=makeGuideDialog(tr('Galaktisches Ausbildungszentrum','Galactic Training Center'),'training-center',false,()=>{
+  if(trainingModal===modal)trainingModal=null;
+  trainingRefresh();
+ });
+ if(!modal)return;
+ trainingModal=modal;trainingClearHighlights();guideTutorialPanel.hidden=true;
+ const {dialog}=modal;
+ dialog.dataset.trainingCenter='';dialog.dataset.untranslated='';
+ let query='',topic='',status='',selected=selectedId;
+ const withKey=(de,en)=>trainingText(de,en);
+ const button=(act,de,en,id='')=>'<button type="button" data-training-center-action="'+act+'" data-training-id="'+id+'">'+withKey(de,en)+'</button>';
+ dialog.innerHTML='<header class="training-center-head"><h2>'+withKey('Galaktisches Ausbildungszentrum','Galactic Training Center')+'</h2>'+
+  button('close','Schließen','Close')+'</header><div class="training-center-body">'+
+  '<nav class="training-center-tabs" aria-label="'+withKey('Ausbildungsbereiche','Training sections')+'">'+
+  button('steps','Schritte','Lessons')+button('free','Freies Training','Free training')+button('history','Verlauf','History')+'</nav>'+
+  '<p data-training-progress></p><div class="training-filters"><label>'+withKey('Suchen','Search')+' <input type="search" data-training-search></label>'+
+  '<label>'+withKey('Thema','Topic')+' <select data-training-topic><option value="">'+withKey('Alle Themen','All topics')+'</option>'+
+  Object.entries(trainingNames).map(([id,label])=>'<option value="'+id+'">'+trainingPair(label)+'</option>').join('')+'</select></label>'+
+  '<label>'+withKey('Status','Status')+' <select data-training-filter><option value="">'+withKey('Alle','All')+
+  '</option><option value="open">'+withKey('Verfügbar','Available')+'</option><option value="completed">'+withKey('Abgeschlossen','Completed')+
+  '</option><option value="skipped">'+withKey('Übersprungen','Skipped')+'</option><option value="locked">'+withKey('Gesperrt','Locked')+'</option></select></label></div>'+
+  '<div class="training-center-grid"><ol data-training-lessons></ol><article data-training-detail></article></div>'+
+  '<footer class="guide-tutorial-actions">'+button('resume','Tutorial fortsetzen','Resume tutorial')+
+  button('restart','Tutorial wiederholen','Repeat tutorial')+button('reset','Fortschritt zurücksetzen','Reset progress')+'</footer></div>';
+ const render=()=>{
+  if(!dialog.open)return;
+  const state=trainingState(),filter=guideNormalize(query);
+  const completed=Object.values(state?.result??{}).filter(value=>value==='completed').length;
+  const skipped=Object.values(state?.result??{}).filter(value=>value==='skipped').length;
+  const total=state?.variant==='short'?15:50;
+  dialog.querySelector('[data-training-progress]').textContent=tr('Abgeschlossen','Completed')+' '+completed+' / '+total+
+   ' · '+tr('Übersprungen','Skipped')+' '+skipped+' · '+tr('Global geübt','Practised globally')+' '+Object.keys(trainingData.learned).length+' / 50';
+  const detail=dialog.querySelector('[data-training-detail]'),list=dialog.querySelector('[data-training-lessons]');
+  dialog.querySelector('.training-filters').hidden=mode==='history';
+  for(const entry of dialog.querySelectorAll('.training-center-tabs button'))
+   entry.setAttribute('aria-pressed',String(entry.dataset.trainingCenterAction===mode));
+  if(mode==='history'){
+   list.innerHTML=state?.history?.length?state.history.slice().reverse().map(({id,result,at})=>{
+    const row=trainingStepsById.get(id);
+    return row?'<li>'+trainingPair(row.title)+' · '+(result==='completed'?withKey('Abgeschlossen','Completed'):withKey('Übersprungen','Skipped'))+
+     ' · '+guideEscape(new Intl.DateTimeFormat(gameLanguage,{dateStyle:'short',timeStyle:'short'}).format(at))+'</li>':'';
+   }).join(''):'<li>'+withKey('Der Verlauf ist leer.','No training history yet.')+'</li>';
+   detail.replaceChildren();return;
+  }
+  const visible=galacticTrainingSteps.filter(step=>{
+   const locked=!trainingUnlocked(step);
+   const itemStatus=locked?'locked':state?.result[step.id]??'open';
+   const text=locked?trainingPhase(step):[tr(...step.title),tr(...step.text),tr(...step.task)].join(' ');
+   return (!filter||guideNormalize(text).includes(filter))&&(!topic||topic===step.topic)&&(!status||status===itemStatus)&&
+    (mode!=='free'||Boolean(galacticTrainingScenarios[step.id]));
+  });
+  const step=visible.find(row=>row.id===selected)??visible[0];
+  selected=step?.id;
+  list.innerHTML=visible.length?visible.map(row=>'<li><button type="button" data-training-center-action="select" data-training-id="'+row.id+
+   '" aria-current="'+(row===step?'true':'false')+'"><strong>'+row.number+'. '+
+   (trainingUnlocked(row)?trainingPair(row.title):withKey('Gesperrter Schritt','Locked lesson'))+'</strong><small>'+
+   trainingEntryLabel(row,state)+'</small></button></li>').join(''):'<li>'+withKey('Keine passenden Schritte.','No matching lessons.')+'</li>';
+  if(!step){detail.replaceChildren();return;}
+  detail.innerHTML='<p>'+trainingPhase(step)+'</p><h3>'+(trainingUnlocked(step)?trainingPair(step.title):withKey('Gesperrter Schritt','Locked lesson'))+
+   '</h3>'+(trainingUnlocked(step)?'<p>'+trainingPair(step.text)+'</p><p>'+trainingPair(step.task)+'</p>'+
+   '<div class="guide-tutorial-actions">'+(inG?button('review','Schritt ansehen','Review lesson',step.id):'')+
+   (galacticTrainingScenarios[step.id]?button('practice','Üben','Practise',step.id):'')+
+   button('handbook','Spielanleitung öffnen','Open game manual',step.id)+'</div>':
+   '<p>'+withKey('Dieser Inhalt wird im passenden Kampagnenabschnitt freigeschaltet.',
+    'This material unlocks in the relevant campaign phase.')+'</p>');
+ };
+ dialog.addEventListener('input',event=>{if(event.target.matches('[data-training-search]')){query=event.target.value;render();}});
+ dialog.addEventListener('change',event=>{
+  if(event.target.matches('[data-training-topic]'))topic=event.target.value;
+  else if(event.target.matches('[data-training-filter]'))status=event.target.value;
+  else return;
+  render();
+ });
+ dialog.addEventListener('click',event=>{
+  const el=event.target.closest('button'),action=el?.dataset.trainingCenterAction,id=el?.dataset.trainingId;
+  if(!action||!trainingFlightSafe())return;
+  const step=trainingStepsById.get(id),state=trainingState();
+  if(action==='close')modal.close();
+  else if(['steps','free','history'].includes(action)){mode=action;render();}
+  else if(action==='select'){selected=id;render();dialog.querySelector('[aria-current=true]')?.focus();}
+  else if(action==='review'&&step&&trainingUnlocked(step)){
+   modal.close();trainingReplay={id,seen:{}};trainingHint=0;trainingRefresh();
+  }else if(action==='practice'&&step&&trainingUnlocked(step)){
+   modal.close();trainingOpenExercise(step,()=>trainingCenter(mode,id));
+  }else if(action==='handbook'&&step&&trainingUnlocked(step)){
+   modal.close();openHandbook(step.chapter);
+  }else if(action==='resume'&&inG){
+   modal.close();
+   if(state?.current){state.ended=false;state.minimized=false;trainingSave();trainingRefresh();}
+   else trainingInitialize(state?.variant&&state.variant!=='off'?state.variant:trainingPreferences().variant==='short'?'short':'full');
+  }else if(action==='restart'&&inG){
+   modal.close();trainingInitialize(state?.variant==='short'?'short':'full');
+  }else if(action==='reset'&&inG){
+   modal.close();
+   settingsConfirm(tr('Tutorialfortschritt zurücksetzen?','Reset training progress?'),
+    tr('Der Fortschritt dieser Kampagne wird zurückgesetzt.','Training progress for this campaign will be reset.'),
+    ()=>{trainingData.campaigns[trainingCampaignKey()]=trainingRecord('off');trainingSave();trainingRefresh();});
+  }
+ });
+ for(const action of ['resume','restart','reset'])dialog.querySelector('[data-training-center-action="'+action+'"]').hidden=!inG;
+ modal.open();render();
+}
+function trainingModeApplied(variant){
+ if(!inG)return;
+ const state=trainingState();
+ if(!state){
+  if(variant!=='off')trainingInitialize(variant);
+  return;
+ }
+ if(state.variant===variant)return;
+ state.variant=variant;
+ state.minimized=false;
+ if(variant==='off'){
+  state.current=null;state.ended=true;
+ }else{
+  const next=galacticTrainingSteps.slice(0,15).find(step=>!state.result[step.id]);
+  if(variant==='short'||!state.current)state.current=next?.id??null;
+  state.ended=variant==='short'&&!state.current;
+ }
+ trainingSave();
+}
+function refreshGuideTutorial(){trainingRefresh();}
 const guideScreenObserver=new MutationObserver(()=>{
  decorateGuideHelp();
  refreshGuideTutorial();
@@ -33656,12 +34416,12 @@ const menuIconPaths={
  edit:'m5 17 1 3 4-1L21 8l-5-5zM13 6l5 5',arrow:'m9 6 6 6-6 6'
 };
 function menuIcon(name){
- return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+menuIconPaths[name]+'"/></svg>';
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+menuIconPaths[name==='training'?'guide':name]+'"/></svg>';
 }
 const menuActions=[
  ['continue','Spiel fortsetzen','Continue game',()=>menuContinue()],['new','Neues Spiel','New game',()=>chooseGameLanguage()],
  ['load','Spielstand laden','Load game',()=>slots(1)],['import','Spielstand importieren','Import save',()=>saveTransfer()],
- ['guide','Spielanleitung','Game manual',()=>openHandbook('intro')],['settings','Einstellungen','Settings',()=>opt()]
+ ['guide','Spielanleitung','Game manual',()=>openHandbook('intro')],['training','Ausbildungszentrum','Training Center',()=>trainingCenter()],['settings','Einstellungen','Settings',()=>opt()]
 ];
 function menuPreview(entry,data){
  if(!data)return '<h2>'+tr('Dein Aufstieg beginnt','Your rise begins')+'</h2><p class="menu-welcome">'+
@@ -63610,7 +64370,7 @@ function commandQuickTools(){
   '<button type="button" aria-pressed="'+String(commandSplit)+'" onclick="commandToggleView(\'split\')">'+commandText('Geteilte Ansicht','Split view')+'</button>'+
   '<button class="command-split-mobile" type="button" data-command-jump-split onclick="commandJumpSplit()" '+(commandSplit?'':'hidden')+'>'+commandText('Zur Zweitansicht','Go to second pane')+'</button>'+
   '<button type="button" onclick="commandCustomizeDashboard()">'+commandText('Kommandozentrale anpassen','Customize command center')+'</button>'+
-  '<button type="button" onclick="commandHelp()">'+commandText('Hilfe','Help')+'</button></div><div class="command-pins" data-command-pins></div></div>';
+  '<button type="button" onclick="commandHelp()">'+commandText('Hilfe','Help')+'</button><button type="button" onclick="trainingCenter()">'+commandText('Ausbildung','Training')+'</button></div><div class="command-pins" data-command-pins></div></div>';
 }
 function commandGroupToggle(button){
  const group=button.dataset.commandGroup,open=button.getAttribute('aria-expanded')==='true';
@@ -68913,7 +69673,8 @@ const settingsCategories=[
  ['menu','⌂','Hauptmenü','Main menu','Darstellung des Startbildschirms.','Appearance of the start screen.'],
  ['display','▣','Oberfläche und Anzeige','Interface and display','Passe Darstellung und Bedienung deiner Kommandozentrale an.','Customize the appearance and controls of your command center.'],
  ['hologram','◎','Hologramme','Holograms','Bewegung und Signale für Hologrammverbindungen.','Motion and cues for hologram connections.'],
- ['sound','♪','Soundeffekte','Sound effects','Lautstärke und Test der Menü-Soundeffekte.','Volume and testing of menu sound effects.']
+ ['sound','♪','Soundeffekte','Sound effects','Lautstärke und Test der Menü-Soundeffekte.','Volume and testing of menu sound effects.'],
+ ['training','◇','Tutorial und Assistenzsystem','Tutorial and assistance','Ausbildungsmodus und Hilfestellung.','Training mode and assistance.']
 ];
 const settingsWidths=[['narrow','Schmal','Narrow'],['normal','Normal','Normal'],['wide','Breit','Wide']];
 const settingsPercent=values=>values.map(value=>[value,value+' %',value+'%']);
@@ -68951,6 +69712,16 @@ settingsRegister('hologram','cues',false,['Hologrammsignale abspielen','Play hol
 settingsRegister('sound','sound',menuDefaults.sound,['Menü-Soundeffekte','Menu sound effects'],['Kurze Signale beim Bedienen des Hauptmenüs.','Short sounds when using the main menu.']);
 settingsRegister('sound','soundVolume',menuDefaults.soundVolume,['Effektlautstärke','Effects volume'],['Lautstärke der Menü-Soundeffekte.','Volume of the main menu sound effects.'],null,p=>p['sound.sound']);
 settingsRegister('menu','introAudio',menuDefaults.introAudio,['Intro-Audio','Intro audio'],['Musik und Soundeffekte während des Intros.','Music and sound effects during the intro.']);
+const trainingSettings=[
+ ['variant',['Tutorialvariante','Tutorial mode'],['Umfang der regulären Ausbildung.','Scope of regular training.'],trainingModes],
+ ['context',['Kontextbezogene Angebote','Contextual suggestions'],['Bietet passende Schritte beim Nutzen von Spielbereichen an.','Offers relevant lessons as you use game sections.']],
+ ['help',['Hilfemodus','Help mode'],['Zeigt eine Schaltfläche für freiwilliges Training.','Shows a shortcut to optional training.']],
+ ['motion',['Holografische Animationen','Holographic animations'],['Bewegung des Assistenzsystems.','Motion in the assistance system.']],
+ ['intensity',['Hervorhebungsintensität','Highlight intensity'],['Sichtbarkeit der Zielmarkierung.','Visibility of the target highlight.'],[['subtle','Dezent','Subtle'],['normal','Normal','Normal'],['strong','Stark','Strong']]],
+ ['typing',['Animierter Textaufbau','Animated text'],['Blendet die Erklärung schrittweise ein.','Reveals explanations in steps.']],
+ ['sound',['Tutorial-Soundeffekte','Tutorial sound cues'],['Signal bei gelösten Übungen.','Cue for solved exercises.']]
+];
+for(const [key,label,description,options] of trainingSettings)settingsRegister('training',key,trainingDefault[key],label,description,options);
 const settingsDefaultValues=()=>Object.fromEntries([...settingsRegistry].map(([id,row])=>[id,row.def]));
 const settingsRows=group=>[...settingsRegistry.values()].filter(row=>row.group===group);
 const settingsCategory=id=>settingsCategories.find(([key])=>key===id);
@@ -68961,12 +69732,13 @@ const settingsProfilesKey='sc_settings_profiles';
 const settingsActiveProfileKey='sc_settings_active_profile';
 let settingsState=null;
 function settingsRead(){
- const menu=menuPreferences();
+ const menu=menuPreferences(),training=trainingPreferences();
  return {
   'general.language':gameLanguage,'general.guide':handbookMode,
   'difficulty.difficulty':DF[cfg.d]?cfg.d:1,'saves.autosave':Boolean(cfg.a),
   ...Object.fromEntries([...settingsRows('menu'),...settingsRows('sound')].map(row=>[row.id,menu[row.key]])),
   ...Object.fromEntries(settingsRows('display').map(row=>[row.id,commandPrefs[row.key]])),
+  ...Object.fromEntries(settingsRows('training').map(row=>[row.id,training[row.key]])),
   'hologram.reduced':!holoVisual,'hologram.cues':LS.get('sc_holo_sound')==='on'
  };
 }
@@ -69000,12 +69772,14 @@ function settingsCommit(values,activeProfile){
  const entries=[];
  if(groups('menu')||groups('sound')||groups('difficulty')||groups('saves'))entries.push(['sc_cfg',JSON.stringify(nextCfg)]);
  if(groups('display'))entries.push(['sc_command_ui',JSON.stringify(nextCommand)]);
+ if(groups('training'))entries.push([trainingPrefsKey,JSON.stringify(section('training',trainingPreferences()))]);
  if(changed('general.language'))entries.push([SETTINGS_LANGUAGE_KEY,language],[LANGUAGE_KEY,language]);
  if(changed('general.guide'))entries.push([GUIDE_SETTINGS_KEY,values['general.guide']]);
  if(changed('hologram.reduced'))entries.push(['sc_holo_motion',values['hologram.reduced']?'off':'on']);
  if(changed('hologram.cues'))entries.push(['sc_holo_sound',values['hologram.cues']?'on':'off']);
  if((LS.get(settingsActiveProfileKey)||'')!==activeProfile)entries.push([settingsActiveProfileKey,activeProfile]);
  if(!settingsWrite(entries))return 'storage';
+ if(changed('training.variant'))trainingModeApplied(values['training.variant']);
  cfg=nextCfg;
  commandPrefs=nextCommand;
  handbookMode=values['general.guide'];
@@ -69316,6 +70090,8 @@ function settingsRender(state){
   '</small></p></section>';
  if(state.category==='menu'||state.category==='display')contents='<div class="settings-preview-layout">'+settingsPreviewMarkup(state)+
   '<div class="settings-preview-controls">'+contents+'</div></div>';
+ if(state.category==='training')contents+='<button type="button" data-settings-training>'+
+  settingsT('Ausbildungszentrum öffnen','Open Training Center')+'</button>';
  if(state.category==='sound')contents+='<button type="button" data-settings-sound-test>'+settingsT('Soundeffekt testen','Test sound effect')+'</button>';
  body.innerHTML='<header class="settings-section-head"><h2>'+guideEscape(settingsTitle(category))+'</h2><p>'+
   settingsT(...category.slice(4,6))+'</p>'+ (state.category==='display'?'<small>'+settingsT('Global · alle Kampagnen','Global · all campaigns')+'</small>':'')+'</header>'+contents;
@@ -69555,7 +70331,8 @@ function renderSettings(){
    const row=settingsRegistry.get(data.settingReset);
    state.draft[row.id]=row.def;settingsRefresh(state);
    dialog.querySelector('[data-setting="'+row.id+'"]:enabled')?.focus();
-  }else if(data.introPlay!==undefined)cinematicIntro.start();
+  }else if(data.settingsTraining!==undefined)settingsClose(state,trainingCenter);
+  else if(data.introPlay!==undefined)cinematicIntro.start();
   else if(data.settingsX!==undefined)settingsClose(state);
   else if(data.settingsApply!==undefined)settingsApply(state);
   else if(data.commandDiscard!==undefined)settingsDiscard(state);
@@ -71702,16 +72479,20 @@ function pressReceiverMount(root,selection,settings,animate,powered){
   onChannel(id,programme){
    if(!Object.hasOwn(pressFeeds,id)||!pressActiveFeeds().includes(id))return null;
    pressReceiverHistory=null;
-   const remembered=pressAppearance.receiver.programs[id];
+   const previous=current(),remembered=pressAppearance.receiver.programs[id];
    pressReceiverSave(id,remembered?undefined:programme);
-   return current();
+   const next=current();
+   queueMicrotask(()=>trainingRecordNews(previous,next));
+   return next;
   },
   onProgramme(id){
    if(!Object.hasOwn(pressReceiverPrograms,id))return null;
    pressReceiverHistory=null;
-   const {feed}=current();
+   const previous=current(),{feed}=previous;
    if(feed)pressReceiverSave(feed,id);
-   return {...current(),program:id};
+   const next={...current(),program:id};
+   queueMicrotask(()=>trainingRecordNews(previous,next));
+   return next;
   },
   onContent(pane,next){
    const back=root.querySelector('[data-press-latest]'); if(back)back.hidden=!next.history;
@@ -72699,6 +73480,7 @@ function pressRender(){
   pressAppearance[key]=key==='size'?Number(field.value):field.type==='checkbox'?field.checked:field.value;
   LS.set(pressAppearanceKey,JSON.stringify(pressAppearance));
   if(key==='desk')pressArchiveFilter.desk=field.value;
+  if(key==='theme'&&field.value!=='holonet')trainingMarkPaper();
   if(key==='feed')pressFeed=field.value;
   pressRender();
  });
