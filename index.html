@@ -73231,7 +73231,7 @@ function pressPaperFont(ctx,style){
  ctx.fillStyle=style.color;
  if('letterSpacing' in ctx)ctx.letterSpacing=style.letterSpacing==='normal'?'0px':style.letterSpacing;
 }
-function pressPaperTexture(page,w,top,height,profile){
+function pressPaperTexture(page,w,top,height,profile,reverse=false){
  const base=page.getBoundingClientRect(),scale=base.width/Math.max(w,1);
  const raster=Math.min(profile.texture,1800/w,2100/height);
  const canvas=document.createElement('canvas');
@@ -73321,7 +73321,7 @@ function pressPaperTexture(page,w,top,height,profile){
   }
   ctx.restore();
  }
- paint(page);
+ if(!reverse)paint(page);
  // Local deterministic fibers leave the campaign random stream untouched.
  if(profile.samples>=2){
   ctx.fillStyle='rgba(107,83,56,.055)';
@@ -73411,12 +73411,12 @@ function pressPaperReceiverShadow(scene){
  scene.ctx.drawImage(canvas,0,0,shadowCols*mesh.shadowStep,shadowRows*mesh.shadowStep);
 }
 function pressPaperDraw(scene,grab,profile,dt){
- const {ctx,front,back,w,h,top,height,mesh}=scene;
+ const {ctx,front,reverse,underneath,w,h,top,height,mesh}=scene;
  if(!ctx||ctx.isContextLost?.())throw Error('Paper canvas context lost');
  pressPaperSurface(mesh,w,h,top,grab,profile,dt);
  if(mesh.shadow)pressPaperCastShadow(mesh);
  ctx.clearRect(0,0,w,height);
- ctx.drawImage(back,0,0,w,height);
+ ctx.drawImage(underneath,0,0,w,height);
  pressPaperReceiverShadow(scene);
  const gripRadius=w*.14;
  const center=grab.dir===1?w-grab.draw*.38:grab.draw*.38;
@@ -73436,18 +73436,18 @@ function pressPaperDraw(scene,grab,profile,dt){
   const a=mesh.points[face.a],b=mesh.points[face.b],c=mesh.points[face.c],d=mesh.points[face.d];
   const orient=(b.screenX-a.screenX)*(c.screenY-a.screenY)-(b.screenY-a.screenY)*(c.screenX-a.screenX);
   const rear=orient<0;
-  const img=rear?back:front;
+  const img=rear?reverse:front;
   pressPaperTriangle(ctx,img,a,b,c,w,height,top,rear);
   pressPaperTriangle(ctx,img,b,d,c,w,height,top,rear);
   const light=pressPaperClamp((a.z-b.z)/(w/profile.cols)*.42+(a.z-c.z)/(height/profile.rows)*.19,-1,1);
   let shadows=profile.samples>=2?Math.min(.08,face.depth/w*.35):0;
   if(mesh.shadow){
    shadows+=pressPaperShadowAt(mesh,(a.screenX+d.screenX)/2,(a.screenY+d.screenY)/2,face.depth,w);
-   const translucency=pressPaperPrintThrough(face.depth,light);
+   const translucency=rear?pressPaperPrintThrough(face.depth,light):0;
    if(translucency){
     ctx.save();ctx.globalAlpha=translucency;
-    pressPaperTriangle(ctx,rear?front:back,a,b,c,w,height,top,rear);
-    pressPaperTriangle(ctx,rear?front:back,b,d,c,w,height,top,rear);
+    pressPaperTriangle(ctx,front,a,b,c,w,height,top,true);
+    pressPaperTriangle(ctx,front,b,d,c,w,height,top,true);
     ctx.restore();
    }
   }
@@ -73551,14 +73551,16 @@ function pressPaperBind(root,issue,feed){
   try{
    if(!pressAppearance.motion)throw Error('Detailed animation disabled');
    const front=pressPaperTexture(paper,w,top,created.height,profile);
-   const back=pressPaperTexture(neighbor,w,top,created.height,profile);
+   // The next page is revealed underneath. The moving sheet has its own paper reverse.
+   const reverse=pressPaperTexture(paper,w,top,created.height,profile,true);
+   const underneath=pressPaperTexture(neighbor,w,top,created.height,profile);
    const canvas=document.createElement('canvas'),resolution=Math.min(1.3,devicePixelRatio||1,1750/w,1950/created.height);
    canvas.width=Math.max(1,Math.round(w*resolution));canvas.height=Math.max(1,Math.round(created.height*resolution));
    canvas.style.cssText='top:'+top+'px;width:'+w+'px;height:'+created.height+'px';
    const ctx=canvas.getContext('2d',{alpha:false});
    if(!ctx)throw Error('Canvas 2D unavailable');
    ctx.setTransform(canvas.width/w,0,0,canvas.height/created.height,0,0);
-   created.scene={canvas,ctx,front,back,w,h,top,height:created.height,mesh:pressPaperMesh(w,h,top,top+created.height,profile)};
+   created.scene={canvas,ctx,front,reverse,underneath,w,h,top,height:created.height,mesh:pressPaperMesh(w,h,top,top+created.height,profile)};
    stage.append(canvas);
    listen(canvas,'contextlost',event=>{
     event.preventDefault();
