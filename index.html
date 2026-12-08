@@ -1473,7 +1473,9 @@ dialog.settings-window .settings-nav button[aria-current=page]{background:#30291
 .settings-preview-frame{margin-top:.6rem;overflow:hidden;padding:.55rem;background:#0d1421;border:1px solid var(--cc-border);border-radius:.32rem;
  --mock-nav:5rem;--mock-status:6rem;--mock-color:#567b9b}
 .settings-preview-frame[data-theme=imperial]{--mock-color:#95666f}
-.settings-preview-frame[data-theme=classic]{--mock-color:#9c8456}
+.settings-preview-frame[data-theme=transition]{--mock-color:#9b5660}
+.settings-preview-frame[data-theme=absolute]{--mock-color:#9c8456}
+.settings-preview-frame[data-classic-menu] .settings-mock-body{grid-template-columns:1fr}
 .settings-preview-frame[data-nav=icons]{--mock-nav:1.25rem}
 .settings-preview-frame[data-nav=narrow]{--mock-nav:3.75rem}
 .settings-preview-frame[data-nav=wide]{--mock-nav:6.25rem}
@@ -1489,7 +1491,7 @@ dialog.settings-window .settings-nav button[aria-current=page]{background:#30291
 .settings-preview-frame[data-profile=classic] .settings-mock-title{font-family:serif}
 .settings-preview-frame[data-profile=compact] .settings-mock-body{gap:.15rem}
 .settings-preview-frame[data-profile=immersive] .settings-mock-scene{min-height:2.6rem}
-.settings-mock i,.settings-mock-scene{display:block;min-height:calc(.45rem * var(--preview-scale));background:#314458;margin-bottom:.3rem;border-radius:.12rem}
+.settings-mock i,.settings-mock-menu i,.settings-mock-scene{display:block;min-height:calc(.45rem * var(--preview-scale));background:#314458;margin-bottom:.3rem;border-radius:.12rem}
 .settings-mock-scene{min-height:2rem;background:linear-gradient(125deg,#152034,var(--mock-color))}
 .settings-preview-frame[data-motion] .settings-mock-scene{animation:settings-glow 3s ease-in-out infinite alternate}
 @keyframes settings-glow{to{opacity:.68}}
@@ -39488,6 +39490,7 @@ function commandImperialDashboard(){
 }
 function commandDashboardEpochKey(era){return era+':'+g.campaign.epoch;}
 function commandDashboardSettingsKey(prefs,era){
+ if(!g?.campaign)return era;
  const key=commandDashboardEpochKey(era);
  return Object.hasOwn(prefs.dashboard??{},key)?key:era;
 }
@@ -44912,19 +44915,22 @@ function settingsUpdatePreview(state){
  frame.dataset.nav=classic?'normal':p['display.collapsed']?'icons':p['display.navWidth'];
  frame.dataset.status=classic?'normal':p['display.status']?p['display.statusWidth']:'off';
  const theme=p['menu.theme'];
- frame.dataset.theme=menuView?(['dynamic','classic'].includes(theme)?menuCampaignData(menuRun?.visible)?.era.palette??(era==='imp'?'imperial':'republic'):theme):(era==='imp'?'imperial':'republic');
- const cards=commandDashboardOrder({...commandPrefs,profile,reverseStatus:p['display.reverseStatus']},era);
- frame.toggleAttribute('data-reversed',!classic&&cards.order[0]==='secondary');
+ const eraPalette=era==='imp'?'imperial':'republic';
+ const menuPalette=menuView?menuCampaignData(menuRun?.visible)?.era.palette??eraPalette:eraPalette;
+ frame.dataset.theme=menuView&&!['dynamic','classic'].includes(theme)?theme:menuPalette;
+ frame.toggleAttribute('data-classic-menu',menuView&&theme==='classic');
  frame.toggleAttribute('data-motion',menuView?p['menu.motion']&&p['menu.lights']:p['display.animations']);
  frame.style.setProperty('--preview-scale',scale/100);
  frame.style.setProperty('--preview-font',font/100);
  if(menuView){
   frame.innerHTML='<div class="settings-mock-menu"><h4>Star Wars</h4><div class="settings-mock-body"><div class="settings-mock-nav"><i></i><i></i><i></i></div>'+
-   '<div class="settings-mock-scene"></div></div>'+(p['menu.quotes']?'<small>'+settingsT(...menuPalettes[frame.dataset.theme])+'</small>':'')+'</div>';
+   '<div class="settings-mock-scene"></div></div>'+(p['menu.quotes']?'<small>'+settingsT(...menuPalettes[menuPalette])+'</small>':'')+'</div>';
   head.textContent=settingsLabel(settingsRegistry.get('menu.theme'),theme);
   frame.setAttribute('aria-label',tr('Vorschau des Hauptmenüdesigns','Main menu design preview')+' · '+head.textContent);
   return;
  }
+ const cards=commandDashboardOrder({...commandPrefs,profile,reverseStatus:p['display.reverseStatus']},era);
+ frame.toggleAttribute('data-reversed',!classic&&cards.order[0]==='secondary');
  frame.innerHTML='<div class="settings-mock"><div class="settings-mock-title">'+settingsT('Galaktische Kommandozentrale','Galactic command center')+'</div>'+
   '<div class="settings-mock-body"><div class="settings-mock-nav"><i></i><i></i><i></i></div><div class="settings-mock-content">'+
   (p['display.illustration']?'<div class="settings-mock-scene"></div>':'')+'<i></i><i></i></div>'+
@@ -46740,7 +46746,7 @@ function pressPuzzleBind(root){
 
 const pressAppearanceKey='sc_galactic_times_view';
 let pressLastRealDay='';
-const pressThemes={holonet:['Futuristisch – HoloNet','Futuristic – HoloNet'],classic:['Klassisch','Classic'],history:['Historisch','Historical'],dark:['Dunkel','Dark']};
+const pressThemes={holonet:['HoloNet','HoloNet'],classic:['Klassisch','Classic'],history:['Historisch','Historical'],dark:['Dunkel','Dark']};
 const pressReadAppearance=()=>{
  let value={};try{value=JSON.parse(LS.get(pressAppearanceKey)||'{}')??{};}catch{}
  return pressNormalizeAppearance(value);
