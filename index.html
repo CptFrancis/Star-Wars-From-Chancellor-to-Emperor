@@ -3960,14 +3960,14 @@ function senateIntrigueReaction(quote,ok){
  const note=ok?success:failure;
  changeCharacter(id,{favor,pressure,note});
 }
-function delegateLean(i,s){
- const [,,,,base,interest]=delegates[i], bond=g.delegates[i];
- const policy={peace:(g.R.vol-55)/3-(g.f.nots?9:0),oversight:-(g.o.inv+g.ver)/8,relief:(g.R.vol-52)/2,trade:(g.R.wir-52)/2,military:(g.R.mil-50)/2,power:(g.R.inf-50)/2};
- return base+bond.favor+senatePersonalSupport(i)+(g.R.sen-60)*.7-(thr()-25)*.42+policy[interest]-(s?.tone??0)*3+(bond.allied?7:0);
+function delegateLean(i,s,campaign=g){
+ const [,,,,base,interest]=delegates[i], bond=campaign.delegates[i];
+ const policy={peace:(campaign.R.vol-55)/3-(campaign.f.nots?9:0),oversight:-(campaign.o.inv+campaign.ver)/8,relief:(campaign.R.vol-52)/2,trade:(campaign.R.wir-52)/2,military:(campaign.R.mil-50)/2,power:(campaign.R.inf-50)/2};
+ return base+bond.favor+senatePersonalSupport(i,campaign)+(campaign.R.sen-60)*.7-(thr(campaign)-25)*.42+policy[interest]-(s?.tone??0)*3+(bond.allied?7:0);
 }
-function senateDelegateVote(i,s){
- if(g.delegates[i].until>g.r)return 'abstain';
- const lean=delegateLean(i,s);
+function senateDelegateVote(i,s,campaign=g){
+ if(campaign.delegates[i].until>campaign.r)return 'abstain';
+ const lean=delegateLean(i,s,campaign);
  return lean>3?'loyal':lean< -5?'against':'abstain';
 }
 const senateSeatTotal=1024;
@@ -3981,9 +3981,9 @@ const senateDelegationCapacity=(()=>{
  [...shares].sort((a,b)=>b.remainder-a.remainder||a.index-b.index).slice(0,open).forEach(share=>share.seats++);
  return Object.freeze(shares.map(share=>share.seats));
 })();
-function senateVotes(s,ballots){
+function senateVotes(s,ballots,campaign=g){
  const seats={loyal:0,against:0,abstain:0};
- delegates.forEach((d,i)=>{seats[ballots?.[i]??senateDelegateVote(i,s)]+=s?.seatArchitecture===1?d[3]:senateDelegationCapacity[i];});
+ delegates.forEach((d,i)=>{seats[ballots?.[i]??senateDelegateVote(i,s,campaign)]+=s?.seatArchitecture===1?d[3]:senateDelegationCapacity[i];});
  return seats;
 }
 function senateMajority(seats){
@@ -4938,7 +4938,7 @@ function campaignMigrate(x){
  return x;
 }
 function campaignDate(x=g){
- if(!x.im.on)return x.campaign.epoch===2?'19 VSY · Untergang der Republik':x.r<8?'22 VSY':x.r<14?'21 VSY':x.r<18?'20 VSY':'19 VSY';
+ if(!x.im?.on)return x.campaign?.epoch===2?'19 VSY · Untergang der Republik':x.r<8?'22 VSY':x.r<14?'21 VSY':x.r<18?'20 VSY':'19 VSY';
  const elapsed=imperialAge(x), year=19-elapsed;
  return year>0?year+' VSY':year===0?'Schlachtjahr von Yavin':Math.abs(year)+' NSY';
 }
@@ -9555,7 +9555,10 @@ async function menuLoadArchivePreviews(run,pointers,readFinal){
    if(entry){run.finals.push(entry);break;}
   }catch{}
  }
- if(menuRun===run&&!inG&&menuPickCampaign(run)!==run.visible)menuPaint(run);
+ if(menuRun===run&&!inG&&menuPickCampaign(run)!==run.visible){
+  menuPaint(run);
+  if(settingsState?.dialog.open)settingsUpdatePreview(settingsState);
+ }
 }
 function menuStart(enter=true){
  const run=menuRun={saves:[],finals:[],resume:null,visible:null};
@@ -15190,9 +15193,9 @@ function registerCampaignStats(){
  for(const [key,de,en,test] of counts)add('imp.people.'+key,'people','imp',de,en,'count',x=>
   Object.values(x.im.c.figures).filter(p=>p.since<=imperialAge(x)&&test(p)).length);
 }
-function statRead(definition,characterRows){
- if(g.im.on?['rep','sep'].includes(definition.faction):['imp','reb'].includes(definition.faction))return null;
- const value=definition.read(g,characterRows);
+function statRead(definition,characterRows,campaign=g){
+ if(campaign.im?.on?['rep','sep'].includes(definition.faction):['imp','reb'].includes(definition.faction))return null;
+ const value=definition.read(campaign,characterRows);
  return Number.isFinite(value)?value:null;
 }
 function statCampaignData(){
@@ -18591,9 +18594,9 @@ function republicLeadershipConflict(id,save){
  const [track,warning]=rule,support=republicCharacterSupport(id,save,save.cv[track]);
  return support<republicLeadershipConflictThreshold?{support,warning}:null;
 }
-function senatePersonalSupport(delegate){
+function senatePersonalSupport(delegate,campaign=g){
  const id=castSenateIds[delegate];
- return id&&characterCanActInRound(id)?C((characterState(id)?.favor??0)/3,-4,4):0;
+ return id&&characterCanActInRound(id,campaign)?C((campaign.characterSystem?.people?.[id]?.favor??0)/3,-4,4):0;
 }
 const landoAllianceLimits={support:60,relationship:57};
 function landoAllianceConditions(publicView=false){
@@ -25796,7 +25799,7 @@ function difficultyIndicator(index){
  if(!DF[index])return '<span data-untranslated>'+guideEscape(difficultyName(index))+'</span>';
  return '<span class="df-indicator" data-untranslated><span>'+guideEscape(difficultyName(index))+'</span>'+difficultyInfo(index)+'</span>';
 }
-function difficultyHeader(){return '<span class="campaign-header-difficulty">'+difficultyIndicator(g.d)+'</span>';}
+function difficultyHeader(campaign=g){return '<span class="campaign-header-difficulty">'+difficultyIndicator(campaign.d)+'</span>';}
 function difficultySet(index){if(DF[index]){cfg.d=index;cf();}}
 function difficultyPicker(){
  return '<fieldset class="df-picker" data-untranslated><legend>'+tr('Schwierigkeit für die neue Kampagne','Difficulty for the new campaign')+'</legend>'+
@@ -39156,8 +39159,25 @@ const commandStatusExtraLabels={
  'imp.vader-risk':['Verratsrisiko durch Darth Vader','Darth Vader’s betrayal risk'],
  'imp.uprising-worlds':['Systeme mit schweren Unruhen','Systems with severe unrest']
 };
-function commandStatusExtra(id){
+function commandStatusExtra(id,campaign=g){
  const name=commandStatusExtraLabels[id];
+ if(campaign!==g){
+  if(id.endsWith('.fiscal-risk')){
+   const faction=id.split('.')[0];
+   const stage=fiscalModel(faction,{...campaign,fiscal:{...campaign.fiscal}}).stage;
+   return {name:['Finanzlage · '+factionText(faction),'Financial risk · '+factionText(faction)],
+    text:tr(...fiscalStages[stage]),level:stage>=4?'critical':stage>=1?'warning':'monitor'};
+  }
+  if(id==='imp.uprising-worlds'&&Array.isArray(campaign.pn)){
+   const value=campaign.pn.filter(world=>world.imperial?.control==='Imperium'&&world.imperial.uprising>=65).length;
+   return {name,value,unit:'count',level:value?'warning':'monitor'};
+  }
+  if(id==='imp.vader.status'){
+   const status=campaign.im?.c?.figures?.vader?.status;
+   if(status)return {name:['Vader','Vader'],text:localizeText(status)};
+  }
+  return null;
+ }
  if(id==='rep.dooku-risk'){
   const hidden=characterStandingWarningFields('dooku');
   if(!hidden||['pressure','favor','loyalty'].some(field=>hidden.has(field))||!characterCanActInRound('dooku')||Object.hasOwn(g.u,'doo2'))return null;
@@ -39200,12 +39220,14 @@ function commandStatusExtra(id){
  }
  return null;
 }
-function commandStatusValue(id,card){
+function commandStatusValue(id,card,campaign=g){
  const def=statDefinitions.get(id);
  const metadata=commandStatusMetadata[id]??{};
- const row=def?{name:[def.de,def.en],value:statRead(def),unit:def.unit,direction:def.trend??0}:commandStatusExtra(id);
+ const row=def?{name:[def.de,def.en],value:campaign!==g&&id.startsWith('rep.seats.')?
+  (campaign.im&&campaign.delegates?.length===delegates.length?senateVotes(undefined,undefined,campaign)[id.split('.').at(-1)]:null):statRead(def,undefined,campaign),
+  unit:def.unit,direction:def.trend??0}:commandStatusExtra(id,campaign);
  if(!row||!Number.isFinite(row.value)&&typeof row.text!=='string')return null;
- const direction=metadata.direction??(card==='secondary'&&g.im.on&&id.startsWith('reb.')?-1:row.direction??0);
+ const direction=metadata.direction??(card==='secondary'&&campaign.im?.on&&id.startsWith('reb.')?-1:row.direction??0);
  let level=row.level??'monitor';
  if(card==='threats'&&Number.isFinite(row.value)&&level==='monitor'){
   if(id==='rep.fro')level=row.value>=90||row.value<=10?'critical':'monitor';
@@ -39218,17 +39240,17 @@ function commandStatusValue(id,card){
  return {id,...row,...metadata,direction,level,def};
 }
 const commandStatusHistory=new WeakMap();
-function commandStatusPrevious(){
- const period=g.im.on?3:1;
- const samples=g.analytics?.samples;
+function commandStatusPrevious(campaign=g){
+ const period=campaign.im?.on?3:1;
+ const samples=campaign.analytics?.samples;
  if(!samples?.length)return {};
- const cached=commandStatusHistory.get(g);
- if(cached?.data===samples&&cached.length===samples.length&&cached.round===g.r&&cached.period===period)return cached.values;
+ const cached=commandStatusHistory.get(campaign);
+ if(cached?.data===samples&&cached.length===samples.length&&cached.round===campaign.r&&cached.period===period)return cached.values;
  const ids=[...new Set(Object.values(commandStatusCatalogue[period===3?'imp':'rep']).flat().filter(id=>statDefinitions.has(id)))];
- const keys=g.analytics.keys;
+ const keys=campaign.analytics.keys;
  const positions=new Map(ids.map(id=>[keys.indexOf(id),id]).filter(([position])=>position>=0));
  const values={};
- const last=samples.findLastIndex(([round,epoch,,,kind])=>round<g.r&&kind===2&&(period===3?epoch>=3:epoch<3));
+ const last=samples.findLastIndex(([round,epoch,,,kind])=>round<campaign.r&&kind===2&&(period===3?epoch>=3:epoch<3));
  for(let sample=last;sample>=0&&positions.size;sample--){
   const changes=samples[sample][5];
   for(let i=changes.length-2;i>=0;i-=2){
@@ -39238,7 +39260,7 @@ function commandStatusPrevious(){
    positions.delete(position);
   }
  }
- commandStatusHistory.set(g,{data:samples,length:samples.length,round:g.r,period,values});
+ commandStatusHistory.set(campaign,{data:samples,length:samples.length,round:campaign.r,period,values});
  return values;
 }
 function commandStatusValueText(row){
@@ -39257,15 +39279,20 @@ function commandStatusTrend(row,previous){
   commandText('Änderung seit der letzten Abrechnung','Change since the last settled round')+'">'+
   '<span aria-hidden="true">'+(delta>0?'↑':'↓')+'</span> '+guideEscape(text)+'</span>';
 }
-function commandStatusMarkup(era,card,data,compact=false,preview=false,campaignValues=true){
+const settingsExampleStatus={
+ 'rep.sen':70,'rep.inf':56,'rep.wir':62,'rep.mil':55,'rep.vol':63,'rep.jed':65,'rep.klo':59,'rep.kas':1450,
+ 'sep.doo':68,'sep.einf':51,'sep.wirs':58,'sep.dro':61,'sep.mils':54,'sep.sys':60,'sep.fue':66,'sep.res':1320,
+ 'rep.ver':15,'rep.ij':12,'rep.inv':8,'rep.threat':27,'rep.mis':19,'rep.fro':52
+};
+function commandStatusMarkup(era,card,data,compact=false,preview=false,campaignValues=true,campaign=g){
  const layout=commandStatusLayout(data,era,card);
- const previous=campaignValues&&layout.trends?commandStatusPrevious():{};
+ const previous=campaignValues&&layout.trends?commandStatusPrevious(campaign):{};
  const markup=[];
  const rank={critical:2,warning:1,monitor:0};
  const rows=layout.collapsed?[]:layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>{
-  if(campaignValues)return commandStatusValue(id,card);
-  const def=statDefinitions.get(id);
-  return def?{id,name:[def.de,def.en],text:'—',level:'monitor'}:null;
+  if(campaignValues)return commandStatusValue(id,card,campaign);
+  const def=statDefinitions.get(id),value=settingsExampleStatus[id];
+  return def&&value!==undefined?{id,name:[def.de,def.en],value,unit:def.unit,level:'monitor'}:null;
  }).filter(Boolean);
  rows.sort((a,b)=>Number(layout.pins.includes(b.id))-Number(layout.pins.includes(a.id))||
   (layout.sort==='severity'?rank[b.level]-rank[a.level]:0));
@@ -39476,16 +39503,16 @@ function commandApplyNavigation(prefs=commandPrefs){
   });
  }
 }
-function commandWalletMarkup(){
- return g.im.on?fiscalCredits(g.im.ik):'<span class="command-wallet-rep">'+fiscalCredits(g.R.kas)+'</span> <span class="command-wallet-sep">'+fiscalCredits(g.S.res)+'</span>';
+function commandWalletMarkup(campaign=g){
+ return campaign.im?.on?fiscalCredits(campaign.im.ik):'<span class="command-wallet-rep">'+fiscalCredits(campaign.R.kas)+'</span> <span class="command-wallet-sep">'+fiscalCredits(campaign.S.res)+'</span>';
 }
-const commandEpochName=()=>localizeText(epochs[g.campaign.epoch-1]);
-function commandMasterHeader(){
+const commandEpochName=(campaign=g)=>localizeText(epochs[(campaign?.campaign?.epoch??1)-1]);
+function commandMasterHeader(campaign=g){
  return '<header class="top command-top"><a class="command-skip" href="#mn">'+commandText('Zum Spielbereich','Skip to game panel')+'</a>'+
   '<strong data-untranslated>'+localizedGameTitle()+'</strong><div class="campaign-header-meta" data-untranslated>'+
-  '<span id="tp">'+commandText('Runde','Round')+' <b>'+g.r+'</b></span><span class="command-date">' +guideEscape(localizeText(campaignDate()))+'</span><span class="command-era-label" title="'+guideEscape(commandEpochName())+'">'+
-  commandText('Epoche','Era')+' '+g.campaign.epoch+'</span><b data-command-header-warnings></b>'+
-  '<span class="command-wallet" data-command-wallet aria-label="'+commandText('Staatskassen','Treasuries')+'">'+commandWalletMarkup()+'</span>'+difficultyHeader()+'</div></header>';
+  '<span id="tp">'+commandText('Runde','Round')+' <b>'+campaign.r+'</b></span><span class="command-date">' +guideEscape(localizeText(campaignDate(campaign)))+'</span><span class="command-era-label" title="'+guideEscape(commandEpochName(campaign))+'">'+
+  commandText('Epoche','Era')+' '+ (campaign.campaign?.epoch??1)+'</span><b data-command-header-warnings></b>'+
+  '<span class="command-wallet" data-command-wallet aria-label="'+commandText('Staatskassen','Treasuries')+'">'+commandWalletMarkup(campaign)+'</span>'+difficultyHeader(campaign)+'</div></header>';
 }
 function commandShell(tabs){
  if(commandContext!==g){commandHistory=[];commandComparison=[];commandContext=g;}
@@ -39585,34 +39612,34 @@ function commandHelp(){
  const routes={map:'map',gov:'government',bank:'banking',mil:'military-command',army:'military-command',units:'personnel-guide',personnel:'personnel-guide',cha:'personnel-guide',people:'personnel-guide',wirt:'finance-guide',economy:'finance-guide',stat:'analysis-guide',log:'analysis-guide',sen:'senate',comms:'communications',aud:'communications'};
  openHandbook(routes[tab]||'intro');
 }
-function commandScene(scene,imperial=false,stage=false){
+function commandScene(scene,imperial=false,stage=false,campaign=g){
  const location=imperial?commandText('Thronsaal · Todesstern','Throne room · Death Star'):
   commandText('Kanzlerbüro · Coruscant','Chancellor’s office · Coruscant');
  const artwork=!stage||imperial?scene.replace('<svg ','<svg preserveAspectRatio="xMidYMid slice" '):scene;
  return '<section class="pan command-scene'+(stage?' command-stage-scene':'')+'"><p data-untranslated><span>'+location+'</span>'+
-  '<span class="command-scene-era">'+guideEscape(g?.campaign?commandEpochName():'')+'</span></p>'+artwork+'</section>';
+  '<span class="command-scene-era">'+guideEscape(campaign?commandEpochName(campaign):'')+'</span></p>'+artwork+'</section>';
 }
-function commandRepublicDashboard(){
- return '<div class="grid command-dashboard"><div class="command-center">'+commandScene(SC)+'<div class="pan command-event" id="ev"></div></div>'+
+function commandRepublicDashboard(campaign=g){
+ return '<div class="grid command-dashboard"><div class="command-center">'+commandScene(SC,false,false,campaign)+'<div class="pan command-event" id="ev"></div></div>'+
   '<aside class="command-status-rail"><div class="pan command-republic" data-command-card="primary" id="L"></div>'+
   '<div class="pan command-separatists" data-command-card="secondary" id="Rt"></div><div class="pan command-threat" data-command-card="threats" id="cs"></div></aside></div>';
 }
-function commandImperialDashboard(){
+function commandImperialDashboard(campaign=g){
  return '<div class="grid campaign-grid command-dashboard command-imperial-dashboard"><div class="command-center">'+
-  commandScene(throneScene,true)+'<div id="ev" class="pan command-event"></div></div>'+
+  commandScene(throneScene,true,false,campaign)+'<div id="ev" class="pan command-event"></div></div>'+
   '<aside class="command-status-rail"><section class="pan command-republic" data-command-card="primary"></section>'+
-  (g.im.c.rebels.organized?'<section class="pan command-separatists command-rebels" data-command-card="secondary"></section>':'')+
+  (campaign.im.c?.rebels?.organized?'<section class="pan command-separatists command-rebels" data-command-card="secondary"></section>':'')+
   '<section class="pan command-threat" data-command-card="threats"></section></aside></div>';
 }
 function commandDashboardEpochKey(era){return era+':'+g.campaign.epoch;}
-function commandDashboardSettingsKey(prefs,era){
- if(!g?.campaign)return era;
- const key=commandDashboardEpochKey(era);
+function commandDashboardSettingsKey(prefs,era,campaign=g){
+ if(!campaign?.campaign)return era;
+ const key=era+':'+campaign.campaign.epoch;
  return Object.hasOwn(prefs.dashboard??{},key)?key:era;
 }
-function commandDashboardOrder(prefs,era){
+function commandDashboardOrder(prefs,era,campaign=g){
  const fallback=prefs.reverseStatus&&prefs.profile!=='classic'?['secondary','primary','threats']:['primary','secondary','threats'];
- return prefs.dashboard?.[commandDashboardSettingsKey(prefs,era)]??{order:fallback,hidden:[]};
+ return prefs.dashboard?.[commandDashboardSettingsKey(prefs,era,campaign)]??{order:fallback,hidden:[]};
 }
 function commandApplyDashboard(prefs=commandPrefs){
  const rail=document.querySelector('.command-status-rail');
@@ -45039,31 +45066,59 @@ function settingsPreviewMarkup(state){
   settingsT('Vorschau vergrößern','Enlarge preview')+'</button>'+
   '<div class="settings-preview-frame"></div><p class="settings-preview-values"></p></details>';
 }
-function settingsPreviewDecision(hasCampaign){
- if(hasCampaign&&g.sitting?.stage==='question'){
+function settingsPreviewDecision(source,liveCampaign){
+ if(liveCampaign&&source.sitting?.stage==='question'){
   const speaker=A.querySelector('.senate-live-speaker-card'),answers=A.querySelector('.senate-question-panel');
   if(speaker&&answers)return '<section class="senate-cinematic">'+speaker.outerHTML+answers.outerHTML+'</section>';
  }
- if(hasCampaign&&g.m==='ev'){
+ if(liveCampaign&&source.m==='ev'){
   const live=A.querySelector('#ev');
   if(live?.querySelector('button.ch'))return live.innerHTML;
  }
- const current=hasCampaign&&g.m==='ev'&&!g.sitting?EVM[g.q[g.qi]]:null;
- const pending=current?.ch?.length&&!current.special&&!current.deb&&!current.seconds&&!current.expansionSubject?
-  current:null;
- const event=pending||EVM.sen1;
- const eventText=value=>guideEscape(pending&&g.pl?hierarchyStoryText(PP(value)):localizeText(value));
- return '<div class="cat">'+(pending?eventText(event.c):settingsT('Beispielentscheidung','Example decision'))+'</div>'+
-  '<h2>'+eventText(event.t)+'</h2><p>'+eventText(event.narrative?.join(' ')||event.x)+'</p>'+
-  event.ch.map((choice,index)=>'<button type="button" class="ch"><span class="command-choice-letter">'+
-   'ABCD'[index]+'</span>'+eventText(choice.t)+'</button>').join('');
+ if(source?.sitting?.stage==='question'){
+  const sitting=source.sitting;
+  const question=sitting.question!==fiscalSenateId||liveCampaign?senateQuestion(sitting.question):null;
+  if(question&&sitting.order?.length){
+   return settingsDecisionMarkup(tr('Senatsdebatte','Senate debate'),question.w,question.t,
+    sitting.order.map(i=>question.a[i]?.[0]).filter(text=>typeof text==='string'));
+  }
+ }
+ if(!source){
+  const example=EVM.sen1;
+  return settingsDecisionMarkup(tr('Beispielentscheidung','Example decision'),example.t,example.x,example.ch.map(choice=>choice.t));
+ }
+ const id=source.office?.id??source.q?.[source.qi];
+ if(!source.ov&&source.m==='ev'&&!source.sitting&&id&&
+  (liveCampaign||![fiscalSeparatistId,hierarchyBriefId,bankingBriefId,'warDispatch'].includes(id))){
+  const event=ev(id);
+  if(event&&!event.territorial&&event.ch?.length&&!event.deb&&!event.special){
+   const location=source.pl??tr('dem betroffenen System','the affected system');
+   const text=value=>String(value??'').replace(/\{p\}/gu,()=>location);
+   return settingsDecisionMarkup(text(event.c),text(event.t),text(event.narrative?.join(' ')||event.x),
+    event.ch.map(choice=>text(choice.t)));
+  }
+ }
+ if(source.m==='ev'&&!source.ov){
+  return '<h2>'+settingsT('Entscheidung ausstehend','Decision pending')+'</h2><p>'+
+   settingsT('Öffne die laufende Entscheidung in der Kampagne, um ihre Antworten zu sehen.',
+    'Open the pending decision in the campaign to see its answers.')+'</p>';
+ }
+ return '<h2>'+settingsT('Keine Entscheidung offen','No decision pending')+'</h2>';
 }
+function settingsDecisionMarkup(category,title,question,answers){
+ const text=value=>guideEscape(localizeText(String(value??'')));
+ return '<div class="cat">'+text(category)+'</div><h2>'+text(title)+'</h2><p>'+text(question)+'</p>'+
+  answers.map((answer,index)=>'<button type="button" class="ch"><span class="command-choice-letter">'+
+   (index+10).toString(36).toUpperCase()+'</span>'+text(answer)+'</button>').join('');
+}
+
 function settingsUpdatePreview(state){
  const stage=state.dialog.querySelector('.settings-preview-frame');
  if(!stage)return;
  const head=state.dialog.querySelector('.settings-preview-values'),p=state.draft;
- const menuView=state.category==='menu',hasCampaign=Boolean(inG&&g?.campaign);
- const imperial=hasCampaign&&g.im.on,era=imperial?'imp':'rep';
+ const menuView=state.category==='menu',liveCampaign=Boolean(inG&&g?.campaign);
+ const campaign=liveCampaign?g:menuRun?.visible?.save??null;
+ const imperial=Boolean(campaign?.im?.on),era=imperial?'imp':'rep';
  const prefs={...commandPrefs};
  for(const row of settingsRows('display'))prefs[row.key]=p[row.id];
  const title=menuView?tr('Vorschau des Hauptmenüs','Main menu preview'):
@@ -45099,30 +45154,30 @@ function settingsUpdatePreview(state){
   head.textContent=settingsLabel(settingsRegistry.get('menu.theme'),menu.theme);
   return;
  }
- const cards=commandDashboardOrder(prefs,era);
- const header=hasCampaign?commandMasterHeader():'<header class="top command-top"><strong>'+guideEscape(localizedGameTitle())+'</strong></header>';
+ const cards=commandDashboardOrder(prefs,era,campaign);
+ const header=campaign?commandMasterHeader(campaign):'<header class="top command-top"><strong>'+guideEscape(localizedGameTitle())+'</strong></header>';
  app.innerHTML='<div class="command-shell" data-era="'+era+'" data-command-tab="lage">'+
   '<div class="command-sticky"><div class="command-status-header">'+header+'</div>'+
-  (hasCampaign?commandQuickTools():'')+'</div><div class="command-workspace">'+
-  commandNavigation(imperial?imperialTabs:TB,hasCampaign,'lage',prefs.collapsed)+
-  '<div class="command-content"><main id="mn">'+(imperial?commandImperialDashboard():commandRepublicDashboard())+
+  (liveCampaign?commandQuickTools():'')+'</div><div class="command-workspace">'+
+  commandNavigation(imperial?imperialTabs:TB,liveCampaign,'lage',prefs.collapsed)+
+  '<div class="command-content"><main id="mn">'+(imperial?commandImperialDashboard(campaign):commandRepublicDashboard(campaign))+
   '</main></div></div></div>';
  const rail=app.querySelector('.command-status-rail'),dashboard=rail.closest('.command-dashboard');
  const cardNodes=new Map([...rail.children].map(card=>[card.dataset.commandCard,card]));
  const [left,right,middle]=cards.order.map(id=>({primary:'republic',secondary:'separatists',threats:'threats'})[id]);
  dashboard.style.setProperty('--command-classic-layout','"'+left+' scene '+right+'" "'+left+' '+middle+' '+right+'" "'+left+' event '+right+'"');
  dashboard.style.setProperty('--command-classic-mobile','"scene" "event" "'+left+'" "'+right+'" "'+middle+'"');
- rail.toggleAttribute('data-command-custom',Boolean(prefs.dashboard?.[commandDashboardSettingsKey(prefs,era)]));
+ rail.toggleAttribute('data-command-custom',Boolean(prefs.dashboard?.[commandDashboardSettingsKey(prefs,era,campaign)]));
  rail.toggleAttribute('data-command-cards-compact',cards.compact===true);
  for(const id of cards.order){
   const card=cardNodes.get(id);
   if(!card)continue;
   card.hidden=cards.hidden.includes(id);
   card.innerHTML=commandStatusMarkup(era,id,{values:{[id]:{...commandStatusLayout(cards,era,id),collapsed:false}}},
-   cards.compact,true,hasCampaign);
+   cards.compact,true,Boolean(campaign),campaign);
   rail.append(card);
  }
- app.querySelector('.command-event').innerHTML=settingsPreviewDecision(hasCampaign)+
+ app.querySelector('.command-event').innerHTML=settingsPreviewDecision(campaign,liveCampaign)+
   (prefs.keys?'<p>'+settingsT('Antworttasten','Answer keys')+' <kbd>1–4</kbd></p>':'');
  const tokens=preview.createTreeWalker(app,NodeFilter.SHOW_TEXT);
  const prices=[];
@@ -45131,7 +45186,9 @@ function settingsUpdatePreview(state){
  const bottom=Math.max(app.getBoundingClientRect().bottom,...[...app.querySelectorAll('.command-status-rail .pan,.command-event')]
   .map(node=>node.getBoundingClientRect().bottom));
  stage.style.setProperty('--settings-preview-height',Math.max(720,Math.ceil(bottom)+12));
- head.textContent=settingsLabel(settingsRegistry.get('display.profile'),prefs.profile)+' · '+localizedPercent(prefs.scale)+
+ const origin=liveCampaign?tr('Laufende Kampagne','Current campaign'):
+  campaign?tr('Letzter Spielstand','Latest save'):tr('Beispieldaten · kein Spielstand','Example data · no save');
+ head.textContent=origin+' · '+settingsLabel(settingsRegistry.get('display.profile'),prefs.profile)+' · '+localizedPercent(prefs.scale)+
   ' · '+tr('Schrift','Text')+' '+localizedPercent(prefs.font);
 }
 
