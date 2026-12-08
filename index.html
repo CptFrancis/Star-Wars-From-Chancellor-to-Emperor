@@ -2295,72 +2295,144 @@ html[data-command-no-motion] .shipyard-diagnostic-delta{opacity:0}
 
 
 
-/* Experimental strategy view. The existing campaign panel still owns every decision. */
-#mn .command-dashboard.strategy-open,.strategy-stage{
- display:grid;grid-template-columns:minmax(0,1.58fr) minmax(17rem,1fr);grid-template-areas:none;
- gap:var(--cc-gap,.8rem);align-items:start;
+
+/* The strategy view uses the viewport as its map, with the original game panels above it. */
+html[data-strategy-fullscreen],html[data-strategy-fullscreen] body{overflow:hidden;overscroll-behavior:none}
+html[data-strategy-fullscreen]{--strategy-inset:clamp(.45rem,1.3vw,1.1rem);--strategy-window-top:calc(var(--strategy-hud-bottom,6.5rem) + .55rem)}
+html[data-strategy-fullscreen] #app{max-width:none;padding:0;position:relative;z-index:2;pointer-events:none}
+html[data-strategy-fullscreen] #app .command-shell :is(.command-sticky,.command-navigation){display:none!important}
+html[data-strategy-fullscreen] #app .command-content>:not(#mn){display:none!important}
+html[data-strategy-fullscreen] #app #mn:not([data-strategy-window]){display:none!important}
+html[data-strategy-fullscreen] #app :is(#mn[data-strategy-window],.strategy-stage){
+ position:fixed;inset:var(--strategy-window-top) var(--strategy-inset) auto auto;
+ width:min(42rem,calc(100vw - 2*var(--strategy-inset)));max-height:calc(100dvh - var(--strategy-window-top) - var(--strategy-inset));
+ overflow:auto;overscroll-behavior:contain;pointer-events:auto;box-sizing:border-box;
+ border:1px solid #53667c;border-radius:.72rem;background:#111b29;box-shadow:0 12px 40px #020711a6;color:#e3edf8;
 }
-.command-dashboard.strategy-open>.command-center{display:grid;grid-area:auto;min-width:0}
-.command-dashboard.strategy-open :is(.command-center>.command-scene,.command-status-rail){display:none}
-.strategy-stage-main{min-width:0}
+html[data-strategy-fullscreen] #app #mn[data-strategy-window="press"]{width:min(60rem,calc(100vw - 2*var(--strategy-inset)))}
+html[data-strategy-fullscreen] #app #mn .command-dashboard{display:block}
+html[data-strategy-fullscreen] #app #mn .command-dashboard>.command-center{display:block}
+html[data-strategy-fullscreen] #app #mn .command-dashboard :is(.command-scene,.command-status-rail){display:none}
+html[data-strategy-fullscreen] #app #mn .command-dashboard #ev{margin:0;border:0;box-shadow:none;background:transparent}
+html[data-strategy-fullscreen] #app #mn[data-strategy-window]>.pan{margin:0;border:none;box-shadow:none}
+html[data-strategy-fullscreen] #app .strategy-stage{padding:.44rem}
+html[data-strategy-fullscreen] #app .strategy-stage [data-strategy-toggle]{display:none}
+html[data-strategy-fullscreen] #app :is(dialog,[role=dialog]){pointer-events:auto}
 .strategy-map{
- min-width:0;align-self:start;overflow:hidden;border:1px solid #3a4b60;border-radius:.65rem;
- background:#0f1725;color:#e3edf8;font-family:system-ui,sans-serif;
+ --strategy-ink:#ebf3fc;--strategy-dim:#aebfd1;--strategy-edge:#384d66;--strategy-gold:#ebca8b;--strategy-glass:#101b2af5;
+ color:var(--strategy-ink);font:500 13px/1.35 system-ui,sans-serif;
 }
-.strategy-map h2,.strategy-map h3,.strategy-map p,.strategy-map dl{margin:0}
-.strategy-header,.strategy-tools,.strategy-footer{
- padding:.55rem .7rem;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .65rem;
+.strategy-map [hidden]{display:none!important}
+.strategy-map :is(h1,h2,h3,p,dl){margin:0}
+.strategy-map :is(button,input,select,summary){
+ box-sizing:border-box;min-width:0;max-width:100%;margin:0;padding:.38rem .55rem;border:1px solid var(--strategy-edge);
+ border-radius:.35rem;color:var(--strategy-ink);background:#19283b;font:inherit;
 }
-.strategy-header{justify-content:space-between;background:linear-gradient(115deg,#26354a,#151d2b)}
-.strategy-header small,.strategy-caption{font-size:.77rem;color:#bacce0}
-.strategy-header small{color:#e4c28c;letter-spacing:.08em;text-transform:uppercase;font-weight:650}
-.strategy-header h2{color:#f3f5fa;font-size:clamp(1.05rem,2vw,1.42rem);line-height:1.15}
-.strategy-header a{font-size:.82rem;color:#f2d5a1;text-decoration:underline;text-underline-offset:.18em}
-.strategy-tools,.strategy-footer{border-top:1px solid #28394c;background:#131e2c}
-.strategy-map button,.strategy-map select,.strategy-map input{
- min-width:0;max-width:100%;margin:0;padding:.28rem .48rem;border:1px solid #405772;border-radius:.33rem;
- color:#ebf3ff;background:#172536;font:inherit;font-size:.81rem;
+.strategy-map button:not(:disabled):hover,.strategy-map summary:hover,.strategy-map button[aria-pressed=true]{
+ color:#ffe3a8;border-color:#96784f;background:#332b24;
 }
-.strategy-map button:not(:disabled):hover,.strategy-map button[aria-pressed=true]{color:#ffe0a6;border-color:#96784f;background:#312b26}
-.strategy-map :is(button,input,select,a,[tabindex]):focus-visible{outline:2px solid #f9d890;outline-offset:2px}
-.strategy-tools [hidden]{display:none}
-.strategy-tools label{display:flex;align-items:center;gap:.3rem;color:#cad9e8;font-size:.8rem}
-.strategy-layers,.strategy-search,.strategy-zoom,.strategy-legend{display:flex;align-items:center;flex-wrap:wrap;gap:.32rem}
-.strategy-search{flex:1;min-width:min(100%,13rem);flex-wrap:nowrap}
-.strategy-search .ui-search{flex:1;min-width:0}
-.strategy-search input{flex:1 1 7rem;width:100%}
+.strategy-map :is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid #f9d890;outline-offset:2px}
+.strategy-map button:disabled{opacity:.55}
 .strategy-chart{
- position:relative;height:clamp(24rem,54vh,39rem);overflow:hidden;background:radial-gradient(ellipse,#192941,#080e18 75%);
+ position:fixed;inset:0;z-index:1;overflow:hidden;background:radial-gradient(ellipse at 42% 52%,#202e46,#070d17);
  touch-action:none;cursor:grab;
 }
 .strategy-chart:active{cursor:grabbing}
 .strategy-chart svg{display:block;width:100%;height:100%}
-.strategy-chart .atlas-routes{pointer-events:none}
-.strategy-chart .strategy-event-ring{fill:none;stroke:#ffe09d;stroke-width:2;stroke-dasharray:3 2;pointer-events:none}
-.strategy-chart .strategy-route-order{pointer-events:none;fill:none;stroke-width:2.5;stroke-dasharray:6 4}
-.strategy-zoom{position:absolute;inset:auto .55rem .55rem auto;cursor:auto}
-.strategy-zoom button{min-width:2.05rem}
-.strategy-legend{padding:.42rem .7rem;border-top:1px solid #28394c;color:#c3d2e0;font-size:.74rem;gap:.27rem .66rem}
+.strategy-chart .atlas-system-label{font-size:var(--strategy-system-label,11px);stroke-width:var(--strategy-label-stroke,2px)}
+.strategy-chart .atlas-region-label{font-size:var(--strategy-region-label,13px);stroke-width:var(--strategy-label-stroke,2px)}
+.strategy-chart :is(.atlas-routes,.galactic-boundary,.strategy-route-order,.strategy-event-ring){pointer-events:none}
+.strategy-chart .strategy-event-ring{fill:none;stroke:#ffe09d;stroke-width:2;stroke-dasharray:3 2}
+.strategy-chart .strategy-route-order{fill:none;stroke-width:2.5;stroke-dasharray:6 4}
+.strategy-hud{
+ position:fixed;z-index:5;inset:var(--strategy-inset) var(--strategy-inset) auto;
+ display:grid;gap:.45rem;pointer-events:none;
+}
+.strategy-hud-row,.strategy-toolbar,.strategy-legend,.strategy-detail,.strategy-zoom{
+ border:1px solid var(--strategy-edge);border-radius:.52rem;background:var(--strategy-glass);
+ box-shadow:0 4px 18px #02071150;
+}
+.strategy-hud-row{
+ display:flex;align-items:center;justify-content:space-between;gap:.45rem .8rem;flex-wrap:wrap;
+ padding:.42rem .56rem;pointer-events:auto;
+}
+.strategy-hud-row:nth-child(2){padding:0;background:none;border:0;box-shadow:none;pointer-events:none}
+.strategy-hud-row:nth-child(2)>:is(.strategy-hud-controls,.strategy-search){
+ padding:.38rem;border:1px solid var(--strategy-edge);border-radius:.5rem;background:var(--strategy-glass);pointer-events:auto;
+}
+.strategy-brand{display:flex;align-items:center;gap:.55rem;min-width:0}
+.strategy-brand b{font-size:.98rem;letter-spacing:.015em}
+.strategy-brand-mark{display:grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:.45rem;background:#23374c;color:var(--strategy-gold);font-size:1.1rem}
+.strategy-readouts,.strategy-hud-controls,.strategy-layers,.strategy-search,.strategy-zoom,.strategy-legend{
+ display:flex;align-items:center;flex-wrap:wrap;gap:.33rem;
+}
+.strategy-readouts{color:var(--strategy-dim);gap:.35rem .7rem;font-variant-numeric:tabular-nums}
+.strategy-readouts b{color:var(--strategy-ink)}
+.strategy-hud-controls{justify-content:flex-start}
+.strategy-hud-controls [data-strategy-decision-link]{color:#ffe0a6;border-color:#836846}
+.strategy-hud-controls [data-strategy-dismiss]{border-color:#7994b0}
+.strategy-search{flex-wrap:nowrap;flex:0 1 17rem;min-width:min(100%,13rem)}
+.strategy-search .ui-search{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+.strategy-search input{width:100%;flex:1;min-width:0;padding-inline-end:1.75rem}
+.strategy-search .ui-clear{position:absolute;inset:auto .17rem auto auto;display:grid;place-items:center;padding:0;width:1.35rem;height:1.35rem;background:none;border:0}
+.strategy-search .ui-clear:disabled{visibility:hidden}
+.strategy-search .ui-clear svg{width:.82rem;height:.82rem}
+.strategy-search-status{
+ justify-self:end;margin:0;padding:.34rem .5rem;background:#172536;border:1px solid var(--strategy-edge);
+ border-radius:.35rem;color:#ffe0a6;pointer-events:none;
+}
+.strategy-search-status:empty{display:none}
+.strategy-menu{position:relative}
+.strategy-menu summary{cursor:pointer;white-space:nowrap}
+.strategy-menu nav{
+ position:absolute;z-index:2;top:calc(100% + .35rem);left:0;display:grid;gap:.32rem;
+ width:min(19rem,calc(100vw - 2rem));max-height:55dvh;overflow:auto;padding:.45rem;
+ background:#131e30;border:1px solid var(--strategy-edge);border-radius:.45rem;box-shadow:0 5px 25px #0009;
+}
+.strategy-menu nav>label{color:var(--strategy-dim);display:grid;gap:.3rem}
+.strategy-menu nav :is(select,button){width:100%;text-align:left}
+.strategy-menu .campaign-tools{display:block;padding:0;border:0;background:transparent;margin:0}
+.strategy-menu .campaign-tools-label{display:none}
+.strategy-menu .campaign-tools-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem}
+.strategy-toolbar,.strategy-zoom,.strategy-legend,.strategy-detail{position:fixed;z-index:4;padding:.38rem}
+.strategy-toolbar{left:var(--strategy-inset);bottom:var(--strategy-inset);display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+.strategy-toolbar label{display:flex;align-items:center;gap:.32rem;color:var(--strategy-dim)}
+.strategy-zoom{right:var(--strategy-inset);bottom:var(--strategy-inset)}
+.strategy-zoom button{min-width:2rem}
+.strategy-legend{left:var(--strategy-inset);bottom:calc(var(--strategy-inset) + 3.2rem);gap:.28rem .65rem;max-width:min(43rem,calc(100vw - 2*var(--strategy-inset)));color:#c3d2e0;font-size:.73rem;pointer-events:none}
 .strategy-legend span{display:inline-flex;align-items:center;gap:.28rem}
 .strategy-legend i{font-style:normal;color:var(--faction)}
-.strategy-detail{padding:.65rem .72rem;border-top:1px solid #28394c;display:grid;gap:.4rem;background:#111b29}
+.strategy-detail{
+ left:var(--strategy-inset);bottom:calc(var(--strategy-inset) + 6.35rem);
+ width:min(25rem,calc(100vw - 2*var(--strategy-inset)));max-height:45dvh;overflow:auto;
+ padding:.7rem;box-sizing:border-box;display:grid;gap:.42rem;
+}
 .strategy-detail h3{color:#eff5ff;font-size:1.12rem}
 .strategy-detail .strategy-place{color:var(--faction);font-weight:650}
+.strategy-caption{font-size:.77rem;color:#bacce0}
 .strategy-detail dl{display:flex;gap:.4rem;flex-wrap:wrap}
-.strategy-detail dl>div{flex:1 1 5.5rem;padding:.3rem .45rem;border:1px solid #2c4056;border-radius:.25rem;background:#0d1520}
+.strategy-detail dl>div{flex:1 1 5.5rem;padding:.3rem .44rem;border:1px solid #2c4056;border-radius:.25rem;background:#0d1520}
 .strategy-detail dt{color:#b0c2d5;font-size:.74rem}
 .strategy-detail dd{margin:0;font:650 .9rem system-ui,sans-serif}
 .strategy-detail .strategy-actions{display:flex;gap:.35rem;flex-wrap:wrap}
 .strategy-event-note{color:#f0d39d}
-.strategy-search-status{padding:0 .7rem;color:#eac18a;font-size:.77rem}
-.strategy-search-status:empty{display:none}
-.command-tools [data-strategy-toggle][aria-pressed=true]{color:#ffe0a6;border-color:#96784f;background:#312b26}
-@media(max-width:1130px){
- #mn .command-dashboard.strategy-open,.strategy-stage{grid-template-columns:minmax(0,1.36fr) minmax(15rem,1fr)}
-}
-@media(max-width:900px){
- #mn .command-dashboard.strategy-open,.strategy-stage{grid-template-columns:minmax(0,1fr)}
- .strategy-chart{height:clamp(19rem,60vw,31rem)}
+@media(max-width:680px){
+ .strategy-brand b{font-size:.87rem}
+ .strategy-hud-row{gap:.3rem}
+ .strategy-menu nav{left:auto;right:0}
+ .strategy-legend{display:none}
+ .strategy-chart svg:not(.atlas-zoom-close) .atlas-world:not(.atlas-selected,.atlas-landmark) .atlas-system-label{display:none}
+ .strategy-toolbar label{width:100%}
+ .strategy-toolbar{max-width:calc(100vw - 7rem)}
+ .strategy-map :is(button,input,select,summary){padding:.32rem .4rem}
+ .strategy-map input[type=search]{font-size:16px}
+ .strategy-zoom [data-strategy-zoom="0"]{font-size:0}
+ .strategy-zoom [data-strategy-zoom="0"]::after{content:'⌂';font-size:1rem}
+ html[data-strategy-fullscreen] #app :is(#mn[data-strategy-window],.strategy-stage){
+  inset:auto var(--strategy-inset) calc(var(--strategy-inset) + 3.45rem) auto;
+  max-height:min(65dvh,calc(100dvh - var(--strategy-window-top) - 4.2rem));
+ }
+ .strategy-detail{bottom:calc(var(--strategy-inset) + 5.15rem)}
 }
 </style></head><body><div id="app"></div>
 <script>
@@ -7476,10 +7548,11 @@ const atlasUnderlay=`<defs>
  <path d="M749 67 792 60 833 84 822 122 774 124 745 101Z" fill="#477984" fill-opacity=".32" stroke="#8cbbc3" stroke-opacity=".57"/>
  <rect width="${atlasW}" height="${atlasH}" fill="url(#atlasGrid)"/>
  <g fill="#91abcf" font-size="12" font-family="system-ui" opacity=".8">${atlasGridRuler}</g>`;
-const atlasRegionLabels=[
+const atlasRegions=[
  ['Unbekannte Regionen',44,418],['Äußerer Rand',493,55],['Mittlerer Rand',165,759],['Expansionsregion',163,657],
  ['Innerer Rand',161,561],['Kolonien',245,568],['Kernwelten',279,510],['Tiefer Kern',360,511],['Huttenraum',767,494],['Industriesektor',741,83]
-].map(([label,x,y])=>`<text x="${x}" y="${y}" class="atlas-region-label">${label}</text>`).join('');
+];
+const atlasRegionLabels=(projection=1)=>atlasRegions.map(([label,x,y])=>`<text x="${x*projection}" y="${y}" class="atlas-region-label">${label}</text>`).join('');
 const atlasRouteMarkup=atlasRoutes.map(([name,color,points])=>{
  const locations=points.map(point=>atlasLocations[atlasSystemIds.get(atlasNameKey(point))]).filter(Boolean);
  return `<polyline points="${locations.map(({x,y})=>x.toFixed(1)+','+y.toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="2" opacity=".78"><title>${name}</title></polyline>`;
@@ -7490,11 +7563,13 @@ function atlasGraphic(strategy=null){
  const active=strategy?.active??warMapIndex(),side=strategy?.side??galacticPerspective();
  const chart=live?'strategy-atlas-chart':'atlas-chart';
  const underlay=live?atlasUnderlay.replace(/\batlas(Glow|Grid|Cloud)\b/g,'strategyAtlas$1'):atlasUnderlay;
- const history=!live&&galacticFrame();
- return `<svg id="${chart}" viewBox="0 0 ${atlasW} ${atlasH}" aria-label="${tr('Galaktische Sternenkarte','Galactic star map')}" role="group">
- ${underlay}<g class="atlas-routes">${atlasRouteMarkup}</g>${atlasRegionLabels}
- ${strategy?.mode==='military'||strategy?.mode==='supply'?strategyOrderPaths(active,side):''}
- ${atlasLocations.map(({x,y,name,priority},i)=>{
+ const history=!live&&galacticFrame(),projection=strategy?.projection??1;
+ return `<svg id="${chart}" viewBox="0 0 ${atlasW*projection} ${atlasH}" aria-label="${tr('Galaktische Sternenkarte','Galactic star map')}" role="group">
+ ${live?'<g transform="scale('+projection+' 1)">':''}${underlay}<g class="atlas-routes">${atlasRouteMarkup}</g>
+ ${strategy?.mode==='military'||strategy?.mode==='supply'?strategyOrderPaths(active,side):''}${live?'</g>':''}
+ ${atlasRegionLabels(projection)}
+ ${atlasLocations.map(({x:mapX,y,name,priority},i)=>{
+  const x=mapX*projection;
   if(!expansionCampaignWorld(i))return '';
   const owner=galacticDisplayOwner(i,live),selected=i===(strategy?.world??PS),spot=selected?5.5:priority?3.5:2.1;
   const war=history?'':warMapStatus(i,active,side),layer=galacticMapClassValue(i,active,shadowIntel.get(i),strategy);
@@ -9171,11 +9246,11 @@ function startEmpireTest(){
  }
  legacyFoundEmpire(1);
 }
-function campaignToolBar(){
+function campaignToolBar(includeStrategy=true){
  return `<nav class="campaign-tools" aria-label="Spielverwaltung"><span class="campaign-tools-label">Spielverwaltung</span>${g.testMode?`<span class="test-status">${tr('Testmodus','Test mode')}</span>`:''}<div class="campaign-tools-actions">
  <button data-command-tool="save" onclick="slots(0)">Speichern</button><button data-command-tool="load" onclick="slots(1)">Laden</button><button data-command-tool="transfer" onclick="saveTransfer()">Export / Import</button><button data-command-tool="guide" onclick="openHandbook()">Spielanleitung</button>
  <button data-command-tool="settings" onclick="opt()">Einstellungen</button>${!g.im.on?`<button data-command-tool="test" onclick="developerTools()">${tr('Entwickler- und Testfunktionen','Developer and Testing Functions')}</button>`:''}
- ${strategyTimed()?strategyToggleMarkup():''}<button data-command-tool="menu" onclick="home()">Menü</button></div></nav>`;
+ ${includeStrategy&&strategyStageActive()?strategyToggleMarkup():''}<button data-command-tool="menu" onclick="home()">Menü</button></div></nav>`;
 }
 function currentDeleteButton(){
  return `<button onclick="confirmCampaignRemoval(null,document.getElementById('campaign-settings'))">${tr('Aktuellen Spielstand löschen','Delete current save')}</button>`;
@@ -39191,7 +39266,7 @@ function commandShell(tabs){
  return '<div class="command-shell" data-era="'+civilian+'" data-epoch="'+g.campaign.epoch+'" data-command-tab="'+guideEscape(tab)+'">'+
   '<div class="command-sticky"><div class="command-status-header">'+commandMasterHeader()+'<div id="power-balance"></div></div>'+commandQuickTools()+'</div>'+
   '<div class="command-workspace">'+commandNavigation(tabs)+'<div class="command-content">'+campaignProgress()+
-  '<main id="mn" tabindex="-1"></main><aside id="command-secondary" data-command-split hidden></aside></div></div></div>';
+  '<main id="mn" tabindex="-1"'+(strategyState.enabled&&strategyState.window==='game'?' data-strategy-window="'+guideEscape(tab)+'"':'')+'></main><aside id="command-secondary" data-command-split hidden></aside></div></div></div>';
 }
 function commandRefresh(){
  if(galacticAnimation&&(tab!=='map'||timedGuideScreen()))galacticStopAnimation();
@@ -48267,10 +48342,12 @@ window.addEventListener('storage',event=>{
 
 /* ===== EXPERIMENTELLE STRATEGIEANSICHT ===== */
 const strategyModes=['political','military','economy','supply'];
-const strategyState={enabled:false,side:'',mode:'political',world:-1,eventKey:'',x:0,y:0,zoom:1};
+const strategyState={enabled:false,side:'',mode:'political',world:-1,eventKey:'',x:0,y:0,zoom:1,projection:1,window:'',tab:''};
 const strategyTimed=()=>Boolean(inG&&g&&!g.ov&&(g.sitting||g.office||g.im.c?.audience));
+const strategyStageActive=()=>strategyTimed()||Boolean(inG&&g&&!g.ov&&g.campaign.transition);
 function strategyReset(){
- Object.assign(strategyState,{enabled:false,side:'',mode:'political',world:-1,eventKey:'',x:0,y:0,zoom:1});
+ strategyDetach();
+ Object.assign(strategyState,{enabled:false,side:'',mode:'political',world:-1,eventKey:'',x:0,y:0,zoom:1,projection:1,window:'',tab:''});
 }
 function strategyToggleMarkup(){
  return '<button type="button" data-strategy-toggle aria-pressed="false" onclick="strategyToggle(this)">'+
@@ -48284,19 +48361,13 @@ function strategyUpdateToggle(active){
  }
 }
 function strategyToggle(button){
- if(!inG||!g||g.ov||g.campaign.transition)return;
- const onDashboard=Boolean(A.querySelector('#mn .command-dashboard'));
- const timed=strategyTimed();
- if(!timed&&!onDashboard){
-  if(!commandCanNavigate())return;
-  strategyState.enabled=true;
-  commandNavigate(g.im.on?'throne':'lage');
-  A.querySelector('[data-strategy-toggle]')?.focus({preventScroll:true});
-  return;
- }
+ if(!inG||!g||g.ov||(!strategyStageActive()&&!A.querySelector(':scope > .command-shell')))return;
  strategyState.enabled=!strategyState.enabled;
- if(timed)strategyRefreshStage();else strategyRefresh();
- if(button?.isConnected)button.focus({preventScroll:true});
+ strategyState.window='';
+ strategyState.tab=tab;
+ if(strategyStageActive())strategyRefreshStage();else strategyRefresh();
+ const focus=strategyState.enabled?strategySurface?.querySelector('[data-strategy-toggle]'):A.querySelector('[data-strategy-toggle]');
+ (focus??button)?.focus({preventScroll:true});
 }
 function strategySide(){
  return warSides().includes(strategyState.side)?strategyState.side:activeFaction();
@@ -48320,52 +48391,163 @@ function strategyOrderPaths(active,side){
     guideEscape(warMapOrderLabel(o))+'</title></path>';
   }).join('');
 }
-function strategyMakePanel(timed){
+
+let strategySurface=null,strategyResize=null;
+function strategyWindowTitle(){
+ if(strategyStageActive())return tr('Entscheidung läuft','Decision in progress');
+ if(g.m==='rep')return tr('Rundenbericht','Round report');
+ if(g.m==='fx')return tr('Folgen ansehen','View consequences');
+ return tr('Entscheidung offen','Decision pending');
+}
+function strategyOpenGame(key){
+ if(!commandCanNavigate()||!commandTabs().some(item=>item.key===key))return;
+ strategyState.window='game';
+ if(tab===key)strategyRefresh();else commandNavigate(key);
+ A.querySelector('#mn[data-strategy-window]')?.focus({preventScroll:true});
+}
+function strategyCloseWindow(){
+ if(strategyStageActive())return;
+ strategyState.window='';
+ galacticStopAnimation();
+ strategySyncWindows();
+ strategySurface?.querySelector('[data-strategy-decision-link]')?.focus({preventScroll:true});
+}
+function strategySyncWindows(){
+ if(!strategySurface)return;
+ const stage=strategyStageActive(),main=A.querySelector('#mn'),showGame=!stage&&strategyState.window==='game';
+ const showSystem=!stage&&strategyState.window==='system';
+ if(main){
+  if(showGame)main.dataset.strategyWindow=tab;
+  else main.removeAttribute('data-strategy-window');
+ }
+ strategySurface.querySelector('[data-strategy-detail]').hidden=!showSystem;
+ const dismiss=strategySurface.querySelector('[data-strategy-dismiss]');
+ dismiss.hidden=stage||(!showGame&&!showSystem);
+ for(const button of strategySurface.querySelectorAll('[data-strategy-section], [data-strategy-decision-link]')){
+  button.disabled=stage;
+  button.setAttribute('aria-pressed',String(showGame&&button.dataset.strategySection===tab));
+ }
+}
+function strategyChrome(panel){
+ const stage=strategyStageActive(),homeTab=g.im.on?'throne':'lage';
+ const decision=panel.querySelector('[data-strategy-decision-link]');
+ decision.textContent=strategyWindowTitle();
+ decision.dataset.strategySection=homeTab;
+ const shortcuts=panel.querySelector('[data-strategy-shortcuts]');
+ const version=g.im.on?'imp':'rep',key=version+':'+gameLanguage;
+ if(shortcuts.dataset.era!==key){
+  shortcuts.dataset.era=key;
+  shortcuts.innerHTML=[
+   [g.im.on?'economy':'wirt',tr('Wirtschaft','Economy')],
+   [g.im.on?'army':'mil',tr('Militär','Military')],
+   [g.im.on?'gov':'sen',tr(g.im.on?'Regierung':'Senat',g.im.on?'Government':'Senate')]
+  ].filter(([tabKey])=>commandTabs().some(item=>item.key===tabKey)).map(([tabKey,label])=>
+   '<button type="button" data-strategy-section="'+tabKey+'">'+label+'</button>').join('');
+  panel.querySelector('[data-strategy-sections]').innerHTML='<option value="">'+tr('Bereich wählen …','Choose a section …')+'</option>'+
+   commandTabs().map(item=>'<option value="'+item.key+'">'+guideEscape(item.label)+'</option>').join('');
+  panel.querySelector('[data-strategy-management]').innerHTML=campaignToolBar(false);
+ }
+ panel.querySelector('[data-strategy-readouts]').innerHTML='<span>'+tr('Runde','Round')+' <b>'+g.r+'</b></span><span>'+
+  guideEscape(localizeText(campaignDate()))+'</span><span class="command-wallet" aria-label="'+
+  tr('Staatskassen','Treasuries')+'">'+commandWalletMarkup()+'</span>';
+ panel.querySelector('[data-strategy-next]').hidden=g.m!=='rep'||stage;
+ panel.querySelector('.strategy-menu').hidden=stage;
+ shortcuts.hidden=stage;
+ strategySyncWindows();
+}
+function strategyMakePanel(){
  const panel=document.createElement('section');
  panel.className='strategy-map';
  panel.setAttribute('data-untranslated','');
  panel.setAttribute('aria-label',tr('Experimentelle Galaktische Strategieansicht','Experimental galactic strategy view'));
- panel.innerHTML='<header class="strategy-header"><div><small>'+tr('Experimentelle Ansicht','Experimental view')+
-  '</small><h2>'+tr('Galaktisches Kommando','Galactic command')+'</h2></div>'+
-  (timed?'':'<a href="#ev" data-strategy-decision-link></a>')+'</header>'+
-  '<div class="strategy-tools"><div class="strategy-layers" role="group" aria-label="'+tr('Kartenebenen','Map layers')+'">'+
-  strategyModes.map(mode=>'<button type="button" data-strategy-mode="'+mode+'">'+tr(...galacticModes[mode])+'</button>').join('')+
-  '</div><label data-strategy-perspective>'+tr('Perspektive','Perspective')+' <select data-strategy-side></select></label>'+
+ panel.innerHTML='<div class="strategy-chart" tabindex="0" role="group" aria-label="'+tr(
+  'Sternenkarte. Pfeiltasten zum Verschieben, Plus und Minus zum Zoomen.','Star map. Arrow keys pan, plus and minus zoom.')+
+  '"><div data-strategy-graphic style="height:100%"></div></div>'+
+  '<header class="strategy-hud"><div class="strategy-hud-row"><div class="strategy-brand">'+
+  '<span class="strategy-brand-mark" aria-hidden="true">✦</span><b>'+tr('Galaktisches Kommando','Galactic command')+'</b></div>'+
+  '<div class="strategy-readouts" data-strategy-readouts></div>'+
+  '<div class="strategy-hud-controls"><button type="button" data-strategy-next>'+tr('Nächste Runde ›','Next round ›')+'</button>'+
+  '<button type="button" data-strategy-toggle aria-pressed="true" onclick="strategyToggle(this)">'+tr('Kommandozentrale','Command center')+'</button></div></div>'+
+  '<div class="strategy-hud-row"><div class="strategy-hud-controls"><button type="button" data-strategy-decision-link></button>'+
+  '<span class="strategy-hud-controls" data-strategy-shortcuts></span><details class="strategy-menu"><summary>'+tr('Weitere Bereiche','More sections')+
+  '</summary><nav aria-label="'+tr('Spielbereiche','Game sections')+'"><label>'+tr('Spielbereiche','Game sections')+
+  '<select data-strategy-sections></select></label><div data-strategy-management></div></nav></details>'+
+  '<button type="button" data-strategy-dismiss hidden>'+tr('Fenster schließen ×','Close panel ×')+'</button></div>'+
   '<div class="strategy-search" role="search"><input type="search" data-strategy-query list="strategy-system-names" autocomplete="off" aria-label="'+
   tr('System suchen','Find a system')+'" placeholder="'+tr('System suchen …','Find a system …')+'"><datalist id="strategy-system-names">'+
   atlasAlphabetic.map(i=>'<option value="'+guideEscape(PD[i][0])+'"></option>').join('')+'</datalist>'+
   '<button type="button" data-strategy-find>'+tr('Suchen','Search')+'</button></div></div>'+
-  '<p class="strategy-search-status" data-strategy-search-status aria-live="polite"></p>'+
-  '<div class="strategy-chart" tabindex="0" role="group" aria-label="'+tr(
-   'Sternenkarte. Pfeiltasten zum Verschieben, Plus und Minus zum Zoomen.','Star map. Arrow keys pan, plus and minus zoom.')+
-  '"><div data-strategy-graphic style="height:100%"></div><div class="strategy-zoom">'+
-  '<button type="button" data-strategy-zoom="-1" aria-label="'+tr('Verkleinern','Zoom out')+'">−</button>'+
+  '<p class="strategy-search-status" data-strategy-search-status aria-live="polite"></p></header>'+
+  '<div class="strategy-toolbar"><div class="strategy-layers" role="group" aria-label="'+tr('Kartenebenen','Map layers')+'">'+
+  strategyModes.map(mode=>'<button type="button" data-strategy-mode="'+mode+'">'+tr(...galacticModes[mode])+'</button>').join('')+
+  '</div><label data-strategy-perspective>'+tr('Perspektive','Perspective')+' <select data-strategy-side></select></label></div>'+
+  '<div class="strategy-zoom"><button type="button" data-strategy-zoom="-1" aria-label="'+tr('Verkleinern','Zoom out')+'">−</button>'+
   '<button type="button" data-strategy-zoom="1" aria-label="'+tr('Vergrößern','Zoom in')+'">+</button>'+
-  '<button type="button" data-strategy-zoom="0">'+tr('Übersicht','Fit map')+'</button></div></div>'+
-  '<div class="strategy-legend" data-strategy-legend></div><div class="strategy-detail" data-strategy-detail></div>';
+  '<button type="button" data-strategy-zoom="0" aria-label="'+tr('Gesamte Galaxis anzeigen','Fit the entire galaxy')+'">'+tr('Übersicht','Fit map')+'</button></div>'+
+  '<div class="strategy-legend" data-strategy-legend></div><div class="strategy-detail" data-strategy-detail hidden></div>';
  strategyBind(panel);
  return panel;
+}
+function strategyProject(panel){
+ const chart=panel.querySelector('.strategy-chart'),s=strategyState;
+ const projection=C(chart.clientWidth/Math.max(1,chart.clientHeight)*atlasH/atlasW,.42,2.6);
+ if(Math.abs(projection-s.projection)<.0001)return false;
+ s.x*=projection/s.projection;s.projection=projection;
+ return true;
+}
+function strategyMeasure(panel){
+ const bottom=panel.querySelector('.strategy-hud').getBoundingClientRect().bottom;
+ document.documentElement.style.setProperty('--strategy-hud-bottom',bottom+'px');
+}
+function strategyAttach(){
+ if(strategySurface?.dataset.language===gameLanguage)return strategySurface;
+ strategyDetach();
+ strategySurface=strategyMakePanel();
+ strategySurface.dataset.language=gameLanguage;
+ document.body.append(strategySurface);
+ document.documentElement.setAttribute('data-strategy-fullscreen','');
+ strategyProject(strategySurface);
+ strategyResize=new ResizeObserver(()=>{
+  if(!strategySurface)return;
+  if(strategyProject(strategySurface))strategyPaint(strategySurface);
+  strategyMeasure(strategySurface);
+ });
+ strategyResize.observe(strategySurface.querySelector('.strategy-chart'));
+ strategyResize.observe(strategySurface.querySelector('.strategy-hud'));
+ return strategySurface;
+}
+function strategyDetach(){
+ if(!strategySurface)return;
+ strategyResize?.disconnect();strategyResize=null;
+ strategySurface.remove();strategySurface=null;
+ document.documentElement.removeAttribute('data-strategy-fullscreen');
+ document.documentElement.style.removeProperty('--strategy-hud-bottom');
+ A.querySelector('#mn[data-strategy-window]')?.removeAttribute('data-strategy-window');
 }
 function strategyViewBox(panel){
  const svg=panel.querySelector('[data-strategy-graphic] svg');
  if(!svg)return;
- const s=strategyState,w=atlasW/s.zoom,h=atlasH/s.zoom;
- s.x=C(s.x,0,atlasW-w);s.y=C(s.y,0,atlasH-h);
+ const s=strategyState,fullWidth=atlasW*s.projection,w=fullWidth/s.zoom,h=atlasH/s.zoom;
+ s.x=C(s.x,0,fullWidth-w);s.y=C(s.y,0,atlasH-h);
  svg.setAttribute('viewBox',s.x+' '+s.y+' '+w+' '+h);
+ const pixels=Math.min(svg.clientWidth/w,svg.clientHeight/h)||1;
+ svg.style.setProperty('--strategy-system-label',11.5/pixels+'px');
+ svg.style.setProperty('--strategy-region-label',13/pixels+'px');
+ svg.style.setProperty('--strategy-label-stroke',2.4/pixels+'px');
  svg.classList.toggle('atlas-zoom-medium',s.zoom>=1.8);
  svg.classList.toggle('atlas-zoom-close',s.zoom>=3.65);
 }
 function strategyCenter(world,minimumZoom=2.1){
  const spot=atlasLocations[world],s=strategyState;
  s.zoom=Math.max(s.zoom,minimumZoom);
- s.x=spot.x-atlasW/s.zoom/2;
+ s.x=(spot.x-atlasW/s.zoom/2)*s.projection;
  s.y=spot.y-atlasH/s.zoom/2;
 }
 function strategyZoom(panel,direction,origin){
  const s=strategyState,old=s.zoom;
  if(!direction){s.zoom=1;s.x=s.y=0;}
  else {
-  const x=origin?.x??s.x+atlasW/old/2,y=origin?.y??s.y+atlasH/old/2;
+  const x=origin?.x??s.x+atlasW*s.projection/old/2,y=origin?.y??s.y+atlasH/old/2;
   s.zoom=C(old*(direction>0?1.32:1/1.32),1,7);
   s.x=x-(x-s.x)*old/s.zoom;
   s.y=y-(y-s.y)*old/s.zoom;
@@ -48375,6 +48557,7 @@ function strategyZoom(panel,direction,origin){
 function strategySelection(panel,world,focus=false){
  if(!expansionCampaignWorld(world))return;
  strategyState.world=world;
+ if(!strategyStageActive())strategyState.window='system';
  if(focus)strategyCenter(world);
  strategyPaint(panel);
 }
@@ -48408,10 +48591,8 @@ function strategySystemInfo(i,side,active,eventWorld){
 }
 function strategyPaint(panel,active=warMapIndex()){
  const side=strategySide(),mode=strategyState.mode,eventWorld=strategyEventWorld(),world=strategyState.world;
- const graphic=panel.querySelector('[data-strategy-graphic]'),decision=panel.querySelector('[data-strategy-decision-link]');
- if(decision)decision.textContent=g.m==='rep'?tr('Zum Rundenbericht ↓','Go to round report ↓'):
-  g.m==='fx'?tr('Zu den Folgen ↓','Go to consequences ↓'):tr('Zur Entscheidung ↓','Go to decision ↓');
- graphic.innerHTML=atlasGraphic({side,mode,world,eventWorld,active});
+ const graphic=panel.querySelector('[data-strategy-graphic]');
+ graphic.innerHTML=atlasGraphic({side,mode,world,eventWorld,active,projection:strategyState.projection});
  strategyViewBox(panel);
  const tags=(items)=>items.map(([label,mark,color])=>'<span><i aria-hidden="true" style="--faction:'+color+'">'+mark+'</i>'+guideEscape(label)+'</span>').join('');
  const owners=new Set(atlasAlphabetic.map(i=>galacticDisplayOwner(i,true)));
@@ -48428,6 +48609,8 @@ function strategyPaint(panel,active=warMapIndex()){
  const picker=panel.querySelector('[data-strategy-side]');
  if(picker.options.length!==warSides().length)picker.innerHTML=warSides().map(f=>'<option value="'+f+'">'+guideEscape(galacticName(f))+'</option>').join('');
  picker.value=side;picker.parentElement.hidden=picker.options.length<2;
+ strategyChrome(panel);
+ strategyMeasure(panel);
 }
 function strategyBind(panel){
  const chart=panel.querySelector('.strategy-chart'),search=panel.querySelector('[data-strategy-query]');
@@ -48451,10 +48634,21 @@ function strategyBind(panel){
  panel.querySelector('[data-strategy-side]').onchange=event=>{
   strategyState.side=event.target.value;strategyPaint(panel);
  };
+ panel.querySelector('[data-strategy-sections]').onchange=event=>{
+  const key=event.target.value;
+  if(!key)return;
+  event.target.value='';
+  event.target.closest('details').open=false;
+  strategyOpenGame(key);
+ };
  panel.onclick=event=>{
   const button=event.target.closest('button');
   if(!button)return;
-  if(button.dataset.strategyMode){strategyState.mode=button.dataset.strategyMode;strategyPaint(panel);}
+  if(button.hasAttribute('data-strategy-dismiss'))strategyCloseWindow();
+  else if(button.dataset.strategySection)strategyOpenGame(button.dataset.strategySection);
+  else if(button.hasAttribute('data-strategy-next')&&g.m==='rep'&&!strategyStageActive()){
+   strategyOpenGame(g.im.on?'throne':'lage');round();
+  }else if(button.dataset.strategyMode){strategyState.mode=button.dataset.strategyMode;strategyPaint(panel);}
   else if(Object.hasOwn(button.dataset,'strategyZoom'))strategyZoom(panel,Number(button.dataset.strategyZoom));
   else if(button.hasAttribute('data-strategy-find'))find();
   else if(button.hasAttribute('data-strategy-event')){
@@ -48463,8 +48657,8 @@ function strategyBind(panel){
    chart.focus({preventScroll:true});
   }else if(!warBlocked()){
    const world=strategyState.world,side=strategySide();
-   if(button.hasAttribute('data-strategy-world'))galacticOpenWorld(world);
-   else if(button.hasAttribute('data-strategy-yard'))warOpenShipyard('sites',side,'all',world);
+   if(button.hasAttribute('data-strategy-world')){strategyState.window='game';galacticOpenWorld(world);}
+   else if(button.hasAttribute('data-strategy-yard')){strategyState.window='game';warOpenShipyard('sites',side,'all',world);}
    else if(button.dataset.strategyOrder)warPlanner(world,side,button.dataset.strategyOrder);
   }
  };
@@ -48473,17 +48667,18 @@ function strategyBind(panel){
  },{passive:false});
  chart.onpointerdown=event=>{
   if(event.button!==0||event.target.closest('button'))return;
+  panel.querySelector('.strategy-menu').open=false;
   const matrix=chart.querySelector('svg')?.getScreenCTM();
   if(!matrix)return;
   drag={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,
-   scale:matrix.a,world:event.target.closest('[data-atlas-world]')?.dataset.atlasWorld};
+   scaleX:matrix.a,scaleY:matrix.d,world:event.target.closest('[data-atlas-world]')?.dataset.atlasWorld};
  };
  chart.onpointermove=event=>{
   if(drag?.id!==event.pointerId)return;
   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
   if(!drag.moved&&Math.hypot(dx,dy)<5)return;
   if(!drag.moved){drag.moved=true;chart.setPointerCapture(event.pointerId);}
-  strategyState.x-=dx/drag.scale;strategyState.y-=dy/drag.scale;
+  strategyState.x-=dx/drag.scaleX;strategyState.y-=dy/drag.scaleY;
   drag.x=event.clientX;drag.y=event.clientY;strategyViewBox(panel);
  };
  chart.onpointerup=event=>{
@@ -48512,36 +48707,51 @@ function strategyPrepare(){
  if(!expansionCampaignWorld(strategyState.world))strategyState.world=galacticCommandSeat(strategySide());
  if(!expansionCampaignWorld(strategyState.world))strategyState.world=atlasAlphabetic[0];
 }
+
 function strategyRefresh(){
- const dashboard=A.querySelector('#mn .command-dashboard');
- const active=Boolean(strategyState.enabled&&dashboard&&!strategyTimed());
- strategyUpdateToggle(active);
- if(!dashboard)return;
- dashboard.classList.toggle('strategy-open',active);
- let panel=dashboard.querySelector(':scope > .strategy-map');
- if(!active){panel?.remove();return;}
+ const shell=A.querySelector(':scope > .command-shell');
+ strategyUpdateToggle(strategyState.enabled);
+ if(!strategyState.enabled||!shell){
+  if(!strategyStageActive())strategyDetach();
+  return;
+ }
+ if(strategyState.tab!==tab&&strategyState.tab!=='')strategyState.window='game';
+ strategyState.tab=tab;
+ const panel=strategyAttach();
  strategyPrepare();
- if(!panel){panel=strategyMakePanel(false);dashboard.prepend(panel);}
  strategyPaint(panel);
 }
 function strategyRefreshStage(){
- if(!strategyTimed()||A.querySelector(':scope > .command-shell'))return;
+ if(A.querySelector(':scope > .command-shell'))return;
  const stage=A.querySelector(':scope > .strategy-stage');
- if(!strategyState.enabled){
-  if(stage)stage.replaceWith(...stage.querySelector('.strategy-stage-main').childNodes);
-  strategyUpdateToggle(false);return;
+ if(!strategyState.enabled||!strategyStageActive()){
+  if(stage)stage.replaceWith(...stage.childNodes);
+  strategyDetach();
+  strategyUpdateToggle(false);
+  return;
  }
- strategyUpdateToggle(true);
  if(stage)return;
+ const window=document.createElement('section');
+ window.className='strategy-stage';
+ window.setAttribute('aria-label',tr('Laufende Entscheidung','Current decision'));
+ window.tabIndex=-1;
+ window.append(...A.childNodes);
+ A.append(window);
+ strategyState.tab='@stage';
+ strategyState.window='game';
+ const panel=strategyAttach();
  strategyPrepare();
- const shell=document.createElement('div'),contents=document.createElement('div'),panel=strategyMakePanel(true);
- shell.className='strategy-stage';contents.className='strategy-stage-main';
- contents.append(...A.childNodes);
- shell.append(panel,contents);A.append(shell);
  strategyPaint(panel);
 }
 function strategyInit(){
  new MutationObserver(strategyRefreshStage).observe(A,{childList:true});
+ document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||!strategyState.enabled||strategyStageActive()||
+    document.querySelector('dialog[open]')||event.target.matches?.('input,select,textarea,[contenteditable=true]'))return;
+  const menu=strategySurface?.querySelector('.strategy-menu');
+  if(menu?.open){event.preventDefault();menu.open=false;menu.querySelector('summary').focus();return;}
+  if(strategyState.window){event.preventDefault();strategyCloseWindow();}
+ });
 }
 
 initializeLanguage();uiControlsInit();strategyInit();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();registerShadowEnding();registerShadowSenate();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();registerShadowStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();menuInit();home();
