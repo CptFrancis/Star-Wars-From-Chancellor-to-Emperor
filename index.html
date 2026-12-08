@@ -27020,7 +27020,7 @@ function ap(s){
  }
 }
 const snap=()=>({...g.R,...g.S,ver:g.ver,fro:g.fro,...g.o,...g.im,...g.cv,th:thr()});
-function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
+function dif(s){const n=snap();return'<ul>'+Object.keys(LB).filter(k=>n[k]!==s[k]).map(k=>{const d=n[k]-s[k],cl=k=='fro'?'':(((k=='ver'||k=='th'||k=='rb'||k in g.o)?d<0:d>0)?'up':'dn');return`<li class="${cl}" data-outcome-metric="${k}">${LB[k]}: ${['kas','res','ik'].includes(k)?credit(sg(d)):sg(d)}${k=='fro'?(d>0?' (Vorteil Republik)':' (Vorteil Separatisten)'):''}</li>`}).join('')+'</ul>'}
 function neu(withTutorial=false){menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=null;MS=MT=MC='';PS=0;g={language:gameLanguage,d:cfg.d,r:0,R:{sen:70,inf:55,wir:60,kas:START_CREDITS,mil:55,vol:60,jed:65,klo:60},S:{doo:70,einf:55,wirs:60,res:START_CREDITS,dro:55,mils:55,sys:60,fue:65},ver:5,mis:10,fro:50,b:[1,1],f:{},u:{},p:[],q:[],qi:0,m:'ev',nt:[],lg:['Spielbeginn: Die Klonkriege toben. Zwei Masken, ein Meister.'],h:[],rep:'',pl:'',n:0,ov:'',st:{inc:0,exp:0,si:0,se:0}};expansionState(g).personaRevision=characterPersonaRevision;mig(g);galacticResetView();galacticCaptureHistory();if(withTutorial)g.guideTraining.republic.status='active';VH='';inG=1;statCampaignData().created=Date.now();statsActivity(Date.now(),true);statsSnapshot('start');round()}
 function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();rememberPowerShare();g.r++;g.m='ev';g.pl='';g.qi=0;g.nt=[];g.fx='';
  hierarchyRound();expansionProgramsRound(g.nt);shadowRound(g.nt);warRound(g.nt);holoRound();
@@ -27584,7 +27584,7 @@ function dans(i){
   bankingHearingApply('rep',s.question,s.order[i]);
   const fiscalResult=s.question===fiscalSenateId?fiscalHearingApply('rep',s.order[i]):'';
   ap(effect);s.hard=style==='h';s.tone+=s.hard?1:-1;
-  s.result=`<p><i>Du antwortest: „${hierarchyStoryText(answer)}“</i></p>${fiscalResult?'<p>'+fiscalResult+'</p>':''}`;
+  s.result=`<p><i>Du antwortest: „${safeText(hierarchyStoryText(answer,false))}“</i></p>${fiscalResult?'<p>'+fiscalResult+'</p>':''}`;
   log('Senat: '+hierarchyStoryText(q.w)+' – '+hierarchyStoryText(answer));
  }
  journalQuestion(s,sessionTypes[s.type][0],sessionTypes[s.type][3],hierarchyStoryText(q.w),hierarchyStoryText(q.t),i<0?'Keine Antwort vor Ablauf der Frist':hierarchyStoryText(q.a[s.order[i]][0]),i<0,before);
@@ -28117,7 +28117,7 @@ function senateRecordRivalries(session,ballots){
   for(const [id,other] of [[a,b],[b,a]])
    changeCharacter(id,{note:[label[0]+' · '+characterName(other),label[1]+' · '+characterName(other)],source});
  }
- return disputes.length?'<p><strong>'+tr(...label)+'</strong> · '+disputes.map(pair=>pair.map(id=>guideEscape(characterName(id))).join(' / ')).join(', ')+'</p>':'';
+ return disputes.length?'<p><strong>'+label[0]+'</strong> · '+disputes.map(pair=>pair.map(id=>guideEscape(characterName(id))).join(' / ')).join(', ')+'</p>':'';
 }
 function intrigue(i,k,paymentConfirmed=false){
  const quote=senateIntrigueForecast(i,k);
@@ -28565,7 +28565,7 @@ function senateArchiveItem(entry){
   tr('Runde','Round')+' '+localizedNumber(entry.round)+(typeof entry.senateBallot?.year==='string'?' · '+guideEscape(localizeText(entry.senateBallot.year)):'')+'</p>'+
   counts+(ballot?'<p data-senate-archive-outcome>'+ (ballot.won?tr('Vorlage angenommen','Motion carried'):tr('Vorlage abgelehnt','Motion defeated'))+
    ' · '+tr('Erforderliche Zustimmung','Required votes in favor')+' '+localizedNumber(senateMajority(ballot).required)+'</p>':'')+
-  (ballot?.seatArchitecture===1?'<p>'+tr('Frühere Sitzarchitektur','Earlier seat architecture')+' · '+localizedNumber(type)+' · '+journalText(entry.result)+'</p>':'')+
+  (ballot?.seatArchitecture===1?'<p>'+tr('Frühere Sitzarchitektur','Earlier seat architecture')+' · '+localizedNumber(type)+' · '+safeText(journalTextPlain(entry.result))+'</p>':'')+
   '<details data-senate-archive-detail><summary>'+tr('Sitzungsprotokoll','Session record')+'</summary>'+
   (questions.length?'<ol>'+questions.map(q=>'<li><strong>'+guideEscape(journalTextPlain(q.speaker))+'</strong><p>'+
     guideEscape(journalTextPlain(q.prompt))+'</p><p>'+ (q.timedOut?tr('Zeit abgelaufen','Time expired'):guideEscape(journalTextPlain(q.answer)))+
@@ -33450,7 +33450,10 @@ function initializeLanguage(){
    const source=node.data,prior=translatedNodes.get(node);
    if(prior?.result===source)return;
    const priced=creditButtonPrice(node,source);
-   const text=parent.closest('[data-untranslated]')?priced:localizeText(priced);
+   const metric=parent.dataset.outcomeMetric,divider=priced.indexOf(': ');
+   const text=Object.hasOwn(LB,metric)&&divider>=0?
+    outcomeMetricLabel(metric)+': '+outcomeMetricValue(priced.slice(divider+2)):
+    parent.closest('[data-untranslated]')?priced:localizeText(priced);
    const nativeOption=parent.closest('option');
    if(!nativeOption&&decorateCredits(node,text))return;
    const result=nativeOption&&/[\uE000\uE001]/u.test(text)?plainCreditText(text):stripCreditMarkers(text);
@@ -35123,7 +35126,7 @@ function journalMeta(item,type){
 function journalMetricLabel(key){
  if(key==='mis')return tr('Separatistisches Misstrauen','Separatist suspicion');
  if(Object.hasOwn(journalOppositionMetrics,key))return tr(...journalOppositionMetrics[key]);
- return Object.hasOwn(journalImperialMetrics,key)?tr(...journalImperialMetrics[key]):Object.hasOwn(LB,key)?localizeText(LB[key]):'';
+ return Object.hasOwn(journalImperialMetrics,key)?tr(...journalImperialMetrics[key]):Object.hasOwn(LB,key)?outcomeMetricLabel(key):'';
 }
 function journalChanges(changes){
  return Object.entries(changes||{}).filter(([k,v])=>Number.isFinite(v)&&journalMetricKeys.includes(k)).map(([k,v])=>{
@@ -40005,11 +40008,70 @@ function bindPowerInfo(){
  window.addEventListener('scroll',positionPowerInfo,{passive:true});
 }
 
+// Save files retain their original report text. Resolve authored labels at display time.
+const englishOutcomeMetrics={
+ sen:'Republic · Senate trust',inf:'Republic · Political influence',wir:'Republic · Economy',
+ mil:'Republic · Military strength',vol:'Republic · Public support',jed:'Republic · Jedi trust',
+ klo:'Republic · Clone Army control',kas:'Republic · Treasury',doo:'Separatists · Count Dooku’s trust',
+ einf:'Separatists · Political influence',wirs:'Separatists · Economy',dro:'Separatists · Droid production',
+ mils:'Separatists · Military strength',sys:'Separatists · Member system support',
+ fue:'Separatists · Leadership loyalty',res:'Separatists · Treasury',ver:'Jedi suspicion',fro:'Front balance',
+ sup:'Opposition · Senate support',cr:'Opposition · Credibility',oi:'Opposition · Intelligence',
+ al:'Opposition · Alliances',inv:'Opposition · Investigations',th:'Political threat (Padmé & Bail)',
+ ij:'Jedi investigation',cg:'Grievous · Loyalty',cn:'Gunray · Loyalty',cm:'Amedda · Loyalty',
+ cc:'Chuchi · Loyalty',cw:'Windu · Loyalty',co:'Kenobi · Loyalty',ca:'Skywalker · Loyalty',
+ ik:'Empire · Treasury',fl:'Empire · Fleet',ss:'Empire · Stormtroopers',pl:'Empire · Planetary loyalty',
+ gv:'Empire · Governors',st:'Empire · Stability',rb:'Empire · Rebellion',iw:'Empire · Economy',
+ pk:'Empire · Political control'
+};
+const outcomeMetricByLegacyLabel=new Map(Object.entries(LB).map(([key,label])=>[label.replace(/&amp;/g,'&'),key]));
+function outcomeMetricLabel(key){
+ const label=Object.hasOwn(LB,key)?LB[key].replace(/&amp;/g,'&'):'';
+ return gameLanguage==='en'?(englishOutcomeMetrics[key]??localizeText(label)):label;
+}
+const englishOutcomeText=new Map([
+ ['Mehrheit für den Kanzler','Majority for the Chancellor'],
+ ['Mehrheit gegen den Kanzler','Majority against the Chancellor'],
+ ['Bilanz der gesamten Sitzung','Results for the full session'],
+ ['Die Zeit ist abgelaufen. Dein Schweigen kostet dich Rückhalt.','Time ran out. Your silence costs you support.'],
+ ['Die Vorlage wurde angenommen. Weil du keine Frage beantwortet hast, erhältst du keinen politischen Bonus.',
+  'The motion passed. You earn no political bonus because you answered none of the questions.'],
+ ['Gegensätzliche Stimmen im Senat','Opposing votes in the Senate']
+]);
+function outcomeText(text){
+ if(gameLanguage!=='en')return text;
+ const message=text.trim();
+ const heading=englishOutcomeText.get(message);
+ if(heading)return heading;
+ const tally=/^(?:(Mehrheit (?:für|gegen) den Kanzler) · )?(\d+) dafür · (\d+) dagegen · (\d+) Enthaltungen$/u.exec(message);
+ if(tally){
+  const [,title,yes,no,abstain]=tally;
+  return (title?englishOutcomeText.get(title)+' · ':'')+
+   localizedNumber(+yes)+' for · '+localizedNumber(+no)+' against · '+localizedNumber(+abstain)+' abstained';
+ }
+ const unanswered=/^Unbeantwortete Fragen: (\d+)\.$/u.exec(message);
+ if(unanswered)return 'Unanswered questions: '+localizedNumber(+unanswered[1])+'.';
+ const reply=/^Du antwortest: „(.+)“$/u.exec(message);
+ if(reply)return 'You answer: “'+localizeText(reply[1])+'”';
+ return localizeText(text);
+}
+function outcomeMetricValue(text){
+ if(gameLanguage!=='en')return text;
+ return text.replace(/ \(Vorteil (Republik|Separatisten)\)$/u,(_,side)=>
+  side==='Republik'?' (Republic advantage)':' (Separatist advantage)');
+}
 function answerOutcomeView(markup,{answer=false}={}){
  const template=document.createElement('template');
  template.innerHTML=creditReport(markup);
  const content=template.content;
  const list=Array.from(content.children).find(node=>node.tagName==='UL');
+ if(gameLanguage==='en'){
+  const nodes=document.createTreeWalker(content,NodeFilter.SHOW_TEXT);
+  for(let node=nodes.nextNode();node;node=nodes.nextNode()){
+   if(list?.contains(node)||node.parentElement?.closest('[data-untranslated],script,style,svg,.credit-amount'))continue;
+   node.data=outcomeText(node.data);
+  }
+ }
  if(!answer&&!list)return template.innerHTML;
  if(list){
   const groups=[
@@ -40020,8 +40082,11 @@ function answerOutcomeView(markup,{answer=false}={}){
   for(const item of list.children){
    const text=item.textContent,separator=text.indexOf(': ');
    const tone=item.classList.contains('up')?'up':item.classList.contains('dn')?'dn':'';
-   const row=separator<0?`<li>${safeText(text)}</li>`:
-    `<li><span>${safeText(text.slice(0,separator))}</span><strong class="${tone}">${safeText(text.slice(separator+2))}</strong></li>`;
+   const label=text.slice(0,separator);
+   const storedMetric=item.dataset.outcomeMetric;
+   const metric=Object.hasOwn(LB,storedMetric)?storedMetric:outcomeMetricByLegacyLabel.get(label);
+   const row=separator<0?`<li>${safeText(outcomeText(text))}</li>`:
+    `<li><span>${safeText(metric?outcomeMetricLabel(metric):outcomeText(label))}</span><strong class="${tone}">${safeText(outcomeMetricValue(text.slice(separator+2)))}</strong></li>`;
    groups.find(group=>group.tone===tone).rows.push(row);
   }
   const sections=groups.filter(group=>group.rows.length).map(group=>`
@@ -40427,7 +40492,7 @@ function statFinancials(faction,range){
   for(const p of question.postings||[])if(p.delta>0&&(faction==='all'||p.faction===faction))add(income,journalTextPlain(entry.title),p.delta);
  return {expenses,income,totals,transfers};
 }
-const journalTextPlain=value=>Array.isArray(value)?tr(...value):localizeText(String(value??''));
+const journalTextPlain=value=>Array.isArray(value)?tr(...value):outcomeText(String(value??''));
 function statSessionSummary(entries){
  const done=entries.filter(row=>row.result),questions=entries.flatMap(row=>row.questions||[]);
  const timed=questions.filter(q=>q.timedOut).length;
