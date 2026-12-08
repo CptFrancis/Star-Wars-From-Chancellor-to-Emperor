@@ -2502,6 +2502,45 @@ html[data-strategy-fullscreen][data-command-cinema] :is(.strategy-legend,.strate
  .strategy-layout-actions button{min-width:0;padding:.35rem .4rem;font-size:.84rem}
 }
 .strategy-map [data-strategy-layout-group=shortcuts]:not(:has(>button:not([hidden],[data-strategy-layout-hidden]))){display:none}
+
+.strategy-window-layer{position:fixed;inset:0;z-index:4;pointer-events:none}
+.strategy-window-frame{position:absolute;z-index:1;pointer-events:none}
+.strategy-window-frame[hidden]{display:none}
+.strategy-window-frame[data-front]{z-index:2}
+.strategy-window-caption{
+ position:absolute;display:flex;gap:.22rem;inset:1px 1px auto;height:34px;
+ background:#172639;border-bottom:1px solid #425873;border-radius:.65rem .65rem 0 0;
+}
+.strategy-map .strategy-window-caption button{
+ pointer-events:auto;border:0;border-radius:0;background:transparent;padding:.22rem .55rem;
+}
+.strategy-map .strategy-window-caption .strategy-window-grab{
+ flex:1;display:flex;align-items:center;text-align:left;gap:.48rem;min-width:0;
+ touch-action:none;cursor:grab;user-select:none;
+}
+.strategy-window-grab:active{cursor:grabbing!important}
+.strategy-window-grab strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.81rem}
+.strategy-window-grab span{font-size:1.04rem;color:#dbbb84}
+.strategy-map .strategy-window-resize{
+ position:absolute;inset:auto 0 0 auto;width:25px;height:25px;z-index:1;pointer-events:auto;
+ padding:0;border:0;border-radius:.22rem 0 .58rem 0;background:#172639;
+ touch-action:none;cursor:nwse-resize;
+}
+.strategy-window-resize::after{
+ content:'';position:absolute;inset:7px 5px 5px 7px;border-radius:0 0 2px 0;
+ background:repeating-linear-gradient(135deg,transparent 0 3px,#b8cadb 3px 4px,transparent 4px 6px);
+ clip-path:polygon(100% 0,100% 100%,0 100%);
+}
+@media(min-width:901px){
+ html[data-strategy-fullscreen] :is(#app [data-strategy-window-managed],.strategy-detail[data-strategy-window-managed]){
+  padding-top:2.55rem;box-sizing:border-box;
+ }
+ html[data-strategy-fullscreen] #app [data-strategy-window-front]{z-index:2}
+ html[data-strategy-fullscreen] [data-strategy-window-managed][data-strategy-window-placed]{
+  inset:var(--sw-y) auto auto var(--sw-x)!important;
+  width:var(--sw-width)!important;height:var(--sw-height)!important;max-height:none!important;
+ }
+}
 </style></head><body><div id="app"></div>
 <script>
 'use strict';
@@ -48659,6 +48698,174 @@ function strategyOrderPaths(active,side){
 
 let strategySurface=null,strategyResize=null;
 
+const strategyWindowStorage='sc_strategy_windows';
+const strategyWindowScreen=matchMedia('(min-width:901px)');
+const strategyWindowRecords=new Map();
+const strategyWindowPositions=(()=>{
+ const positions=Object.create(null);
+ try{
+  for(const [key,value] of Object.entries(JSON.parse(LS.get(strategyWindowStorage))??{})){
+   if(value&&['x','y','width','height'].every(part=>Number.isFinite(value[part])))positions[key]=value;
+  }
+ }catch{}
+ return positions;
+})();
+function strategyWindowBounds(bounds){
+ const inset=12;
+ const top=Math.max(inset,(strategySurface?.querySelector('.strategy-hud').getBoundingClientRect().bottom??0)+8);
+ const availableWidth=Math.max(1,window.innerWidth-2*inset);
+ const availableHeight=Math.max(1,window.innerHeight-top-inset);
+ const width=C(Math.round(bounds.width),Math.min(300,availableWidth),availableWidth);
+ const height=C(Math.round(bounds.height),Math.min(170,availableHeight),availableHeight);
+ return {x:C(Math.round(bounds.x),inset,Math.max(inset,window.innerWidth-inset-width)),
+  y:C(Math.round(bounds.y),top,Math.max(top,window.innerHeight-inset-height)),width,height};
+}
+function strategyWindowReadBox(node){
+ const rect=node.getBoundingClientRect();
+ return {x:rect.x,y:rect.y,width:rect.width,height:rect.height};
+}
+function strategyWindowAlign(record){
+ const {node,frame}=record;
+ const rect=strategyWindowReadBox(node);
+ frame.hidden=!rect.width||!rect.height;
+ if(frame.hidden)return;
+ frame.style.left=rect.x+'px';frame.style.top=rect.y+'px';
+ frame.style.width=rect.width+'px';frame.style.height=rect.height+'px';
+}
+function strategyWindowPlace(record,bounds){
+ const {node}=record;
+ node.toggleAttribute('data-strategy-window-placed',Boolean(bounds));
+ if(bounds){
+  const limited=strategyWindowBounds(bounds);
+  for(const [part,value] of Object.entries(limited))node.style.setProperty('--sw-'+part,value+'px');
+ }else{
+  for(const part of ['x','y','width','height'])node.style.removeProperty('--sw-'+part);
+ }
+ strategyWindowAlign(record);
+}
+function strategyWindowFront(record){
+ for(const candidate of strategyWindowRecords.values()){
+  candidate.node.toggleAttribute('data-strategy-window-front',candidate===record);
+  candidate.frame.toggleAttribute('data-front',candidate===record);
+ }
+}
+function strategyWindowStore(record,bounds){
+ if(bounds)strategyWindowPositions[record.key]=strategyWindowBounds(bounds);
+ else delete strategyWindowPositions[record.key];
+ LS.set(strategyWindowStorage,JSON.stringify(strategyWindowPositions));
+ strategyWindowPlace(record,strategyWindowPositions[record.key]);
+}
+function strategyWindowOffset(rect,kind,x,y){
+ if(kind==='move')return {...rect,x:rect.x+x,y:rect.y+y};
+ return {...rect,width:Math.min(rect.width+x,window.innerWidth-12-rect.x),
+  height:Math.min(rect.height+y,window.innerHeight-12-rect.y)};
+}
+function strategyWindowBindGrip(record,button,kind){
+ let gesture=null;
+ button.onpointerdown=event=>{
+  if(event.button!==0||!event.isPrimary)return;
+  strategyWindowFront(record);
+  const original=strategyWindowReadBox(record.node);
+  gesture={id:event.pointerId,x:event.clientX,y:event.clientY,original,preview:null};
+  button.setPointerCapture(event.pointerId);
+ };
+ button.onpointermove=event=>{
+  if(gesture?.id!==event.pointerId)return;
+  const x=event.clientX-gesture.x,y=event.clientY-gesture.y;
+  if(!gesture.preview&&Math.hypot(x,y)<4)return;
+  gesture.preview=strategyWindowOffset(gesture.original,kind,x,y);
+  record.preview=gesture.preview;
+  strategyWindowPlace(record,gesture.preview);
+ };
+ button.onpointerup=event=>{
+  if(gesture?.id!==event.pointerId)return;
+  const preview=gesture.preview;
+  gesture=null;record.preview=null;
+  if(preview)strategyWindowStore(record,preview);
+ };
+ const cancel=()=>{
+  if(!gesture)return;
+  gesture=null;record.preview=null;
+  strategyWindowPlace(record,strategyWindowPositions[record.key]);
+ };
+ button.onpointercancel=cancel;
+ button.onlostpointercapture=cancel;
+ button.onkeydown=event=>{
+  const axes={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if(!axes)return;
+  event.preventDefault();
+  strategyWindowFront(record);
+  const step=event.shiftKey?40:12;
+  strategyWindowStore(record,strategyWindowOffset(strategyWindowReadBox(record.node),kind,axes[0]*step,axes[1]*step));
+ };
+}
+function strategyWindowDecorate(key,node,title,layer){
+ const frame=document.createElement('div');
+ frame.className='strategy-window-frame';
+ frame.dataset.strategyWindowFrame=key;
+ frame.innerHTML='<header class="strategy-window-caption"><button type="button" class="strategy-window-grab" data-strategy-grip="move" title="'+
+  guideEscape(tr('Fenster verschieben (ziehen oder Pfeiltasten)','Move window (drag or use arrow keys)'))+
+  '"><span aria-hidden="true">⠿</span><strong></strong></button>'+
+  '<button type="button" data-strategy-window-reset title="'+guideEscape(tr('Standardposition und -größe','Restore default position and size'))+
+  '" aria-label="'+guideEscape(tr('Standardposition und -größe','Restore default position and size'))+'">↺</button></header>'+
+  '<button type="button" class="strategy-window-resize" data-strategy-grip="resize" title="'+
+  guideEscape(tr('Fenstergröße ändern (ziehen oder Pfeiltasten)','Resize window (drag or use arrow keys)'))+'" aria-label="'+
+  guideEscape(tr('Fenstergröße ändern (ziehen oder Pfeiltasten)','Resize window (drag or use arrow keys)'))+'"></button>';
+ const record={key,node,frame,title:null,preview:null,observer:null,focus:null};
+ record.focus=()=>strategyWindowFront(record);
+ node.addEventListener('pointerdown',record.focus);
+ node.setAttribute('data-strategy-window-managed','');
+ layer.append(frame);
+ strategyWindowRecords.set(key,record);
+ strategyWindowTitleText(record,title);
+ for(const button of frame.querySelectorAll('[data-strategy-grip]'))strategyWindowBindGrip(record,button,button.dataset.strategyGrip);
+ frame.querySelector('[data-strategy-window-reset]').onclick=()=>strategyWindowStore(record,null);
+ record.observer=new ResizeObserver(()=>strategyWindowAlign(record));
+ record.observer.observe(node);
+ return record;
+}
+function strategyWindowTitleText(record,title){
+ if(record.title===title)return;
+ record.title=title;
+ const caption=record.frame.querySelector('[data-strategy-grip=move]');
+ caption.querySelector('strong').textContent=title;
+ caption.setAttribute('aria-label',title+'. '+tr('Fenster verschieben. Pfeiltasten verwenden.','Move window. Use the arrow keys.'));
+}
+function strategyWindowRemove(record){
+ record.observer.disconnect();
+ record.node.removeEventListener('pointerdown',record.focus);
+ record.node.removeAttribute('data-strategy-window-managed');
+ record.node.removeAttribute('data-strategy-window-front');
+ strategyWindowPlace(record,null);
+ record.frame.remove();
+ strategyWindowRecords.delete(record.key);
+}
+function strategyWindowsSync(){
+ if(!strategySurface||!strategyWindowScreen.matches){
+  for(const record of strategyWindowRecords.values())strategyWindowRemove(record);
+  return;
+ }
+ const main=A.querySelector('#mn[data-strategy-window]'),home=g.im.on?'throne':'lage';
+ const overview=Boolean(main&&strategyState.overview&&tab===home);
+ const currentTitle=tab===home?strategyWindowTitle():commandTabs().find(item=>item.key===tab)?.label;
+ const candidates=[
+  [overview?'overview':'menu-'+tab,main,overview?tr('Lage & Status','Overview & status'):currentTitle],
+  ['tools',A.querySelector('#strategy-tools-window:not([hidden])'),tr('Spielbereiche und Werkzeuge','Game sections and tools')],
+  ['split',A.querySelector('[data-strategy-split-window]:not([hidden])'),tr('Zweitansicht','Second pane')],
+  ['system',strategySurface.querySelector('[data-strategy-detail]:not([hidden])'),tr('Systemdetails','System details')],
+  ['stage',A.querySelector('.strategy-stage'),strategyWindowTitle()]
+ ].filter(([,node])=>node&&node.getClientRects().length);
+ const present=new Map(candidates.map(([key,node])=>[key,node]));
+ for(const [key,record] of strategyWindowRecords)if(present.get(key)!==record.node)strategyWindowRemove(record);
+ const layer=strategySurface.querySelector('[data-strategy-window-layer]');
+ for(const [key,node,title] of candidates){
+  const caption=title||tr('Spielbereich','Game section');
+  const record=strategyWindowRecords.get(key)??strategyWindowDecorate(key,node,caption,layer);
+  strategyWindowTitleText(record,caption);
+  strategyWindowPlace(record,record.preview??strategyWindowPositions[key]);
+ }
+}
+
 let strategyTools=null;
 function strategyMountTools(shell){
  if(strategyTools?.shell===shell)return strategyTools.panel;
@@ -48780,6 +48987,7 @@ function strategySyncWindows(){
   const decision=button.hasAttribute('data-strategy-decision-link');
   button.setAttribute('aria-pressed',String(showGame&&button.dataset.strategySection===tab&&(!decision||!strategyState.overview)));
  }
+ strategyWindowsSync();
 }
 function strategyChrome(panel){
  const stage=strategyStageActive(),homeTab=g.im.on?'throne':'lage';
@@ -48841,7 +49049,8 @@ function strategyMakePanel(){
   '<div class="strategy-zoom" data-strategy-layout-hide-empty><button type="button" data-strategy-zoom="-1" data-strategy-item="zoom-out" aria-label="'+tr('Verkleinern','Zoom out')+'">−</button>'+
   '<button type="button" data-strategy-zoom="1" data-strategy-item="zoom-in" aria-label="'+tr('Vergrößern','Zoom in')+'">+</button>'+
   '<button type="button" data-strategy-zoom="0" data-strategy-item="zoom-fit" aria-label="'+tr('Gesamte Galaxis anzeigen','Fit the entire galaxy')+'">'+tr('Übersicht','Fit map')+'</button></div>'+
-  '<div class="strategy-legend" data-strategy-legend data-strategy-item="legend"></div><div class="strategy-detail" data-strategy-detail hidden></div>';
+  '<div class="strategy-legend" data-strategy-legend data-strategy-item="legend"></div><div class="strategy-detail" data-strategy-detail hidden></div>'+
+  '<div class="strategy-window-layer" data-strategy-window-layer></div>';
  strategyBind(panel);
  return panel;
 }
@@ -48860,6 +49069,7 @@ function strategyMeasure(panel){
   const height=panel.querySelector('.strategy-'+name).getBoundingClientRect().height;
   root.style.setProperty('--strategy-'+name+'-height',height+'px');
  }
+ strategyWindowsSync();
 }
 function strategyAttach(){
  if(strategySurface?.dataset.language===gameLanguage)return strategySurface;
@@ -48879,6 +49089,7 @@ function strategyAttach(){
  return strategySurface;
 }
 function strategyDetach(){
+ for(const record of strategyWindowRecords.values())strategyWindowRemove(record);
  strategyRestoreTools();
  if(!strategySurface)return;
  strategyResize?.disconnect();strategyResize=null;
