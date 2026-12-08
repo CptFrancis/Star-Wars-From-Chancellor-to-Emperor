@@ -46646,21 +46646,20 @@ function pressHoloBind(root){
 const pressReceiverChannels={times:'CH 01',republic:'CH 24',separatists:'CH 38',markets:'CH 12',imperial:'CH 51',rebel:'CH 67'};
 const pressReceiverPrograms={
  news:['Nachrichten','News','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 0c-6 6-6 14 0 20m0-20c6 6 6 14 0 20M2 12h20'],
- politics:['Politik','Politics','M2 9l10-6 10 6M3 9h18M5 10v8m5-8v8m4-8v8m5-8v8M3 19h18M2 22h20'],
- military:['Militär','Military','M12 2l9 17-9-4-9 4zM12 8v7M2 22l6-3m8 0 6 3'],
- economy:['Wirtschaft','Economy','M3 3v18h18M7 17v-5m5 5V8m5 9V4M5 8l5-3 4 1 6-4'],
- galaxy:['Galaxis','Galaxy','M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M9 10C2 13 0 17 4 18s19-6 18-10c-.5-2-4-1-6 0'],
- special:['Sondersendungen','Special broadcasts','M4 13a8 8 0 0 1 16 0M1 13a11 11 0 0 1 22 0m-16 0a5 5 0 0 1 10 0m-5 0v9m-4 0h8'],
- puzzle:['Kreuzworträtsel','Crossword','M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18m-12-6h6v6H9z']
+ politics:[...pressPageNames[1],'M2 9l10-6 10 6M3 9h18M5 10v8m5-8v8m4-8v8m5-8v8M3 19h18M2 22h20'],
+ economy:[...pressPageNames[2],'M3 3v18h18M7 17v-5m5 5V8m5 9V4M5 8l5-3 4 1 6-4'],
+ puzzle:[...pressPageNames[3],'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18m-12-6h6v6H9z']
 };
-const pressReceiverSections={politics:['politics','diplomacy'],military:['military'],economy:['economy','industry'],galaxy:['society']};
+const pressReceiverSections={politics:['politics','diplomacy','military'],economy:['economy','industry','society']};
+const pressLegacyReceiverPrograms={special:'news',military:'politics',galaxy:'economy'};
 let pressReceiver=null,pressReceiverDispose=null,pressReceiverHistory=null;
 function pressNormalizeReceiver(value,legacyFeed){
  const memory=value&&typeof value==='object'?value:{};
  return {
   feed:Object.hasOwn(pressFeeds,memory.feed)?memory.feed:Object.hasOwn(pressFeeds,legacyFeed)?legacyFeed:'times',
   programs:Object.fromEntries(Object.keys(pressFeeds).flatMap(feed=>{
-   const program=memory.programs?.[feed];
+   const stored=memory.programs?.[feed];
+   const program=Object.hasOwn(pressLegacyReceiverPrograms,stored)?pressLegacyReceiverPrograms[stored]:stored;
    return Object.hasOwn(pressReceiverPrograms,program)?[[feed,program]]:[];
   }))
  };
@@ -46682,15 +46681,19 @@ function pressReceiverSelection(all=pressValidIssues()){
  if(history)feed=pressReceiverHistory.feed;
  else pressReceiverHistory=null;
  const issue=history||all.findLast(row=>row.feeds.includes(feed))||null;
- const program=history?'special':pressAppearance.receiver.programs[feed]||'news';
+ const program=history?'news':pressAppearance.receiver.programs[feed]||'news';
  return {all,available,issue,feed,program,history:Boolean(history)};
 }
 function pressReceiverRows(selection){
  const {issue,feed,program,history}=selection;
  if(!issue||program==='puzzle')return [];
- if(program==='news')return pressPageArticles(issue,feed,0);
- if(program==='special')return history||issue.special?issue.articles.filter(pressSafeArticle):[];
- return issue.articles.filter(pressSafeArticle).filter(row=>pressReceiverSections[program].includes(pressKnownNewsTypes[row.type][0]));
+ const rows=issue.articles.filter(pressSafeArticle);
+ if(program==='news'){
+  if(history)return rows;
+  const headlines=pressPageArticles(issue,feed,0);
+  return issue.special?[...new Set([...headlines,...rows])]:headlines;
+ }
+ return rows.filter(row=>pressReceiverSections[program].includes(pressKnownNewsTypes[row.type][0]));
 }
 function pressReceiverContents(selection){
  const {issue,feed,program,history,all}=selection;
@@ -46705,9 +46708,10 @@ function pressReceiverContents(selection){
    (program==='news'?'<aside class="press-editorial"><p class="press-kicker">'+tr('Kommentar der Redaktion','Editorial comment')+
     '</p><p>'+guideEscape(pressArticle(rows[0],feed).comment)+'</p></aside>':''):
    '<p class="press-quiet">'+tr('Für dieses Programm liegen keine bestätigten Meldungen vor.','There are no confirmed reports for this programme.')+'</p>';
-  if(program==='special'){
+  if(program==='news'){
    const specials=all.filter(row=>row.special&&row.feeds.includes(feed)).slice().reverse();
-   if(specials.length)contents+='<ul class="press-receiver-special">'+specials.map(row=>
+   if(specials.length)contents+='<p class="press-kicker">'+tr('Sondersendungen','Special broadcasts')+
+    '</p><ul class="press-receiver-special">'+specials.map(row=>
     '<li><button type="button" data-press-issue="'+guideEscape(row.id)+'" data-press-edition-feed="'+feed+'">'+
     guideEscape(pressHistoricalYear(row))+' · '+tr('Runde','Round')+' '+localizedNumber(row.round)+' · '+
     guideEscape(pressArticle(row.articles.find(pressSafeArticle),feed).title)+'</button></li>').join('')+'</ul>';
@@ -46828,7 +46832,7 @@ function pressReceiverDevice(node,initial,{getSettings,onChannel,onProgramme,onC
  const controller=new AbortController(),{signal}=controller;
  const content=node.querySelector('.press-receiver-content'),surface=node.querySelector('.press-receiver-surface');
  const button=node.querySelector('[data-receiver-power-button]');
- const channelKeys=initial.available;
+ const channelKeys=initial.available,programmes=Object.keys(pressReceiverPrograms);
  let selected=initial,powered=true,visible=false,timers=[],phase='';
  const setPhase=name=>{phase=name;if(name)node.dataset.receiverPhase=name;else node.removeAttribute('data-receiver-phase');};
  const later=(ms,fn)=>timers.push(setTimeout(fn,ms));
@@ -46893,7 +46897,7 @@ function pressReceiverDevice(node,initial,{getSettings,onChannel,onProgramme,onC
  }
  const dial=node.querySelector('[data-receiver-selector=channel]'),wheel=node.querySelector('[data-receiver-selector=carousel]');
  const channelPicker=pressReceiverPicker(dial,channelKeys,Math.max(0,channelKeys.indexOf(initial.feed)),id=>tune(onChannel(id)),signal);
- const programPicker=pressReceiverPicker(wheel,Object.keys(pressReceiverPrograms),Object.keys(pressReceiverPrograms).indexOf(initial.program),id=>programme(onProgramme(id)),signal);
+ const programPicker=pressReceiverPicker(wheel,programmes,programmes.indexOf(initial.program),id=>programme(onProgramme(id)),signal);
  function power(value,animate=true){
   if(powered===value)return;
   stop();stopAudio();powered=value;channelPicker.cancel();programPicker.cancel();
@@ -46928,7 +46932,7 @@ function pressReceiverDevice(node,initial,{getSettings,onChannel,onProgramme,onC
    if(kind==='close'){if(!powered)power(true);power(false);return;}
    if(!powered)power(true);
    const id=kind==='tune'?channelKeys[(channelKeys.indexOf(selected.feed)+1)%channelKeys.length]:
-    Object.keys(pressReceiverPrograms)[(Object.keys(pressReceiverPrograms).indexOf(selected.program)+1)%7];
+    programmes[(programmes.indexOf(selected.program)+1)%programmes.length];
    if(kind==='tune'){channelPicker.restore(id);tune(onChannel(id));}
    else {programPicker.restore(id);programme(onProgramme(id));}
   },
@@ -47922,7 +47926,7 @@ function pressRender(){
   if(data.pressSession)pressOpenSession(data.pressSession);
   if(data.pressPrint){
    const current=pressReceiver?.selection()||selection;
-   const page=isHolo?({news:0,politics:1,military:1,economy:2,galaxy:2,special:0,puzzle:3})[current.program]:pressPage;
+   const page=isHolo?({news:0,politics:1,economy:2,puzzle:3})[current.program]:pressPage;
    pressPrint(current.issue,current.feed,data.pressPrint,root.querySelector('[data-press-print-fill]').checked?'filled':'clean',page);
   }
  });
