@@ -569,7 +569,14 @@ html .new-campaign-actions button[data-training=yes]:enabled:hover{background:#4
 .senate-counts dd{margin:.12rem 0 0;font-weight:700;color:var(--seat-color,inherit)}
 .senate-workspace{display:grid;gap:1rem}
 @container senate (min-width:740px){.senate-workspace{grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)}}
+@container senate (min-width:740px){.senate-register{position:sticky;top:.75rem;align-self:start}}
 .senate-visual,.senate-register{min-width:0}
+.senate-political-panel{border:1px solid #34465c;background:#0d1520;border-radius:.65rem;padding:clamp(.65rem,2vw,1.15rem)}
+.senate-political-panel>h3{margin-top:0}
+.senate-political-nav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.75rem 0}
+.senate-political-section{border-block:1px solid #34465c;margin-block:1rem;padding-block:.65rem}
+.senate-political-section h4{margin-top:0}
+.senate-archive-dialog{width:min(58rem,calc(100vw - 2rem))}
 .senate-viewport{width:min(100%,54vh);aspect-ratio:1;margin-inline:auto;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
 .senate-circle{display:block;width:100%;height:auto;min-width:100%;background:transparent}
 .senate-ring-grid{fill:none;stroke:#344a61;stroke-width:1}
@@ -2259,8 +2266,7 @@ function tabv(){try{return renderCampaignPanel()}finally{commandRefresh();}}
 function renderCampaignPanel(){if((tab==='mil'||tab==='army')&&warShipyardActive())return warShipyardDesk();if(tab==='factions')return galacticFactionDesk();if(tab==='units')return expansionDesk();if(tab==='shadow')return shadowPanel();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
  else if(tab=='mil'&&warMilitaryFleetView())Q(warMilitaryNavigation()+warCloneFleetPanel());else if(tab=='mil')Q(warMilitaryNavigation()+warDesk()+`<h3>Militär</h3>${bars([['mil','Klonarmee'],['klo','Kontrolle über die Klone']],R,'#4a86d8')}${bars([['mils','Droidenarmee'],['dro','Droidenproduktion']],S,'#e0883a')}<p>Frontlage: <b>${g.fro>55?'Republik im Vorteil':g.fro<45?'Separatisten im Vorteil':'ausgeglichen'}</b> (${g.fro} von 100). Erreicht eine Seite 95 oder 5, endet der Krieg – und dein Spiel.</p>`);
- else if(tab=='bez')Q(`<h3>Beziehungen</h3><p><b>${canonicalCharacterName('Count Dooku')}:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`);
- else if(tab=='opp')Q(`<h3>Opposition: Padmé &amp; Bail</h3>${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${localizedNumber(senateVotes().against)} von ${localizedNumber(senateSeatTotal)} · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`);else if(tab=='log')journalPanel();
+ else if(tab==='bez'||tab==='opp')senatePoliticalPanel(tab);else if(tab=='log')journalPanel();
  else if(tab==='stat')statisticsPanel();}
 
 /* ===== MENÜS & SPEICHERN ===== */
@@ -3339,7 +3345,7 @@ function senateChamberMarkup(votes,series){
  const filters=options.map(([id,names])=>'<button type="button" data-senate-filter="'+id+'" aria-pressed="'+(view.filter===id)+'">'+guideEscape(tr(...names))+'</button>').join('');
  const total=localizedNumber(senateSeatTotal);
  return '<section class="senate-command" data-untranslated><header><p class="senate-location">'+tr('Coruscant · Senatskammer','Coruscant · Senate chamber')+
-  '</p><h3>'+tr('Galaktischer Senat','Galactic Senate')+'</h3><button type="button" data-senate-full>'+tr('Vollbild','Full screen')+'</button></header>'+
+  '</p><h3>'+tr('Galaktischer Senat','Galactic Senate')+'</h3><button type="button" data-senate-full>'+tr('Vollbild','Full screen')+'</button></header>'+senatePoliticalNav('sen')+
   '<p class="senate-available-credits">'+tr('Verfügbare republikanische Credits','Available Republic credits')+' · '+credit(balance('rep'))+'</p>'+
   (changed.some(Boolean)?'<p class="senate-alignment-change" role="status">'+tr('Aktualisierte Ausrichtung','Changed alignment')+' · '+
    delegates.filter((_,i)=>changed[i]).map(([name])=>guideEscape(name)).join(', ')+'</p>':'')+
@@ -3360,7 +3366,10 @@ function senateChamberMarkup(votes,series){
   '<label><span class="senate-sr">'+tr('Zoom','Zoom')+'</span><input type="range" min="100" max="300" step="5" value="'+view.zoom+'" data-senate-zoom></label>'+
   '<button type="button" data-senate-zoom-step="25" aria-label="'+tr('Vergrößern','Zoom in')+'">+</button><output data-senate-scale>'+
   localizedPercent(view.zoom)+'</output><button type="button" data-senate-reset>'+tr('Ansicht zurücksetzen','Reset view')+'</button></div>'+
-  '<div class="senate-majority"><div><span>'+tr('Loyaler Sitzanteil','Loyal seat share')+'</span><strong>'+
+  '<div class="senate-majority">'+(suspended?'<div><span>'+tr('Stimmberechtigte Sitze','Seats eligible to vote')+
+   '</span><strong data-senate-eligible>'+localizedNumber(senateSeatTotal-suspended)+'</strong></div><div><span>'+
+   tr('Ruhende Sitze','Suspended seats')+'</span><strong data-senate-suspended>'+localizedNumber(suspended)+'</strong></div>':'')+
+  '<div><span>'+tr('Loyaler Sitzanteil','Loyal seat share')+'</span><strong>'+
   localizedPercent(Math.round(votes.loyal*1000/senateSeatTotal)/10)+'</strong></div>'+
   '<div class="senate-majority-track" aria-hidden="true">'+segments+'</div>'+
   '<div><span>'+tr('Absolute Mehrheit aller Sitze','Absolute majority of all seats')+'</span><strong>'+localizedNumber(Math.floor(senateSeatTotal/2)+1)+'</strong></div>'+
@@ -3697,6 +3706,18 @@ function senateBindArchive(root,entries){
  for(const input of [search,type,result])input.addEventListener(input===search?'input':'change',()=>{limit=10;draw();});
  more.onclick=()=>{limit+=10;draw();};
 }
+function openRepublicSenateArchive(){
+ if(!commandCanNavigate()||!g.im.on)return;
+ const modal=makeGuideDialog(tr('Republikanisches Senatsarchiv','Republic Senate archive'),'senate-archive-dialog');
+ if(!modal)return;
+ const entries=senateArchiveEntries();
+ modal.dialog.innerHTML=senateArchiveMarkup(entries)+'<button type="button" data-senate-close-record>'+tr('Schließen','Close')+'</button>';
+ modal.dialog.querySelector('[data-senate-close-record]').onclick=modal.close;
+ const archive=modal.dialog.querySelector('.senate-archive');
+ senateBindArchive(archive,entries);
+ modal.open();
+ archive.open=true;
+}
 function senateVoteRecord(){
  if(g.sitting?.stage!=='vote')return;
  const entry=senateArchiveEntries().find(row=>row.id===g.sitting.journalId);
@@ -3751,8 +3772,21 @@ function senateOpenStatistics(){
 }
 
 
+function senatePoliticalNav(active){
+ const views=[['sen','Senat','Senate'],['opp','Opposition','Opposition'],['bez','Beziehungen','Relationships']];
+ return '<nav class="senate-political-nav" aria-label="'+tr('Politische Verwaltung','Political administration')+'">'+
+  views.map(([key,de,en])=>'<button type="button" data-senate-political="'+key+'" '+
+   (key===active?'aria-current="page" class="on"':'')+' onclick="commandNavigate(\''+key+'\')">'+tr(de,en)+'</button>').join('')+'</nav>';
+}
+function senatePoliticalPanel(active){
+ const R=g.R,S=g.S;
+ const title=active==='opp'?tr('Opposition: Padmé & Bail','Opposition: Padmé & Bail'):tr('Beziehungen','Relationships');
+ const content=active==='opp'?`${bars([['sup','Unterstützung im Senat'],['cr','Öffentliche Glaubwürdigkeit'],['oi','Gesammelte Informationen'],['al','Politische Allianzen'],['inv','Fortschritt der Ermittlungen']],g.o,'#c33')}<p><b>Politische Bedrohung: ${thr()} von 100.</b> Ab 45 schwindet das Vertrauen des Senats, ab 70 wächst der Verdacht der Jedi. Bei 95 und schwachem Senat droht deine Abwahl.</p> <p>Oppositionelle Senatssitze: ${localizedNumber(senateVotes().against)} von ${localizedNumber(senateSeatTotal)} · Letzte Strategie: ${g.o.strategy||'Koalition aufbauen'}.<br>Nächste Senatssitzung: Runde ${g.nd}</p>`:`<p><b>${canonicalCharacterName('Count Dooku')}:</b> ${ql(S.doo,['plant offen deinen Sturz','misstrauisch und gefährlich','loyal, doch ehrgeizig','treu ergeben'])}<br><b>Dookus Argwohn:</b> ${ql(100-g.mis,['bedrohlich','wachsend','wach','gering'])}<br><b>Senat:</b> ${ql(R.sen,['kurz vor deinem Sturz','feindselig','abwartend','dir gewogen'])}<br><b>Jedi-Orden:</b> ${ql(R.jed,['gebrochenes Vertrauen','angespannt','respektvoll','tiefes Vertrauen'])}</p>${bars([['ver','Verdacht der Jedi']],g,'#c33')}`;
+ Q2('<section class="senate-political-panel"><h3 data-untranslated>'+guideEscape(title)+'</h3>'+
+  senatePoliticalNav(active)+content+'</section>');
+}
 function senatePanel(){
- if(g.im.on){Q2('<p data-untranslated>'+tr('Der Senat wurde aufgelöst.','The Senate has been dissolved.')+'</p>');return;}
+ if(g.im.on){governmentPanel();return;}
  const seats=senateVotes(),history=senateArchiveEntries(),series=senateHistorySeries();
  const ratings=delegates.map((_,i)=>senateDelegateRatings(i));
  const cards=delegates.map(([name,world,goal],i)=>{
@@ -3773,12 +3807,11 @@ function senatePanel(){
   return `<article class="pan" data-untranslated data-senate-delegate="${id}">
    <header class="senate-delegate-header">
     <div class="senate-delegate-identity">${identity}<div><h4>${safeText(name)}</h4>${posting}</div></div>
-    <p class="senate-delegate-seats">${safeText(world)} · ${weight} ${tr("Sitze","seats")} · ${stance}${bond.allied?" · "+tr("Allianz","Alliance"):""}</p>
+    <p class="senate-delegate-seats">${safeText(world)} · ${localizedNumber(weight)} ${tr("Sitze","seats")} (${localizedPercent(Math.round(weight*1000/senateSeatTotal)/10)}) · ${stance}${bond.allied?" · "+tr("Allianz","Alliance"):""}</p>
    </header>
    <p>${safeText(tr(goal,handbookDelegationGoals[i]))}${note?"<br><small>"+safeText(note)+"</small>":""}</p>${senateDelegateDossier(i,ratings[i],history)}${buttons}</article>`;
  }).join('');
- const schedule=g.im.on?tr('Der Senat wurde aufgelöst.','The Senate has been dissolved.'):
-  tr('Nächste Senatssitzung: Runde '+g.nd+'. Mehrheiten ändern sich mit Verhandlungen und Antworten während der Debatte.',
+ const schedule=tr('Nächste Senatssitzung: Runde '+g.nd+'. Mehrheiten ändern sich mit Verhandlungen und Antworten während der Debatte.',
    'Next Senate session: Round '+g.nd+'. Negotiations and debate answers can change the majority.');
  const remaining=Math.max(0,g.nd-g.r),remainingText=remaining===0?tr('Sitzung ist fällig','Session due'):
   remaining===1?tr('In einer Runde','In one round'):
@@ -4400,11 +4433,13 @@ function dissolveSenate(){
 }
 function governmentPanel(){
  const m=g.im,c=m.c;
- Q2(`<h3>Imperiale Regierung</h3>${empireBar([['authority','Autorität'],['fear','Angst der Bevölkerung'],['corruption','Korruption'],['officers','Loyalität der Offiziere'],['sith','Sith-Herrschaft']],c)}
+ Q2(`<section class="senate-political-panel"><h3>Imperiale Regierung</h3>${empireBar([['authority','Autorität'],['fear','Angst der Bevölkerung'],['corruption','Korruption'],['officers','Loyalität der Offiziere'],['sith','Sith-Herrschaft']],c)}
  ${empireBar([['st','Stabilität'],['pl','Öffentliche Loyalität'],['gv','Loyalität der Gouverneure']],m)}
+ <section class="senate-political-section" aria-labelledby="imperial-senate-heading"><h4 id="imperial-senate-heading">${tr('Imperialer Senat','Imperial Senate')}</h4>
  <p>Imperialer Senat: <b>${c.senate?'tagt':'aufgelöst'}</b>. ${c.senate?'Eine Auflösung ist ab Autorität 55 und neun imperialen Runden möglich.':'Audienzen und der Führungsrat übernehmen die Beratungen.'}</p>
  ${c.senate?`<button onclick="dissolveSenate()" ${c.authority<55||c.turn<9?'disabled':''}>Imperialen Senat auflösen</button>`:''}
- <h4>Dekrete · eines pro Runde</h4>${decrees.map(([n,k],i)=>`<button class="ch" ${c.used.decree===g.r?'disabled':''} onclick="decree(${i})">${n} (${k})</button>`).join('')}`);
+ <button type="button" data-untranslated onclick="openRepublicSenateArchive()">${tr('Republikanisches Senatsarchiv','Republic Senate archive')}</button></section>
+ <h4>Dekrete · eines pro Runde</h4>${decrees.map(([n,k],i)=>`<button class="ch" ${c.used.decree===g.r?'disabled':''} onclick="decree(${i})">${n} (${k})</button>`).join('')}</section>`);
 }
 function economyPanel(){try{return fiscalLegacyEconomy()}finally{fiscalPanel()}}
 function fiscalLegacyEconomy(){
@@ -9306,6 +9341,7 @@ function journalPanel(){
  const creditStats=type==='credits'?`<p>${tr('Gesamtausgaben','Total spending')}: ${credit(entries.reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))} · ${tr('Buchungen','Transactions')}: ${entries.length}</p><p>${options.filter(id=>id!=='all'&&(filter==='all'||id===filter)).map(id=>factionText(id)+': '+credit(entries.filter(e=>e.faction===id).reduce((sum,e)=>sum+(e.to?(e.fee||0):e.amount),0))).join(' · ')}</p>`:'';
  Q2(`<h3>Ereignisprotokoll</h3><div class="nav">${Object.keys(journalNames).map(id=>`<button class="${type===id?'on':''}" onclick="setJournalView('${id}')">${journalLabel(id)}</button>`).join('')}</div>
  <label>${tr('Fraktion','Faction')} <select id="journal-filter">${options.map(id=>`<option value="${id}" ${id===filter?'selected':''}>${id==='all'?tr('Alle Fraktionen','All factions'):factionText(id)+(g.im.on&&id!=='imp'?tr(' – Archiv',' – Archive'):'')}</option>`).join('')}</select></label>${creditStats}${type==='communications'?holoJournalFilters():''}
+ ${g.im.on&&type==='sessions'?`<button type="button" data-untranslated onclick="openRepublicSenateArchive()">${tr('Republikanisches Senatsarchiv','Republic Senate archive')}</button>`:''}
  ${entries.length?visible.map(e=>`<details class="pan"><summary>${journalText(e.title)}</summary>${journalMeta(e,type)}${e.communicationId?holoJournalDetail(e):''}${journalDecisionTimeline(e,chains)}${journalBody(e,type)}</details>`).join(''):`<p>${tr('Keine Einträge vorhanden.','No entries yet.')}</p>`}
  ${entries.length>limit?`<button onclick="journalUI.limit+=50;journalPanel()">${tr('Ältere Einträge anzeigen','Show older entries')}</button>`:''}
  ${type==='decisions'&&filter==='all'&&Array.isArray(g.journal.legacyNotes)&&g.journal.legacyNotes.length?`<details class="pan"><summary>${tr('Altes Ereignisprotokoll','Legacy event log')}</summary><p>${tr('Uhrzeit und Fraktion wurden für diese Einträge nicht erfasst.','Time and faction were not recorded for these entries.')}</p>${g.journal.legacyNotes.slice().reverse().map(note=>'<p>'+safeText(note)+'</p>').join('')}</details>`:''}`);
