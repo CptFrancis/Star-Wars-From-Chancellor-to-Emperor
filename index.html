@@ -46549,12 +46549,13 @@ function pressHoloBind(root){
  const section=root.querySelector('[data-press-detail=holo]');
  const lifecycle=new AbortController(),{signal}=lifecycle;
  let draft={...pressAppearance.holo},audio=null;
- const playing=new Set();
- const stopAudio=()=>{for(const note of playing){try{note.stop();}catch{}}playing.clear();};
+ const playing=new Map(),interaction={owner:null};
+ const stopAudio=()=>{for(const [note,dispose] of playing){try{note.stop();}catch{}dispose();}};
  function cue(phase,amount=.5){
   const prefs=menuPreferences();
   if(!pressAppearance.holo.audio||!prefs.sound||!prefs.soundVolume||document.hidden||
      !navigator.userActivation?.hasBeenActive||playing.size>=2)return;
+  let dispose;
   try{
    audio=menuPrepareAudio();
    if(!audio||audio.state==='closed')return;
@@ -46567,17 +46568,19 @@ function pressHoloBind(root){
    gain.gain.exponentialRampToValueAtTime(.012*Math.max(.2,amount)*(prefs.soundVolume/100)**2+.0001,now+.03);
    gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
    wave.connect(gain);gain.connect(audio.destination);
-   const context=audio;playing.add(wave);menuAudio.tones.add(wave);
-   wave.onended=()=>{
-    playing.delete(wave);menuAudio.tones.delete(wave);wave.disconnect();gain.disconnect();
+   const context=audio;
+   dispose=()=>{
+    if(!playing.delete(wave))return;
+    wave.onended=null;menuAudio.tones.delete(wave);wave.disconnect();gain.disconnect();
     if(context===menuAudio.context&&!menuAudio.tones.size&&!menuAudioVisible())menuReleaseAudio();
    };
+   playing.set(wave,dispose);menuAudio.tones.add(wave);wave.onended=dispose;
    wave.start(now);wave.stop(now+duration);
-  }catch{}
+  }catch{dispose?.();}
  }
  const preview=pressReceiverDevice(section.querySelector('.press-holo-preview'),
   {feed:'times',program:'news',available:Object.keys(pressFeeds),issue:null},{
-   preview:true,animate:false,getSettings:()=>draft,cue:()=>{},
+   preview:true,animate:false,getSettings:()=>draft,cue:()=>{},interaction,
    onChannel:feed=>({...preview.selection(),feed}),onProgramme:program=>({...preview.selection(),program})
   });
  const status=section.querySelector('.press-holo-status');
@@ -46639,7 +46642,7 @@ function pressHoloBind(root){
   }else{preview.power(true,false);preview.refresh();}
  },{signal});
  showDraft();
- return {cue,stopAudio};
+ return {cue,stopAudio,interaction};
 }
 
 /* HoloNet receiver: public press data, presentation-only preferences. */
@@ -46671,11 +46674,11 @@ function pressReceiverSave(feed,program){
  LS.set(pressAppearanceKey,JSON.stringify(pressAppearance));
 }
 function pressReceiverSelection(all=pressValidIssues()){
- const available=pressActiveFeeds();
+ const available=pressActiveFeeds().filter(id=>Object.hasOwn(pressFeeds,id));
  let feed=pressAppearance.receiver.feed;
  if(!available.includes(feed)){
-  feed=available.includes('times')?'times':available[0];
-  pressReceiverSave(feed);
+  feed=available.includes('times')?'times':available[0]??null;
+  if(feed)pressReceiverSave(feed);
  }
  const history=pressReceiverHistory&&all.find(row=>row.id===pressReceiverHistory.id&&row.feeds.includes(pressReceiverHistory.feed));
  if(history)feed=pressReceiverHistory.feed;
@@ -46717,24 +46720,29 @@ function pressReceiverContents(selection){
     guideEscape(pressArticle(row.articles.find(pressSafeArticle),feed).title)+'</button></li>').join('')+'</ul>';
   }
  }
- return pressHoloRibbon(issue)+'<header class="press-receiver-heading"><p class="press-kicker">'+guideEscape(service[0])+
+ return pressHoloRibbon(issue)+'<header class="press-receiver-heading"><p class="press-kicker">'+guideEscape(service?.[0]??'HoloNet')+
   '</p><h2>'+title+'</h2><p class="press-receiver-meta">'+(history?tr('Archivaufnahme','Archive recording')+' · ':'')+
-  (issue?guideEscape(pressHistoricalYear(issue))+' · '+tr('Runde','Round')+' '+localizedNumber(issue.round):guideEscape(tr(...service[1])))+
+  (issue?guideEscape(pressHistoricalYear(issue))+' · '+tr('Runde','Round')+' '+localizedNumber(issue.round):
+   service?guideEscape(tr(...service[1])):tr('Keine verfügbaren Sender','No available stations'))+
   '</p></header>'+contents;
 }
 function pressReceiverIcon(path){
  return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="'+path+'"/></svg>';
 }
+function pressReceiverCards(channel,keys){
+ return keys.map(key=>{
+  if(channel)return '<div data-receiver-position="'+key+'"><span>'+pressReceiverChannels[key]+'</span><strong>'+guideEscape(pressFeeds[key][0])+'</strong></div>';
+  const [de,en,icon]=pressReceiverPrograms[key];
+  return '<div data-receiver-position="'+key+'">'+pressReceiverIcon(icon)+'<strong>'+tr(de,en)+'</strong></div>';
+ }).join('');
+}
 function pressReceiverSelector(type,keys,selected){
  const channel=type==='channel';
  const label=channel?tr('Frequenzregler','Frequency dial'):tr('Programmauswahl','Programme selection');
  return '<div class="press-receiver-'+type+'" data-receiver-selector="'+type+'" role="slider" tabindex="0" aria-label="'+label+
-  '" aria-orientation="'+(channel?'vertical':'horizontal')+'" aria-valuemin="1" aria-valuemax="'+keys.length+
-  '" aria-valuenow="'+(keys.indexOf(selected)+1)+'"><div class="press-receiver-track" aria-hidden="true">'+keys.map(key=>{
-   if(channel)return '<div data-receiver-position="'+key+'"><span>'+pressReceiverChannels[key]+'</span><strong>'+guideEscape(pressFeeds[key][0])+'</strong></div>';
-   const [de,en,icon]=pressReceiverPrograms[key];
-   return '<div data-receiver-position="'+key+'">'+pressReceiverIcon(icon)+'<strong>'+tr(de,en)+'</strong></div>';
-  }).join('')+'</div><i class="press-receiver-reticle" aria-hidden="true"></i></div>';
+  '" aria-orientation="'+(channel?'vertical':'horizontal')+'" aria-valuemin="1" aria-valuemax="'+(keys.length||1)+
+  '" aria-valuenow="'+Math.max(1,keys.indexOf(selected)+1)+'"><div class="press-receiver-track" aria-hidden="true">'+
+  pressReceiverCards(channel,keys)+'</div><i class="press-receiver-reticle" aria-hidden="true"></i></div>';
 }
 const pressReceiverNoise=Array.from({length:3},(_,layer)=>{
  // Each layer has fixed, locally generated bands. Only these three layers animate.
@@ -46766,14 +46774,21 @@ function pressReceiverMarkup(selection,{preview=false}={}){
   pressReceiverSelector('channel',selection.available,selection.history?pressAppearance.receiver.feed:selection.feed)+
   '<div class="press-receiver-tuner-foot" data-receiver-source></div></aside></div></section>';
 }
-function pressReceiverPicker(node,keys,committed,onselect,signal){
+
+function pressReceiverPicker(node,keys,selected,onselect,interaction,canUse,canAnimate,signal){
  const vertical=node.dataset.receiverSelector==='channel';
- const track=[...node.querySelectorAll('[data-receiver-position]')];
- let gesture=null,wheelTime=-Infinity;
+ const stepSize=vertical?58:108;
+ let track=[],committed=-1,gesture=null,returning=null,wheelTime=-Infinity;
+ const listen=(target,type,fn,opts={})=>target.addEventListener(type,fn,{...opts,signal});
+ const axis=e=>vertical?e.clientY:e.clientX;
  function paint(cursor,snap=false){
   node.toggleAttribute('data-snap',snap);
-  node.setAttribute('aria-valuenow',String(committed+1));
-  node.setAttribute('aria-valuetext',vertical?pressFeeds[keys[committed]][0]:tr(...pressReceiverPrograms[keys[committed]].slice(0,2)));
+  node.setAttribute('aria-valuemax',String(keys.length||1));
+  node.setAttribute('aria-valuenow',String(Math.max(1,committed+1)));
+  node.setAttribute('aria-disabled',String(keys.length===0));
+  const key=keys[committed];
+  node.setAttribute('aria-valuetext',!key?tr('Keine verfügbaren Sender','No available stations'):
+   vertical?pressFeeds[key][0]:tr(...pressReceiverPrograms[key].slice(0,2)));
   track.forEach((card,i)=>{
    const distance=i-cursor;
    card.style.setProperty('--shift',distance.toFixed(3));
@@ -46781,164 +46796,309 @@ function pressReceiverPicker(node,keys,committed,onselect,signal){
    card.toggleAttribute('data-nearest',i===Math.round(cursor));
   });
  }
- function choose(index){
+ function stopReturn(){
+  if(!returning)return;
+  clearTimeout(returning.timer);returning=null;
+ }
+ function detach(){
+  const prior=gesture;
+  if(!prior)return null;
+  gesture=null;interaction.owner=null;observer.disconnect();
+  node.removeAttribute('data-drag');
+  if(node.hasPointerCapture?.(prior.id)){
+   try{node.releasePointerCapture(prior.id);}catch{}
+  }
+  return prior;
+ }
+ function snap(prior,animate){
+  stopReturn();
+  const moving=prior&&Math.abs(prior.cursor-committed)>.01&&animate&&canAnimate();
+  if(moving)track.forEach(card=>card.getBoundingClientRect());
+  paint(committed,moving);
+  if(!moving)return;
+  const transitions=track.flatMap(card=>card.getAnimations?.()??[]).filter(a=>a.transitionProperty==='transform');
+  if(!transitions.length)return;
+  const token={};returning=token;
+  const complete=()=>{if(returning===token)stopReturn();};
+  token.timer=setTimeout(complete,400);
+  Promise.allSettled(transitions.map(a=>a.finished)).then(complete);
+ }
+ function cancel(animate=true){
+  const prior=detach();
+  if(prior)snap(prior,animate);
+  else if(!animate&&returning){stopReturn();paint(committed);}
+ }
+ function sync(nextKeys,key){
+  cancel(false);
+  const changed=track.length!==nextKeys.length||keys.some((old,i)=>old!==nextKeys[i]);
+  keys=nextKeys;
+  if(changed){
+   node.querySelector('.press-receiver-track').innerHTML=pressReceiverCards(vertical,keys);
+   track=[...node.querySelectorAll('[data-receiver-position]')];
+  }
+  committed=keys.indexOf(key);
+  paint(committed);
+ }
+ function choose(index,prior=null){
+  if(!canUse()||!keys.length){snap(prior,false);return;}
   const next=Math.max(0,Math.min(keys.length-1,Math.round(index)));
-  const changed=next!==committed;
-  committed=next;paint(next,true);
-  if(changed)onselect(keys[next]);
+  stopReturn();
+  if(next===committed){snap(prior,true);return;}
+  const key=keys[next];
+  if(!onselect(key)){snap(prior,true);return;}
+  committed=keys.indexOf(key);paint(committed,canAnimate());
  }
- function cancel(){
-  if(!gesture)return;
-  gesture=null;node.removeAttribute('data-drag');paint(committed);
+ function geometry(){
+  if(!gesture)return false;
+  const rect=node.getBoundingClientRect(),initial=gesture.bounds;
+  if(canUse()&&['left','top','width','height'].every(key=>Math.abs(rect[key]-initial[key])<.5))return true;
+  cancel(false);return false;
  }
- const listen=(target,type,fn,opts={})=>target.addEventListener(type,fn,{...opts,signal});
- const axis=e=>vertical?e.clientY:e.clientX;
+ function inside(e){
+  const {clientX:x,clientY:y}=e,{left,right,top,bottom}=gesture.bounds;
+  const view=window.visualViewport;
+  const vx=view?.offsetLeft??0,vy=view?.offsetTop??0;
+  return x>=left&&x<=right&&y>=top&&y<=bottom&&x>vx&&y>vy&&
+   x<vx+(view?.width??document.documentElement.clientWidth)&&y<vy+(view?.height??document.documentElement.clientHeight);
+ }
+ function trackPointer(e){
+  const offset=gesture.start-axis(e);
+  if(!gesture.moved&&Math.abs(offset)<6)return;
+  gesture.moved=true;
+  const initial=Math.max(0,committed);
+  gesture.cursor=Math.min(keys.length-.78,Math.max(-.22,initial+offset/stepSize));
+  paint(gesture.cursor);
+ }
+ const observer=new ResizeObserver(()=>{if(gesture)geometry();});
  listen(node,'pointerdown',e=>{
-  if(e.button!==0||gesture)return;
+  if(e.button!==0||!e.isPrimary||interaction.owner||returning||!canUse()||!keys.length)return;
   e.preventDefault();node.focus({preventScroll:true});
-  node.setPointerCapture(e.pointerId);
-  gesture={id:e.pointerId,start:axis(e),cursor:committed,card:vertical?null:e.target.closest('[data-receiver-position]')};
+  const bounds=node.getBoundingClientRect();
+  if(!bounds.width||!bounds.height)return;
+  gesture={id:e.pointerId,start:axis(e),cursor:Math.max(0,committed),bounds,moved:false};
+  interaction.owner=cancel;
+  try{node.setPointerCapture(e.pointerId);}catch{}
+  observer.observe(node,{box:'border-box'});
   node.removeAttribute('data-snap');node.dataset.drag='';
  });
- listen(node,'pointermove',e=>{
-  if(e.pointerId!==gesture?.id)return;
-  const delta=(gesture.start-axis(e))/(vertical?58:108);
-  gesture.cursor=Math.min(keys.length-1.22,Math.max(-.22,committed+delta));paint(gesture.cursor);
- });
- listen(node,'pointerup',e=>{
-  if(e.pointerId!==gesture?.id)return;
-  const {start,cursor,card}=gesture;
-  cancel();choose(Math.abs(axis(e)-start)<5&&card?keys.indexOf(card.dataset.receiverPosition):cursor);
- });
- listen(node,'pointercancel',cancel);listen(node,'lostpointercapture',cancel);listen(node,'blur',cancel);
- listen(window,'blur',cancel);
+ listen(window,'pointermove',e=>{
+  if(e.pointerId!==gesture?.id||!geometry())return;
+  if(!inside(e)||(e.pointerType==='mouse'&&!(e.buttons&1))){cancel();return;}
+  trackPointer(e);
+ },{capture:true});
+ listen(window,'pointerup',e=>{
+  if(e.pointerId!==gesture?.id||!geometry())return;
+  if(!inside(e)){cancel();return;}
+  trackPointer(e);
+  const prior=detach();
+  if(prior.moved)choose(prior.cursor,prior);else snap(null,false);
+ },{capture:true});
+ const pointerCancel=e=>{if(e.pointerId===gesture?.id)cancel();};
+ listen(window,'pointercancel',pointerCancel,{capture:true});
+ listen(node,'lostpointercapture',pointerCancel);
+ listen(window,'pointerout',e=>{if(e.relatedTarget===null)pointerCancel(e);},{capture:true});
+ listen(window,'scroll',()=>{if(gesture)geometry();},{capture:true,passive:true});
+ listen(node,'blur',()=>cancel());
  listen(node,'keydown',e=>{
   const step={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1,PageUp:-2,PageDown:2}[e.key];
-  if(e.key==='Escape'&&gesture){e.preventDefault();e.stopPropagation();cancel();return;}
   if(!step&&!['Home','End'].includes(e.key))return;
-  e.preventDefault();e.stopPropagation();cancel();
+  if(!canUse()||!keys.length)return;
+  e.preventDefault();e.stopPropagation();
+  if(interaction.owner)return;
   choose(step?committed+step:e.key==='Home'?0:keys.length-1);
  });
  if(vertical)listen(node,'wheel',e=>{
-  if(!e.deltaY||e.ctrlKey)return;
+  if(!e.deltaY||e.ctrlKey||!canUse()||!keys.length)return;
   e.preventDefault();
-  if(performance.now()-wheelTime<190)return;
+  if(interaction.owner||performance.now()-wheelTime<190)return;
   wheelTime=performance.now();choose(committed+Math.sign(e.deltaY));
  },{passive:false});
- paint(committed);
- return {cancel,restore(key){cancel();committed=Math.max(0,keys.indexOf(key));paint(committed,true);}};
+ sync(keys,selected);
+ return {cancel,sync};
 }
-function pressReceiverDevice(node,initial,{getSettings,onChannel,onProgramme,onContent,cue,stopAudio=()=>{},preview=false,animate=true,powered:initialPower=true}){
+
+
+
+function pressReceiverDevice(node,initial,{getSettings,onChannel,onProgramme,onContent,cue,stopAudio=()=>{},preview=false,
+ animate=true,powered:initialPower=true,isCurrent=()=>true,getSelection=null,interaction={owner:null}}){
  const controller=new AbortController(),{signal}=controller;
  const content=node.querySelector('.press-receiver-content'),surface=node.querySelector('.press-receiver-surface');
  const button=node.querySelector('[data-receiver-power-button]');
- const channelKeys=initial.available,programmes=Object.keys(pressReceiverPrograms);
- let selected=initial,powered=true,visible=false,timers=[],phase='';
- const setPhase=name=>{phase=name;if(name)node.dataset.receiverPhase=name;else node.removeAttribute('data-receiver-phase');};
- const later=(ms,fn)=>timers.push(setTimeout(fn,ms));
+ const dial=node.querySelector('[data-receiver-selector=channel]'),wheel=node.querySelector('[data-receiver-selector=carousel]');
+ const programmes=Object.keys(pressReceiverPrograms);
+ let selected=initial,powered=true,visible=false,generation=0,phase='',timers=[];
+ const live=()=>!signal.aborted&&node.isConnected&&isCurrent();
  const motion=()=>pressHoloEffective(getSettings()).motion;
  const online=()=>visible&&!document.hidden&&powered;
+ const canUse=()=>live()&&powered&&!document.hidden;
+ const cancelGestures=()=>{channelPicker.cancel(false);programPicker.cancel(false);};
+ const tuning=()=>['break','noise','build','settle'].includes(phase);
+ const scanning=()=>phase==='program-out'||phase==='program-in';
+ function setPhase(name){
+  phase=name;if(name)node.dataset.receiverPhase=name;else node.removeAttribute('data-receiver-phase');
+ }
+ function stop(){
+  generation++;timers.forEach(clearTimeout);timers=[];setPhase('');
+ }
+ function transition(name,steps){
+  stop();stopAudio();setPhase(name);
+  const token=generation;
+  for(const [ms,act] of steps)timers.push(setTimeout(()=>{
+   if(token!==generation||!live())return;
+   try{act();}catch{recover();}
+  },ms));
+ }
  function updateTokens(){
   pressHoloPaintTokens(node,getSettings(),selected.feed,selected.issue?.epoch??(preview?0:g.campaign.epoch),online());
   node.style.setProperty('--receiver-switch',getSettings().switchSignal/100);
   node.toggleAttribute('data-holo-motion',online()&&motion());
   node.toggleAttribute('data-holo-visible',online()&&motion());
  }
+ function labels(){
+  node.querySelector('[data-receiver-code]').textContent=pressReceiverChannels[selected.feed]??'';
+  node.querySelector('[data-receiver-source]').textContent=selected.history?tr('Archivaufnahme','Archive recording'):(pressFeeds[selected.feed]?.[0]??'');
+ }
+ function pausePuzzle(){if(!preview&&content.querySelector('[data-puzzle-message]'))pressPuzzlePause();}
+ function empty(){pausePuzzle();surface.inert=true;content.replaceChildren();}
  function mount(){
   const inner=document.createElement('div');
   inner.innerHTML=preview?pressReceiverPreviewContent(selected):pressReceiverContents(selected);
+  pausePuzzle();
   content.replaceChildren(inner);
-  surface.inert=false;
-  node.querySelector('[data-receiver-code]').textContent=pressReceiverChannels[selected.feed];
-  node.querySelector('[data-receiver-source]').textContent=selected.history?tr('Archivaufnahme','Archive recording'):pressFeeds[selected.feed][0];
-  updateTokens();
+  surface.inert=false;labels();updateTokens();
   if(!preview)onContent(inner,selected);
  }
- function empty(){if(!preview)pressPuzzlePause();surface.inert=true;content.replaceChildren();}
- function stop(){timers.forEach(clearTimeout);timers=[];setPhase('');}
+ function safelyMount(){
+  try{mount();}catch{
+   // A bad projection must not strand the receiver behind a transition.
+   empty();
+   content.textContent=tr('Für dieses Programm liegen keine bestätigten Meldungen vor.','There are no confirmed reports for this programme.');
+   surface.inert=false;labels();updateTokens();
+  }
+ }
+ function restoreControls(){
+  channelPicker.sync(selected.available,selected.history?pressAppearance.receiver.feed:selected.feed);
+  programPicker.sync(programmes,selected.program);
+ }
+ function recover(){
+  if(!live())return;
+  stop();stopAudio();cancelGestures();
+  if(getSelection)selected=getSelection();
+  restoreControls();
+  node.dataset.receiverPower=powered?'on':'off';
+  if(powered)safelyMount();else{empty();updateTokens();}
+ }
  function show(expand=true){
-  mount();node.dataset.receiverPower='on';
-  if(expand&&motion()&&getSettings().build&&visible){
-   setPhase('opening');later(860,()=>setPhase(''));cue('open');
+  if(getSelection){selected=getSelection();restoreControls();}
+  node.dataset.receiverPower='on';safelyMount();
+  if(expand&&motion()&&online()&&getSettings().build){
+   transition('opening',[[860,()=>stop()]]);cue('open');
   }
  }
- function tune(next){
-  const previous=selected;
-  selected=next;programPicker.restore(next.program);
-  node.querySelector('[data-receiver-code]').textContent=pressReceiverChannels[next.feed];
-  node.querySelector('[data-receiver-source]').textContent=pressFeeds[next.feed][0];
-  if(!powered)return;
-  const interrupted=['break','noise','build','settle'].includes(phase);
+ function tune(id){
+  if(!canUse())return false;
+  const previous=selected,wasTuning=tuning();
+  const next=onChannel(id,scanning()?previous.program:null);
+  if(!next){recover();return false;}
+  selected=next;labels();
+  programPicker.sync(programmes,next.program);
+  if(previous.available.some((key,i)=>key!==next.available[i])||previous.available.length!==next.available.length)
+   channelPicker.sync(next.available,next.feed);
   stop();updateTokens();
-  if(!online()||!motion()||!getSettings().switchSignal){empty();mount();return;}
-  if(!interrupted&&previous.feed===next.feed){empty();mount();return;}
-  if(!preview)pressPuzzlePause();
-  surface.inert=true;
-  setPhase(interrupted?'noise':'break');cue('tune');
-  if(interrupted)empty();
-  later(100,()=>{empty();setPhase('noise');});
-  later(550,()=>{mount();setPhase('build');});
-  later(750,()=>setPhase('settle'));
-  later(850,()=>setPhase(''));
- }
- function programme(next){
-  selected=next;
-  if(!powered)return;
-  if(['break','noise','build','settle'].includes(phase)){
-   if(phase==='build'||phase==='settle'){empty();mount();}
-   return;
+  if(!online()||!motion()||!getSettings().switchSignal||(!wasTuning&&previous.feed===next.feed)){
+   stopAudio();safelyMount();return true;
   }
-  stop();
-  if(!motion()||!online()){empty();mount();return;}
-  if(!preview)pressPuzzlePause();
-  surface.inert=true;setPhase('program-out');cue('program');
-  later(125,()=>{empty();mount();setPhase('program-in');});
-  later(340,()=>setPhase(''));
+  pausePuzzle();surface.inert=true;
+  if(wasTuning)empty();
+  transition(wasTuning?'noise':'break',[
+   [100,()=>{empty();setPhase('noise');}],
+   [550,()=>{mount();setPhase('build');}],
+   [750,()=>setPhase('settle')],
+   [850,()=>stop()]
+  ]);
+  cue('tune');return true;
  }
- const dial=node.querySelector('[data-receiver-selector=channel]'),wheel=node.querySelector('[data-receiver-selector=carousel]');
- const channelPicker=pressReceiverPicker(dial,channelKeys,Math.max(0,channelKeys.indexOf(initial.feed)),id=>tune(onChannel(id)),signal);
- const programPicker=pressReceiverPicker(wheel,programmes,programmes.indexOf(initial.program),id=>programme(onProgramme(id)),signal);
- function power(value,animate=true){
-  if(powered===value)return;
-  stop();stopAudio();powered=value;channelPicker.cancel();programPicker.cancel();
+ function programme(id){
+  if(!canUse())return false;
+  const previous=selected,next=onProgramme(id);
+  if(!next){recover();return false;}
+  selected=next;labels();
+  if(previous.history||previous.feed!==next.feed||previous.available.length!==next.available.length||
+   previous.available.some((key,i)=>key!==next.available[i]))channelPicker.sync(next.available,next.feed);
+  if(tuning()){
+   if(phase==='build'||phase==='settle')safelyMount();
+   return true;
+  }
+  if(!motion()||!online()){stop();stopAudio();safelyMount();return true;}
+  pausePuzzle();surface.inert=true;
+  transition('program-out',[[125,()=>{mount();setPhase('program-in');}],[340,()=>stop()]]);
+  cue('program');return true;
+ }
+ const canAnimate=()=>canUse()&&online()&&motion();
+ const channelPicker=pressReceiverPicker(dial,selected.available,selected.history?pressAppearance.receiver.feed:selected.feed,tune,interaction,canUse,canAnimate,signal);
+ const programPicker=pressReceiverPicker(wheel,programmes,selected.program,programme,interaction,canUse,canAnimate,signal);
+ function power(value,expand=true){
+  if(!live()||powered===value)return;
+  stop();stopAudio();cancelGestures();powered=value;
   dial.inert=wheel.inert=!value;
   button.setAttribute('aria-pressed',String(value));
   button.setAttribute('aria-label',value?tr('HoloNet ausschalten','Turn HoloNet off'):tr('HoloNet einschalten','Turn HoloNet on'));
-  if(value){show();return;}
-  if(!preview)pressPuzzlePause();surface.inert=true;updateTokens();
-  if(animate&&motion()&&getSettings().collapse&&visible&&!document.hidden){
-   setPhase('closing');cue('close');
-   later(520,()=>{empty();node.dataset.receiverPower='off';setPhase('');});
+  if(value){show(expand);return;}
+  pausePuzzle();surface.inert=true;updateTokens();
+  if(expand&&motion()&&getSettings().collapse&&visible&&!document.hidden){
+   transition('closing',[[520,()=>{empty();node.dataset.receiverPower='off';stop();}]]);cue('close');
   }else{empty();node.dataset.receiverPower='off';}
  }
  function refresh(){
+  if(!live())return;
   updateTokens();
-  if(timers.length&&phase&&(!motion()||document.hidden||!visible||(['break','noise','build','settle'].includes(phase)&&!getSettings().switchSignal))){
-   stop();
-   if(powered){empty();node.dataset.receiverPower='on';mount();}
-   else node.dataset.receiverPower='off';
-  }
+  if(!visible||document.hidden)cancelGestures();
+  if(document.hidden||!visible||(!preview&&(!getSettings().audio||!menuPreferences().sound||!menuPreferences().soundVolume)))stopAudio();
+  if(phase&&(!motion()||document.hidden||!visible||(tuning()&&!getSettings().switchSignal)))recover();
  }
  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh();});
  observer.observe(node);
- document.addEventListener('visibilitychange',refresh,{signal});
- matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',refresh,{signal});
- button.addEventListener('click',()=>power(!powered),{signal});
- visible=node.getBoundingClientRect().top<innerHeight&&node.getBoundingClientRect().bottom>0;
+ const listen=(target,type,fn,opts={})=>target.addEventListener(type,fn,{...opts,signal});
+ function suspend(){
+  cancelGestures();stopAudio();
+  if(phase)recover();
+ }
+ listen(document,'visibilitychange',refresh);
+ listen(window,'blur',suspend);
+ listen(window,'pagehide',()=>{suspend();pausePuzzle();});
+ listen(window,'focus',refresh);
+ listen(window,'resize',cancelGestures);
+ if(window.visualViewport)listen(window.visualViewport,'resize',cancelGestures);
+ listen(window,'keydown',event=>{
+  if(event.key!=='Escape'||!interaction.owner)return;
+  event.preventDefault();event.stopPropagation();interaction.owner();
+ },{capture:true});
+ listen(matchMedia('(prefers-reduced-motion: reduce)'),'change',()=>{cancelGestures();refresh();});
+ listen(button,'click',()=>power(!powered));
+ const bounds=node.getBoundingClientRect();
+ visible=bounds.top<innerHeight&&bounds.bottom>0;
  if(initialPower)show(animate);else power(false,false);
  return {refresh,power,enabled:()=>powered,selection:()=>selected,
   replay(kind){
-   if(kind==='open'){if(!powered)power(true);else{power(false);power(true);}return;}
-   if(kind==='close'){if(!powered)power(true);power(false);return;}
-   if(!powered)power(true);
-   const id=kind==='tune'?channelKeys[(channelKeys.indexOf(selected.feed)+1)%channelKeys.length]:
-    programmes[(programmes.indexOf(selected.program)+1)%programmes.length];
-   if(kind==='tune'){channelPicker.restore(id);tune(onChannel(id));}
-   else {programPicker.restore(id);programme(onProgramme(id));}
+   if(kind==='open'){if(powered)power(false,false);power(true);return;}
+   if(kind==='close'){if(!powered)power(true,false);power(false);return;}
+   if(!powered)power(true,false);
+   if(kind==='tune'){
+    const keys=selected.available,id=keys[(keys.indexOf(selected.feed)+1)%keys.length];
+    if(id&&tune(id))channelPicker.sync(selected.available,selected.feed);
+   }else{
+    const id=programmes[(programmes.indexOf(selected.program)+1)%programmes.length];
+    if(programme(id))programPicker.sync(programmes,selected.program);
+   }
   },
-  destroy(){stop();controller.abort();observer.disconnect();}
+  destroy(){
+   if(signal.aborted)return;
+   stop();stopAudio();cancelGestures();empty();controller.abort();observer.disconnect();
+  }
  };
 }
+
+
 function pressReceiverPreviewContent(selection){
  return pressHoloRibbon(null)+'<header class="press-receiver-heading"><p class="press-kicker">'+guideEscape(pressFeeds[selection.feed][0])+
   '</p><h2>'+tr(...pressReceiverPrograms[selection.program].slice(0,2))+'</h2></header><p>'+
@@ -46947,15 +47107,25 @@ function pressReceiverPreviewContent(selection){
 function pressReceiverMount(root,selection,settings,animate,powered){
  const node=root.querySelector('.press-receiver:not(.press-holo-preview)');
  if(!node)return;
- function current(id){
-  const result=pressReceiverSelection(selection.all);
-  if(id)result.program=id;
-  return result;
- }
+ const save=g;
+ const current=()=>pressReceiverSelection();
  pressReceiver=pressReceiverDevice(node,selection,{
   getSettings:()=>pressAppearance.holo,cue:settings.cue,stopAudio:settings.stopAudio,animate,powered,
-  onChannel(id){pressReceiverHistory=null;pressReceiverSave(id);return current();},
-  onProgramme(id){if(pressReceiverHistory)pressReceiverHistory=null;pressReceiverSave(pressAppearance.receiver.feed,id);return current(id);},
+  isCurrent:()=>g===save&&tab==='press',getSelection:current,interaction:settings.interaction,
+  onChannel(id,programme){
+   if(!Object.hasOwn(pressFeeds,id)||!pressActiveFeeds().includes(id))return null;
+   pressReceiverHistory=null;
+   const remembered=pressAppearance.receiver.programs[id];
+   pressReceiverSave(id,remembered?undefined:programme);
+   return current();
+  },
+  onProgramme(id){
+   if(!Object.hasOwn(pressReceiverPrograms,id))return null;
+   pressReceiverHistory=null;
+   const {feed}=current();
+   if(feed)pressReceiverSave(feed,id);
+   return {...current(),program:id};
+  },
   onContent(pane,next){
    const back=root.querySelector('[data-press-latest]'); if(back)back.hidden=!next.history;
    const rows=pressReceiverRows(next);
@@ -46964,7 +47134,7 @@ function pressReceiverMount(root,selection,settings,animate,powered){
     data.read=[...new Set([...data.read,pressReadingKey(next.issue,next.feed),...rows.map(row=>pressReadingKey(next.issue,next.feed,row))])];
     pressSaveReading(data);
    }
-   if(next.program==='puzzle')pressPuzzleBind(pane);
+   if(next.program==='puzzle'&&!document.hidden)pressPuzzleBind(pane);
   }
  });
 }
@@ -47978,7 +48148,7 @@ function pressRender(){
   if(data.pressPrint){
    const current=pressReceiver?.selection()||selection;
    const page=isHolo?({news:0,politics:1,economy:2,puzzle:3})[current.program]:pressPage;
-   pressPrint(current.issue,current.feed,data.pressPrint,root.querySelector('[data-press-print-fill]').checked?'filled':'clean',page);
+   pressPrint(current.issue,current.feed??'times',data.pressPrint,root.querySelector('[data-press-print-fill]').checked?'filled':'clean',page);
   }
  });
  root.addEventListener('keydown',event=>{
