@@ -1483,9 +1483,9 @@ dialog.settings-window .settings-nav button[aria-current=page]{background:#30291
   grid-area:auto;position:static;
  }
 }
-.settings-preview-frame{margin-top:.6rem;position:relative;overflow:hidden;aspect-ratio:1000/720;
+.settings-preview-frame{margin-top:.6rem;position:relative;overflow:hidden;aspect-ratio:1000 / var(--settings-preview-height,720);
  background:#0d1421;border:1px solid var(--cc-border);border-radius:.32rem}
-.settings-preview-frame iframe{position:absolute;top:0;left:0;width:1000px;height:720px;border:0;
+.settings-preview-frame iframe{position:absolute;top:0;left:0;width:1000px;height:calc(var(--settings-preview-height,720) * 1px);border:0;
  transform:scale(var(--settings-preview-factor,0));transform-origin:top left;pointer-events:none}
 .settings-preview-zoom{margin-top:.5rem}
 .settings-preview-values{font-size:.8rem;color:var(--cc-muted);margin:.35rem 0 0}
@@ -39141,12 +39141,16 @@ function commandStatusTrend(row,previous){
   commandText('Änderung seit der letzten Abrechnung','Change since the last settled round')+'">'+
   '<span aria-hidden="true">'+(delta>0?'↑':'↓')+'</span> '+guideEscape(text)+'</span>';
 }
-function commandStatusMarkup(era,card,data,compact=false,preview=false){
+function commandStatusMarkup(era,card,data,compact=false,preview=false,campaignValues=true){
  const layout=commandStatusLayout(data,era,card);
- const previous=layout.trends?commandStatusPrevious():{};
+ const previous=campaignValues&&layout.trends?commandStatusPrevious():{};
  const markup=[];
  const rank={critical:2,warning:1,monitor:0};
- const rows=layout.collapsed?[]:layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>commandStatusValue(id,card)).filter(Boolean);
+ const rows=layout.collapsed?[]:layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>{
+  if(campaignValues)return commandStatusValue(id,card);
+  const def=statDefinitions.get(id);
+  return def?{id,name:[def.de,def.en],text:'—',level:'monitor'}:null;
+ }).filter(Boolean);
  rows.sort((a,b)=>Number(layout.pins.includes(b.id))-Number(layout.pins.includes(a.id))||
   (layout.sort==='severity'?rank[b.level]-rank[a.level]:0));
  let strongest=null;
@@ -44897,9 +44901,28 @@ function settingsProfilesMarkup(state){
 }
 function settingsPreviewMarkup(state){
  return '<details class="settings-preview"'+(state.preview?' open':'')+'><summary>'+settingsT('Live-Vorschau','Live preview')+'</summary>'+
-  '<div class="settings-preview-frame"></div><p class="settings-preview-values"></p>'+
   '<button type="button" class="settings-preview-zoom" data-settings-preview-zoom aria-pressed="false">'+
-  settingsT('Vorschau vergrößern','Enlarge preview')+'</button></details>';
+  settingsT('Vorschau vergrößern','Enlarge preview')+'</button>'+
+  '<div class="settings-preview-frame"></div><p class="settings-preview-values"></p></details>';
+}
+function settingsPreviewDecision(hasCampaign){
+ if(hasCampaign&&g.sitting?.stage==='question'){
+  const speaker=A.querySelector('.senate-live-speaker-card'),answers=A.querySelector('.senate-question-panel');
+  if(speaker&&answers)return '<section class="senate-cinematic">'+speaker.outerHTML+answers.outerHTML+'</section>';
+ }
+ if(hasCampaign&&g.m==='ev'){
+  const live=A.querySelector('#ev');
+  if(live?.querySelector('button.ch'))return live.innerHTML;
+ }
+ const current=hasCampaign&&g.m==='ev'&&!g.sitting?EVM[g.q[g.qi]]:null;
+ const pending=current?.ch?.length&&!current.special&&!current.deb&&!current.seconds&&!current.expansionSubject?
+  current:null;
+ const event=pending||EVM.sen1;
+ const eventText=value=>guideEscape(pending&&g.pl?hierarchyStoryText(PP(value)):localizeText(value));
+ return '<div class="cat">'+(pending?eventText(event.c):settingsT('Beispielentscheidung','Example decision'))+'</div>'+
+  '<h2>'+eventText(event.t)+'</h2><p>'+eventText(event.narrative?.join(' ')||event.x)+'</p>'+
+  event.ch.map((choice,index)=>'<button type="button" class="ch"><span class="command-choice-letter">'+
+   'ABCD'[index]+'</span>'+eventText(choice.t)+'</button>').join('');
 }
 function settingsUpdatePreview(state){
  const stage=state.dialog.querySelector('.settings-preview-frame');
@@ -44929,7 +44952,7 @@ function settingsUpdatePreview(state){
  if(!app){
   const style=preview.createElement('style');
   style.textContent=document.querySelector('head style').textContent+
-   'html,body{overflow:hidden!important}body{margin:0}#app{min-height:100vh}';
+   'html,body{overflow:hidden!important}body{margin:0}';
   preview.head.append(style);
   app=preview.createElement('div');app.id='app';app.inert=true;preview.body.append(app);
  }
@@ -44961,12 +44984,19 @@ function settingsUpdatePreview(state){
   const card=cardNodes.get(id);
   if(!card)continue;
   card.hidden=cards.hidden.includes(id);
-  card.innerHTML=hasCampaign?commandStatusMarkup(era,id,cards,cards.compact,true):
-   '<h3><span class="status-card-title">'+settingsT(...commandStatusLabels[id][era])+'</span></h3>';
+  card.innerHTML=commandStatusMarkup(era,id,{values:{[id]:{...commandStatusLayout(cards,era,id),collapsed:false}}},
+   cards.compact,true,hasCampaign);
   rail.append(card);
  }
- app.querySelector('.command-event').innerHTML='<h3>'+settingsT('Hauptübersicht','Overview')+'</h3>'+
+ app.querySelector('.command-event').innerHTML=settingsPreviewDecision(hasCampaign)+
   (prefs.keys?'<p>'+settingsT('Antworttasten','Answer keys')+' <kbd>1–4</kbd></p>':'');
+ const tokens=preview.createTreeWalker(app,NodeFilter.SHOW_TEXT);
+ const prices=[];
+ while(tokens.nextNode())if(//u.test(tokens.currentNode.data))prices.push(tokens.currentNode);
+ for(const node of prices)decorateCredits(node,node.data);
+ const bottom=Math.max(app.getBoundingClientRect().bottom,...[...app.querySelectorAll('.command-status-rail .pan,.command-event')]
+  .map(node=>node.getBoundingClientRect().bottom));
+ stage.style.setProperty('--settings-preview-height',Math.max(720,Math.ceil(bottom)+12));
  head.textContent=settingsLabel(settingsRegistry.get('display.profile'),prefs.profile)+' · '+localizedPercent(prefs.scale)+
   ' · '+tr('Schrift','Text')+' '+localizedPercent(prefs.font);
 }
