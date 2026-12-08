@@ -31791,8 +31791,8 @@ function trainingValidated(step,state){
  if(step.kind==='practice'&&trainingExercise?.id===step.id&&trainingExercise.finished&&trainingExercise.choice===0)return true;
  if(done)return true;
  if(step.id==='navigation')return Object.keys(marks).filter(key=>key.startsWith('tab:')).length>=2;
- if(step.id==='settings')return marks.settings&&marks.saves;
- if(step.id==='double-role')return marks['status:primary']&&marks['status:secondary'];
+ if(step.id==='settings')return Boolean(marks.settings&&marks.saves);
+ if(step.id==='double-role')return Boolean(marks['status:primary']&&marks['status:secondary']);
  if(step.id==='imperial-center')return ['gov','economy','army','fleet'].filter(key=>marks['tab:'+key]).length>=2;
  const [tabs,selector]=trainingTargets[step.id]??[[],null];
  return !selector&&tabs.some(key=>marks['tab:'+key]);
@@ -31968,8 +31968,6 @@ document.addEventListener('click',event=>{
    marks['done:status']=true;
    if(tab==='lage')marks['done:command-center']=true;
   }
-  if(document.querySelector('#campaign-settings[open]'))marks.settings=true;
-  if(document.querySelector('#campaign-slots[open],.save-dialog[open]'))marks.saves=true;
   for(const [id,[tabs,selector]] of Object.entries(trainingTargets)){
    if(!selector||!tabs.includes(before)||!element.matches(selector))continue;
    if(['double-role','settings','relationships','territories','map-modes','news','statistics','registry'].includes(id))continue;
@@ -32011,6 +32009,13 @@ function trainingMarkSeries(marks,series){
  marks['series:'+series]=true;
  const keys=Object.keys(marks).filter(key=>key.startsWith('series:'));
  if(keys.length>1)marks['done:statistics']=true;
+}
+function trainingRecordDialog(kind){
+ if(!trainingFlightSafe())return;
+ const state=trainingReplay??trainingState();
+ if(!state||state.seen[kind])return;
+ state.seen[kind]=true;
+ trainingSave();trainingRefresh();
 }
 function trainingRecordNews(previous,next){
  const state=trainingReplay??trainingState();
@@ -34143,6 +34148,7 @@ function saveListFilters(dialog){
 function slotMenu(mode,message=''){
  const dialog=managementDialog('campaign-slots',mode?tr('Spielstand laden','Load Game'):tr('Speichern','Save'),Boolean($('#campaign-settings[open]')));
  if(!dialog)return;
+ trainingRecordDialog('saves');
  const modes=mode?(inG&&g.testMode?[true,false]:[false,true]):[Boolean(g?.testMode)];
  dialog.dataset.untranslated='';
  dialog.innerHTML=`<h2>${mode?tr('Spielstand laden','Load Game'):tr('Speichern','Save')}</h2><p role="status" data-save-status>${guideEscape(message)}</p>`+(mode?'':saveActionMarkup())+modes.map(test=>{
@@ -70357,7 +70363,7 @@ function renderSettings(){
     settingsNotice(state,'Profil geladen. Mit „Übernehmen“ speichern.','Profile loaded. Select Apply to save.');}
   }
  };
- settingsTranslate(state);settingsRender(state);modal.open();
+ settingsTranslate(state);settingsRender(state);modal.open();trainingRecordDialog('settings');
  dialog.querySelector('[data-settings-category='+state.category+']').focus();
 }
 function settingsBack(){
