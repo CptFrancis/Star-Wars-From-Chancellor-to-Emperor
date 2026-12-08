@@ -76281,30 +76281,23 @@ const cinematicIntro=(()=>{
   dialog.className='cinematic-intro';
   dialog.setAttribute('aria-label',label);
   dialog.dataset.untranslated='';
-  const canvas=document.createElement('canvas'),caption=document.createElement('div'),skip=document.createElement('button');
+  const canvas=document.createElement('canvas'),caption=document.createElement('div'),enable=document.createElement('button');
   caption.className='cinematic-intro-caption';
   canvas.setAttribute('aria-hidden','true');
-  skip.type='button';
-  skip.dataset.introSkip='';
-  skip.autofocus=true;
-  skip.textContent=tr('Intro überspringen','Skip Intro');
-  dialog.append(canvas,caption,skip);
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||!commandPrefs.animations||!menuPreferences().motion;
+  enable.type='button';
+  enable.dataset.introEnableAudio='';
+  enable.autofocus=true;
+  const preferences=menuPreferences();
+  enable.textContent=preferences.introAudio?tr('Ton einschalten','Enable sound'):tr('Intro starten','Start Intro');
+  dialog.append(enable);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||!commandPrefs.animations||!preferences.motion;
   dialog.toggleAttribute('data-intro-reduced-motion',reduced);
   const origin=document.activeElement,scope=new AbortController(),listener={signal:scope.signal};
-  const run={dialog,frame:0,timer:0,audio:null,automatic};
-  let renderer;
+  const run={frame:0,timer:0,audio:null};
+  let renderer,epoch=null,requested=false;
   try{
-   renderer=makeFilm(canvas,caption,gameLanguage==='de',reduced);
-   if(!renderer){
-    if(automatic)LS.set(statusKey,'error');
-    return false;
-   }
    document.body.append(dialog);
    dialog.showModal();
-   if(automatic&&!LS.set(statusKey,'started')){
-    dialog.close();dialog.remove();return false;
-   }
   }catch{
    dialog.remove();
    if(automatic)LS.set(statusKey,'error');
@@ -76312,8 +76305,7 @@ const cinematicIntro=(()=>{
   }
 
   active=run;
-  const epoch=performance.now();
-  const elapsed=(now=performance.now())=>Math.max(0,(now-epoch)/1000);
+  const elapsed=(now=performance.now())=>epoch===null?0:Math.max(0,(now-epoch)/1000);
   function finish(result){
    if(active!==run)return;
    active=null;
@@ -76323,27 +76315,53 @@ const cinematicIntro=(()=>{
    run.audio?.dispose();
    dialog.close();
    dialog.remove();
-   if(automatic)LS.set(statusKey,result);
+   if(automatic&&(requested||result==='skipped'))LS.set(statusKey,result);
    if(origin?.isConnected)origin.focus({preventScroll:true});
   }
   function frame(now){
-   if(active!==run)return;
+   if(active!==run||epoch===null)return;
    const time=elapsed(now);
    if(time>=duration){finish('completed');return;}
    try{
     const reveal=Math.max(0,(time-178)/2);
     if(reveal>0)dialog.style.setProperty('--intro-menu-reveal',reveal*reveal*(3-2*reveal));
     renderer.render(time,now);
-   }
-   catch{finish('error');return;}
+   }catch{finish('error');return;}
    if(document.visibilityState!=='hidden')run.frame=requestAnimationFrame(frame);
   }
   function deadline(){
-   const remaining=duration*1000-(performance.now()-epoch);
+   const remaining=(duration-elapsed())*1000;
    if(remaining>1)run.timer=setTimeout(deadline,remaining);
    else finish('completed');
   }
-  skip.addEventListener('click',()=>finish('skipped'),listener);
+  function play(){
+   if(active!==run||epoch!==null)return;
+   clearTimeout(run.timer);
+   epoch=performance.now();
+   dialog.replaceChildren(canvas,caption);
+   dialog.focus({preventScroll:true});
+   run.timer=setTimeout(deadline,duration*1000);
+   frame(epoch);
+  }
+  enable.addEventListener('click',()=>{
+   if(requested)return;
+   requested=true;
+   enable.disabled=true;
+   enable.textContent=tr('Intro wird vorbereitet …','Preparing intro …');
+   if(automatic&&!LS.set(statusKey,'started')){finish('error');return;}
+   try{
+    renderer=makeFilm(canvas,caption,gameLanguage==='de',reduced);
+    if(!renderer){finish('error');return;}
+   }catch{finish('error');return;}
+   if(preferences.introAudio)run.audio=makeScore(elapsed,play);
+   if(!run.audio){play();return;}
+   run.timer=setTimeout(()=>{
+    run.audio.dispose();
+    run.audio=null;
+    play();
+   },4000);
+   run.audio.resume();
+  },listener);
   dialog.addEventListener('cancel',event=>{event.preventDefault();finish('skipped');},listener);
   dialog.addEventListener('close',()=>finish('interrupted'),listener);
   canvas.addEventListener('contextlost',event=>{event.preventDefault();finish('error');},listener);
@@ -76355,31 +76373,13 @@ const cinematicIntro=(()=>{
   },{...listener,capture:true});
   window.addEventListener('pagehide',()=>finish('interrupted'),listener);
   document.addEventListener('visibilitychange',()=>{
+   if(epoch===null)return;
    cancelAnimationFrame(run.frame);
    if(document.visibilityState!=='hidden'){
     run.audio?.sync();
     frame(performance.now());
    }
   },listener);
-  if(menuPreferences().introAudio){
-   const enable=document.createElement('button');
-   enable.type='button';
-   enable.dataset.introEnableAudio='';
-   enable.textContent=tr('Ton einschalten','Enable sound');
-   run.audio=makeScore(elapsed,()=>{
-    if(active!==run)return;
-    const focused=document.activeElement===enable;
-    enable.remove();
-    if(focused)skip.focus({preventScroll:true});
-   });
-   if(run.audio?.waiting){
-    enable.addEventListener('click',run.audio.resume,listener);
-    dialog.insertBefore(enable,skip);
-    if(!automatic)run.audio.resume();
-   }
-  }
-  run.timer=setTimeout(deadline,duration*1000);
-  frame(epoch);
   return true;
  }
 
@@ -76518,7 +76518,6 @@ const cinematicIntro=(()=>{
     if(!closed){stop();onPlayback();}
    });
    return {
-    get waiting(){return !closed&&audio.state!=='running';},
     resume:()=>{if(!closed)void audio.resume().then(()=>sync(),()=>{});},
     sync,
     dispose:stop
