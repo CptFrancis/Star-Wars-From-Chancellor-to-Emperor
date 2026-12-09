@@ -77001,7 +77001,7 @@ const cinematicIntro=(()=>{
   }
   const nebula=makeNebula();
   function space(col,next,mix){
-   c.fillStyle='#03060c';c.fillRect(0,0,frameWidth,H);
+   c.fillStyle='#03060c';c.fillRect(0,0,c.canvas.width/raster,c.canvas.height/raster);
    c.save();c.globalCompositeOperation='screen';
    for(let i=0;i<Math.ceil(haze.length*quality);i++){
     const [x,y,r]=haze[i];
@@ -77162,10 +77162,10 @@ const cinematicIntro=(()=>{
    }
    c.restore();
   }
-  function projectShip(model,angle,col){
+  function projectShip(model,angle,col,docked=false){
    const {faces,parts,style,engines}=model;
-   const bank=reduced?.28:.34+.35*Math.sin(t*.7+angle);
-   const yaw=.27+.25*Math.sin(t*.46+angle);
+   const bank=docked?.30:reduced?.28:.34+.35*Math.sin(t*.7+angle);
+   const yaw=docked?.26:.27+.25*Math.sin(t*.46+angle);
    const sx=Math.sin(bank),cx=Math.cos(bank),sy=Math.sin(yaw),cy=Math.cos(yaw);
    const project=([x,y,z])=>{
     const yy=y*cx-z*sx,zz=y*sx+z*cx;
@@ -77188,6 +77188,7 @@ const cinematicIntro=(()=>{
    }
    queue.sort((a,b)=>a.depth-b.depth);
    for(const {points,fill,edge} of queue)polygon(points.map(([x,y])=>[x,y]),fill,edge);
+   if(docked)return;
    for(const engine of engines){
     const [x,y]=project(engine),[endX,endY]=project([engine[0]-41,engine[1],engine[2]]);
     const trail=c.createLinearGradient(x,y,endX,endY);
@@ -77234,9 +77235,14 @@ const cinematicIntro=(()=>{
    const p=(time-(at-span/2))/span;
    return p>0&&p<1?time+Math.sin(2*pi*p)*span*.105*Math.sin(pi*p):time;
   }
-  function ship(x,y,s,a,col,kind=0){
+  function ship(x,y,s,a,col,kind=0,docked=false){
    const points=hulls[kind===4?3:kind];
    c.save();c.translate(x,y);c.rotate(a);c.scale(s,s*.83);
+   if(docked){
+    projectShip(meshes[kind],a,col,true);
+    c.restore();
+    return;
+   }
    if(s>=.76&&quality>=.56){
     if(!atlasEvaluated){atlasEvaluated=true;atlas=makeHullAtlas(meshes);}
     if(atlas&&s<3.25){
@@ -77697,17 +77703,9 @@ const cinematicIntro=(()=>{
        if(k<3)line(X+k*18+108,323,X+(k+1)*18,29,'#536d89a8');
       }
      }
-     ship(436+x*16,214,3.8,.14,col);
-     for(let j=0;j<9;j++){
-      const X=270+j*46,Y=193+Math.sin(j)*49;
-      glow(X,Y,11+Math.sin(x*4+j)*5,'#ffb96ba8');
-     }
+     ship(482,214,3.8,.14,col,0,true);
      for(let j=0;j<4;j++)ship(824-x*(14+j*3)-j*71,281+j*15,.19+j*.06,pi,'#ffad6e',3);
-     for(let i=0;i<28*quality;i++){
-      const age=(x*.48+rnd(i+881))%1,X=321+rnd(i+922)*302,Y=179+rnd(i+654)*45;
-      line(X,Y,X+(rnd(i+111)-.5)*38*age,Y+63*age,'#ffb56f78',.9);
-     }
-     label(say('ORBITALE WERFT  /  MONTAGE  /  NACHSCHUB','ORBITAL SHIPYARD  /  ASSEMBLY  /  SUPPLY'),500,398,col);
+     label(say('ORBITALE WERFT  /  DOCK  /  NACHSCHUB','ORBITAL SHIPYARD  /  DOCK  /  SUPPLY'),500,398,col);
      break;
     case 5:{
      galaxy(x,col,1);
