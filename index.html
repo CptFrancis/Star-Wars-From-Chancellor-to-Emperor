@@ -2719,7 +2719,7 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
 
 .cinematic-intro[open]{--intro-film-width:min(100vw,239dvh);--intro-film-height:min(41.841vw,100dvh);--intro-menu-reveal:0;position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgb(3 6 13 / calc(1 - var(--intro-menu-reveal)));color:#edf0f7;box-shadow:none}
 .cinematic-intro::backdrop{background:transparent}
-.cinematic-intro canvas{display:block;width:var(--intro-film-width);height:var(--intro-film-height);aspect-ratio:2.39;opacity:calc(1 - var(--intro-menu-reveal))}
+.cinematic-intro :is(canvas,video){display:block;width:var(--intro-film-width);height:var(--intro-film-height);aspect-ratio:2.39;opacity:calc(1 - var(--intro-menu-reveal))}
 .cinematic-intro-caption{position:absolute;inset:auto 4% max(14px,calc((100dvh - var(--intro-film-height))/2 + var(--intro-film-height)*.05));display:grid;justify-items:center;gap:.45em;text-align:center;pointer-events:none;color:#edf0f7;font:400 clamp(14px,2.1vmin,22px)/1.35 Arial,sans-serif;text-shadow:0 2px 6px #000}
 .cinematic-intro-caption strong{max-width:100%;font-size:clamp(17px,4.2vmin,42px);letter-spacing:.075em;color:var(--intro-accent)}
 .cinematic-intro-caption strong:empty{display:none}
@@ -2745,6 +2745,11 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
  .cinematic-intro [data-intro-enable-audio]{animation:none!important}
 }
 .cinematic-intro button:focus-visible{outline:2px solid #e7c68b;outline-offset:3px}
+.cinematic-intro-progress{display:grid;grid-template-columns:1fr auto;gap:.8rem 1rem;align-items:center;width:min(34rem,calc(100% - 3rem));padding:1.35rem 1.55rem;border:1px solid #9a794a;border-radius:.65rem;background:#111926;color:#f5ddb1;font:400 clamp(1rem,2.4vmin,1.3rem)/1.4 Arial,sans-serif}
+.cinematic-intro-progress :is(strong,p,button){grid-column:1/-1}
+.cinematic-intro-progress progress{width:100%;height:.65rem;accent-color:#e6b968}
+.cinematic-intro-progress span{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+.cinematic-intro .cinematic-intro-progress button{position:static;justify-self:start}
 .settings-cinematic{margin-block:1.2em .5em;padding-block-start:.8em;border-top:1px solid #54638066}
 .settings-cinematic p{margin-block:.35em .8em}
 </style></head><body><div id="app"></div>
@@ -76274,16 +76279,155 @@ const cinematicIntro=(()=>{
   start(true);
  }
 
+ // WebM contains only the prepared pictures. The existing score follows the video clock.
+ function packIntroVideo(clusters,width,height,fps){
+  const text=new TextEncoder();
+  const id=value=>Uint8Array.from(value.match(/../g),part=>parseInt(part,16));
+  function uint(value){
+   const bytes=[];
+   do{bytes.unshift(value%256);value=Math.floor(value/256);}while(value);
+   return Uint8Array.from(bytes);
+  }
+  function size(value){
+   let length=1;
+   while(value>=2**(7*length)-1)length++;
+   const bytes=new Uint8Array(length);
+   for(let i=length-1;i>=0;i--){
+    bytes[i]=value%256;value=Math.floor(value/256);
+   }
+   bytes[0]+=2**(8-length);
+   return bytes;
+  }
+  function element(tag,...parts){
+   return {parts:[id(tag),size(parts.reduce((sum,part)=>sum+(part.length??part.bytes),0)),
+    ...parts.flatMap(part=>part.parts??[part])],
+    get bytes(){return this.parts.reduce((sum,part)=>sum+part.length,0);}};
+  }
+  const header=element('1a45dfa3',element('4286',uint(1)),element('42f7',uint(1)),
+   element('42f2',uint(4)),element('42f3',uint(8)),element('4282',text.encode('webm')),
+   element('4287',uint(2)),element('4285',uint(2)));
+  const length=new Uint8Array(8);
+  new DataView(length.buffer).setFloat64(0,duration*1000);
+  const info=element('1549a966',element('2ad7b1',uint(1000000)),element('4489',length),
+   element('4d80',text.encode('Cinematic Intro')),element('5741',text.encode('Cinematic Intro')));
+  const track=element('1654ae6b',element('ae',element('d7',uint(1)),element('73c5',uint(1)),
+   element('83',uint(1)),element('86',text.encode('V_VP8')),element('23e383',uint(Math.round(1e9/fps))),
+   element('e0',element('b0',uint(width)),element('ba',uint(height)))));
+  const segment=element('18538067',info,track,...clusters.map(({at,blocks})=>element('1f43b675',
+   element('e7',uint(at)),...blocks.map(({stamp,key,bytes})=>{
+    const relative=stamp-at;
+    const block=Uint8Array.of(0x81,relative>>8&255,relative&255,key?0x80:0);
+    return element('a3',block,bytes);
+   }))));
+  return new Blob([...header.parts,...segment.parts],{type:'video/webm'});
+ }
+
+ async function encodeIntro(canvas,renderer,signal,progress){
+  const yieldToBrowser=()=>new Promise(resolve=>setTimeout(resolve,0));
+  const probe=document.createElement('video');
+  if(!probe.canPlayType('video/webm; codecs="vp8"'))throw new Error('Intro video is unavailable');
+  async function prepare(useCodec){
+   const fps=useCodec?24:18,raster=useCodec?1:.5,frames=duration*fps;
+   renderer.render(0,0,raster);
+   const {width,height}=canvas;
+   let encoder,problem,cluster,count=0;
+   const clusters=[];
+   function store(stamp,key,bytes){
+    if(key&&(!cluster||stamp-cluster.at>=1000)){
+     cluster={at:stamp,blocks:[]};clusters.push(cluster);
+    }
+    if(!cluster)throw new Error('The intro video is missing a keyframe');
+    cluster.blocks.push({stamp,key,bytes});
+    count++;
+   }
+   function close(){
+    if(encoder&&encoder.state!=='closed')encoder.close();
+   }
+   try{
+    if(useCodec){
+     const config={codec:'vp8',width,height,framerate:fps,bitrate:2500000,latencyMode:'quality'};
+     if(!(await VideoEncoder.isConfigSupported(config)).supported)return null;
+     signal.throwIfAborted();
+     encoder=new VideoEncoder({output(chunk){
+      try{
+       const bytes=new Uint8Array(chunk.byteLength);chunk.copyTo(bytes);
+       store(Math.round(chunk.timestamp/1000),chunk.type==='key',bytes);
+      }catch(error){problem=error;}
+     },error:error=>{problem=error;}});
+     encoder.configure(config);
+     signal.addEventListener('abort',close,{once:true});
+    }
+    let lastYield=performance.now();
+    for(let i=0;i<frames;i++){
+     signal.throwIfAborted();
+     if(problem)throw problem;
+     const time=i/fps;
+     if(i)renderer.render(time,time*1000,raster);
+     if(encoder){
+      const timestamp=Math.round(time*1e6);
+      const frame=new VideoFrame(canvas,{timestamp,duration:Math.round((i+1)*1e6/fps)-timestamp});
+      try{encoder.encode(frame,{keyFrame:i%(fps*2)===0});}
+      finally{frame.close();}
+      while(encoder.encodeQueueSize>8){
+       await yieldToBrowser();
+       signal.throwIfAborted();
+       if(problem)throw problem;
+      }
+     }else{
+      // Lossy WebP images contain VP8 keyframes. This fallback works without WebCodecs.
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.68));
+      if(blob?.type!=='image/webp')throw new Error('Intro image encoding is unavailable');
+      const buffer=await blob.arrayBuffer(),view=new DataView(buffer);
+      let offset=12,picture;
+      while(offset+8<=buffer.byteLength){
+       const kind=view.getUint32(offset),length=view.getUint32(offset+4,true);
+       if(offset+8+length>buffer.byteLength)break;
+       if(kind===0x56503820){picture=new Uint8Array(buffer,offset+8,length);break;}
+       offset+=8+length+length%2;
+      }
+      if(!picture)throw new Error('Invalid intro image');
+      store(Math.round(time*1000),true,picture);
+     }
+     if(performance.now()-lastYield>=17){
+      progress(count,frames);
+      await yieldToBrowser();
+      lastYield=performance.now();
+     }
+    }
+    if(encoder)await encoder.flush();
+    signal.throwIfAborted();
+    if(problem)throw problem;
+    if(count!==frames)throw new Error('Incomplete intro video');
+    progress(count,frames);
+    return packIntroVideo(clusters,width,height,fps);
+   }finally{
+    signal.removeEventListener('abort',close);
+    close();
+   }
+  }
+  if(window.VideoEncoder&&window.VideoFrame){
+   try{
+    const video=await prepare(true);
+    if(video)return video;
+   }catch(error){
+    if(signal.aborted)throw error;
+   }
+  }
+  progress(0,duration*18);
+  return prepare(false);
+ }
+
  function start(automatic=false){
   if(active||timedGuideScreen())return false;
-  const label=tr('Der Weg zur absoluten Macht – Cinematisches Intro','The Road to Absolute Power – Cinematic Intro');
   const dialog=document.createElement('dialog');
   dialog.className='cinematic-intro';
-  dialog.setAttribute('aria-label',label);
+  dialog.setAttribute('aria-label',tr('Der Weg zur absoluten Macht – Cinematisches Intro','The Road to Absolute Power – Cinematic Intro'));
   dialog.dataset.untranslated='';
   const canvas=document.createElement('canvas'),caption=document.createElement('div'),enable=document.createElement('button');
+  const video=document.createElement('video');
+  video.muted=true;video.playsInline=true;video.preload='auto';
+  video.setAttribute('aria-hidden','true');
   caption.className='cinematic-intro-caption';
-  canvas.setAttribute('aria-hidden','true');
   enable.type='button';
   enable.dataset.introEnableAudio='';
   enable.autofocus=true;
@@ -76293,8 +76437,8 @@ const cinematicIntro=(()=>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||!commandPrefs.animations||!preferences.motion;
   dialog.toggleAttribute('data-intro-reduced-motion',reduced);
   const origin=document.activeElement,scope=new AbortController(),listener={signal:scope.signal};
-  const run={frame:0,timer:0,audio:null};
-  let renderer,epoch=null,requested=false;
+  const run={frame:0,audio:null,url:null};
+  let renderer,requested=false,playing=false,retry=false;
   try{
    document.body.append(dialog);
    dialog.showModal();
@@ -76305,66 +76449,107 @@ const cinematicIntro=(()=>{
   }
 
   active=run;
-  const elapsed=(now=performance.now())=>epoch===null?0:Math.max(0,(now-epoch)/1000);
+  const elapsed=()=>video.currentTime;
   function finish(result){
    if(active!==run)return;
    active=null;
    scope.abort();
    cancelAnimationFrame(run.frame);
-   clearTimeout(run.timer);
    run.audio?.dispose();
+   renderer?.releaseFrames();
+   video.pause();
+   if(run.url){
+    video.removeAttribute('src');video.load();
+    URL.revokeObjectURL(run.url);
+   }
    dialog.close();
    dialog.remove();
    if(automatic&&(requested||result==='skipped'))LS.set(statusKey,result);
    if(origin?.isConnected)origin.focus({preventScroll:true});
   }
-  function frame(now){
-   if(active!==run||epoch===null)return;
-   const time=elapsed(now);
-   if(time>=duration){finish('completed');return;}
+  function frame(){
+   if(active!==run||!playing)return;
+   const time=elapsed();
+   const reveal=Math.max(0,Math.min(1,(time-178)/2));
+   if(reveal>0)dialog.style.setProperty('--intro-menu-reveal',reveal*reveal*(3-2*reveal));
+   renderer.captionAt(time);
+   if(!document.hidden)run.frame=requestAnimationFrame(frame);
+  }
+  async function play(){
    try{
-    const reveal=Math.max(0,(time-178)/2);
-    if(reveal>0)dialog.style.setProperty('--intro-menu-reveal',reveal*reveal*(3-2*reveal));
-    renderer.render(time,now);
-   }catch{finish('error');return;}
-   if(document.visibilityState!=='hidden')run.frame=requestAnimationFrame(frame);
-  }
-  function deadline(){
-   const remaining=(duration-elapsed())*1000;
-   if(remaining>1)run.timer=setTimeout(deadline,remaining);
-   else finish('completed');
-  }
-  function play(){
-   if(active!==run||epoch!==null)return;
-   clearTimeout(run.timer);
-   epoch=performance.now();
-   dialog.replaceChildren(canvas,caption);
+    await video.play();
+   }catch(error){
+    if(active!==run)return;
+    if(error.name!=='NotAllowedError'){finish('error');return;}
+    retry=true;enable.disabled=false;enable.textContent='Start';
+    dialog.replaceChildren(enable);enable.focus();
+    return;
+   }
+   if(active!==run)return;
+   playing=true;
+   dialog.replaceChildren(video,caption);
    dialog.focus({preventScroll:true});
-   run.timer=setTimeout(deadline,duration*1000);
-   frame(epoch);
+   run.audio?.resume();
+   run.audio?.play();
+   frame();
   }
-  enable.addEventListener('click',()=>{
+  function showPreparation(){
+   const status=document.createElement('div'),label=document.createElement('strong');
+   const bar=document.createElement('progress'),value=document.createElement('span');
+   const message=tr('Intro wird vollständig gerendert …','Rendering the full intro …');
+   status.className='cinematic-intro-progress';
+   label.textContent=message;
+   bar.max=1;bar.value=0;bar.setAttribute('aria-label',message);
+   value.textContent='0 %';value.setAttribute('aria-hidden','true');
+   status.append(label,bar,value);
+   dialog.replaceChildren(status);
+   return (done,total)=>{
+    bar.value=done/total;
+    value.textContent=Math.floor(bar.value*100)+' %';
+   };
+  }
+  enable.addEventListener('click',async()=>{
+   if(retry){retry=false;enable.disabled=true;void play();return;}
    if(requested)return;
    requested=true;
    enable.disabled=true;
-   enable.textContent=tr('Intro wird vorbereitet …','Preparing intro …');
    if(automatic&&!LS.set(statusKey,'started')){finish('error');return;}
+   const soundReady=new Promise(resolve=>{
+    if(!preferences.introAudio){resolve();return;}
+    run.audio=makeScore(elapsed,()=>{},true,resolve);
+    if(run.audio)run.audio.resume();
+    else resolve();
+   });
+   const progress=showPreparation();
    try{
     renderer=makeFilm(canvas,caption,gameLanguage==='de',reduced);
-    if(!renderer){finish('error');return;}
-   }catch{finish('error');return;}
-   if(preferences.introAudio)run.audio=makeScore(elapsed,play);
-   if(!run.audio){play();return;}
-   run.timer=setTimeout(()=>{
-    run.audio.dispose();
-    run.audio=null;
-    play();
-   },4000);
-   run.audio.resume();
+    if(!renderer)throw new Error('Intro rendering is unavailable');
+    const movie=await encodeIntro(canvas,renderer,scope.signal,progress);
+    if(active!==run)return;
+    renderer.releaseFrames();
+    await soundReady;
+    if(active!==run)return;
+    run.url=URL.createObjectURL(movie);
+    video.src=run.url;
+    await play();
+   }catch{
+    if(active!==run)return;
+    run.audio?.dispose();run.audio=null;
+    const message=document.createElement('p'),close=document.createElement('button');
+    const status=document.createElement('div');status.className='cinematic-intro-progress';
+    message.textContent=tr('Das Intro konnte nicht vollständig gerendert werden.','The intro could not be fully rendered.');
+    close.type='button';close.textContent=tr('Schließen','Close');
+    close.addEventListener('click',()=>finish('error'),listener);
+    status.append(message,close);dialog.replaceChildren(status);
+    close.focus();
+   }
   },listener);
+  video.addEventListener('ended',()=>finish('completed'),listener);
+  video.addEventListener('error',()=>{if(playing)finish('error');},listener);
+  video.addEventListener('waiting',()=>{if(playing)run.audio?.hold();},listener);
+  video.addEventListener('playing',()=>{if(playing)run.audio?.sync();},listener);
   dialog.addEventListener('cancel',event=>{event.preventDefault();finish('skipped');},listener);
   dialog.addEventListener('close',()=>finish('interrupted'),listener);
-  canvas.addEventListener('contextlost',event=>{event.preventDefault();finish('error');},listener);
   window.addEventListener('keydown',event=>{
    if(event.key!=='Escape')return;
    event.preventDefault();
@@ -76373,19 +76558,18 @@ const cinematicIntro=(()=>{
   },{...listener,capture:true});
   window.addEventListener('pagehide',()=>finish('interrupted'),listener);
   document.addEventListener('visibilitychange',()=>{
-   if(epoch===null)return;
    cancelAnimationFrame(run.frame);
-   if(document.visibilityState!=='hidden'){
+   if(playing&&!document.hidden){
     run.audio?.sync();
-    frame(performance.now());
+    frame();
    }
   },listener);
   return true;
  }
 
- function makeScore(elapsed,onPlayback){
+ function makeScore(elapsed,onPlayback,deferred=false,onPrepared=()=>{}){
   if(!window.AudioContext)return null;
-  let audio,master,buffer,noise,source,sourceTime,sourceOffset,closed=false,revealed=false,interrupted=false;
+  let audio,master,buffer,noise,source,sourceTime,sourceOffset,closed=false,revealed=false,interrupted=false,ready=!deferred;
   const effects=new Set();
   function clearSchedule(){
    for(const node of effects){try{node.stop();}catch{}}
@@ -76394,13 +76578,14 @@ const cinematicIntro=(()=>{
   }
   function stop(){
    closed=true;
+   onPrepared();
    clearSchedule();
    if(!audio)return;
    audio.onstatechange=null;
    if(audio.state!=='closed')void audio.close().catch(()=>{});
   }
   function align(force=false){
-   if(closed||!buffer||audio.state!=='running')return;
+   if(closed||!ready||!buffer||audio.state!=='running')return;
    const offset=elapsed(),now=audio.currentTime;
    if(offset>=Math.min(buffer.duration,duration))return;
    if(!force&&source&&Math.abs(offset-(sourceOffset+now-sourceTime))<.12)return;
@@ -76514,11 +76699,15 @@ const cinematicIntro=(()=>{
    const encoded=document.getElementById('cinematic-intro-music').textContent;
    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):
     Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
-   void audio.decodeAudioData(bytes.buffer).then(decoded=>{if(!closed){buffer=decoded;sync();}},()=>{
+   void audio.decodeAudioData(bytes.buffer).then(decoded=>{
+    if(!closed){buffer=decoded;onPrepared();sync();}
+   },()=>{
     if(!closed){stop();onPlayback();}
    });
    return {
     resume:()=>{if(!closed)void audio.resume().then(()=>sync(),()=>{});},
+    play:()=>{ready=true;sync();},
+    hold:clearSchedule,
     sync,
     dispose:stop
    };
@@ -77725,14 +77914,14 @@ const cinematicIntro=(()=>{
    feather.addColorStop(.977,'#fff');feather.addColorStop(1,'transparent');
    c.fillStyle=feather;c.fillRect(0,0,W,H);c.restore();
   }
-  function render(time,now){
+  function render(time,now,capture){
    const cssWidth=Math.min(innerWidth,innerHeight*frameWidth/H);
    const base=Math.min(1.45,Math.max(.5,cssWidth*Math.min(devicePixelRatio,1.5)/frameWidth));
    if(!raster||Math.abs(base-previousBase)>.16){
     raster=0;previousBase=base;meanFrame=16.7;samples=0;quality=reduced?.52:1;
    }
    const tick=now-previousTime;
-   if(previousTime&&tick>0&&tick<160){
+   if(!capture&&previousTime&&tick>0&&tick<160){
     meanFrame+=.045*(tick-meanFrame);
     if(++samples>=60){
      if(meanFrame>27)quality=Math.max(.45,quality-.22);
@@ -77741,13 +77930,13 @@ const cinematicIntro=(()=>{
     }
    }
    previousTime=now;
-   const nextRaster=Math.max(.4,Math.round(base*quality*8)/8);
+   const nextRaster=capture||Math.max(.4,Math.round(base*quality*8)/8);
    if(nextRaster!==raster){
     raster=nextRaster;
-    canvas.width=Math.round(frameWidth*raster);canvas.height=Math.round(H*raster);
+    canvas.width=Math.round(frameWidth*raster);canvas.height=capture?Math.round(H*raster/2)*2:Math.round(H*raster);
     for(const surface of [art,incoming]){surface.width=Math.round(W*raster);surface.height=canvas.height;}
    }
-   const i=sceneAt(time),[start,end,dt,ds,et,es,col]=scenes[i];
+   const i=sceneAt(time),[start,end,,,,,col]=scenes[i];
    const next=scenes[i+1],bridge=reduced?.43:[1,4,8,14,18].includes(i)?1.05:.70;
    const mix=next?ease((time-end+bridge)/bridge):0;
    c=output;c.setTransform(raster,0,0,raster,0,0);t=reduced?time*.14:time;
@@ -77777,11 +77966,18 @@ const cinematicIntro=(()=>{
     c.fillStyle='#dbeaff0b';
     for(const [x,y] of grain)c.fillRect((x+Math.floor(time*15)*33)%frameWidth,y,1,1);
    }
-   const fadeOut=ease((time-178)/2),fadeIn=ease(time/1.35);
+   const fadeIn=ease(time/1.35);
    if(fadeIn<1){
     c.globalAlpha=1-fadeIn;
     c.fillStyle='#03060d';c.fillRect(0,0,frameWidth,H);c.globalAlpha=1;
    }
+  }
+  function captionAt(time){
+   const i=Math.max(0,sceneAt(Math.min(duration-.001,time)));
+   const [start,end,dt,ds,et,es,col]=scenes[i];
+   const bridge=reduced?.43:[1,4,8,14,18].includes(i)?1.05:.70;
+   const mix=i<scenes.length-1?ease((time-end+bridge)/bridge):0;
+   const fadeOut=ease((time-178)/2);
    if(i!==lastCaption){
     title.textContent=i===19?'':say(dt,et);
     subtitle.textContent=say(ds,es);
@@ -77791,7 +77987,11 @@ const cinematicIntro=(()=>{
    caption.style.opacity=ease((time-start)/.65)*(1-mix)*(1-fadeOut);
    caption.style.transform='translateY('+((1-ease((time-start)/.65))*9*(reduced?0:1))+'px)';
   }
-  return {render};
+  function releaseFrames(){
+   for(const surface of [canvas,art,incoming,bloomCanvas])surface.width=surface.height=1;
+   atlas=null;
+  }
+  return {render,captionAt,releaseFrames};
  }
 
 
