@@ -2748,7 +2748,16 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
 .cinematic-intro-progress{display:grid;grid-template-columns:1fr auto;gap:.8rem 1rem;align-items:center;width:min(34rem,calc(100% - 3rem));padding:1.35rem 1.55rem;border:1px solid #9a794a;border-radius:.65rem;background:#111926;color:#f5ddb1;font:400 clamp(1rem,2.4vmin,1.3rem)/1.4 Arial,sans-serif}
 .cinematic-intro-progress :is(strong,p,button){grid-column:1/-1}
 .cinematic-intro-progress progress{width:100%;height:.65rem;accent-color:#e6b968}
-.cinematic-intro-progress span{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+.cinematic-intro-progress>span{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+.cinematic-intro-progress-dots{white-space:nowrap}
+.cinematic-intro-progress-dots>span{display:inline-block}
+.cinematic-intro:not([data-intro-reduced-motion]) .cinematic-intro-progress-dots>span{animation:intro-progress-dot 1.2s ease-in-out var(--intro-dot-delay,0s) infinite}
+.cinematic-intro-progress-dots>span:nth-child(2){--intro-dot-delay:.14s}
+.cinematic-intro-progress-dots>span:nth-child(3){--intro-dot-delay:.28s}
+@keyframes intro-progress-dot{
+ 0%,45%,100%{transform:translateY(0)}
+ 22%{transform:translateY(-.22em)}
+}
 .cinematic-intro .cinematic-intro-progress button{position:static;justify-self:start}
 .settings-cinematic{margin-block:1.2em .5em;padding-block-start:.8em;border-top:1px solid #54638066}
 .settings-cinematic p{margin-block:.35em .8em}
@@ -76517,10 +76526,17 @@ const cinematicIntro=(()=>{
   function showPreparation(){
    const status=document.createElement('div'),label=document.createElement('strong');
    const bar=document.createElement('progress'),value=document.createElement('span');
-   const message=tr('Intro wird vollständig gerendert …','Rendering the full intro …');
+   const message=tr('Wird gestartet','Starting'),dots=document.createElement('span');
    status.className='cinematic-intro-progress';
-   label.textContent=message;
-   bar.max=1;bar.value=0;bar.setAttribute('aria-label',message);
+   dots.className='cinematic-intro-progress-dots';
+   dots.setAttribute('aria-hidden','true');
+   for(let i=0;i<3;i++){
+    const dot=document.createElement('span');
+    dot.textContent='.';
+    dots.append(dot);
+   }
+   label.append(message+' ',dots);
+   bar.max=1;bar.value=0;bar.setAttribute('aria-label',message+' ...');
    value.textContent='0 %';value.setAttribute('aria-hidden','true');
    status.append(label,bar,value);
    dialog.replaceChildren(status);
