@@ -76238,6 +76238,7 @@ function suiteBindMap(chart,panel,point){
 // The film owns its dialog, rendering and audio. It never writes campaign data.
 const cinematicIntro=(()=>{
  const statusKey='sc_cinematic_intro';
+ const pendingKey='sc_cinematic_intro_pending';
  const duration=180;
  const scenes=[
   [0,8,"DIE GALAXIS","Eine Galaxis. Unzählige Welten.","THE GALAXY","One galaxy. Countless worlds.","#9abde5"],
@@ -76271,8 +76272,26 @@ const cinematicIntro=(()=>{
  const sceneAt=time=>scenes.findIndex(([,end])=>time<end);
  let active=null;
 
+ function pendingIntro(value){
+  try{
+   if(value===undefined)return sessionStorage.getItem(pendingKey);
+   if(value===null)sessionStorage.removeItem(pendingKey);
+   else sessionStorage.setItem(pendingKey,value);
+  }catch{}
+  return null;
+ }
+
  function firstLaunch(){
-  if(LS.get(statusKey)!==null)return;
+  const status=LS.get(statusKey),pending=pendingIntro();
+  if(pending==='manual'&&performance.getEntriesByType('navigation')[0]?.type==='reload'){
+   start();
+   return;
+  }
+  if(status==='started'||status==='interrupted'||status===null&&pending==='automatic'){
+   start(true);
+   return;
+  }
+  if(status!==null)return;
   const previous=[...scSlots,'sc_cfg','sc_menu_recent','sc_menu_names',LANGUAGE_KEY,SETTINGS_LANGUAGE_KEY,
    GUIDE_SETTINGS_KEY,'sc_command_ui','sc_settings_category'].some(key=>Boolean(LS.get(key)));
   if(previous){LS.set(statusKey,'returning');return;}
@@ -76449,10 +76468,12 @@ const cinematicIntro=(()=>{
   }
 
   active=run;
+  pendingIntro(automatic?'automatic':'manual');
   const elapsed=()=>video.currentTime;
-  function finish(result){
+  function finish(result,preservePending=false){
    if(active!==run)return;
    active=null;
+   if(!preservePending)pendingIntro(null);
    scope.abort();
    cancelAnimationFrame(run.frame);
    run.audio?.dispose();
@@ -76556,7 +76577,7 @@ const cinematicIntro=(()=>{
    event.stopImmediatePropagation();
    finish('skipped');
   },{...listener,capture:true});
-  window.addEventListener('pagehide',()=>finish('interrupted'),listener);
+  window.addEventListener('pagehide',()=>finish('interrupted',true),listener);
   document.addEventListener('visibilitychange',()=>{
    cancelAnimationFrame(run.frame);
    if(playing&&!document.hidden){
