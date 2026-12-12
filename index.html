@@ -94644,7 +94644,27 @@ const SC=`<svg class="campaign-scene" viewBox="0 0 760 322" role="img" aria-labe
 </svg>`;
 
 /* ===== SPIELLOGIK ===== */
-const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=()=>{if(suiteCompanion){suiteCompanion.changed(g);return;}if(cfg.a)writeCampaignSave();suiteExternalSchedule()},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
+
+const navigationProgress=(()=>{
+ let revision=0,dirty=false;
+ function warn(event){
+  if(!dirty||!inG||!g||suiteCompanion)return;
+  event.preventDefault();event.returnValue=true;
+ }
+ function set(value){
+  if(dirty===value)return;
+  dirty=value;
+  if(value)window.addEventListener('beforeunload',warn);
+  else window.removeEventListener('beforeunload',warn);
+ }
+ return {
+  revision:()=>revision,
+  reset(){revision++;set(false);},
+  changed(){if(!suiteCompanion&&g){revision++;set(true);}},
+  saved(stamp){if(stamp===revision)set(false);}
+ };
+})();
+const PP=s=>s.replace(/\{p\}/g,g.pl),log=t=>{g.lg.push('R'+g.r+': '+t);if(g.lg.length>200)g.lg.shift()},auto=(changed=true)=>{if(window.GalacticNav?.restoring)return;if(suiteCompanion){suiteCompanion.changed(g);return;}if(changed)navigationProgress.changed();if(cfg.a)writeCampaignSave();suiteExternalSchedule()},cf=()=>LS.set('sc_cfg',JSON.stringify(cfg)),ql=(v,a)=>a[v<25?0:v<50?1:v<75?2:3];
 function campaignEffectPool(key){
  return key in g.R?g.R:key in g.S?g.S:key in g.o?g.o:key in g.im?g.im:key in g.cv?g.cv:g;
 }
@@ -94690,7 +94710,16 @@ function round(){if(g.r&&g.m!=='rep')return;if(g.im.on)return imperialRound();re
  if(bankingQueueBrief())q.push(EVM[bankingBriefId]);
  if(warQueueBrief())q.push(EVM.warDispatch);
  g.q=briefingOrder(q.map(e=>e.id));tab='lage';if(chkEnd())return;auto();go()}
-function show(){if(g.ov)return over();if(galacticEventIndex.has(g.q[g.qi]))return galacticEventView();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch')return warDispatchView();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(!shadowStoryAllowed(e)||e.w&&!e.w(g)){g.office=null;return nextEvent();}if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
+function navigationExpiredCard(){
+ const root=document.getElementById('ev');
+ if(!root)return;
+ const b=document.createElement('button');b.type='button';b.className='ch';b.textContent=tr('Aktuelle Lage prüfen','Review current situation');
+ b.onclick=()=>{if(commandCanNavigate())go()};root.replaceChildren(b);
+}
+function show(){if(window.GalacticNav?.restoring){
+ const event=ev(g.q[g.qi]);
+ if(!event||event.deb||event.seconds||event.special)return navigationExpiredCard();
+}if(g.ov)return over();if(galacticEventIndex.has(g.q[g.qi]))return galacticEventView();const e=ev(g.q[g.qi]);if(e.id===hierarchyBriefId)return hierarchyBriefView();if(e.id===bankingBriefId)return bankingBriefView();if(e.id==='warDispatch')return warDispatchView();if(e.quiet)return renderQuietTurn();if(g.im.on)return empireEventShow(e);if(!shadowStoryAllowed(e)||e.w&&!e.w(g)){g.office=null;return nextEvent();}if(e.deb)return deb();if(e.seconds)return office(e);if(!g.pl&&!window.GalacticNav?.restoring)g.pl=PL[RI(PL.length)];prepareCastAgenda(e);seeBriefing(e);
  view((g.qi==0?g.nt.map(n=>`<p class="dn">Nachwirkung: ${n}</p>`).join(''):'')+`<div class="cat">${e.c} – Ereignis ${g.qi+1} von ${g.q.length}</div><h2>${hierarchyStoryText(PP(e.t))}</h2><p>${e.narrative?e.narrative.map(part=>hierarchyStoryText(part)).join(' '):hierarchyStoryText(PP(e.x))}</p>`+e.ch.map((c,i)=>`<button class="ch" onclick="pick(${i})" ${e.id===fiscalSeparatistId&&c.available===false||e.expansionSubject&&!expansionDecisionRecord(e,i)?'disabled':''}${expansionCareerLessonHint(e,i)}><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(PP(c.t))}</button>`).join(''))}
 function pick(i){
  if(galacticEventIndex.has(g.q[g.qi]))return galacticEventAnswer(i);
@@ -94731,6 +94760,7 @@ function pick(i){
 }
 function nx(){if(g.m==='fx')nextEvent();}
 function nextEvent(){
+ if(window.GalacticNav?.restoring)return navigationExpiredCard();
  if(!g||g.ov||!['ev','fx'].includes(g.m))return;
  g.qi++;g.m='ev';g.fx='';VH='';tab='lage';
  if(g.qi<g.q.length){auto();go();return;}
@@ -94793,7 +94823,7 @@ function go(){inG=1;if(suiteCompanion){suiteCompanionHeader();if(suiteCompanionW
  A.innerHTML=commandShell(TB);
  upd();tabv()}
 function lage(){$('#mn').innerHTML=commandRepublicDashboard();upd();if(g.m=='ev')show();else $('#ev').innerHTML=(g.m==='fx'&&answerOutcomeView(g.fx))||VH||(roundReportView(g.rep)+NB)}
-function bd(i,v){if(![0,1].includes(i)||![0,1,2].includes(v))return;g.b[i]=v;suiteCompanion?.changed(g);suiteExternalSchedule();tabv()}
+function bd(i,v){if(![0,1].includes(i)||![0,1,2].includes(v))return;if(g.b[i]!==v)navigationProgress.changed();g.b[i]=v;suiteCompanion?.changed(g);suiteExternalSchedule();tabv()}
 function tabv(){if(suiteCompanion){suiteCompanionHeader();if(suiteCompanionWaiting())return;}if(tab!=='press'){pressPuzzlePause();pressFull=false;}try{return renderCampaignPanel()}finally{commandRefresh();}}
 function renderCampaignPanel(){if(tab==='press')return pressRender();if((tab==='mil'||tab==='army')&&warShipyardActive())return warShipyardDesk();if(tab==='factions')return galacticFactionDesk();if(tab==='units')return expansionDesk();if(tab==='shadow')return shadowPanel();if(tab==='personnel')return hierarchyDesk();if(tab==='bank')return bankingDesk();if(g.im.on)return (campaignPanels[tab]||campaignThrone)();if(tab=='lage')return lage();if(XT[tab])return XT[tab]();const Q=h=>$('#mn').innerHTML='<div class="pan">'+h+'</div>',R=g.R,S=g.S;
  if(tab=='wirt')Q(`<h3>Wirtschaft</h3><p>Republik: Einnahmen ${credit(g.st.inc)}, Ausgaben ${credit(g.st.exp)}, Kasse ${credit(R.kas)}<br>Separatisten: Einnahmen ${credit(g.st.si)}, Ausgaben ${credit(g.st.se)}, Kasse ${credit(S.res)}</p>${[0,1].map(i=>`<p>Militärbudget ${i?'Separatisten':'Republik'}: ${[0,1,2].map(v=>`<button class="${g.b[i]==v?'on':''}" onclick="bd(${i},${v})">${BN[v]}</button>`).join(' ')}</p>`).join('')}<p><i>Hohe Ausgaben stärken das Militär, belasten aber die Kasse. Zu niedrige lassen die Armee verfallen. Schulden lähmen Wirtschaft und Politik.</i></p>`);
@@ -96039,7 +96069,7 @@ function senateBindChamber(root,ratings){
   const seat=event.target.closest('[data-senate-seat]');
   if(!seat)return;
   if(event.key==='Enter'||event.key===' '){event.preventDefault();select(Number(seat.dataset.delegate),seat);senateSaveView(view);return;}
-  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
+  if(event.altKey||event.metaKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
   event.preventDefault();
   const current=seats.indexOf(seat),position=senateSeatPositions[current];
   let next=current;
@@ -96267,6 +96297,7 @@ function senateBindArchive(root,entries){
  root.addEventListener('toggle',()=>{if(root.open)draw();});
  for(const input of [search,type,result])input.addEventListener(input===search?'input':'change',()=>{limit=10;draw();});
  more.onclick=()=>{limit+=10;draw();};
+ root.restoreArchiveRows=count=>{limit=Number.isInteger(count)?C(count,10,100):10;if(root.open)draw();};
 }
 function openRepublicSenateArchive(){
  if(!commandCanNavigate()||!g.im.on)return;
@@ -96619,7 +96650,7 @@ function restorePlanets(game){
   }
  });
 }
-function selectPlanet(i){if(!PD[i])return;PS=i;tabv();}
+function selectPlanet(i){if(!PD[i])return;if(PS!==i)atlasUI.autoWorld=null;PS=i;tabv();window.GalacticNav?.sync();}
 function planetIncome(p,i){return warPlanetIncome(p,i).credits;}
 function imperialWorlds(L){
  let revenue=0,ore=0,unrest=0,loyal=0,worldCount=0;
@@ -98302,7 +98333,7 @@ function empireEventShow(e){
  if(!shadowStoryAllowed(e)){nextEvent();return;}
  if(e.w&&!e.w(g)){nextEvent();return;}
  prepareCastAgenda(e);seeBriefing(e);
- if(!g.pl)g.pl=PL[RI(PL.length)];
+ if(!g.pl&&!window.GalacticNav?.restoring)g.pl=PL[RI(PL.length)];
  const reports=g.nt.map(note=>`<p class="cat">${note}</p>`).join('');
  $('#ev').innerHTML=`${g.qi===0?reports:''}<div class="cat">${e.c}</div><h3>${hierarchyStoryText(PP(e.t))}</h3><p>${hierarchyStoryText(PP(e.x))}</p>
  ${e.ch.map((choice,i)=>`<button class="ch" onclick="pick(${i})" ${e.expansionSubject&&!expansionDecisionRecord(e,i)?'disabled':''}${expansionCareerLessonHint(e,i)}><span class="command-choice-letter">${'ABCD'[i]}</span>${hierarchyStoryText(PP(choice.t))}</button>`).join('')}`;
@@ -98343,9 +98374,9 @@ function loadGameData(x,key=null,skipInitialAutosave=false){
  const keepStrategy=strategyState.enabled;
  menuLeave();holoResetDial();commandResetContext();clearInterval(debateTimer);activeSaveKey=key;
  strategyState.enabled=keepStrategy;
- g=mig(x);menuUseSave(g,key);displayLanguage(settingsLanguage||(supportedLanguage(g.language)?g.language:preferredLanguage||gameLanguage));g.language=gameLanguage;rememberLoadedQuestions();inG=1;VH='';MS=MT=MC='';PS=0;tab=g.im.on?'throne':'lage';
+ navigationProgress.reset();g=mig(x);menuUseSave(g,key);displayLanguage(settingsLanguage||(supportedLanguage(g.language)?g.language:preferredLanguage||gameLanguage));g.language=gameLanguage;rememberLoadedQuestions();inG=1;VH='';MS=MT=MC='';PS=0;tab=g.im.on?'throne':'lage';
  if(g.m==='fx'&&!g.fx){nextEvent();return;}
- if(!skipInitialAutosave)auto();go();
+ if(!skipInitialAutosave)auto(false);go();
 }
 function saveTransfer(){
  if(document.querySelector('.transfer-dialog[open]'))return;
@@ -98424,7 +98455,7 @@ function saveTransfer(){
  };
  overlay.querySelector('.transfer-close').onclick=dismiss;
  overlay.addEventListener('close',()=>overlay.remove(),{once:true});
- document.body.append(overlay);overlay.showModal();
+ document.body.append(overlay);overlay.showModal();window.GalacticNav?.sync();
 }
 function replaceStoredSave(key,prior,current,save){
  return withSaveWriteLock(key,()=>replaceStoredSaveContents(key,prior,current,save)).catch(()=>false);
@@ -99103,6 +99134,7 @@ function chooseGameTutorial(){
  const firstCampaign=!scSlots.some(saveData);
  const modal=makeGuideDialog(tr('Neue Kampagne','New campaign'),'guide-choice new-campaign-dialog');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="new-game";
  const {dialog}=modal;
  dialog.innerHTML=`<header class="new-campaign-heading" data-untranslated><h2>${tr('Neue Kampagne','New campaign')}</h2><button type="button" data-training="cancel" aria-label="${tr('Schließen','Close')}">×</button></header><p class="new-campaign-intro" data-untranslated>${tr('Das Tutorial führt dich mit kurzen Aufgaben durch die wichtigsten Menüs. Du kannst Schritte überspringen oder das Tutorial jederzeit beenden.','The tutorial guides you through the main menus with short tasks. You can skip steps or end it at any time.')}</p>${difficultyPicker()}<fieldset class="new-campaign-handbook" aria-describedby="new-campaign-handbook-note" data-untranslated><legend>${tr('Spielanleitung (Pflichtauswahl)','Game manual (required)')}</legend><p id="new-campaign-handbook-note">${tr('Die vollständige Anleitung verrät spätere Kampagnenereignisse.','The complete guide reveals later campaign events.')}</p><div class="new-campaign-handbook-options"><label><input type="radio" name="campaign-handbook" value="safe" required> ${tr('Spoilerfreie Spielanleitung','Spoiler-free guide')}</label><label><input type="radio" name="campaign-handbook" value="full" required> ${tr('Vollständige Spielanleitung','Complete guide')}</label></div></fieldset><footer class="new-campaign-actions" data-untranslated><button type="button" data-training="yes" disabled>${tr('Vollständiges Tutorial (50)','Full tutorial (50)')}</button><button type="button" data-training="short" disabled>${tr('Kurzes Tutorial (15)','Short tutorial (15)')}</button><button type="button" data-training="no" disabled>${tr('Ohne Tutorial starten','Start without tutorial')}</button></footer>`;
 
@@ -99125,7 +99157,7 @@ function chooseGameTutorial(){
 function offerImperialTutorial(){
  const tutorial=g.guideTraining.imperial;
  if(tutorial.status!=='offered')return;
- const modal=makeGuideDialog('Tutorial für das Imperium','guide-choice');
+ const modal=makeGuideDialog('Tutorial für das Imperium','guide-choice imperial-tutorial');
  if(!modal)return;
  const {dialog}=modal;
  dialog.innerHTML=`<h2>Das frühe Imperium</h2><p>Ein kurzes Tutorial zeigt dir, wie du Sektoren verwaltest, Flotten aufbaust und die Rebellenallianz beobachtest.</p>
@@ -99465,6 +99497,7 @@ function trainingFinishMode(){
  trainingHint=0;trainingResetExercise();trainingRefresh();
 }
 function trainingObserveView(){
+ if(window.GalacticNav?.restoringPanels??window.GalacticNav?.restoring)return;
  const key=trainingCampaignKey();
  if(key!==trainingContext){
   trainingContext=key;trainingLastView='';trainingHint=0;trainingFullExplanation=null;trainingContactChoice=null;trainingTour=-1;trainingClearFeedback();
@@ -99503,6 +99536,7 @@ function trainingValidated(step,state){
  return !selector&&tabs.some(key=>marks['tab:'+key]);
 }
 function trainingWatch(){
+ if(window.GalacticNav?.restoringPanels??window.GalacticNav?.restoring)return;
  const state=trainingState(),prefs=trainingPreferences();
  if(!state||state.variant!=='full'||state.ended||!prefs.context||timedGuideScreen())return;
  if(galacticTrainingSteps.slice(0,15).some(step=>!state.result[step.id])&&!g.im.on)return;
@@ -99726,7 +99760,8 @@ window.addEventListener('scroll',trainingQueuePosition,{passive:true,capture:tru
 document.addEventListener('fullscreenchange',trainingQueuePosition);
 document.addEventListener('close',event=>{if(event.target instanceof HTMLDialogElement)queueMicrotask(trainingRefresh);},{capture:true});
 guideTutorialPanel.addEventListener('keydown',event=>{
- if(event.key!=='Escape')return;
+ if(event.key!=='Escape'||event.defaultPrevented)return;
+ event.preventDefault();
  event.stopPropagation();
  const current=trainingCurrent();
  if(current?.state){current.state.minimized=true;trainingSave();}
@@ -99791,6 +99826,7 @@ document.addEventListener('change',event=>{
 },{capture:true});
 document.addEventListener('toggle',event=>{
  if(!event.isTrusted||!inG||!trainingFlightSafe())return;
+ if(window.GalacticNav?.restoringPanels??window.GalacticNav?.restoring)return;
  const state=trainingReplay??trainingState();
  if(!state)return;
  const detail=event.target;
@@ -99801,6 +99837,7 @@ document.addEventListener('toggle',event=>{
  trainingSave();trainingRefresh();
 },{capture:true});
 function trainingStrategyWorld(world){
+ if(window.GalacticNav?.restoringPanels??window.GalacticNav?.restoring)return;
  if(!trainingFlightSafe())return;
  const state=trainingReplay??trainingState();
  if(!state)return;
@@ -99808,6 +99845,7 @@ function trainingStrategyWorld(world){
  trainingSave();trainingRefresh();
 }
 function trainingStrategyView(mode=false){
+ if(window.GalacticNav?.restoringPanels??window.GalacticNav?.restoring)return;
  if(!trainingFlightSafe())return;
  const state=trainingReplay??trainingState();
  if(mode&&state){
@@ -99833,6 +99871,7 @@ function trainingMarkSeries(marks,series){
  if(keys.length>1)marks['done:statistics']=true;
 }
 function trainingRecordDialog(kind){
+ if(window.GalacticNav?.restoringPanels??window.GalacticNav?.restoring)return;
  if(!trainingFlightSafe())return;
  const state=trainingReplay??trainingState();
  if(!state||state.seen[kind])return;
@@ -100002,7 +100041,7 @@ function trainingOpenExercise(step,returnTo=null){
    finish(duration&&performance.now()>=run.deadline?-1:Number(button.dataset.trainingChoice));
   }
  });
- modal.open();reset();
+ modal.open();reset();window.GalacticNav?.sync();
 }
 function trainingEntryLabel(step,state){
  if(!trainingUnlocked(step))return trainingText('Noch nicht freigeschaltet','Locked');
@@ -100023,7 +100062,19 @@ function trainingCenter(mode='steps',selectedId=null){
  trainingModal=modal;trainingClearHighlights();guideTutorialPanel.hidden=true;
  const {dialog}=modal;
  dialog.dataset.trainingCenter='';dialog.dataset.untranslated='';
- let query='',topic='',status='',selected=selectedId;
+ let query='',topic='',status='',selected=selectedId,opened=selectedId;
+  modal.readSection=()=>({mode,selected,opened,query:query.slice(0,200),topic,status});
+  modal.setSection=data=>{
+   const field=(id,value)=>{
+    const node=dialog.querySelector('[data-training-'+id+']');
+    node.value=typeof value==='string'?value.slice(0,200):'';
+    return node.value;
+   };
+   query=field('search',data.query);topic=field('topic',data.topic);status=field('filter',data.status);
+   selected=trainingStepsById.has(data.selected)?data.selected:null;
+   opened=trainingStepsById.has(data.opened)?data.opened:null;
+   render();
+  };
  const withKey=(de,en)=>trainingText(de,en);
  const button=(act,de,en,id='')=>'<button type="button" data-training-center-action="'+act+'" data-training-id="'+id+'">'+withKey(de,en)+'</button>';
  dialog.innerHTML='<header class="training-center-head"><h2>'+withKey('Galaktisches Ausbildungszentrum','Galactic Training Center')+'</h2>'+
@@ -100097,8 +100148,8 @@ function trainingCenter(mode='steps',selectedId=null){
   if(!action||!trainingFlightSafe())return;
   const step=trainingStepsById.get(id),state=trainingState();
   if(action==='close')modal.close();
-  else if(['steps','free','additions','history'].includes(action)){mode=action;render();}
-  else if(action==='select'){selected=id;render();dialog.querySelector('[aria-current=true]')?.focus();}
+  else if(['steps','free','additions','history'].includes(action)){if(mode!==action)opened=null;mode=action;render();}
+  else if(action==='select'){if(selected!==id)opened=id;selected=id;render();dialog.querySelector('[aria-current=true]')?.focus();}
   else if(action==='review'&&step&&trainingUnlocked(step)){
    modal.close();trainingReplay={id,seen:{}};trainingHint=0;trainingRefresh();
   }else if(action==='practice'&&step&&trainingUnlocked(step)){
@@ -100120,7 +100171,7 @@ function trainingCenter(mode='steps',selectedId=null){
   }
  });
  for(const action of ['resume','restart','reset'])dialog.querySelector('[data-training-center-action="'+action+'"]').hidden=!inG;
- modal.open();render();
+ modal.open();render();window.GalacticNav?.sync();
 }
 function trainingModeApplied(variant){
  if(!inG)return;
@@ -100474,7 +100525,9 @@ function atlasMap(governors=false){
  const yardFilter=!governors&&!galacticFrame()&&atlasUI.shipyards;
  const systems=operations||yardFilter?atlasAlphabetic.filter(i=>(!operations||operations.has(i))&&
   (!atlasUI.filter||atlasOwner(i)===atlasUI.filter)&&(!yardFilter||warAtlasYardMatches(i))):atlasAlphabetic;
+ if(atlasUI.autoWorld!==PS)atlasUI.profile=PS;
  if((operations||yardFilter)&&systems.length&&!systems.includes(PS))PS=systems[0];
+ atlasUI.autoWorld=PS;
  const owner=galacticDisplayOwner(PS);
  Q2(`<div class="atlas">
  <div class="atlas-heading"><h3>${governors?'Sektoren und Gouverneure':'Galaktischer Atlas'}</h3><span>${population} Systeme und Orte</span></div>
@@ -100533,6 +100586,7 @@ function atlasImperialPanel(p,i){
  }).join('')}</div>`;
 }
 function atlasChoose(i,focus){
+ window.GalacticNav?.capture?.();
  if(!expansionCampaignWorld(i))return;
  if(atlasUI.filter&&atlasUI.filter!==galacticDisplayOwner(i))atlasUI.filter='';
  atlasUI.focus=focus?i:-1;
@@ -100847,6 +100901,7 @@ function selectBriefing(era,excluded=[]){
  return choice;
 }
 function seeBriefing(card){
+ if(window.GalacticNav?.restoring)return;
  g.u[card.id]=g.r;
  if(card.motif!=null){
   g.lastBriefing??=[];
@@ -101029,6 +101084,7 @@ function chooseGameLanguage(){
  }
  const modal=makeGuideDialog('Choose language / Sprache wählen','guide-choice');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="language";
  const {dialog}=modal;
  dialog.innerHTML=`<h2 data-untranslated>Choose language / Sprache wählen</h2>
  <div class="guide-choices"><button type="button" lang="en" data-untranslated data-language="en">English</button>
@@ -101479,7 +101535,7 @@ function trimSaveBackups(key){
  }).catch(()=>null);
 }
 function commitCampaignSave(slot,key,prior,slotName){
- const save=g,ticket={saveId:g.saveId},older=readStatSavePointer(prior);
+ const navStamp=navigationProgress.revision(),save=g,ticket={saveId:g.saveId},older=readStatSavePointer(prior);
  if(!saveSlotCurrent(key,prior))return false;
  statExtendedWrites.set(key,ticket);
  const finish=statsSaveTimestamp();
@@ -101490,6 +101546,7 @@ function commitCampaignSave(slot,key,prior,slotName){
   try{readSaveText(payload);}catch{finish(false);return false;}
  }
  const onSaved=()=>{
+  navigationProgress.saved(navStamp);
   if(!prior)writeSaveSlotMetadata(key,LS.get(key),{created:Date.now()});
   if(slot!=='a'||!activeSaveKey)activeSaveKey=key;
   menuUseSave(snapshot===save?{...save}:snapshot,key);
@@ -101558,10 +101615,11 @@ function downloadStoredSave(payload,round){
  link.href=url;link.download='chancellor-to-emperor-'+(gameLanguage==='de'?'runde':'round')+'-'+round+'.json';
  link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function pickNewSaveSlot(record,parent,refresh,defaultName){
+function pickNewSaveSlot(record,parent,refresh,defaultName,navStamp){
  const heading=tr('Als neuen Spielstand speichern','Save to a new slot');
  const modal=makeGuideDialog(heading,'guide-choice',true),{dialog}=modal;
  dialog.dataset.untranslated='';
+ dialog.dataset.navCopy="";
  const available=[1,2,3].map(slot=>playSaveKey(slot,record.testMode)).filter(key=>!LS.get(key)&&!saveSlotProtected(key));
  dialog.innerHTML='<form><h2>'+heading+'</h2>'+
   '<label>'+tr('Name','Name')+' <input maxlength="72" name="saveName"></label>'+
@@ -101580,15 +101638,15 @@ function pickNewSaveSlot(record,parent,refresh,defaultName){
   if(submit.disabled||!available.includes(key))return;
   submit.disabled=true;cancel.disabled=true;
   const saved=!prior&&await saveStoredCopy(key,prior,record,{makeIndependent:true,name:form.elements.saveName.value.trim()}).catch(()=>false);
-  if(saved){modal.close();if(parent.open)refresh();return;}
+  if(saved){navigationProgress.saved(navStamp);modal.close();if(parent.open)refresh();return;}
   form.querySelector('[role=status]').textContent=tr('Der Platz ist nicht mehr frei oder das Speichern ist fehlgeschlagen.','The slot is no longer empty or the save failed.');
   cancel.disabled=false;cancel.focus();
  };
  modal.open();
 }
-async function renderSaveBackups(key,parent){
+async function renderSaveBackups(key,parent,restoring=false){
  const area=parent.querySelector('[data-save-backups]');
- await recoverInterruptedSaveWrites();
+ if(!restoring)await recoverInterruptedSaveWrites();
  const entries=await statArchiveTransaction(['saveBackups'],'readonly',tx=>tx.objectStore('saveBackups').index('slot').getAll(key)).catch(()=>null);
  if(!parent.open||!area.isConnected)return;
  const title=tr('Sicherungen','Backups');
@@ -101619,6 +101677,7 @@ async function openSaveBackup(entry,save,parent){
  const heading=tr('Sicherung verwalten','Manage backup');
  const modal=makeGuideDialog(heading,'guide-choice save-overwrite',true),{dialog}=modal;
  dialog.dataset.untranslated='';
+ dialog.dataset.navBackup=entry.id;
  const details=save?'<div class="save-comparison">'+(current?saveComparisonMarkup(tr('Aktueller Inhalt','Current contents'),current.save,key):'')+
   saveComparisonMarkup(tr('Sicherung','Backup'),save)+'</div>':'<p>'+tr('Die Sicherung ist beschädigt.','The backup is damaged.')+'</p>';
  const restore=Boolean(save&&prior&&!key.endsWith('_auto')&&!key.endsWith('_final')&&!saveSlotProtected(key));
@@ -101632,7 +101691,7 @@ async function openSaveBackup(entry,save,parent){
   '<button data-delete>'+tr('Sicherung löschen','Delete backup')+'</button></div>';
  const cancel=dialog.querySelector('[data-cancel]');
  const status=dialog.querySelector('[role=status]');
- cancel.onclick=modal.close;
+ cancel.onclick=()=>window.GalacticNav?.back()||modal.close();
  if(save){
   dialog.querySelector('[data-export]').onclick=()=>downloadStoredSave(entry.payload,save.r);
   dialog.querySelector('[data-copy]').onclick=()=>pickNewSaveSlot(save,dialog,modal.close,entry.name||saveSlotLabel(key));
@@ -101641,7 +101700,7 @@ async function openSaveBackup(entry,save,parent){
   const button=event.currentTarget;if(button.disabled)return;button.disabled=true;
   const success=current?await replaceStoredSave(key,prior,current,save):
    await withSaveWriteLock(key,()=>saveStoredCopy(key,prior,save,{name:entry.name})).catch(()=>false);
-  if(success){modal.close();dismissManagement(parent);slotMenu(true,tr('Sicherung wiederhergestellt.','Backup restored.'));}
+  if(success&&modal.dialog.open&&parent.open){modal.close();dismissManagement(parent);slotMenu(true,tr('Sicherung wiederhergestellt.','Backup restored.'));}
   else if(dialog.open)status.textContent=tr('Die Wiederherstellung ist fehlgeschlagen. Der aktuelle Inhalt wurde nicht ersetzt.',
    'Could not restore the backup. The current contents were preserved.');
  };
@@ -101660,7 +101719,7 @@ async function openSaveBackup(entry,save,parent){
   };
   decision.open();safe.focus();
  };
- modal.open();cancel.focus();
+ modal.open();cancel.focus();window.GalacticNav?.sync();
 }
 
 function saveSlotMetadata(key){
@@ -101695,12 +101754,13 @@ function saveSlotSummary(save,key,payload){
  ];
  return '<dl class="save-slot-summary">'+rows.map(([label,value])=>'<dt>'+label+'</dt><dd>'+guideEscape(value)+'</dd>').join('')+'</dl>';
 }
-async function openSaveSlotDetails(key,parent,refresh){
+async function openSaveSlotDetails(key,parent,refresh,restoring=false){
+ const navRequest=parent.navRequest;
  const prior=LS.get(key);
  if(!scSlots.includes(key)||!prior)return;
  let record;
  try{record=await saveSlotContents(prior);}catch{}
- if(!parent.open||LS.get(key)!==prior)return;
+ if(!parent.open||LS.get(key)!==prior||navRequest!==parent.navRequest)return;
  if(!record){
   const title=readStatSavePointer(prior)?tr('Der gespeicherte Inhalt ist nicht erreichbar.','The stored data is unavailable.'):saveSlotIssue(prior);
   const issue=makeGuideDialog(title,'save-slot-details',true);
@@ -101708,8 +101768,8 @@ async function openSaveSlotDetails(key,parent,refresh){
   issue.dialog.innerHTML='<h2>'+title+'</h2><p>'+tr('Der Platz kann nicht geladen werden. Vorhandene Sicherungen findest du weiter unten.',
    'This slot cannot be loaded. Available backups are listed below.')+'</p>'+
    '<button data-close>'+tr('Zurück','Back')+'</button><section data-save-backups></section>';
-  issue.dialog.querySelector('[data-close]').onclick=issue.close;
-  issue.open();renderSaveBackups(key,issue.dialog);
+  issue.dialog.querySelector('[data-close]').onclick=()=>window.GalacticNav?.back()||issue.close();
+  issue.dialog.dataset.navSlot=key;issue.open();renderSaveBackups(key,issue.dialog,restoring);if(!restoring)window.GalacticNav?.sync();
   return;
  }
  const {save,payload}=record;
@@ -101731,7 +101791,7 @@ async function openSaveSlotDetails(key,parent,refresh){
  form.elements.notes.value=typeof meta.notes==='string'?meta.notes:'';
  form.elements.favorite.checked=meta.favorite===true;
  form.elements.protectedSave.checked=meta.protected===true;
- dialog.querySelector('[data-details-close]').onclick=modal.close;
+ dialog.querySelector('[data-details-close]').onclick=()=>window.GalacticNav?.back()||modal.close();
  dialog.querySelector('[data-details-export]').onclick=()=>downloadStoredSave(payload,save.r);
  dialog.querySelector('[data-details-copy]').onclick=()=>pickNewSaveSlot(save,dialog,()=>{
   modal.close();refresh();
@@ -101747,8 +101807,8 @@ async function openSaveSlotDetails(key,parent,refresh){
   }
   modal.close();refresh();
  };
- modal.open();
- renderSaveBackups(key,dialog);
+ dialog.dataset.navSlot=key;modal.open();
+ renderSaveBackups(key,dialog,restoring);if(!restoring)window.GalacticNav?.sync();
 }
 
 function saveComparisonMarkup(label,save,key){
@@ -101822,7 +101882,8 @@ async function confirmSaveOverwrite(slot,parent){
  return true;
 }
 function stopCampaign(){
- clearInterval(debateTimer);debateTimer=0;inG=0;g=null;activeSaveKey=null;VH=MS=MC=MT='';
+ window.GalacticNav?.sync();
+ clearInterval(debateTimer);debateTimer=0;inG=0;g=null;navigationProgress.reset();activeSaveKey=null;VH=MS=MC=MT='';
  for(const dialog of document.querySelectorAll('dialog[open]'))dismissManagement(dialog);
 }
 function mainScreen(){
@@ -101919,7 +101980,7 @@ function setSaveActions(dialog){
   try{
    const snapshot=readSaveText(JSON.stringify(campaign));
    pickNewSaveSlot(snapshot,dialog,()=>slotMenu(false,tr('Neuer Spielstand gespeichert.','New save created.')),
-    menuStoredName(campaign)||localizedGameTitle());
+    menuStoredName(campaign)||localizedGameTitle(),navigationProgress.revision());
   }catch{status.textContent=tr('Die Kampagne konnte nicht für die Speicherung aufbereitet werden.','The campaign could not be prepared for saving.');}
  };
  dialog.querySelector('[data-save-replace]').onclick=showExisting;
@@ -102016,7 +102077,7 @@ function saveListFilters(dialog){
 function slotMenu(mode,message=''){
  const dialog=managementDialog('campaign-slots',mode?tr('Spielstand laden','Load Game'):tr('Speichern','Save'),Boolean($('#campaign-settings[open]')));
  if(!dialog)return;
- trainingRecordDialog('saves');
+ dialog.dataset.navMode=mode?'load':'save';if(!window.GalacticNav?.restoring)trainingRecordDialog('saves');
  const modes=mode?(inG&&g.testMode?[true,false]:[false,true]):[Boolean(g?.testMode)];
  dialog.dataset.untranslated='';
  dialog.innerHTML=`<h2>${mode?tr('Spielstand laden','Load Game'):tr('Speichern','Save')}</h2><p role="status" data-save-status>${guideEscape(message)}</p>`+(mode?'':saveActionMarkup())+modes.map(test=>{
@@ -102038,12 +102099,12 @@ function slotMenu(mode,message=''){
  }).join('')+(mode?'<section data-stat-archives></section>':'')+
  '<details><summary>'+tr('Browserspeicher','Browser storage')+'</summary><section data-save-storage></section></details>'+`<button data-slot-close>${tr('Zurück','Back')}</button>`;
  saveListFilters(dialog);
- recoverInterruptedSaveWrites();
+ if(!window.GalacticNav?.restoring)recoverInterruptedSaveWrites();window.GalacticNav?.sync();
  const storage=dialog.querySelector('[data-save-storage]').parentElement;
  storage.ontoggle=()=>{if(storage.open)renderSaveStorage(dialog);};
  if(!mode)setSaveActions(dialog);
  if(mode)renderStatArchives(dialog.querySelector('[data-stat-archives]'));
- dialog.querySelector('[data-slot-close]').onclick=()=>dismissManagement(dialog);
+ dialog.querySelector('[data-slot-close]').onclick=()=>window.GalacticNav?.back()||dismissManagement(dialog);
  dialog.querySelectorAll('[data-slot]').forEach(button=>button.onclick=async()=>{
   const {slot,test}=button.dataset;
   if(mode)ld(slot,test==='true');
@@ -102875,7 +102936,7 @@ function journalPanel(){
  if(type==='communications')holoBindJournal();
  $('#journal-filter').onchange=e=>{filters[type]=e.target.value;journalUI.limit=50;journalPanel();};
 }
-function setJournalView(type){journalUI.type=type;journalUI.limit=50;journalPanel();}
+function setJournalView(type){window.GalacticNav?.sync();journalUI.type=type;journalUI.limit=50;journalPanel();}
 const sharedOperations=new Set(['sp','sa','be','da','pb','iv','iq','bo','bv','fs','sg','pm']);
 let chosenFunding=null;
 function actionFunding(fn,price,callback,operation){
@@ -104820,6 +104881,7 @@ function characterCenterOpenOperation(id){
  if(!order||!commandCanNavigate())return;
  const modal=commandModal('Laufender Auftrag','Current assignment','war-dialog character-order-report');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="assignment";modal.dialog.dataset.navigationArgs=JSON.stringify([id]);
  modal.dialog.innerHTML=commandModalHeading(tr('Laufender Auftrag','Current assignment'))+warCard(order,{readOnly:true});
  modal.dialog.querySelector('[data-command-close]').onclick=modal.close;
  modal.open();
@@ -105395,6 +105457,7 @@ function characterCenterPlanAssignment(id){
  if(!types.length)return;
  const modal=makeGuideDialog(tr('Aufgabe zuweisen','Assign task')+' · '+characterName(id),'war-dialog');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="task";modal.dialog.dataset.navigationArgs=JSON.stringify([id]);
  modal.dialog.dataset.untranslated='';
  modal.dialog.innerHTML='<form class="war-form" data-character-assignment><h3>'+guideEscape(characterTitle(id))+'</h3>'+
   characterOrderFields(types,holoKnownWorld(contact)??PS)+
@@ -105586,6 +105649,7 @@ function characterRosterSearch(entry,aliases){
  const search=guideNormalize([entry.name,characterName(id),role,rank,dossierName,knownAliases].join(' '));
  return {...identity,search};
 }
+const characterNavigation={pending:null,readers:new WeakMap()};
 function characterList(title,render){
  const aliases=characterRosterSearchAliases();
  const roster=characterRoster(true).map(entry=>({...entry,...characterRosterSearch(entry,aliases)}));
@@ -105664,8 +105728,8 @@ function characterList(title,render){
   ...Object.keys(characterCenterDutyKinds).map(reason=>['duty:'+reason,holoText(reason)])]);
  addOptions(rank,roster.filter(item=>item.organization).map(item=>[item.rank,item.rank]));
  const locations=new Map();
- location.closest('details').addEventListener('toggle',event=>{
-  if(!event.target.open||locations.size)return;
+ function fillCharacterFilters(){
+  if(locations.size)return;
   for(const {id,lossRound} of roster){
    if(lossRound!==undefined){knownAvailability.set(id,'busy');continue;}
    const contact=characterCenterContact(id);
@@ -105687,7 +105751,16 @@ function characterList(title,render){
   observedEras=characterCenterObservedEras(roster);
   const known=new Set([...observedEras.values()].flatMap(values=>[...values]));
   for(const epoch of [...known].sort((a,b)=>a-b))era.add(new Option(statEpoch(epoch),epoch));
- });
+ }
+ const restored=window.GalacticNav?.restoring?characterNavigation.pending:null;
+ const more=location.closest('details');
+ more.addEventListener('toggle',()=>{if(more.open)fillCharacterFilters();});
+ const allowed=restored&&(!restored.id||roster.some(person=>person.id===restored.id))?restored:null;
+ if(restored){
+  activeCharacterQuery=typeof allowed?.query==='string'?allowed.query.slice(0,256):'';
+  characterCenterTab=typeof allowed?.section==='string'&&Object.hasOwn(characterCenterTabs,allowed.section)?allowed.section:'overview';
+  selection=characterCenterSelected=allowed?.id||'';
+ }
  input.value=activeCharacterQuery;
  uiSearchInit(input);
  sort.value=characterSorting;
@@ -105695,6 +105768,28 @@ function characterList(title,render){
  secondary.value=LS.get('sc_character_secondary_sort')||'';
  if(secondary.selectedIndex<0)secondary.value='';
  viewInput.value=view;
+
+ // The first result highlighted while filtering is not a new navigation step.
+ let route='',repeat=false;
+ const controls=[faction,role,status,viewInput,sort,secondary,organization,collection,rank,available,ability,location,standing,specialty,era];
+ if(allowed){
+  const filters=allowed.filters;
+  more.open=allowed.more===true;
+  if(more.open||[available,ability,location,specialty,era].some(field=>filters?.[field.id]))fillCharacterFilters();
+  for(const field of controls){
+   const value=filters?.[field.id];
+   if(typeof value==='string'&&[...field.options].some(option=>option.value===value&&!option.disabled))field.value=value;
+  }
+  view=viewInput.value;characterSorting=sort.value;
+  page=Number.isSafeInteger(allowed.page)&&allowed.page>=0?allowed.page:0;
+  approach=typeof allowed.approach==='string'&&Object.hasOwn(warPlans,allowed.approach)?allowed.approach:'strategic';
+  route=roster.some(person=>person.id===allowed.route)?allowed.route:'';
+  repeat=allowed.repeat===true;
+ }
+ characterNavigation.readers.set(profile,()=>({
+  key:route+(repeat?'!':'')+'/'+characterCenterTab,id:selection,route,repeat,section:characterCenterTab,approach,
+  query:input.value.slice(0,256),page,more:more.open,filters:Object.fromEntries(controls.map(field=>[field.id,field.value]))
+ }));
  const kinds=Object.entries(characterCenterTabs);
  function drawProfile(){
   const entry=visible.find(row=>row.id===selection);
@@ -105772,11 +105867,11 @@ function characterList(title,render){
   });
  }
  function reset(){page=0;redraw();}
- function redraw(){
+ function redraw(seek=false){
   const words=guideNormalize(input.value).split(' ').filter(Boolean);
   const [key,order]=sort.value.split(':'),direction=order==='asc'?1:-1;
   for(const option of secondary.options)option.disabled=option.value.startsWith(key+':');
-  if(secondary.selectedOptions[0]?.disabled){secondary.value='';LS.set('sc_character_secondary_sort','');}
+  if(secondary.selectedOptions[0]?.disabled){secondary.value='';if(!window.GalacticNav?.restoring)LS.set('sc_character_secondary_sort','');}
   const [secondaryKey,secondaryOrder]=secondary.value.split(':');
   const [metric,range]=standing.value.split(':');
   const list=roster.filter(item=>(!faction.value||item.faction===faction.value)&&
@@ -105800,6 +105895,11 @@ function characterList(title,render){
    if(primary)return primary;
    return (secondaryKey?orderNumber(a,b,secondaryKey,secondaryOrder==='asc'?1:-1):0)||nameOrder(a,b);
   });
+
+  if(seek&&selection){
+   const index=list.findIndex(person=>person.id===selection);
+   if(index>=0)page=Math.floor(index/pageSize);
+  }
   const pages=Math.max(1,Math.ceil(list.length/pageSize));
   page=Math.min(page,pages-1);
   visible=list.slice(page*pageSize,(page+1)*pageSize);
@@ -105824,7 +105924,7 @@ function characterList(title,render){
    '<span><strong>'+guideEscape(item.name)+'</strong><small>'+(item.organization?hierarchyMark(hierarchyRanks.get(item.grade))+' ':'')+guideEscape(item.rank)+'</small>'+
    rosterStatusMarker(item)+(view==='cards'?(item.lossRound===undefined?'<small>'+guideEscape(characterCenterFaction(item.faction))+'</small>':'')+
     (Number.isFinite(item.influence)?'<small>'+tr('Einfluss','Influence')+' '+item.influence+'</small>':''):'')+'</span></button>').join('');
-  if(selectionChanged){approach='strategic';drawProfile();}
+  if(selectionChanged){if(!seek)approach='strategic';drawProfile();}
  }
  input.oninput=()=>{activeCharacterQuery=input.value;reset();};
  sort.onchange=()=>{characterSorting=sort.value;LS.set('sc_character_sort',characterSorting);reset();};
@@ -105842,6 +105942,9 @@ function characterList(title,render){
  listElement.onclick=event=>{
   const button=event.target.closest('button[data-roster-id],button[data-ui-profile]');
   if(!button)return;
+
+  const target=button.dataset.rosterId||button.dataset.uiProfile;
+  if(target!==selection){repeat=route===target&&!repeat;route=target;}
   selection=characterCenterSelected=button.dataset.rosterId||button.dataset.uiProfile;
   characterCenterRecent=[selection,...characterCenterRecent.filter(id=>id!==selection)].slice(0,12);
   approach='strategic';
@@ -105895,7 +105998,8 @@ function characterList(title,render){
   }else if(button.hasAttribute('data-character-history'))openCharacterStatistics(selection);
   else expansionProfileAction(button);
  };
- redraw();
+ redraw(Boolean(allowed));
+ if(!route)route=selection;
 }
 
 
@@ -107046,7 +107150,7 @@ function encyclopediaCharacterEvidenceMarkup(id,source){
  return '<section data-ency-personality-evidence data-untranslated><p><strong>'+
   tr('Belegte Charakterzüge','Documented character traits')+'</strong> · '+safeText(tr(...summary))+'</p>'+link+'</section>';
 }
-function renderEncyclopedia(root,referenceOnly=false){
+function renderEncyclopedia(root,referenceOnly=false,selection=null){
 root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedia')}</h3>
  <p data-untranslated>${tr('Das Lexikon zeigt alle Figuren und kann Spoiler enthalten.','The encyclopedia lists every character and may contain spoilers.')}</p>
  <div class="character-filters" data-untranslated><label>${tr('Charakter suchen','Find a character')} <input type="search"></label>
@@ -107104,7 +107208,19 @@ root.innerHTML=`<h3 tabindex="-1">${tr('Charakterlexikon','Character Encyclopedi
     ${!referenceOnly&&e.goals.size?`<details><summary>${tr('Kampagnenziele','Campaign goals')}</summary><ul data-untranslated>${[...e.goals].map(goal=>`<li>${safeText(goal)}</li>`).join('')}</ul></details>`:''}</details>`;
   }).join('')||`<p>${tr('Keine passenden Charaktere.','No matching characters.')}</p>`;
  }
+ 
+ if(selection){
+  const filters=selection.filters;
+  input.value=filters?.query??names.get(selection.entry)??'';
+  for(const [field,value] of [[faction,filters?.faction],[phase,filters?.era],[sort,filters?.sort]]){
+   if([...field.options].some(option=>option.value===value))field.value=value;
+  }
+ }
  input.oninput=faction.onchange=phase.onchange=sort.onchange=redraw;redraw();
+ if(selection?.entry&&!selection.filters){
+  const selected=[...results.querySelectorAll('[data-ency-id]')].find(el=>el.dataset.encyId===selection.entry);
+  if(selected)selected.open=true;
+ }
 }
 const profileFacts={
  'Palpatine':['Human','Naboo','Galaktischer Senat','Galactic Senate','Mas Amedda; Anakin Skywalker','Sein Einfluss beruht auf Verfahren, öffentlichem Rückhalt und politischen Bündnissen. Gegner setzen auf Aufsicht.','His influence rests on procedure, public support, and political alliances. Opponents rely on oversight.'],
@@ -107184,12 +107300,14 @@ function encyclopediaFacts(name){
 
 const originalRenderTab=tabv;
 tabv=function(){
+ window.GalacticNav?.sync();
  const result=originalRenderTab();
  addSeparatistInvestments();refreshCredits();refreshConflict();warBindDesk();if(tab==="wirt")fiscalPanel();
  return result;
 };
 const originalGo=go;
 go=function(){
+ window.GalacticNav?.sync();
  const result=originalGo();
  refreshConflict();
  return result;
@@ -107614,7 +107732,13 @@ function bindPowerInfo(){
  document.addEventListener('pointerdown',event=>{
   if(powerInfo.card&&!powerInfo.root.contains(event.target)&&!powerInfo.card.contains(event.target)&&!powerInfo.other?.contains(event.target))closePowerInfo();
  });
- document.addEventListener('keydown',event=>{if(event.key==='Escape'&&powerInfo.card)closePowerInfo();});
+ document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||!powerInfo.card)return;
+  const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+  if(dialog&&!dialog.contains(powerInfo.root)&&!dialog.contains(powerInfo.card))return;
+  event.preventDefault();
+  closePowerInfo();
+ });
  window.addEventListener('resize',positionPowerInfo);
  window.addEventListener('scroll',positionPowerInfo,{passive:true});
 }
@@ -108392,6 +108516,7 @@ function statDelta(def,current,previous){
 }
 function statMetricTable(defs,range){
  if(!defs.length)return statMissing();
+ if(window.GalacticNav?.restoring)statView.page=Math.min(statView.page,Math.max(0,Math.ceil(defs.length/40)-1));
  const limited=defs.slice(statView.page*40,statView.page*40+40);
  const history=statSeries(limited.map(d=>d.id),{...range,settled:true});
  const first=statFirstObserved(limited);
@@ -108453,6 +108578,7 @@ function statJournal(range,category){
   (journalParty(x,view.faction)||x.to===view.faction)&&
   (category==='chronicle'?(!view.journalKind||view.journalKind==='all'||x.category===view.journalKind):x.category===category)&&(!view.search||guideNormalize(journalTextPlain(x.title)).includes(guideNormalize(view.search))));
  rows.sort((a,b)=>b.round-a.round||(b.time||0)-(a.time||0));
+ if(window.GalacticNav?.restoring)statView.page=Math.min(statView.page,Math.max(0,Math.ceil(rows.length/35)-1));
  const slice=rows.slice(view.page*35,view.page*35+35);
  const summary=category==='sessions'?statSessionSummary(rows):null;
  return (category==='chronicle'?statChronicleFilter()+(view.faction==='all'?'<p class="stat-note">'+tr('Vertrauliche Einträge sind in der Ansicht ihrer Fraktion verfügbar.','Classified entries are available in their faction’s view.')+'</p>':'')+statCampaignIdentity(rows,view.faction):category==='decisions'?statDecisionMix(rows):'')+
@@ -108636,6 +108762,7 @@ function statConnectChart(root,view,defs,range){
  canvas.onpointermove=event=>move(event.offsetX,event.offsetY);
  canvas.onpointerleave=clear;
  canvas.onkeydown=event=>{
+  if((event.altKey||event.metaKey)&&['ArrowLeft','ArrowRight'].includes(event.key))return;
   if(!['ArrowLeft','ArrowRight','Escape'].includes(event.key))return;
   event.preventDefault();
   if(event.key==='Escape'){clear();return;}
@@ -108648,6 +108775,7 @@ function statConnectChart(root,view,defs,range){
  },{passive:false});
 }
 function statRecordTable(defs,range){
+ if(window.GalacticNav?.restoring)statView.page=Math.min(statView.page,Math.max(0,Math.ceil(defs.length/40)-1));
  const subset=defs.slice(statView.page*40,statView.page*40+40),series=statSeries(subset.map(d=>d.id),{...range,settled:true});
  return statTable([tr('Kennzahl','Metric'),tr('Tiefststand','Low'),tr('Höchststand','High'),tr('Durchschnitt','Average'),tr('Größter Gewinn','Biggest gain'),tr('Größter Verlust','Biggest loss')],
   subset.flatMap(def=>{
@@ -108909,7 +109037,7 @@ function finalStatistics(){
  renderStats(dialog.querySelector('.stat-finished-body'));
 }
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'){
+ if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('dialog[open]:not(#final-statistics)')){
   document.querySelector('.stat-fullscreen')?.classList.remove('stat-fullscreen');
   if(document.fullscreenElement?.classList.contains('stat-fullhost'))document.exitFullscreen();
  }
@@ -108977,19 +109105,20 @@ const statArchiveSummary=save=>({
 });
 function recordFinalStatistics(){
  if(activeSaveKey===statArchiveViewKey||activeSaveKey===statFinalKey(g.testMode)||!g.ov)return;
+ navigationProgress.changed();const navFinalStamp=navigationProgress.revision();
  statsSnapshot('final');
  const finish=statsSaveTimestamp(),save=g;
  const payload=JSON.stringify(g),summary=statArchiveSummary(g);
  const finalKey=statFinalKey(g.testMode);
  const mirrored=!saveSlotProtected(finalKey)&&payload.length<=8000000&&LS.set(finalKey,payload);
- statSaveFailed=!mirrored;finish(Boolean(mirrored));
+ statSaveFailed=!mirrored;finish(Boolean(mirrored));if(mirrored)navigationProgress.saved(navFinalStamp);
  statArchiveTransaction(['campaigns','summaries'],'readwrite',tx=>{
   tx.objectStore('campaigns').put({id:summary.id,payload});
   tx.objectStore('summaries').put(summary);
  }).then(saved=>{
   if(!saved||mirrored)return;
   if(g!==save||!g.ov)return;
-  statSaveFailed=false;
+  navigationProgress.saved(navFinalStamp);statSaveFailed=false;
   const autoKey=playSaveKey('a',summary.test);
   if(saveData(autoKey)?.saveId===summary.id||statExtendedWrites.get(autoKey)?.saveId===summary.id)clearStatGameSlot(autoKey);
  }).catch(()=>{});
@@ -109153,6 +109282,7 @@ function connectStatWidgets(root){
  board.ondragend=()=>{dragging='';};
  board.onkeydown=event=>{
   const handle=event.target.closest('[data-stat-drag]');
+  if((event.altKey||event.metaKey)&&['ArrowLeft','ArrowRight'].includes(event.key))return;
   if(!handle||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
   event.preventDefault();
   const id=handle.dataset.statDrag,after=['ArrowRight','ArrowDown'].includes(event.key);
@@ -114025,6 +114155,7 @@ const warSelect=(name,rows,value)=>'<select name="'+name+'">'+rows.map(([key,lab
 const warNum=(n,min,max,value)=>'<input type="number" name="'+n+'" min="'+min+'" max="'+max+'" required value="'+value+'">';
 let warSide='',warView='active',warSearch='',warSort='risk',warHistoryPage=0;
 const warFleetViews=new WeakMap();
+let warNavigationDialog;
 function warPractice(){warPlanner(0,'rep','defend',0,-1,true);}
 function warAlert(de,en){window.alert(tr(de,en));}
 function warConfirm(de='Befehl bestätigen?',en='Confirm this order?'){
@@ -114324,7 +114455,7 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,pref
   if(planId&&!latest)return;
   const row=latest?Object.assign(latest,draft):warRecord(draft,'planned');
   if(row.status==='pending')row.status='planned';
-  warLog(row,['Plan gespeichert.','Plan saved.']);auto();ui.close();tabv();
+  warLog(row,['Plan gespeichert.','Plan saved.']);auto();warNavigationDialog?.(ui);ui.close();tabv();
  };
  const consult=()=>{
   if(!current())return;
@@ -114409,9 +114540,10 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,pref
   const confirmed=warConfirm();
   if(!current()||!confirmed)return;
   const operation=warAuthorize(draft,planId);
-  if(operation){onAuthorized?.(operation);auto();ui.close();tabv();}
+  if(operation){onAuthorized?.(operation);auto();warNavigationDialog?.(ui);ui.close();tabv();}
  };
  modal.open();
+ if(!practice&&!onAuthorized&&!initialForces)warNavigationDialog?.(ui,{name:'plan',world,faction,type,planId,formation});
 }
 
 function warOrderResupply(o,refresh=true){
@@ -114632,7 +114764,7 @@ function warCard(o,{readOnly=false}={}){
   (o.personnel?.length?'<ul>'+o.personnel.map(p=>'<li>'+officer(p.id)+' · '+warL('Erfahrung','Experience')+' '+sg(p.xp)+' · '+warL('Ansehen','Reputation')+' '+sg(p.rep)+
    (p.favor?' · '+warL('Zusammenarbeit','Cooperation')+' '+sg(p.favor):'')+(p.pressure?' · '+warL('Anspannung','Pressure')+' '+sg(p.pressure):'')+
    (p.status==='dead'?' · '+holoLabel('dead'):p.status&&Object.hasOwn(holoLabels,p.status)?' · '+holoLabel(p.status):'')+'</li>').join('')+'</ul>':'');
- return '<article class="war-card"><header><h4>'+guideEscape(tr(...warTitle(o)))+' <small>#'+o.id+'</small></h4><b>'+guideEscape(result)+'</b></header>'+
+ return '<article class="war-card"'+(own?' data-war-report="'+o.id+'"':'')+'><header><h4>'+guideEscape(tr(...warTitle(o)))+' <small>#'+o.id+'</small></h4><b>'+guideEscape(result)+'</b></header>'+
   '<p>'+warFactionLabel(o.faction)+' · '+command+(own?warAssistants(o).map(([id,role])=>' · '+guideEscape(warText(warRoles,role))+' '+officer(id)).join(''):'')+'</p>'+
   (draft&&o.after?'<p>'+warL('Vorausgehender Auftrag','Preceding operation')+' #'+o.after+'</p>':'')+
   (own&&o.ship?'<p>'+warL('Flaggschiff','Flagship')+' · '+guideEscape(o.ship.name)+' · '+warL('Schaden','Damage')+' '+localizedPercent(o.ship.damage)+'</p>':'')+
@@ -114814,24 +114946,24 @@ function warAdministration(i,f){
    person.until=g.r+Math.max(1,Math.ceil(warBetween(person.world,i)/270));person.destination=i;}
   if(g.im.on)g.pn[i].imperial.governor=officer?characterName(officer):'';
   journalEntry('decisions',{title:['Gouverneur','Governor'],answer:officer?['Ernannt','Appointed']:['Abberufen','Removed'],summary:PD[i][0],actors:officer?[characterName(officer)]:[]},f);
-  auto();ui.close();tabv();
+  auto();warNavigationDialog?.(ui);ui.close();tabv();
  };
  ui.querySelector('[data-relay]').onclick=()=>{
   if(warOwner(i)!==f||(w?.relay??0)>=28||warFunds(f)<170||!warConfirm('Kommunikationsrelais für 170 Credits ausbauen?','Expand the communications relay for 170 credits?'))return;
   const local=warDevelop(i);local.relay=(local.relay??0)+14;
   warPay(f,170,['Kommunikationsrelais ausbauen','Expand communications relay']);
   journalEntry('decisions',{title:['Kommunikationsrelais ausgebaut','Communications relay expanded'],summary:PD[i][0]},f);
-  auto();ui.close();tabv();
+  auto();warNavigationDialog?.(ui);ui.close();tabv();
  };
  ui.querySelector('[data-shield]').onclick=()=>{
   if(warOwner(i)!==f||galacticDMZ(f,i)||(w?.shield??0)>=18||warFunds(f)<240||!warConfirm('Schutzschild für 240 Credits ausbauen?','Expand the shield for 240 credits?'))return;
   const local=warDevelop(i);local.shield=(local.shield??0)+6;
   warPay(f,240,['Schutzschild ausbauen','Expand shield']);
   journalEntry('decisions',{title:['Schutzschild ausgebaut','Shield expanded'],summary:PD[i][0]},f);
-  auto();ui.close();tabv();
+  auto();warNavigationDialog?.(ui);ui.close();tabv();
  };
  const warning=ui.querySelector('[data-warn]');
- if(warning)warning.onclick=()=>{warWarn(w.governor);ui.close();tabv();};
+ if(warning)warning.onclick=()=>{warWarn(w.governor);warNavigationDialog?.(ui);ui.close();tabv();};
  const transfer=ui.querySelector('[data-transfer]');
  if(transfer)transfer.onclick=()=>{
   const j=Number(ui.querySelector('[name=destination]').value),id=w.governor;
@@ -114842,17 +114974,18 @@ function warAdministration(i,f){
   if(g.im.on){g.pn[i].imperial.governor='';g.pn[j].imperial.governor=characterName(id);}
   warPay(f,125,['Gouverneur versetzen','Transfer governor']);
   journalEntry('decisions',{title:['Gouverneur versetzt','Governor transferred'],summary:PD[j][0],actors:[characterName(id)]},f);
-  auto();ui.close();tabv();
+  auto();warNavigationDialog?.(ui);ui.close();tabv();
  };
  ui.querySelector('[data-garrison]').onclick=()=>{
   if(warOwner(i)!==f||galacticDMZ(f,i)||(w?.station??0)>=15||warCapacity(f).free[1]<5||warFunds(f)<150||!warConfirm())return;
-  warPay(f,150,['Garnison stationieren','Station a garrison']);warDevelop(i).station+=5;journalEntry('decisions',{title:['Garnison stationiert','Garrison stationed'],summary:PD[i][0]},f);auto();ui.close();tabv();
+  warPay(f,150,['Garnison stationieren','Station a garrison']);warDevelop(i).station+=5;journalEntry('decisions',{title:['Garnison stationiert','Garrison stationed'],summary:PD[i][0]},f);auto();warNavigationDialog?.(ui);ui.close();tabv();
  };
  ui.querySelector('[data-release]').onclick=()=>{
   if(warOwner(i)!==f||!w?.station||!warConfirm())return;
-  warData().recovery.push({faction:f,ground:w.station,fleet:0,until:g.r+2});w.station=0;journalEntry('decisions',{title:['Garnison abgezogen','Garrison withdrawn'],summary:PD[i][0]},f);auto();ui.close();tabv();
+  warData().recovery.push({faction:f,ground:w.station,fleet:0,until:g.r+2});w.station=0;journalEntry('decisions',{title:['Garnison abgezogen','Garrison withdrawn'],summary:PD[i][0]},f);auto();warNavigationDialog?.(ui);ui.close();tabv();
  };
  modal.open();
+ warNavigationDialog?.(ui,{name:'admin',world:i,faction:f});
 }
 function warWarn(id){
  const f=warAllegiance(id),p=warData().people[id];
@@ -115049,7 +115182,7 @@ function warImperialFleetHeader(slot){
 }
 function warCloneFleetPanel(){
  const faction=warSide==='sep'?'sep':'rep';
- if(!warBlocked()&&!warData().cloneFleetOpened?.[faction]){warOpenCloneFleet(faction);auto();}
+ if(!window.GalacticNav?.restoring&&!warBlocked()&&!warData().cloneFleetOpened?.[faction]){warOpenCloneFleet(faction);auto();}
  const fleetName=faction==='rep'?warL('Flotte der Republik','Republic fleet'):warL('Separatistische Flotte','Separatist fleet');
  const enemies=PD.map((_,world)=>world).filter(world=>expansionCampaignWorld(world)&&warNavalTarget({world,faction,type:'fleet'}));
  const target=enemies.includes(PS)?PS:enemies[0];
@@ -115105,7 +115238,7 @@ function warShipyardSides(){
 }
 function warSetShipyardView(section,faction,formation='all',site=null,selected=null){
  warFleetViews.set(g,'shipyard');
- warShipyardViews.set(g,{section,faction,formation,site,query:'',kind:'all',status:'all',damage:'all',sort:'name',selected});
+ warShipyardViews.set(g,{section,faction,formation,entrySlot:formation,site,query:'',kind:'all',status:'all',damage:'all',sort:'name',selected});
  if(faction==='imp')warSyncFleetShips();
  else if(!g.im.on)warOpenCloneFleet(faction);
 }
@@ -116063,7 +116196,7 @@ function warShipyardDesk(){
    heading?.scrollIntoView({block:'start'});
    return;
   }
-  if(d.yardClose!==undefined){view.selected=null;tabv();return;}
+  if(d.yardClose!==undefined){window.GalacticNav?.closing();view.selected=null;tabv();return;}
   if(d.yardWorld){warOpenMap(Number(d.yardWorld));return;}
   if(d.yardDefend&&active){
    const site=Number(d.yardDefend);
@@ -118583,9 +118716,10 @@ function difficultyCompare(index=difficultySelected()){
   '<p>'+tr('Auswahl','Selection')+' · <b>'+guideEscape(difficultyName(index))+'</b></p><p>'+tr('Jede Spalte zeigt den tatsächlichen Wert und die Abweichung von Normal. Öffne eine Mechanik für Details.','Each column shows the actual value and its difference from Normal. Expand a mechanic for details.')+'</p>'+
   '<label class="df-filter"><input type="checkbox" data-df-only> '+tr('Nur Unterschiede anzeigen','Show differences only')+'</label><div data-df-rows></div>';
  const view=root.querySelector('[data-df-rows]'),filter=root.querySelector('[data-df-only]');
+ root.dataset.navDifficulty=String(index);
  const render=()=>{view.innerHTML=difficultyRowsFor(true,index,filter.checked);};
  filter.onchange=render;root.querySelector('[data-df-close]').onclick=modal.close;
- render();modal.open();root.querySelector('[data-df-close]').focus();
+ render();modal.open();root.querySelector('[data-df-close]').focus();window.GalacticNav?.sync();
 }
 function difficultyInfo(index){return '<button type="button" class="df-info" data-df-preview="'+index+'" data-df-button aria-expanded="false" aria-label="'+
  guideEscape(tr('Informationen zur Schwierigkeit','Difficulty information')+' · '+difficultyName(index))+'">ⓘ</button>';}
@@ -119814,6 +119948,7 @@ function fiscalEmergency(f){
  const title=tr('Finanzielle Notfallsitzung','Emergency finance session');
  const holder=makeGuideDialog(title,'finance-dialog');
  if(!holder)return;
+ holder.dialog.dataset.navigationRoute="emergency";holder.dialog.dataset.navigationArgs=JSON.stringify([f]);
  const {dialog}=holder,choices=fiscalEmergencyOptions(f);
  dialog.dataset.untranslated='';
  const message=choices.length?
@@ -119834,6 +119969,7 @@ function fiscalDialog(f,action,suggestedAmount){
  if(!fiscalActive().includes(f)||!Object.hasOwn(fiscalNames,action)||timedGuideScreen())return;
  const holder=makeGuideDialog(tr(...fiscalNames[action]),'finance-dialog');
  if(!holder)return;
+ holder.dialog.dataset.navigationRoute="finance";holder.dialog.dataset.navigationArgs=JSON.stringify([f,action]);
  const {dialog}=holder,m=fiscalModel(f),a=fiscalLedger(f);
  const amountAction=['loan','bond','repay','reserve','release','legacyPayment','legacyRelease'].includes(action);
  const shareAction=['allocation','institutions'].includes(action);
@@ -121178,6 +121314,7 @@ function bankingLoanDialog(f){
  if(timedGuideScreen())return;
  const modal=makeGuideDialog(tr('Kreditvertrag aushandeln','Negotiate a loan contract'),'bank-contract');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="loan";modal.dialog.dataset.navigationArgs=JSON.stringify([f]);
  const el=modal.dialog;el.dataset.untranslated='';
  el.innerHTML='<h3>'+tr('Kreditvertrag aushandeln','Negotiate a loan contract')+'</h3>'+
  '<form><p><label>'+tr('Betrag in Credits','Amount in Credits')+' <input name="amount" type="number" min="1" max="1000000" value="200" required></label></p>'+
@@ -121273,6 +121410,7 @@ function bankingBookDialog(f,action){
  if(!Object.hasOwn(bankBooks,action)||timedGuideScreen())return;
  const label=tr(...bankBooks[action]),modal=makeGuideDialog(label,'bank-book');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="account";modal.dialog.dataset.navigationArgs=JSON.stringify([f,action]);
  const el=modal.dialog;el.dataset.untranslated='';
  el.innerHTML='<h3>'+label+'</h3><form><p><label>'+tr('Betrag in Credits','Amount in Credits')+
  ' <input name="amount" type="number" min="1" max="1000000" value="100" required></label></p>'+
@@ -129185,6 +129323,7 @@ function expansionTransferDialog(id){
  if(!characterMetricsVisible(id)||!expansionTransferDestinations(id).length)return;
  const modal=makeGuideDialog(expansionPersonName(id),'guide-choice');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="transfer-person";modal.dialog.dataset.navigationArgs=JSON.stringify([id]);
  const {dialog}=modal;
  const campaign=g;
  dialog.dataset.untranslated='';
@@ -129370,6 +129509,7 @@ function expansionProgramDialog(id){
  if(!row||warBlocked())return;
  const modal=makeGuideDialog(tr(...row.slice(1,3)),'war-dialog');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="program";modal.dialog.dataset.navigationArgs=JSON.stringify([id]);
  const dialog=modal.dialog;
  dialog.dataset.untranslated='';
  const options=warSides().flatMap(f=>Object.keys(expansionPrograms).map(kind=>expansionProgramQuote(id,kind,f)).filter(Boolean));
@@ -129621,6 +129761,7 @@ function expansionOrderDialog(id){
  if(!t||warBlocked()||!expansionTeamPresent(t)||!warSides().includes(expansionTeamSide(t)))return;
  const modal=makeGuideDialog(tr(...t.name),'war-dialog');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="team-order";modal.dialog.dataset.navigationArgs=JSON.stringify([id]);
  const save=g,side=expansionTeamSide(t);
  const types=expansionTeamOrders(t,side);
  modal.dialog.dataset.untranslated='';
@@ -129674,6 +129815,7 @@ function expansionReplaceDialog(id){
  if(!group.length)return;
  const modal=makeGuideDialog(tr(...t.name),'war-dialog');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="team-replace";modal.dialog.dataset.navigationArgs=JSON.stringify([id]);
  modal.dialog.dataset.untranslated='';
  const side=expansionTeamSide(t);
  const option=id=>{
@@ -129775,6 +129917,7 @@ function expansionContractDialog(id){
  if(warBlocked()||expansionSide(id)!=='other'||!expansionContractPrice(id)||!hierarchyDutyAvailable(id))return;
  const modal=makeGuideDialog(expansionPersonName(id),'war-dialog');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="contract";modal.dialog.dataset.navigationArgs=JSON.stringify([id]);
  modal.dialog.dataset.untranslated='';
  modal.dialog.innerHTML='<form class="war-form"><h3>'+guideEscape(expansionPersonName(id))+'</h3>'+
   '<label>'+tr('Auftraggeber','Client')+' <select name="side">'+warSides().map(side=>'<option value="'+side+'">'+hierarchySideLabel(side)+'</option>').join('')+'</select></label>'+
@@ -130412,6 +130555,7 @@ function shadowOpenContracts(){
  if(warBlocked())return;
  const modal=commandModal('Kopfgeldaufträge','Bounty contracts');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="contracts";
  const s=shadowState(),c=crisisState(s),{dialog}=modal;
  const option=(id,label)=>'<option value="'+guideEscape(id)+'">'+label+'</option>';
  const roster=Object.keys(shadowHunterProfiles).filter(id=>Object.keys(shadowContractJobs).some(job=>shadowContractQuote(s,id,job)));
@@ -130557,6 +130701,7 @@ function shadowOpenThreatAtlas(){
  if(!commandCanNavigate())return;
  const modal=commandModal('Galaktischer Bedrohungsvergleich','Galactic threat comparison');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="threat-map";
  const {dialog}=modal,s=shadowState(),rows=shadowRegionalThreatRows();
  const regions=[...new Set(rows.map(r=>r.region))].sort();
  dialog.innerHTML=commandModalHeading(tr('Galaktischer Bedrohungsvergleich','Galactic threat comparison'))+
@@ -130788,6 +130933,7 @@ function shadowOpenMarket(){
  if(warBlocked())return;
  const modal=commandModal('Unterwelt-Handel','Underworld trade');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="market";
  const {dialog}=modal;
  const option=(id,text)=>'<option value="'+id+'">'+text+'</option>';
  const label=(de,en,body)=>'<label>'+shadowText(de,en)+' '+body+'</label>';
@@ -130922,6 +131068,7 @@ function shadowOpenExpedition(){
  if(!shadowExpeditionReady(s))return;
  const modal=commandModal('Sith-Expedition planen','Plan Sith expedition');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="expedition";
  const {dialog}=modal,side=shadowSide(),[fleet,ground]=warCapacity(side).free;
  const roster=[...castNames.keys()].filter(id=>shadowEscortAvailable(id,side));
  dialog.innerHTML=commandModalHeading(tr('Sith-Expedition planen','Plan Sith expedition'))+
@@ -132146,6 +132293,7 @@ function commandStatusDetails(id,card){
  const title=tr(...row.name);
  const modal=commandModal(title,title,'command-status-details');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="status";modal.dialog.dataset.navigationArgs=JSON.stringify([id,card]);
  const {dialog}=modal;
  dialog.innerHTML=commandModalHeading(title)+'<p>'+commandStatusValueText(row)+'</p>'+
   (row.legend?'<p>'+commandText(...row.legend)+'</p>':'')+
@@ -132183,7 +132331,7 @@ function commandStatusDetails(id,card){
 const commandDefaults={profile:'modern',scale:100,font:100,navWidth:'normal',statusWidth:'normal',collapsed:false,
  status:true,illustration:true,animations:true,keys:false,reverseStatus:false,pins:[],dashboard:{},navigation:{}};
 const commandProfiles=[['classic','Klassisch','Classic'],['modern','Modern','Modern'],['compact','Kompakt','Compact'],['immersive','Immersiv','Immersive']];
-let commandPrefs=commandRead(),commandFocus=false,commandCinema=false,commandSplit=false,commandHistory=[],commandContext=null;
+let commandPrefs=commandRead(),commandFocus=false,commandCinema=false,commandSplit=false,commandContext=null;
 let commandReadNotices=new Set(),commandArchivedNotices=new Set(),commandActiveWarnings=null;
 let commandNoticeContext=null,commandNoticeSaveId=null,commandComparison=[];
 let commandObservedHeader=null;
@@ -132256,11 +132404,12 @@ function commandSave(next){
  return saved;
 }
 function commandResetContext(){
+ atlasUI.autoWorld=null;
  strategyReset();
  galacticStopAnimation();
  commandHeaderResize?.disconnect();commandObservedHeader=null;
  commandFocus=commandCinema=commandSplit=false;
- commandHistory=[];commandContext=null;commandComparison=[];
+ commandContext=null;commandComparison=[];
  commandResetSplit();
  commandApply();
 }
@@ -132329,7 +132478,7 @@ function commandMasterHeader(campaign=g){
   '<span class="command-wallet" data-command-wallet aria-label="'+commandText('Staatskassen','Treasuries')+'">'+commandWalletMarkup(campaign)+'</span>'+difficultyHeader(campaign)+'</div></header>';
 }
 function commandShell(tabs){
- if(commandContext!==g){commandHistory=[];commandComparison=[];commandContext=g;}
+ if(commandContext!==g){commandComparison=[];commandContext=g;}
  const civilian=g.im.on?'imp':'rep';
  return '<div class="command-shell" data-era="'+civilian+'" data-epoch="'+g.campaign.epoch+'" data-command-tab="'+guideEscape(tab)+'">'+
   '<div class="command-sticky"><div class="command-status-header">'+commandMasterHeader()+'<div id="power-balance"></div></div>'+commandQuickTools()+'</div>'+
@@ -132380,7 +132529,8 @@ function commandQuickTools(){
  return '<div class="command-tools" data-untranslated><div class="command-controls">'+strategyToggleMarkup()+
   '<button type="button" onclick="commandSearch()" title="Ctrl+K">'+commandText('Suche','Search')+' <small>Ctrl K</small></button>'+
   '<button type="button" onclick="commandNotices()">'+commandText('Meldungen','Alerts')+' <b data-command-count></b></button>'+
-  '<button type="button" onclick="commandBack()"'+(!commandHistory.length?' disabled':'')+'>'+commandText('Zurück','Back')+'</button>'+
+  '<button type="button" onclick="commandBack()"'+(!window.GalacticNav?.neighbor(-1)?' disabled':'')+'>'+commandText('Zurück','Back')+'</button>'+
+  '<button type="button" onclick="commandForward()"'+(!window.GalacticNav?.neighbor(1)?' disabled':'')+'>'+commandText('Vorwärts','Forward')+'</button>'+
   '<button type="button" data-command-focus aria-pressed="'+String(commandFocus)+'" onclick="commandToggleView(\'focus\')">'+commandText('Fokus','Focus')+'</button>'+
   '<button type="button" data-command-cinema aria-pressed="'+String(commandCinema)+'" onclick="commandToggleView(\'cinema\')">'+commandText('Kino','Cinema')+'</button>'+
   '<button type="button" aria-pressed="'+String(commandSplit)+'" onclick="commandToggleView(\'split\')">'+commandText('Geteilte Ansicht','Split view')+'</button>'+
@@ -132406,22 +132556,13 @@ function commandCanNavigate(){
 }
 function commandNavigate(key,configure=null){
  if(!commandCanNavigate()||!commandTabs().some(item=>item.key===key))return;
- if(key!==tab||configure){
-  commandHistory.push({tab,world:PS,query:activeCharacterQuery,filter:{...expansionFilter},y:window.scrollY});
-  if(commandHistory.length>24)commandHistory.shift();
- }
+ window.GalacticNav?.capture();
  configure?.();tab=key;
  if(strategyState.enabled)strategyState.window='game';
  go();window.scrollTo(0,0);
 }
-function commandBack(){
- if(!commandCanNavigate()||!commandHistory.length)return;
- const previous=commandHistory.pop();
- PS=previous.world;activeCharacterQuery=previous.query;Object.assign(expansionFilter,previous.filter);
- tab=previous.tab;
- if(strategyState.enabled)strategyState.window='game';
- go();requestAnimationFrame(()=>window.scrollTo(0,previous.y));
-}
+function commandBack(){if(commandCanNavigate())window.GalacticNav?.back();}
+function commandForward(){if(commandCanNavigate())window.GalacticNav?.forward();}
 function commandHelp(){
  const base=(g?.im?.on?guideEmpireMenus:guideRepublicMenus)[tab];
  const context=base?handbookContext(base).slice(1):null;
@@ -132542,6 +132683,8 @@ function commandCustomizeDashboard(){
  if(!commandCanNavigate())return;
  const modal=commandModal('Kommandozentrale anpassen','Customize command center','command-dashboard-editor');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="layout";
+ for(const event of ['change','input','drop','click'])modal.dialog.addEventListener(event,e=>{if(event!=='click'||e.target.closest('button:not([data-command-close],[data-card-cancel],[data-card-save])'))modal.dialog.dataset.navigationDirty='1';},true);
  const {dialog}=modal,era=g.im.on?'imp':'rep';
  const labels={
   primary:era==='imp'?tr('Imperium','Empire'):tr('Republik','Republic'),
@@ -132826,6 +132969,7 @@ function commandSearch(){
  if(!commandCanNavigate())return;
  const modal=commandModal('Globale Suche','Global search');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="search";
  const dialog=modal.dialog,index=commandSearchIndex();
  dialog.innerHTML=commandModalHeading(tr('Globale Suche','Global search'))+
   '<label>'+commandText('Begriff','Search term')+' <input type="search" data-command-query autocomplete="off"></label> '+
@@ -132903,6 +133047,7 @@ function commandOpenContext(key){
 function commandDetails(row){
  const modal=commandModal('Details','Details');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="details";modal.dialog.dataset.navigationArgs=JSON.stringify([row.kind,row.id]);
  const details=modal.dialog;
  details.innerHTML=commandModalHeading(row.title)+'<dl class="command-facts">'+commandFacts(row).map(([label,value])=>
   '<div><dt>'+guideEscape(label)+'</dt><dd>'+guideEscape(String(value??'—'))+'</dd></div>').join('')+'</dl>'+
@@ -132945,7 +133090,7 @@ function commandFacts(row,contact=null){
 function commandComparisonEligible(row){
  return row.preview?.lossRound===undefined&&!(row.kind==='person'&&characterIsCampaignGroup(row.id));
 }
-function commandCompare(first){
+function commandCompare(first,restored=null){
  if(!commandComparisonEligible(first)||!commandCanNavigate())return;
  const options=commandSearchIndex([first.kind+'.']).filter(row=>row.kind===first.kind&&commandComparisonEligible(row));
  if(!options.some(row=>row.id===first.id))return;
@@ -132994,6 +133139,17 @@ function commandCompare(first){
    '</tr></thead><tbody>'+facts[0].map(([label,left],i)=>'<tr><th>'+guideEscape(label)+'</th><td>'+guideEscape(String(left??'—'))+
    '</td><td>'+guideEscape(String(facts[1][i]?.[1]??'—'))+'</td></tr>').join('')+'</tbody></table>';
  };
+
+ dialog.dataset.navKind=first.kind;
+ if(restored){
+  for(const field of ['second','approach','comparisonView']){
+   const input=dialog.querySelector(field==='second'?'[data-second]':'[data-split-field="'+field+'"]');
+   if(input&&[...input.options].some(option=>option.value===restored[field]))input.value=restored[field];
+  }
+  for(const key of ['historyFirst','historySecond','firstEpoch','secondEpoch','firstRound','secondRound']){
+   if(typeof restored[key]==='string')history[key]=restored[key].slice(0,80);
+  }
+ }
  dialog.onchange=draw;dialog.querySelector('[data-command-close]').onclick=modal.close;draw();modal.open();
 }
 let commandDeltaCache=null;
@@ -133465,6 +133621,7 @@ function commandRenderSplit(focus=''){
  slot.onchange=event=>{
   const field=event.target.dataset.splitField;
   if(!field||field==='worldQuery')return;
+  if(field==='world')p.navWorld=Number(event.target.value);
   characterHistorySelection(p,field,event.target.type==='checkbox'?event.target.checked:
    ['world','period','operation'].includes(field)?Number(event.target.value):event.target.value);
   commandRenderSplit(field);
@@ -133477,7 +133634,7 @@ function commandRenderSplit(focus=''){
  };
  slot.onclick=event=>{
   const world=event.target.closest('[data-split-world]');
-  if(world){p.world=Number(world.dataset.splitWorld);commandRenderSplit('world');return;}
+  if(world){p.navWorld=p.world=Number(world.dataset.splitWorld);commandRenderSplit('world');return;}
   if(event.target.closest('[data-split-open-map]'))commandNavigate('map',()=>{PS=p.world;});
   const profile=event.target.closest('[data-split-profile]');
   if(profile)commandNavigate(g.im.on?'people':'cha',()=>commandSelectCharacter(profile.dataset.splitProfile));
@@ -133497,6 +133654,7 @@ function commandThreatCenter(){
  if(!commandCanNavigate())return;
  const modal=commandModal('Bedrohungslage','Threat assessment','command-threat-center');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="threats";
  const {dialog}=modal,side=activeFaction();
  const groups={politics:['Politik und Sicherheit','Politics and security'],finance:['Finanzen','Finances'],
   military:['Militär und Aufklärung','Military and intelligence'],personnel:['Personal','Personnel']};
@@ -133614,6 +133772,7 @@ function commandNotices(){
  if(!commandCanNavigate())return;
  const modal=commandModal('Meldungen und Warnungen','Alerts and notifications');
  if(!modal)return;
+ modal.dialog.dataset.navigationRoute="alerts";
  const dialog=modal.dialog,side=activeFaction(),current=commandTrackWarnings(commandWarnings());
  const personnel=commandPersonnelThreats(side).filter(row=>row.level==='critical').map(row=>({
   ...row,key:'personnel-loyalty.'+row.id,title:tr('Geringe Loyalität','Low loyalty')+' · '+row.name,critical:true
@@ -134090,11 +134249,13 @@ const knowledgeReference={
  finance:['economy',fiscalHeading,root=>{fiscalHandbook(root);root.insertAdjacentHTML('beforeend',knowledgeBudgetCycle()+knowledgeFiscalCrisis());}],
  communications:['people',['Kommunikation','Communications'],holoHandbook],
  'military-command':['military',['Militärisches Oberkommando','Military High Command'],warHandbook],
- characters:['reference',['Charakterdossiers','Character dossiers'],root=>renderEncyclopedia(root,true)],
+ characters:['reference',['Charakterdossiers','Character dossiers'],(root,selection)=>renderEncyclopedia(root,true,selection)],
  glossary:['reference',['Glossar','Glossary'],null]
 };
 const knowledgePrivate=new Set(['empire','government','rebellion','vader','family','death','victory','imperial-rule','civil-war','skywalkers-guide','imperial-strategy','characters']);
 const knowledgeAliases={
+ 'keyboard-guide':'mouse4 mouse5 maustasten browser alt shortcuts kürzel',
+ 'browser-history':'mouse4 mouse5 maustaste maustasten browser zurück vorwärts back forward history verlauf navigation gesture gesten touchpad touchscreen macos alt',
  'help-credits':'geld verlust cash negative balance bankruptcy schulden', 'help-build':'produktion build queue kapazitaet shipbuilding',
  'live-majority':'quorum abstimmung ja nein 1024 abstentions quorum voting', 'holonet-guide':'holo net hologramm sender frequency signal',
  'crossword-guide':'entertainment quiz puzzle raetsel sudoku xword','saves-guide':'savegame autosave backup sichern backup export import',
@@ -134174,7 +134335,7 @@ function knowledgeSearchRows(){
  });
  // Names and roles are static reference material. Do not index campaign records, locations or goals.
  if(handbookMode==='full')for(const entry of encyclopediaEntries())rows.push({
-  id:'characters',entry:entry.label,group:'reference',title:handbookCharacterName(entry.name),label:tr('Charakterdossiers','Character dossiers'),
+  id:'characters',entry:entry.id,group:'reference',title:handbookCharacterName(entry.name),label:tr('Charakterdossiers','Character dossiers'),
   plain:entry.roles.map(role=>role.role).join(' · '),alias:[...entry.names].join(' '),kind:'reference'
  });
  for(const id of atlasAlphabetic)rows.push({
@@ -134303,26 +134464,27 @@ function knowledgeExtras(id,state){
  }
  return panes.join('');
 }
-function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',allowNested=false){
+function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',allowNested=false,restoredPage=null){
  if(timedGuideScreen()){
   knowledgeInline(knowledgeTopics.has(id)&&knowledgeVisible(id)?guideLabel(knowledgeTopics.get(id).title):knowledgeTitle(),tr(
    'Die Antwortfrist läuft weiter. Lies die Frage und prüfe die verfügbaren Antworten. Das vollständige Handbuch ist nach der Entscheidung wieder verfügbar.',
    'The response timer is still running. Read the question and review the available answers. The full handbook is available after the decision.')+(knowledgeVisible(id)&&knowledgeTopics.get(id).summary?' '+descriptionOf(knowledgeTopics.get(id)):''));
   return;
  }
- const modal=makeGuideDialog(knowledgeTitle(),'handbook knowledge-center',allowNested,()=>{saveReading();onDismiss?.();});
+ const modal=makeGuideDialog(knowledgeTitle(),'handbook knowledge-center',allowNested,()=>{saveReading();if(!window.GalacticNav?.restoring){onDismiss?.();window.GalacticNav?.sync();}});
  if(!modal)return;
  const {dialog}=modal;
  const prefs=knowledgePreferences();
  const requested=id==='intro'&&!context&&!onDismiss&&knowledgeVisible(prefs.last)?prefs.last:id;
  let state={id:knowledgeTopics.has(requested)?requested:'intro',entry,section:null,query:'',group:'',kind:'',view:'article',y:context||entry?0:(prefs.positions[requested]||0),note:context};
- let history=[state],cursor=0,paging=0,dismissed=false;
+ let paging=0,dismissed=false;
+ if(onDismiss)dialog.dataset.navProtected='';
  dialog.dataset.untranslated='';
  dialog.style.setProperty('--kc-font',prefs.font+'%');
  dialog.innerHTML='<header class="kc-header"><div class="kc-brand"><span aria-hidden="true">◇</span><h2>'+guideEscape(knowledgeTitle())+'</h2></div>'+
   '<button type="button" class="kc-close" data-kc-action="close">'+knowledgeHtml('Schließen','Close')+'</button></header>'+
-  '<div class="kc-tools"><div class="kc-history"><button type="button" data-kc-action="back" aria-label="'+knowledgeHtml('Zurück im Handbuch','Back in handbook')+'">‹</button>'+
-  '<button type="button" data-kc-action="forward" aria-label="'+knowledgeHtml('Vorwärts im Handbuch','Forward in handbook')+'">›</button></div>'+
+  '<div class="kc-tools"><div class="kc-history"><button type="button" data-kc-action="back" aria-label="'+knowledgeHtml('Zur vorherigen Ansicht','Go to the previous view')+'">‹</button>'+
+  '<button type="button" data-kc-action="forward" aria-label="'+knowledgeHtml('Zur nächsten Ansicht','Go to the next view')+'">›</button></div>'+
   '<label class="kc-search"><span>'+knowledgeHtml('Wissen durchsuchen','Search the handbook')+'</span><input type="search" data-kc-query autocomplete="off" placeholder="'+
   knowledgeHtml('Kapitel, Begriffe, Planeten …','Chapters, terms, planets …')+'"></label>'+
   '<label>'+knowledgeHtml('Lesemodus','Reading mode')+'<select data-kc-expert><option value="basic">'+knowledgeHtml('Grundlagen','Basics')+
@@ -134353,12 +134515,14 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   state.y=reading.scrollTop;
   if(state.view==='article'&&knowledgeVisible(state.id))prefs.positions[state.id]=state.y;
  }
- function navigate(next,merge=false){
+ 
+ function navigate(next,typing=false){
   remember();
-  if(merge){history[cursor]=next;}
-  else{history=history.slice(0,cursor+1);history.push(next);cursor+=1;}
+  const switchSearch=typing&&next.view!==state.view;
   state=next;
   render();
+  if(!onDismiss&&switchSearch&&window.GalacticNav?.replace)window.GalacticNav.replace();
+  else window.GalacticNav?.sync();
  }
  function article(id,entry='',section=null){
   if(!knowledgeTopics.has(id))return;
@@ -134409,7 +134573,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
     const items=slices.filter(hit=>hit.group===group);
     if(!items.length)return '';
     return '<section><h4>'+knowledgeHtml(de,en)+'</h4><ul class="kc-results">'+items.map(hit=>{
-     const title='<button type="button" class="kc-link" data-kc-go="'+hit.id+'" data-kc-entry="'+guideEscape(hit.entry||'')+
+     const title='<button type="button" class="kc-link" data-kc-go="'+hit.id+'" data-kc-entry="'+guideEscape(hit.entry??'')+
       '" data-kc-section="'+(hit.section??'')+'">'+knowledgeHighlight(hit.title,state.query)+'</button>';
      return '<li>'+title+'<small>'+guideEscape(hit.label)+'</small>'+(hit.plain?'<p>'+knowledgeHighlight(guideExcerpt(hit.plain,guideNormalize(state.query).split(' ')[0]),state.query)+'</p>':'')+'</li>';
     }).join('')+'</ul></section>';
@@ -134433,11 +134597,8 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
    return;
   }
   if(topic.render){
-   topic.render(reading);
-   if(id==='characters'&&state.entry){
-    const search=reading.querySelector('input[type=search]');
-    if(search){search.value=state.entry;search.dispatchEvent(new Event('input'));}
-   }
+   if(id==='characters')topic.render(reading,{entry:state.entry,filters:state.ency});
+   else topic.render(reading);
    if(id==='hierarchy'&&requested===id&&onDismiss===trainingRefresh)trainingRecordDialog('hierarchy');
    return;
   }
@@ -134480,8 +134641,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
    prefs.last=state.id;
   }
   renderNav();
-  find('[data-kc-action=back]').disabled=cursor===0;
-  find('[data-kc-action=forward]').disabled=cursor===history.length-1;
+  updateHistoryButtons();
   if(query.value!==state.query)query.value=state.query;
   find('.kc-crumbs').innerHTML='<p>'+guideEscape(state.view==='search'?tr('Suche','Search'):state.view==='marks'?tr('Lesezeichen','Bookmarks'):
    knowledgeVisible(state.id)?groupTitle(topic.group)+' / '+guideLabel(topic.title):tr('Spoilerschutz','Spoiler protection'))+'</p>'+
@@ -134519,7 +134679,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   if(event.target===query){
    const value=query.value;
    paging=0;
-   navigate({...state,view:value.trim()?'search':'article',query:value,section:null,entry:'',y:0},state.view==='search');
+   navigate({...state,view:value.trim()?'search':'article',query:value,y:0},true);
   }
   if(event.target.matches('[data-kc-vote]'))knowledgeInLanguage(prefs.language,updateVotes);
   if(event.target.matches('[data-kc-lab-field]'))knowledgeInLanguage(prefs.language,()=>knowledgeUpdateExample(event.target.closest('[data-kc-lab]')));
@@ -134544,6 +134704,12 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   remember();store();render();
  });
  dialog.addEventListener('click',event=>{
+  
+  const summary=event.target.closest('[data-ency-id]>summary');
+  if(summary&&!summary.parentElement.open&&state.id==='characters'&&state.view==='article'){
+   state.entry=summary.parentElement.dataset.encyId;
+   window.GalacticNav?.sync();
+  }
   const annotation=event.target.closest('[data-kc-preview-part]');
   if(annotation){knowledgeInLanguage(prefs.language,()=>knowledgeDrawPreview(annotation.closest('[data-kc-preview]'),Number(annotation.dataset.kcPreviewPart)));return;}
   const step=event.target.closest('[data-kc-diagram-step]');
@@ -134583,7 +134749,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
    return;
   }
   if(action==='back'||action==='forward'){
-   remember();cursor+=action==='back'?-1:1;state=history[cursor];paging=0;render();return;
+   if(!button.disabled)window.GalacticNav?.go(action==='back'?-1:1);return;
   }
   if(action==='mark'){
    remember();
@@ -134599,7 +134765,27 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   if(dialog.isConnected)remember();dismissed=true;store();
  }
  dialog.addEventListener('cancel',saveReading,true);
- modal.open();render();query.focus({preventScroll:true});
+ 
+ function updateHistoryButtons(){
+  for(const [name,offset] of [['back',-1],['forward',1]]){
+   find('[data-kc-action='+name+']').disabled=Boolean(onDismiss)||!window.GalacticNav?.neighbor(offset);
+  }
+ }
+ dialog.knowledgeNavigation={
+  current:()=>({state,paging}),
+  show(next,page){
+   if(!restoredPage)remember();
+   state=next;paging=page;
+   render();
+  },
+  close:()=>{saveReading();modal.close();},
+  updateHistoryButtons
+ };
+ modal.open();
+ if(restoredPage){dialog.knowledgeNavigation.show(restoredPage.state,restoredPage.paging);restoredPage=null;}
+ else render();
+ query.focus({preventScroll:true});
+ if(!window.GalacticNav?.restoring)window.GalacticNav?.sync();
 }
 
 
@@ -135178,6 +135364,7 @@ function knowledgeColorKey(id){
 
 
 const knowledgeRuleArticles=[
+ ["ui","browser-history","Zurück und vorwärts im Spiel","Back and forward in the game","keyboard-guide,command-center,map-guide,saves-guide","Die Rückwärtsnavigation macht keine Spielentscheidungen rückgängig. Öffne zum Beispiel die galaktische Karte und dann ein Planetenprofil. Mit Zurück gelangst du wieder zur Karte, mit Vorwärts zum Profil. Ausgegebene Credits, Aufträge und Antworten bleiben bestehen.","Going back does not undo game decisions. Open the galactic map and then a planet profile. Back returns you to the map and Forward reopens the profile. Spending, orders and answers still count."],
  ['rules','metric-reference','Spielwerte und Einheiten','Game metrics and units','stats-guide,status-cards,thresholds','Im Register findest du allgemeine Kennzahlen der Kampagne nach ihrem Spielbereich.','Find general campaign metrics organized by their game area.'],
  ['rules','formula-reference','Formeln und Rundung','Formulas and rounding','metric-reference,live-majority,operations-guide,loan-guide','Die Formeln geben die Berechnungsabschnitte an, die auch das Spiel verwendet. Ergebnisspannen und echte Zufallsentscheidungen haben unterschiedliche Aufgaben.','These formulas describe the calculations used by the game. Forecast ranges and actual random outcomes serve different purposes.'],
  ['military','modifiers-reference','Strategien und Einsatzregeln vergleichen','Compare plans and rules of engagement','command-guide,operations-guide,formula-reference','Vergleiche Tempo, Berechnung der Erfolgsaussicht, Kosten und Verluste. Die Einsatzart bestimmt, welche Optionen gewählt werden können.','Compare speed, contribution to the success estimate, costs and casualties. The mission type determines the available options.'],
@@ -135188,6 +135375,7 @@ const knowledgeRuleArticles=[
  ['strategy','systems-reference','Abhängigkeiten und Entscheidungsketten','Dependencies and decision chains','round-loop,advanced-guide,expert-guide,frequent-questions','Prüfe zuerst Voraussetzungen und unmittelbare Kosten. Prüfe danach, welche Folgen bei der nächsten Abrechnung oder in einem späteren Bericht sichtbar werden.','Check prerequisites and immediate costs first. Then review effects at the next settlement or in a later report.']
 ];
 const knowledgeRuleLinks={
+ 'keyboard-guide':['browser-history'],'command-center':['browser-history'],'map-guide':['browser-history'],
  'thresholds':['metric-reference','formula-reference','cost-reference'],
  'stats-guide':['metric-reference'],
  'covert-guide':['formula-reference','time-reference'],
@@ -135543,6 +135731,8 @@ function knowledgeTerritoryDirectory(){
 function knowledgeKeyboardDirectory(){
  return '<section data-kc-shortcuts><h4>'+knowledgeHtml('Feste und optionale Tasten','Standard and optional keys')+'</h4>'+
   knowledgeRuleTable([['Tasten','Keys'],['Funktion','Action']],[
+   [tr('Mouse4 / Alt + Pfeil links','Mouse4 / Alt + Left'),tr('Wie Browser-Zurück zur vorherigen Ansicht wechseln. Deine Entscheidungen bleiben bestehen.','Return to the previous view, as with browser Back. Your decisions stand.')],
+   [tr('Mouse5 / Alt + Pfeil rechts','Mouse5 / Alt + Right'),tr('Wie Browser-Vorwärts die nächste Ansicht im Verlauf öffnen.','Open the next view in history, as with browser Forward.')],
    [tr('Strg+K / ⌘K','Ctrl+K / ⌘K'),tr('Suche öffnen, wenn die Ansicht es zulässt','Open search when the current view allows it')],
    ['1–4',tr('Antwort auswählen, wenn die Option aktiviert ist und kein Dialog geöffnet ist','Select an answer when enabled and no dialog is open')],
    [tr('Pfeil nach unten, Enter','Down Arrow, Enter'),tr('Suchvorschlag im Handbuch erreichen und übernehmen','Reach and accept a handbook search suggestion')],
@@ -137105,8 +137295,8 @@ function knowledgeReadingToolbar(dialog){
  dialog.querySelector('h2').textContent=title;
  dialog.setAttribute('aria-label',title);
  dialog.querySelector('[data-kc-query]').placeholder=tr('Kapitel, Begriffe, Planeten …','Chapters, terms, planets …');
- dialog.querySelector('[data-kc-action=back]').setAttribute('aria-label',tr('Zurück im Handbuch','Back in handbook'));
- dialog.querySelector('[data-kc-action=forward]').setAttribute('aria-label',tr('Vorwärts im Handbuch','Forward in handbook'));
+ dialog.querySelector('[data-kc-action=back]').setAttribute('aria-label',tr('Zur vorherigen Ansicht','Go to the previous view'));
+ dialog.querySelector('[data-kc-action=forward]').setAttribute('aria-label',tr('Zur nächsten Ansicht','Go to the next view'));
  dialog.querySelector('nav').setAttribute('aria-label',tr('Themenbereiche','Topics'));
  dialog.querySelector('main').setAttribute('aria-label',tr('Handbuchinhalt','Handbook content'));
 }
@@ -137128,6 +137318,7 @@ function knowledgeRouteForMenu(key){
 
 
 const knowledgeDetailedSections={
+ 'browser-history':[["Tasten und Gesten","Keys and gestures","Nutze Zurück und Vorwärts im Spiel oder Browser, Mouse4 und Mouse5 oder Alt + Pfeil links und rechts. Auf dem Mac gelten die Kürzel deines Browsers. Auch spezielle Navigationstasten, zugewiesene Maustasten, das Browser-Kontextmenü, Wischgesten auf Touchpad oder Touchscreen und die mobile Zurück-Funktion wirken, wenn das Gerät damit im Browserverlauf wechselt. Auf der Karte verschiebst du mit Ziehen den Ausschnitt. Zeitungsseiten blätterst du weiterhin von Hand um.","Use Back and Forward in the game or browser, Mouse4 and Mouse5, or Alt + Left and Right. On a Mac, use your browser’s shortcuts. Dedicated navigation keys, remapped mouse buttons, the browser context menu, trackpad or touchscreen swipes and mobile Back also work when they move through browser history. Dragging on the map pans the view. You still turn newspaper pages by hand."],["Welche Schritte zählen?","Which changes count as steps?","Reiter, Profile, Artikel und geeignete Dialoge bilden Schritte. Die Pfeile hier im Handbuch nutzen denselben Verlauf. Escape schließt den aktiven Dialog, sofern er das zulässt. Über das Verlaufsmenü des Browsers kannst du mehrere Schritte überspringen, wenn dieser die Einträge einzeln anbietet. Öffnest du nach Zurück eine andere Ansicht, entfallen die früheren Vorwärtsschritte.","Tabs, profiles, articles and supported dialogs count as steps. The handbook arrows use the same history. Escape closes the active dialog when allowed. To skip several steps, choose a destination in the browser’s history menu if it lists the entries separately. Opening a different view after going back replaces the previous forward path."],["Was bleibt erhalten?","What is restored?","Scrollen, Zoomen und Filtern erzeugen keine eigenen Schritte. Das Spiel merkt sich je nach Ansicht den Kartenausschnitt, die Leseposition, Suchbegriffe und Filter. Es zeigt immer die aktuell verfügbaren Daten. Nach einem Epochenwechsel oder bei fehlenden Objekten kann sich eine Übersicht öffnen. Der Verlauf lädt keine alte Kampagne. Bei zeitkritischen Fragen läuft die Frist weiter.","Scrolling, zooming and filtering do not add steps. Depending on the view, the game remembers the map area, reading position, search terms and filters. It always shows currently available data. After an era change or if an object is gone, an overview may open. History never loads an earlier campaign. Timed questions keep counting down."],["Vor dem Verlassen","Before you leave","Prüfe bei einer Rückfrage zu Einstellungen, ob du deine Änderungen übernehmen, verwerfen oder in der Ansicht bleiben möchtest. Am Anfang des Spielverlaufs kann Zurück die Webseite verlassen. Speichere vorher. Eine Warnung bei ungespeichertem Fortschritt kann je nach Browser und Gerät ausbleiben, besonders auf Mobilgeräten.","If prompted about settings, choose whether to apply or discard your changes or stay in the current view. At the start of the game history, Back can leave the website. Save first. Your browser or device may omit the unsaved progress warning, especially on mobile."]],
  'decisions':[
   ['Vor dem Bestätigen','Before confirming','Lies den vollständigen Text und achte auf sichtbare Kosten. Wenn ein Finanzierungsdialog erscheint, prüfe die gewählte Kasse und den Restbetrag. Eine fehlende Freigabe steht bei der gesperrten Aktion.','Read the full text and check displayed costs. If a funding dialog opens, review the selected treasury and the remaining amount. A blocked action displays its missing requirement.'],
   ['Wirkung und nächste Runde','Effects and the next turn','Der Ergebnisbildschirm zeigt die erfassten Folgen dieser Auswahl. Manche Ereignisse erzeugen einen späteren Bericht. Nutze das Ereignisprotokoll, um solche Folgen der ursprünglichen Entscheidung zuzuordnen.','The outcome screen shows recorded effects of your choice. Some events create a later follow-up. Use the event log to trace these effects back to the original decision.']
@@ -141698,7 +141889,7 @@ function settingsSetCategory(state,key,focus=false){
  state.category=key;state.query='';
  state.dialog.querySelector('[data-settings-query]').value='';
  state.dialog.querySelector('[data-settings-query]').dispatchEvent(new Event('change'));
- LS.set(settingsKey,key);
+ LS.set(settingsKey,key);window.GalacticNav?.sync();
  settingsRender(state);
  state.dialog.querySelector('.settings-scroll').scrollTop=0;
  if(focus)state.dialog.querySelector('[data-settings-category='+key+']')?.focus();
@@ -141946,11 +142137,11 @@ function renderSettings(){
     settingsNotice(state,'Profil geladen. Mit „Übernehmen“ speichern.','Profile loaded. Select Apply to save.');}
   }
  };
- settingsTranslate(state);settingsRender(state);modal.open();trainingRecordDialog('settings');
+ settingsTranslate(state);settingsRender(state);modal.open();if(!window.GalacticNav?.restoring)trainingRecordDialog('settings');window.GalacticNav?.sync();
  dialog.querySelector('[data-settings-category='+state.category+']').focus();
 }
 function settingsBack(){
- if(settingsState?.dialog.open)settingsClose(settingsState);
+ if(settingsState?.dialog.open&&!window.GalacticNav?.back())settingsClose(settingsState);
 }
 
 
@@ -143280,7 +143471,8 @@ function pressPuzzleBind(root){
   });
   root.addEventListener('keydown',event=>{
    if(!event.target.matches('[data-press-input]'))return;
-   const direction={ArrowUp:[-1,0,2],ArrowDown:[1,0,2],ArrowLeft:[0,-1,1],ArrowRight:[0,1,1]}[event.key];
+   if((event.altKey||event.metaKey)&&['ArrowLeft','ArrowRight'].includes(event.key))return;
+  const direction={ArrowUp:[-1,0,2],ArrowDown:[1,0,2],ArrowLeft:[0,-1,1],ArrowRight:[0,1,1]}[event.key];
    if(direction){
     event.preventDefault();
     const [dy,dx,axis]=direction,r=Math.floor(pressPuzzleCell/row.grid.size),c=pressPuzzleCell%row.grid.size;
@@ -143410,7 +143602,9 @@ function pressPuzzleBind(root){
   if(!file)return;
   try{
    if(file.size>12000000)throw new Error('Large import');
-   const incoming=pressParseVault(await file.text()),existing=pressVault();
+   const text=await file.text();
+   if(!root.isConnected||!inG||tab!=='press')return;
+   const incoming=pressParseVault(text),existing=pressVault();
    const conflicts=Object.keys(incoming.days).some(key=>existing.days[key]);
    const overwrite=conflicts&&confirm(tr('Neuere importierte Eingaben dürfen bestehende, noch nicht abgeschlossene Rätsel ersetzen. Abgeschlossene Ergebnisse bleiben erhalten. Ersetzen?',
     'Newer imported entries may replace existing unfinished crosswords. Completed results are kept. Replace unfinished crosswords?'));
@@ -143499,10 +143693,13 @@ function pressHoloControls(){
  [['open','Einschalten','Power on'],['close','Ausschalten','Power off'],['tune','Senderwechsel','Station change'],['program','Programmwechsel','Programme change']]
   .map(([id,de,en])=>'<button type="button" data-receiver-preview="'+id+'">'+tr(de,en)+'</button>').join('')+'</div></div></details>';
 }
+const pressPreviewDrafts=new WeakMap();
 function pressHoloBind(root){
  const section=root.querySelector('[data-press-detail=holo]');
  const lifecycle=new AbortController(),{signal}=lifecycle;
- let draft={...pressAppearance.holo},audio=null;
+ let draft={...(pressPreviewDrafts.get(g)??pressAppearance.holo)},audio=null;
+ const owner=g;
+ if(pressPreviewDrafts.has(owner))section.open=true;
  const playing=new Map(),interaction={owner:null};
  const stopAudio=()=>{for(const [note,dispose] of playing){try{note.stop();}catch{}dispose();}};
  function cue(phase,amount=.5){
@@ -143538,7 +143735,10 @@ function pressHoloBind(root){
    onChannel:feed=>({...preview.selection(),feed}),onProgramme:program=>({...preview.selection(),program})
   });
  const status=section.querySelector('.press-holo-status');
+ if(pressPreviewDrafts.has(owner))status.textContent=tr('Vorschau · Änderungen offen','Preview · unsaved changes');
  function showDraft(){
+  if(Object.keys(draft).some(key=>draft[key]!==pressAppearance.holo[key]))pressPreviewDrafts.set(owner,{...draft});
+  else pressPreviewDrafts.delete(owner);
   for(const field of section.querySelectorAll('[data-holo-setting]')){
    const key=field.dataset.holoSetting;
    if(field.type==='checkbox')field.checked=draft[key];
@@ -143557,6 +143757,7 @@ function pressHoloBind(root){
  }
  const detach=new MutationObserver(()=>{if(!root.isConnected)destroy();});
  detach.observe(document.querySelector('#app')||document.body,{childList:true,subtree:true});
+ destroy.suspend=()=>{preview.suspend();pressReceiver?.suspend();};
  pressReceiverDispose=destroy;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAudio();},{signal});
  section.addEventListener('input',event=>{
@@ -143854,6 +144055,7 @@ function pressReceiverPicker(node,keys,selected,onselect,interaction,canUse,canA
  listen(window,'scroll',()=>{if(gesture)geometry();},{capture:true,passive:true});
  listen(node,'blur',()=>cancel());
  listen(node,'keydown',e=>{
+  if((e.altKey||e.metaKey)&&['ArrowLeft','ArrowRight'].includes(e.key))return;
   const step={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1,PageUp:-2,PageDown:2}[e.key];
   if(!step&&!['Home','End'].includes(e.key))return;
   if(!canUse()||!keys.length)return;
@@ -144032,7 +144234,7 @@ function pressReceiverDevice(node,initial,{getSettings,onChannel,onProgramme,onC
  const bounds=node.getBoundingClientRect();
  visible=bounds.top<innerHeight&&bounds.bottom>0;
  if(initialPower)show(animate);else power(false,false);
- return {refresh,power,enabled:()=>powered,selection:()=>selected,
+ return {refresh,power,suspend,enabled:()=>powered,selection:()=>selected,
   replay(kind){
    if(kind==='open'){if(powered)power(false,false);power(true);return;}
    if(kind==='close'){if(!powered)power(true,false);power(false);return;}
@@ -144281,7 +144483,7 @@ function pressOpenSession(id){
  if(!modal)return;
  modal.dialog.innerHTML=senateArchiveItem(row)+'<button type="button">'+tr('Schließen','Close')+'</button>';
  modal.dialog.querySelector('button').onclick=modal.close;
- modal.dialog.querySelector('details').open=true;modal.open();
+ modal.dialog.dataset.pressRecord=id;modal.dialog.querySelector('details').open=true;modal.open();window.GalacticNav?.sync();
 }
 /* Masterauftrag 31.1: paper geometry and native rendering */
 const pressPaperProfiles={
@@ -144787,6 +144989,7 @@ function pressPaperBind(root,issue,feed){
   lifecycle.abort();observer.disconnect();sizeObserver.disconnect();releaseScene();
   if(pressPaperController===destroy)pressPaperController=null;
  }
+ destroy.cancel=releaseScene;
  pressPaperController=destroy;
  function nextFrame(){
   if(!frame)frame=requestAnimationFrame(paint);
@@ -145021,6 +145224,7 @@ function pressPaperBind(root,issue,feed){
  },{capture:true});
 }
 
+const pressResumePower=new WeakMap();
 function pressRender(){
  if(!g||tab!=='press'||!document.querySelector('#mn'))return;
  const realDay=pressDay();
@@ -145031,7 +145235,7 @@ function pressRender(){
  pressPaperController?.();
  const previous=document.querySelector('#mn .press-reader'),wasHolo=Boolean(previous?.querySelector('.press-receiver:not(.press-holo-preview)'));
  const isHolo=pressAppearance.theme==='holonet';
- const powered=wasHolo?pressReceiver?.enabled()??true:true;
+ const powered=window.GalacticNav?.restoring&&pressResumePower.has(g)?pressResumePower.get(g):wasHolo?pressReceiver?.enabled()??true:true;
  pressReceiverDispose?.();
  const open=new Set([...previous?.querySelectorAll('details[data-press-detail][open]')??[]].map(node=>node.dataset.pressDetail));
  pressPuzzlePause();
@@ -145083,7 +145287,7 @@ function pressRender(){
   const data=button.dataset;
   if(Object.hasOwn(data,'pressFull')){pressFull=!pressFull;pressRender();return;}
   if(Object.hasOwn(data,'pressReset')){
-   pressAppearance=pressNormalizeAppearance();
+   pressPreviewDrafts.delete(g);pressAppearance=pressNormalizeAppearance();
    LS.set(pressAppearanceKey,JSON.stringify(pressAppearance));
    pressFeed=pressAppearance.feed;pressArchiveFilter.desk=pressAppearance.desk;pressReceiverHistory=null;pressRender();return;
   }
@@ -145120,11 +145324,12 @@ function pressRender(){
   if(event.key==='Escape'&&pressFull){event.preventDefault();pressFull=false;pressRender();return;}
  });
  const settings=pressHoloBind(root);
- if(isHolo)pressReceiverMount(root,selection,settings,!wasHolo,powered);
+ if(isHolo)pressReceiverMount(root,selection,settings,!wasHolo&&!window.GalacticNav?.restoring,powered);
  else{
   if(pressPage===3)pressPuzzleBind(root);
   pressPaperBind(root,issue,feed);
  }
+ window.GalacticNav?.sync();
 }
 function pressPuzzleShowing(){
  return pressAppearance.theme==='holonet'?pressReceiver?.enabled()&&pressReceiver.selection().program==='puzzle':pressPage===3;
@@ -145346,6 +145551,7 @@ const strategyState={enabled:false,side:'',mode:'political',world:-1,eventKey:''
 const strategyTimed=()=>Boolean(inG&&g&&!g.ov&&(g.sitting||g.office||g.im.c?.audience));
 const strategyStageActive=()=>strategyTimed()||Boolean(inG&&g&&(g.campaign.transition||g.ov));
 function strategyReset(){
+ suiteViewFilter=null;
  strategyDetach();
  Object.assign(strategyState,{enabled:false,side:'',mode:'political',world:-1,eventKey:'',x:0,y:0,zoom:1,projection:1,window:'',tab:'',overview:false});
 }
@@ -145499,7 +145705,7 @@ function strategyWindowBindGrip(record,button,kind){
  button.onlostpointercapture=cancel;
  button.onkeydown=event=>{
   const axes={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
-  if(!axes||suiteOpt('lockLayout'))return;
+  if(!axes||event.altKey||event.metaKey||suiteOpt('lockLayout'))return;
   event.preventDefault();
   strategyWindowFront(record);
   const step=event.shiftKey?40:12;
@@ -145651,7 +145857,7 @@ function strategyShowTools(){
  strategyState.window='tools';
  strategySyncWindows();
  strategyTools?.setTab('areas');
- strategyTools?.panel.focus({preventScroll:true});
+ strategyTools?.panel.focus({preventScroll:true});window.GalacticNav?.sync();
 }
 function strategyWindowTitle(){
  if(g.ov)return tr('Kampagnenende','Campaign ending');
@@ -145668,6 +145874,7 @@ function strategyOpenGame(key,overview=false){
  A.querySelector('#mn[data-strategy-window]')?.focus({preventScroll:true});
 }
 function strategyCloseWindow(){
+ if(!strategyStageActive())window.GalacticNav?.closing?.();
  if(strategyStageActive())return;
  strategyState.window='';
  galacticStopAnimation();
@@ -145820,6 +146027,7 @@ function strategyAttach(){
  return strategySurface;
 }
 function strategyDetach(){
+ strategySurface?.querySelector('.strategy-chart')?.onpointercancel?.();
  if(typeof suiteKey!=='undefined'){
   const root=document.documentElement;
   for(const key of ['data-suite-no-glow','data-suite-no-motion','data-suite-private','data-suite-locked','data-suite-panels-hidden'])root.removeAttribute(key);
@@ -145879,7 +146087,7 @@ function strategySelection(panel,world,focus=false){
  if(!strategyStageActive())strategyState.window='system';
  if(focus)strategyCenter(world);
  strategyPaint(panel);
- trainingStrategyWorld(world);
+ trainingStrategyWorld(world);window.GalacticNav?.sync();
 }
 function strategySystemInfo(i,side,active,eventWorld){
  const d=PD[i],where=atlasLocations[i],owner=galacticDisplayOwner(i,true),meta=galacticMeta(galacticOwnerIds[owner]||owner);
@@ -146002,7 +146210,7 @@ function strategyBind(panel){
  },{passive:false});
  suiteBindMap(chart,panel,point);
  chart.onkeydown=event=>{
-  if(event.target!==chart)return;
+  if(event.target!==chart||event.altKey||event.metaKey)return;
   const steps={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},delta=steps[event.key];
   if(delta){
    event.preventDefault();
@@ -146012,7 +146220,7 @@ function strategyBind(panel){
 }
 function strategyPrepare(){
  const world=strategyEventWorld(),key=g.r+':'+g.qi+':'+g.q[g.qi]+':'+world;
- if(world>=0&&strategyState.eventKey!==key){
+ if(world>=0&&strategyState.eventKey!==key&&!window.GalacticNav?.restoring){
   if(!suiteOpt('lockCamera')){
    strategyState.world=world;
    if(strategyState.zoom>1)strategyCenter(world,strategyState.zoom);
@@ -146111,6 +146319,8 @@ const suiteEventKeys=['decision','owner','yard','treasury','supply','tasks'];
 const suiteReportKeys=[...suiteEventKeys,'payments'];
 const suiteContextKeys=['administration','operation','yard','bookmark','watch','note','select'];
 const suiteMetricKeys=['owner','defense','yield','stability','yard','supply'];
+let suiteViewFilter=null;
+const suiteActiveFilter=()=>suiteViewFilter??suitePrefs.filter;
 const suiteFilterKeys=['all','owned','yards','blockades','operations','changed'];
 const suiteFields={
  zoomSpeed:['Zoomgeschwindigkeit','Zoom speed','range',100,45,190,5],
@@ -146219,7 +146429,7 @@ function suiteRestore(data){
  for(const [key,value] of Object.entries(data.windows??{}))if(/^[a-z0-9-]+$/i.test(key)&&value&&
   ['x','y','width','height'].every(part=>Number.isFinite(value[part])))strategyWindowPositions[key]=value;
  LS.set(strategyWindowStorage,JSON.stringify(strategyWindowPositions));
- suitePrefs=suiteSettings(data.prefs);
+ suiteViewFilter=null;suitePrefs=suiteSettings(data.prefs);
  suitePhaseApplying=false;
  return true;
 }
@@ -146238,6 +146448,7 @@ function suiteUpdate(){
  strategyPaint(strategySurface);
 }
 function suitePhaseSync(){
+ if(window.GalacticNav?.restoring)return;
  const era=g.im.on?'imp':'rep';
  if(suiteEra===era)return;
  suiteEra=era;
@@ -146271,6 +146482,7 @@ function suiteNewShips(side){
  return Object.values(warData().shipService??{}).filter(row=>row.faction===side&&row.commissioned===g.r);
 }
 function suiteRecordRound(){
+ if(window.GalacticNav?.restoring)return;
  const board=suiteBoardState(),side=strategySide();
  if(board.snapshots.some(row=>row.round===g.r&&row.epoch===g.campaign.epoch&&row.side===side))return;
  const blocks=suiteBlocks();
@@ -146292,7 +146504,7 @@ function suiteCurrentChanges(id,old,target=null){
  return {owner,block:before!==null&&after!==null&&before!==after};
 }
 function suiteWorldFilter(i,active,old,compare){
- switch(suitePrefs.filter){
+ switch(suiteActiveFilter()){
   case 'owned':return galacticPublicOwner(i)===strategySide();
   case 'yards':return Boolean(warAtlasYard(i,strategySide(),true));
   case 'blockades':return Boolean(g.pn[i]?.b)&&galacticPublicOwner(i)===strategySide();
@@ -146517,7 +146729,7 @@ function suiteMapPane(){
  return fields+suiteHeading('Fraktionsfarben','Faction colors')+'<div class="suite-grid">'+color+'</div>'+
   '<div class="suite-bar">'+suiteButton('colors-reset',tr('Fraktionsfarben zurücksetzen','Reset faction colors'))+
   suiteButton('performance',tr('Schlanker Leistungsmodus','Lightweight performance mode'))+'</div>'+
-  suiteHeading('Filter','Filters')+suiteRow('filter',tr('Kartenfilter','Map filter'),suiteSelect('filter',suiteFilterKeys.map(id=>[id,id==='all'?tr('Alle Systeme','All systems'):suiteT(id)]),suitePrefs.filter))+
+  suiteHeading('Filter','Filters')+suiteRow('filter',tr('Kartenfilter','Map filter'),suiteSelect('filter',suiteFilterKeys.map(id=>[id,id==='all'?tr('Alle Systeme','All systems'):suiteT(id)]),suiteActiveFilter()))+
   '<div class="suite-bar">'+suiteInput('filter',tr('Filtername','Filter name'))+suiteButton('filter-save',tr('Filter speichern','Save filter'))+'</div><ul>'+filters+'</ul>';
 }
 function suiteReportHtml(){
@@ -146754,7 +146966,7 @@ function suiteDialogChange(event){
   suiteUpdate();return;
  }
  suiteRemember();
- if(field==='filter')suitePrefs.filter=el.value;
+ if(field==='filter'){suiteViewFilter=null;suitePrefs.filter=el.value;}
  else if(field.startsWith('channel-'))suitePrefs.channels[field.slice(8)]=el.value;
  else if(Object.hasOwn(suiteFields,field)){
   const type=suiteFields[field][2];
@@ -146799,12 +147011,12 @@ function suiteDialogAction(action,value){
   case 'filter-save':{
    const title=name('filter');if(!title)return;
    const prior=board.filters.find(row=>row.name===title);
-   if(prior)prior.filter=suitePrefs.filter;else board.filters.push({name:title,filter:suitePrefs.filter});
+   if(prior)prior.filter=suiteActiveFilter();else board.filters.push({name:title,filter:suiteActiveFilter()});
    suiteBoardSave();break;
   }
   case 'filter-load':{
    const filter=board.filters[index]?.filter;if(!suiteFilterKeys.includes(filter))return;
-   suiteRemember();suitePrefs.filter=filter;suiteUpdate();break;
+   suiteRemember();suiteViewFilter=null;suitePrefs.filter=filter;suiteUpdate();break;
   }
   case 'filter-remove':board.filters.splice(index,1);suiteBoardSave();break;
   case 'external':{const key=suiteVal('external');suiteDialogApi.close();suiteOpenExternal(key);return;}
@@ -146986,6 +147198,7 @@ function suiteCameraApply(camera){
  suiteTravel=true;strategyViewBox(strategySurface);suiteTravel=false;
 }
 function suiteCameraRecord(){
+ if(window.GalacticNav?.restoring)return;
  if(suiteTravel||!strategySurface)return;
  clearTimeout(suiteCameraTimer);
  suiteCameraTimer=setTimeout(()=>{
@@ -147012,6 +147225,7 @@ function suiteFitStart(){
  if(suiteCameraGame!==g){suiteCameraGame=g;suiteCamera=[];suiteCameraIndex=-1;suiteHistoric=-1;suiteHistoricTarget=-1;suitePick=[];suiteCompare=[];suiteMode='normal';}
  if(suiteInitial===suiteBoardKey)return;
  suiteInitial=suiteBoardKey;
+ if(window.GalacticNav?.restoring)return;
  const mark=board.bookmarks.find(row=>row.name===board.start);
  if(mark)suiteCameraApply(mark.camera);
  else if(suiteOpt('startZoom')>1)strategyCenter(strategyState.world,suiteOpt('startZoom'),true);
@@ -147048,6 +147262,7 @@ function suiteTogglePick(world){
  suiteMapStatus(suitePick.length+' '+tr('Systeme ausgewählt','systems selected'));
 }
 function suiteSelectWorld(world,focus=false,action=suiteOpt('clickAction')){
+ window.GalacticNav?.capture?.();
  if(!strategySurface||!expansionCampaignWorld(world))return;
  if(action==='admin'&&commandCanNavigate()){
   strategyState.world=world;strategyState.window='game';galacticOpenWorld(world);return;
@@ -147056,6 +147271,7 @@ function suiteSelectWorld(world,focus=false,action=suiteOpt('clickAction')){
  if(action==='detail'){strategySelection(strategySurface,world,focus);return;}
  strategyState.world=world;
  if(focus||action==='center')strategyCenter(world);
+ window.GalacticNav?.sync();
  strategyPaint(strategySurface);
 }
 function suiteMarkerItems(world,active=warMapIndex(),eventWorld=strategyEventWorld()){
@@ -147128,6 +147344,7 @@ function suiteHud(){
 }
 const suiteNoticesSeen=new Set();
 function suiteDeliverAlerts(panel,alerts){
+ if(window.GalacticNav?.restoring)return;
  const board=suiteBoardState();
  const rows=[];
  for(const [key,count,label] of alerts){
@@ -147307,7 +147524,7 @@ function suiteOpenExternal(key){
   const base=doc.createElement('base');base.href=location.href;doc.head.append(base);
   for(const node of document.head.querySelectorAll('meta,style'))doc.head.append(doc.importNode(node,true));
   suitePopup.__strategyCompanionBootstrap=suitePopupToken;
-  const script=doc.createElement('script');script.textContent=document.scripts[0].textContent;doc.body.append(script);
+  const script=doc.createElement('script');script.textContent=document.querySelector('script:not([type])').textContent;doc.body.append(script);
  }
 }
 window.__strategyCompanionAttach=(token,source)=>{
@@ -147348,7 +147565,7 @@ function suiteCompanionWaiting(){
  const event=g?.m==='ev'&&ev(g.q[g.qi]);
  const staged=event&&(event.deb||event.seconds||event.special)&&tab===(g.im.on?'throne':'lage');
  const waiting=!commandCanNavigate()||staged;
- if(staged&&commandCanNavigate())suiteCompanion.beginStage();
+ if(staged&&commandCanNavigate()&&!window.GalacticNav?.restoring)suiteCompanion.beginStage();
  if(!waiting)return false;
  const preview=g?suiteEventPreview():'';
  A.innerHTML='<section class="pan suite-companion-wait"><h2>'+tr('Kampagne im Hauptfenster','Campaign in the main window')+'</h2><p>'+
@@ -147388,7 +147605,7 @@ function suiteCompanionStart(){
  A.before(header);
  header.querySelector('select').onchange=event=>commandNavigate(event.target.value);
  header.querySelector('[data-suite-raise]').onclick=()=>opener?.focus();
- const issue=(action,args=[])=>bridge.command(action,args,suiteCompanionSeen);
+ const issue=(action,args=[])=>{if(!window.GalacticNav?.restoring)bridge.command(action,args,suiteCompanionSeen)};
  pick=i=>issue('pick',[i]);nx=()=>issue('continue');nextEvent=()=>issue('next');round=()=>issue('round');
  imperialRound=()=>issue('imperialRound');galacticEventAnswer=i=>issue('galactic',[i]);
  bankingBriefAnswer=i=>issue('banking',[i]);hierarchyBriefAnswer=i=>issue('hierarchy',[i]);
@@ -147477,7 +147694,7 @@ function suiteBindMap(chart,panel,point){
   const action=repeat?(event.pointerType==='touch'?suiteOpt('doubleTap'):suiteOpt('doubleClick')):suiteOpt('clickAction');
   if(action!=='off')suiteSelectWorld(world,false,action);
  };
- chart.onpointercancel=clear;
+ chart.onpointercancel=()=>{lastClick=null;clear();};
  chart.onpointerleave=()=>{if(drag&&!drag.moved)clear();};
 }
 
@@ -147745,7 +147962,7 @@ const cinematicIntro=(()=>{
    return false;
   }
 
-  active=run;
+  active=run;run.skip=()=>finish('skipped');
   pendingIntro(automatic?'automatic':'manual');
   const elapsed=()=>video.currentTime;
   function finish(result,preservePending=false){
@@ -149755,10 +149972,1342 @@ const cinematicIntro=(()=>{
  }
 
 
- return {firstLaunch,start,details:()=>({duration,scenes:scenes.map(([time,,de,,en])=>[time,de,en])})};
+ return {firstLaunch,start,skip:()=>active?.skip(),details:()=>({duration,scenes:scenes.map(([time,,de,,en])=>[time,de,en])})};
 })();
 
 initializeLanguage();uiControlsInit();strategyInit();bindPowerInfo();registerDynamicCast();bankingRegisterCast();expansionRegister();expansionBuildCards();registerShadowEnding();registerShadowSenate();statsInit();registerCharacterStatistics();registerWarStatistics();registerHoloStatistics();registerFiscalStatistics();bankingStatistics();hierarchyRegisterStatistics();expansionRegisterStats();expansionProgramStats();registerShadowStatistics();bindDifficultyInfo();holoVisual=LS.get("sc_holo_motion")!=="off";commandInit();menuInit();if(!suiteCompanionStart()){home();cinematicIntro.firstLaunch();recoverInterruptedSaveWrites();cleanInterruptedExtendedSaves();}
+
+/* Galactic Navigation — native session history is the cursor. Only opaque,
+   document-local tickets leave this closure. No game state is serialized. */
+(()=>{
+ 'use strict';
+ if(window.GalacticNav)return;
+ const schema=1, session=crypto.getRandomValues(new Uint32Array(4)).join('-');
+ const routes=new Map(), sections=new Map(), cache=new Map(), limit=96;
+ const register=(id,adapter)=>{if(sections.has(id))throw Error(id);sections.set(id,adapter)};
+ for(const [side,items] of [['rep',TB],['imp',imperialTabs]]){
+  for(const {key} of commandTabs(items)){
+   if(!routes.has(key))routes.set(key,new Set());
+   routes.get(key).add(side);
+  }
+ }
+ const menuRoute='main-menu';
+ const context=()=>!inG||!g?menuRoute:(g.testMode?'test-':'')+(g.ov?'end-':'')+(g.im.on?'imp':'rep')+'-'+g.campaign.epoch;
+ const available=id=>routes.get(id)?.has(g?.im?.on?'imp':'rep');
+ let owner=null,era='',campaign=0,serial=0,pos=0,active=null;
+ let restoring=false,pending=null,generation=0,frame=0,deferred=0,closing=false,expected=null,recovery=0,revision=0;
+ const attempt=(fn,name)=>{try{return fn()}catch(error){console.warn('[GalacticNav]',name,error);return null}};
+ const notify=view=>{
+  for(const [action,offset] of [['commandBack()',-1],['commandForward()',1]]){
+   for(const button of document.querySelectorAll('button[onclick="'+action+'"]'))button.disabled=!neighbor(offset);
+  }
+  for(const [id,a] of sections)if(a.updated&&view.parts[id])attempt(()=>a.updated(view.parts[id],view),id);
+ };
+ const neighbor=offset=>pos<0||pos+offset<0?null:cache.get(pos+offset)?.view??null;
+ const validContext=()=>owner===(inG?g:null)&&era===context();
+ const changing=()=>restoring||pending||expected!=null;
+ function seek(offset){
+  if(changing()||!validContext()||!Number.isSafeInteger(offset)||!offset||!neighbor(offset))return false;
+  expected=pos+offset;
+  clearTimeout(recovery);
+  recovery=setTimeout(()=>{expected=null;sync()},800);
+  try{history.go(offset);return true}catch{expected=null;return false}
+ }
+ function inspect(){
+  const menu=!inG||!g,parts={};
+  const view={menu,tab:menu?menuRoute:tab,parts};
+  for(const [id,a] of sections){
+   const part=attempt(()=>a.read?.(view),id);
+   if(part!=null)parts[id]=part;
+  }
+  return view;
+ }
+ function identity(view,base=false){
+  return JSON.stringify([view.tab,...Object.entries(view.parts).filter(([id])=>!base||!sections.get(id).dialog).map(([id,p])=>[id,p.key])]);
+ }
+ function snapshot(view){
+  // Detach UI option objects, never retain DOM nodes or a campaign object.
+  const text=JSON.stringify(view);
+  if(text.length>32768)throw Error('Oversized navigation data');
+  return JSON.parse(text);
+ }
+ function invalidate(){
+  clearTimeout(parameterTimer);
+  revision++;generation++;cancelAnimationFrame(frame);frame=0;
+  clearTimeout(deferred);deferred=0;
+ }
+ function updateContext(){
+  if(validContext())return false;
+  owner=inG?g:null;era=context();campaign++;pos=0;active=null;cache.clear();closing=false;pending=null;expected=null;
+  invalidate();return true;
+ }
+ function ticket(entry){
+  return {galactic:{v:schema,s:session,c:campaign,i:entry.i,n:entry.n,view:entry.view.tab}};
+ }
+ function resolve(state){
+  const t=state?.galactic;
+  if(!t||t.v!==schema||t.s!==session||t.c!==campaign||!Number.isSafeInteger(t.i))return null;
+  const entry=cache.get(t.i);
+  if(!entry||entry.n!==t.n||t.view!==entry.view.tab||entry.view.menu!==(!inG||!g))return null;
+  if(!entry.view.menu&&!available(t.view))return null;
+  return entry;
+ }
+ function commit(view,push){
+  if(pos<0&&push){cache.clear();pos=0;if(active){active.i=0;cache.set(0,active);attempt(()=>history.replaceState(ticket(active),''),'root')}}
+  const entry={i:pos+(push?1:0),n:++serial,view:snapshot(view)};
+  try{if(push)history.pushState(ticket(entry),'');else history.replaceState(ticket(entry),'')}
+  catch(error){
+   // A storage or throttling failure must not create a parallel stack.
+   if(!push||!active){cache.clear();active=null;return}
+   active.view=entry.view;return;
+  }
+  if(push)for(const index of cache.keys())if(index>=entry.i)cache.delete(index);
+  active=entry;pos=entry.i;cache.set(pos,entry);
+  while(cache.size>Math.min(limit,history.length))cache.delete(Math.abs(pos-Math.min(...cache.keys()))>=Math.abs(pos-Math.max(...cache.keys()))?Math.min(...cache.keys()):Math.max(...cache.keys()));
+  notify(entry.view);
+ }
+ // Fixed selectors and short structural paths for scrollable regions.
+ const regionSelector=['#mn','.command-content','.command-nav-groups','.command-navigation','.command-workspace','#command-secondary','dialog[open]','dialog[open] main','dialog[open] article','.ui-table-scroll','.command-search-results','.settings-content','.settings-body','.kc-reading','.kc-results','.kc-sidebar','.kc-content','.kc-body','.cc-person-list','#character-results','#character-center-profile','.stat-table-wrap','.stat-finished-body','.command-table','.galactic-table-scroll','#strategy-tools-window','[data-strategy-detail]','[data-suite-linked]','[data-suite-body]','.strategy-layout-scroll','.command-split-body','.strategy-body','.strategy-window-body','.shipyard-list','.ui-roster-scroll','[data-command-results]','[data-command-notices]','[data-shipyard-list]'];
+ function regions(){
+  const result=new Map();
+  for(const [index,selector] of regionSelector.entries()){
+   let n=0;
+   for(const node of document.querySelectorAll(selector)){
+    if(n>=8)break;
+    result.set(index+'.'+n++,node);
+   }
+  }
+  return result;
+ }
+ function markDetail(d,index){
+  const s=d.id||d.getAttribute('data-id')||d.querySelector(':scope>summary')?.textContent?.trim()||'';
+  let h=0;for(let i=0;i<Math.min(s.length,150);i++)h=Math.imul(h,31)+s.charCodeAt(i)|0;
+  return index+'.'+h;
+ }
+ const disclosureNodes=()=>Array.from(document.querySelectorAll('#mn details,dialog[open] details')).filter(d=>!d.closest('.war-card[data-war-report],.shipyard-detail,.press-reader,.knowledge-center,.settings-window')).slice(0,400);
+ function position(view){
+  view.xy=[scrollX,scrollY];view.scroll=[];
+  for(const [key,node] of regions())if(node.scrollTop||node.scrollLeft)view.scroll.push([key,node.scrollLeft,node.scrollTop]);
+  view.expanded=disclosureNodes().flatMap((node,i)=>node.open?[markDetail(node,i)]:[]).slice(0,80);
+ }
+ function capturePrior(full=true){
+  if(!active||changing()||!validContext())return;
+  const live=inspect();
+  if(identity(live)!==identity(active.view))return;
+  if(full)position(live);
+  else Object.assign(live,{xy:active.view.xy,scroll:active.view.scroll,expanded:active.view.expanded});
+  active.view=snapshot(live);
+ }
+ function scrollView(view){
+  const bounded=(n,max)=>Math.max(0,Math.min(Number.isFinite(n)?n:0,max));
+  const entries=regions();
+  for(const [key,x,y] of view.scroll||[]){
+   const node=entries.get(key);if(!node)continue;
+   node.scrollLeft=bounded(x,node.scrollWidth-node.clientWidth);node.scrollTop=bounded(y,node.scrollHeight-node.clientHeight);
+  }
+  const doc=document.scrollingElement;
+  if(doc)scrollTo({left:bounded(view.xy?.[0],doc.scrollWidth-innerWidth),top:bounded(view.xy?.[1],doc.scrollHeight-innerHeight),behavior:'instant'});
+ }
+ function settle(replace=false){
+  if(restoring||pending||expected!=null)return;
+  updateContext();
+  const view=inspect(),prev=active?.view;
+  const closed=closing;closing=false;
+  if(prev&&identity(view)===identity(prev)){
+   const old=active.view;
+   active.view=snapshot({...view,xy:old.xy,scroll:old.scroll,expanded:old.expanded});
+   return;
+  }
+  invalidate();
+  const dismissed=prev&&Object.keys(prev.parts).some(id=>sections.get(id).dialog&&!view.parts[id]);
+  if(prev&&!replace&&(closed||dismissed)){
+   for(let delta=-1;neighbor(delta);delta--){
+    const old=neighbor(delta);
+    if(identity(old)===identity(view)&&seek(delta))return;
+    if(!dismissed||identity(old,true)!==identity(prev,true)||!Object.keys(prev.parts).some(id=>sections.get(id).dialog&&old.parts[id]))break;
+   }
+  }
+  position(view);
+  commit(view,!!prev&&!replace);
+ }
+ function sync(){
+  if(changing()||deferred)return;
+  const version=revision;
+  deferred=setTimeout(()=>{deferred=0;if(version===revision)attempt(()=>settle(),'sync')},0);
+ }
+ function refresh(){if(!changing())attempt(()=>settle(true),'refresh')}
+
+
+{
+// Atlas, strategic windows and Senate chamber. Only identifiers and presentation data.
+{
+ const short=value=>typeof value==='string'?value.slice(0,200):'';
+ const limit=(v,min,max,base=min)=>Number.isFinite(v)?C(v,min,max):base;
+ const option=(options,v,base='')=>typeof v==='string'&&Object.hasOwn(options,v)?v:base;
+ const validWorld=id=>Number.isSafeInteger(id)&&id>=0&&id<PD.length&&expansionCampaignWorld(id)&&!!g.pn[id]&&!!atlasLocations[id];
+ const mapTab=id=>id==='map'||id==='governors';
+ const active=()=>commandCanNavigate()&&!suiteCompanion;
+ const setChoice=(node,val)=>{
+  if(node&&[...node.options].some(o=>o.value===val))node.value=val;
+ };
+ register('map',{
+  read(){
+   if(!active()||!mapTab(tab)||!validWorld(PS))return null;
+   const {x,y,zoom,filter,query,routes,operations,shipyards,profile}=atlasUI;
+   const {mode,sector,side,shadowFilter}=galacticView;
+   return {key:'planet-'+(profile??PS),world:PS,profile,x,y,zoom,filter,query:short(query),routes,operations,shipyards,mode,sector,side,shadowFilter};
+  },
+  leave(){
+   galacticStopAnimation();
+   document.getElementById('atlas-chart')?.onpointercancel?.();
+  },
+  prepare(d,old,to){
+   if(!active()||!mapTab(to.tab))return;
+   // Historical overlays are explicit tools. Back/Forward always returns to live data.
+   galacticStopAnimation();
+   Object.assign(galacticView,{history:-1,mode:option(galacticModes,d.mode,'political'),
+     side:fiscalActive().includes(d.side)?d.side:activeFaction(),
+     sector:atlasLocations.some(row=>row?.region===d.sector)?d.sector:'',
+     shadowFilter:option(shadowAtlasFilters,d.shadowFilter)});
+   PS=validWorld(d.world)?d.world:atlasAlphabetic[0];
+   const zoom=limit(d.zoom,1,7);
+   Object.assign(atlasUI,{zoom,x:limit(d.x,0,atlasW-atlasW/zoom),y:limit(d.y,0,atlasH-atlasH/zoom),
+    autoWorld:PS,profile:validWorld(d.profile)?d.profile:PS,query:short(d.query),focus:-1,routes:d.routes!==false,
+    filter:short(d.filter),operations:d.operations===true,shipyards:option(warAtlasYardFilters,d.shipyards)});
+   // atlasMap also rechecks visible owners, shipyards and orders for this perspective.
+  }
+ });
+
+ // A galaxy is one view. Open panels and selected systems distinguish steps,
+ // whereas camera movement, cosmetic window changes and layers are parameters.
+ register('strategy',{
+  read(){
+   if(!active()||!strategyState.enabled||!strategySurface)return null;
+   const {world,mode,window:pane,overview}=strategyState;
+   const tool=pane==='tools'?strategyTools?.panel.dataset.activeToolsTab:'';
+   const section=pane==='game'?(overview&&tab===(g.im.on?'throne':'lage')?'overview':tab):tool;
+   const linked=Object.keys(suiteLinkedView).filter(k=>suiteLinkedView[k]);
+   const minimised=[...strategyWindowRecords.keys()].filter(k=>suiteMinimizedWindows.has(k));
+   return {key:[pane,section,pane==='system'||!pane?world:'',...linked].join('/'),
+    pane,tool,world,mode,side:strategySide(),overview,...suiteCameraPosition(),hidden:suiteHidden,
+    query:short(strategySurface.querySelector('[data-strategy-query]')?.value),
+    filter:suiteActiveFilter(),linked,minimised};
+  },
+  leave(old,next){
+   clearTimeout(suiteCameraTimer);
+   strategySurface?.querySelector('.strategy-chart')?.onpointercancel?.();
+   for(const {frame} of strategyWindowRecords.values()){
+    for(const handle of frame.querySelectorAll('[data-strategy-grip]'))handle.onpointercancel?.();
+   }
+   suiteCloseContext();
+   suiteMapStatus('');
+   suiteMode='normal';
+   if(!next&&strategyState.enabled&&!strategyStageActive()){
+    strategyState.enabled=false;strategyState.window='';
+    strategyDetach();strategyUpdateToggle(false);
+   }
+  },
+  prepare(d,old,to){
+   if(!active()||to.menu)return;
+   const world=validWorld(d.world)?d.world:-1;
+   let pane=['system','game','tools','split'].includes(d.pane)?d.pane:'';
+   if(pane==='system'&&world===-1||pane==='split'&&!to.parts.split&&!commandSplit)pane='';
+   const zoom=limit(d.zoom,1,7),cx=limit(d.cx,0,1,.5),cy=limit(d.cy,0,1,.5);
+   const projection=strategyState.projection;
+   Object.assign(strategyState,{enabled:true,world,window:pane,tab:to.tab,
+    mode:option(galacticModes,d.mode,'political'),overview:d.overview===true,
+    side:warSides().includes(d.side)?d.side:activeFaction(),
+    zoom,x:(cx-.5/zoom)*atlasW*projection,y:(cy-.5/zoom)*atlasH});
+   suiteViewFilter=suiteFilterKeys.includes(d.filter)&&d.filter!==suitePrefs.filter?d.filter:null;
+   suiteHistoric=suiteHistoricTarget=-1;
+   suiteHidden=d.hidden===true;
+   for(const id of Object.keys(suiteLinkedView))suiteLinkedView[id]=Array.isArray(d.linked)&&d.linked.includes(id);
+  },
+  restore(d){
+   if(!active()||!strategyState.enabled)return;
+   // commandRefresh has already painted the live map on tab changes.
+   if(!strategySurface)strategyRefresh();
+   const panel=strategySurface;
+   if(!panel)return;
+   panel.querySelector('[data-strategy-query]').value=short(d.query);
+   panel.querySelector('[data-strategy-search-status]').textContent='';
+   panel.querySelector('[data-suite-notice]').hidden=true;
+   if(suiteHidden!==(d.hidden===true))suiteHideWindows();
+   panel.toggleAttribute('data-suite-panels-hidden',suiteHidden);
+   if(strategyState.window==='tools')strategyTools?.setTab(d.tool==='tools'?'tools':'areas');
+   for(const [id,record] of strategyWindowRecords){
+    if(Array.isArray(d.minimised)&&d.minimised.includes(id))suiteMinimizedWindows.add(id);
+    else suiteMinimizedWindows.delete(id);
+    strategyWindowPlace(record,strategyWindowPositions[id]);
+   }
+  }
+ });
+ register('strategySuite',{
+  dialog:true,
+  read(){
+   return active()&&suiteUi?.open&&strategyState.enabled?{key:suiteTab,query:short(suiteSearch)}:null;
+  },
+  leave(old,next,from,to){
+   if(!next||!to.parts.strategy)suiteDialogApi?.close();
+  },
+  restore(d,old,to){
+   if(!active()||!to.parts.strategy||!strategyState.enabled||!strategySurface)return;
+   const section=option(suiteSections,d.key,'profiles');
+   if(!suiteUi?.open)suiteOpen(section);
+   if(!suiteUi?.open)return;
+   suiteSearch=short(d.query);suiteTab=section;
+   suiteUi.querySelector('[data-suite-search]').value=suiteSearch;
+   suiteRenderDialog();
+  }
+ });
+ const editor=()=>document.querySelector('dialog.strategy-layout-editor[open]');
+ register('strategyLayout',{
+  dialog:true,
+  read(){return active()&&strategyState.enabled&&strategyLayoutDraft&&editor()?{key:'layout'}:null;},
+  guard(from,to,decide){
+   const dialog=editor();
+   if(!dialog||to.parts.strategyLayout||!strategyLayoutDraft||
+      JSON.stringify(strategyLayoutDraft)===JSON.stringify(strategyNormalizeLayout(strategyLayout)))return false;
+   const title=tr('Kartenlayout speichern?','Save map layout?');
+   let proceed=false;
+   const confirm=makeGuideDialog(title,'command-dialog strategy-layout-guard',true,()=>decide(proceed));
+   const box=confirm.dialog;
+   box.dataset.untranslated='';box.dataset.navGuard='';
+   const heading=document.createElement('h3');
+   heading.textContent=title;box.append(heading);
+   for(const [action,label] of [['save',tr('Übernehmen','Apply')],['discard',tr('Verwerfen','Discard')],['cancel',tr('Hier bleiben','Stay here')]]){
+    const button=document.createElement('button');
+    button.type='button';button.textContent=label;
+    button.onclick=()=>{
+     if(action==='save'&&dialog.open)dialog.querySelector('[data-layout-save]').onclick();
+     proceed=action==='discard'||action==='save'&&!dialog.open;
+     confirm.close();
+    };
+    box.append(button);
+   }
+   confirm.open();
+   return true;
+  },
+  leave(old,next,from,to){
+   if(!next||!to.parts.strategy)editor()?.querySelector('[data-layout-cancel]')?.onclick();
+  },
+  restore(d,old,to){
+   if(active()&&to.parts.strategy&&strategyState.enabled&&!editor()&&!suiteOpt('lockLayout'))strategyEditLayout();
+  }
+ });
+
+ const archiveRoot=()=>document.querySelector('dialog.senate-archive-dialog[open] > details.senate-archive');
+ function readArchive(node){
+  if(!node)return null;
+  return {open:node.open,query:short(node.querySelector('[data-senate-archive-search]').value),
+   type:short(node.querySelector('[data-senate-archive-type]').value),result:node.querySelector('[data-senate-archive-result]').value,
+   count:Math.min(100,node.querySelectorAll('.senate-archive-entry').length)};
+ }
+ function restoreArchive(node,data){
+  if(!node||!data)return;
+  node.open=data.open===true;
+  node.querySelector('[data-senate-archive-search]').value=short(data.query);
+  setChoice(node.querySelector('[data-senate-archive-type]'),data.type);
+  setChoice(node.querySelector('[data-senate-archive-result]'),data.result);
+  node.restoreArchiveRows?.(data.count);
+ }
+ register('senateArchive',{
+  dialog:true,
+  read(){
+   const node=active()&&g.im.on&&archiveRoot();
+   return node?{key:'archive',...readArchive(node)}:null;
+  },
+  leave(old,next){
+   if(!next)archiveRoot()?.parentElement.querySelector('[data-senate-close-record]')?.onclick();
+  },
+  restore(d){
+   if(!active()||!g.im.on)return;
+   if(!archiveRoot())openRepublicSenateArchive();
+   restoreArchive(archiveRoot(),d);
+  }
+ });
+ register('chamber',{
+  read(){
+   if(!active()||tab!=='sen'||g.im.on)return null;
+   const node=A.querySelector('.senate-viewport');
+   if(!node)return null;
+   const {selected,zoom,filter,sort,query,world,influence,action,compact,chamberClosed,layout}=senateChamberView();
+   return {key:castSenateIds[selected],zoom,filter,sort,query:short(query),world,influence,action,compact,chamberClosed,layout,
+    left:node.scrollLeft,top:node.scrollTop,list:A.querySelector('.senate-register-list')?.scrollTop,
+    metric:A.querySelector('[data-senate-history-metric]')?.value,range:A.querySelector('[data-senate-history-range]')?.value,
+    archive:readArchive(A.querySelector('details.senate-archive'))};
+  },
+  prepare(d,old,to){
+   if(!active()||to.tab!=='sen'||g.im.on)return;
+   Object.assign(senateChamberView(),{
+    selected:Math.max(0,castSenateIds.indexOf(d.key)),zoom:Math.round(limit(d.zoom,100,300)/5)*5,
+    filter:option(senateStances,d.filter,'all'),sort:option(senateSortOptions,d.sort,'name'),
+    query:short(d.query),world:delegates.some(([,name])=>name===d.world)?d.world:'',
+    influence:[25,50,75].includes(d.influence)?d.influence:0,
+    action:Number.isInteger(d.action)&&intrigues[d.action]?d.action:0,
+    compact:d.compact===true,chamberClosed:d.chamberClosed===true,layout:d.layout==='wide'?'wide':'equal'
+   });
+  },
+  restore(d){
+   if(!active()||tab!=='sen'||g.im.on)return;
+   const metric=A.querySelector('[data-senate-history-metric]');
+   setChoice(metric,d.metric);
+   setChoice(A.querySelector('[data-senate-history-range]'),d.range);
+   metric?.onchange?.();
+   restoreArchive(A.querySelector('details.senate-archive'),d.archive);
+  },
+  after(d){
+   if(!active()||tab!=='sen'||g.im.on)return;
+   const node=A.querySelector('.senate-viewport'),list=A.querySelector('.senate-register-list');
+   if(node){
+    node.scrollLeft=limit(d.left,0,node.scrollWidth);
+    node.scrollTop=limit(d.top,0,node.scrollHeight);
+   }
+   if(list)list.scrollTop=limit(d.list,0,list.scrollHeight);
+  }
+ });
+}
+}
+
+{
+// Military navigation shares the current campaign's UI WeakMaps. Never call the
+// shipyard opener here: it can provision a new fleet or synchronize inventories.
+{
+ const pages=['active','plans','forces','threats','history'];
+ const slots=[0,1,2], formation=n=>slots.includes(n)||n===-1?n:'all';
+ const world=n=>Number.isSafeInteger(n)&&n>=0&&n<PD.length;
+ const short=(s,max)=>typeof s==='string'?s.slice(0,max):'';
+ const reportNodes=()=>document.querySelectorAll('#mn .war-card[data-war-report]');
+ const shipDetails=['.shipyard-detail > details','.shipyard-diagnostic-history','.shipyard-diagnostic-footer details'];
+ function militaryRead(){
+  if(!commandCanNavigate()||tab!==(g.im.on?'army':'mil'))return null;
+  const side=warSides().includes(warSide)?warSide:warSides()[0];
+  const mode=warShipyardActive()?'yard':warMilitaryFleetView()?'fleet':'command';
+  const state={mode,side,view:warView,query:short(warSearch,80),sort:warSort,page:warHistoryPage,world:PS};
+  if(mode==='yard'){
+   const v=warShipyardViews.get(g);
+   if(!v)return null;
+   const {section,faction,formation,entrySlot,site,kind,status,damage,sort,selected,compareA,compareB}=v;
+   state.yard={section,faction,formation,entrySlot,site,kind,status,damage,sort,selected,compareA,compareB,query:short(v.query,160)};
+   // Fleet details are an explicit shortcut into a filtered registry. Keep the
+   // originating formation distinct from a later change to the filter.
+   const target=selected!=null?'ship/'+selected:section==='registry'&&slots.includes(entrySlot)?
+     'fleet/'+entrySlot:section==='sites'&&site!=null?'site/'+site:'';
+   state.key='yard/'+faction+'/'+section+'/'+target;
+   if(selected!=null)state.disclosures=shipDetails.map(s=>!!document.querySelector('#mn '+s)?.open);
+  }else{
+   state.key=mode+'/'+side+(mode==='command'?'/'+warView:'');
+   const reports=[];
+   for(const node of reportNodes()){
+    const sections=node.querySelectorAll(':scope > details');
+    if(sections.length)reports.push([Number(node.dataset.warReport),Array.from(sections,d=>d.open)]);
+    if(reports.length===32)break;
+   }
+   if(reports.length)state.reports=reports;
+  }
+  return state;
+ }
+ function prepareYard(v){
+  if(!v||!warShipyardSides().includes(v.faction)||!Object.hasOwn(warShipyardTabs,v.section)||typeof v.section!=='string')return;
+  const {faction,entrySlot}=v,active=warSides().includes(faction);
+  if(faction!=='imp'&&!g.warfare?.cloneFleetOpened?.[faction])return;
+  const rows=warVesselInventory(faction);
+  const selected=Number.isSafeInteger(v.selected)&&rows.some(({ship})=>ship.id===v.selected&&ship.damage<100)?v.selected:null;
+  const lost=v.selected!=null&&selected==null;
+  const section=lost?'registry':v.section;
+  const catalog=section==='reserve'?rows.filter(r=>r.formation===-1&&(!active||!r.ship.build)):rows;
+  const site=n=>active&&world(n)&&warIsFleetYard(n)&&warOwner(n)===faction?n:null;
+  const committed=warCommittedVessels();
+  const status=Object.hasOwn(warShipyardStatus,v.status)&&catalog.some(row=>warVesselStatus(row,faction,committed,active)===v.status);
+  const model={
+   section,faction,selected,site:site(v.site),compareA:site(v.compareA),compareB:site(v.compareB),
+   query:lost?'':short(v.query,160),formation:lost?'all':formation(v.formation),entrySlot:lost?'all':formation(entrySlot),
+   sort:['name','damage','due'].includes(v.sort)?v.sort:'name',
+   damage:!lost&&['good','damaged'].includes(v.damage)?v.damage:'all',
+   kind:!lost&&catalog.some(({ship})=>warVisibleHullKind(ship)===v.kind)?v.kind:'all',
+   status:!lost&&status?v.status:'all'
+  };
+  warShipyardViews.set(g,model);
+  warFleetViews.set(g,'shipyard');
+ }
+ register('military',{
+  read:militaryRead,
+  prepare(data,old,to){
+   if(!commandCanNavigate()||to.tab!==(g.im.on?'army':'mil'))return;
+   warFleetViews.delete(g);
+   warSide=warSides().includes(data.side)?data.side:warSides()[0];
+   warView=pages.includes(data.view)?data.view:'active';
+   warSearch=short(data.query,80);warSort=data.sort==='value'?'value':'risk';
+   warHistoryPage=0;
+   if(Number.isSafeInteger(data.page)&&data.page>0){
+    const count=g.warfare.operations.filter(o=>warTerminal.has(o.status)&&
+      (o.faction===warSide||warSide==='imp'&&['rep','sep','reb'].includes(o.faction))&&
+      PD[o.world][0].toLowerCase().includes(warSearch.toLowerCase())).length;
+    warHistoryPage=Math.min(data.page,Math.max(0,Math.ceil(count/25)-1));
+   }
+   if(world(data.world))PS=data.world;
+   if(data.mode==='yard')prepareYard(data.yard);
+   else if(data.mode==='fleet'&&warSides().includes(data.side)&&
+     (g.im.on||g.warfare?.cloneFleetOpened?.[warSide]))warFleetViews.set(g,to.tab);
+  },
+  restore(data,old,to){
+   if(!commandCanNavigate()||to.tab!==tab||tab!==(g.im.on?'army':'mil'))return;
+   if(warShipyardActive()){
+    if(Array.isArray(data.disclosures)&&warShipyardViews.get(g)?.selected===data.yard?.selected){
+     shipDetails.forEach((s,i)=>{const d=document.querySelector('#mn '+s);if(d)d.open=data.disclosures[i]===true;});
+    }
+   }else if(Array.isArray(data.reports)){
+    const states=new Map(data.reports.slice(0,32).filter(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])&&Array.isArray(r[1])));
+    for(const node of reportNodes()){
+     const bits=states.get(Number(node.dataset.warReport));
+     if(bits)node.querySelectorAll(':scope > details').forEach((el,i)=>{el.open=bits[i]===true;});
+    }
+   }
+  }
+ });
+
+ // Retain only the opening context of ordinary, still unconsumed dialogs.
+ // A submitted command removes the token before the form is closed. No field
+ // values, callback functions, confirmations or order objects are rehydrated.
+ const tickets=new WeakMap(),dialogs=new WeakMap();
+ let serial=0,replay='';
+ const current=()=>document.querySelector('dialog.guide-choice.war-dialog[open]');
+ warNavigationDialog=(dialog,route)=>{
+  let list=tickets.get(g);
+  if(!route){list?.delete(dialogs.get(dialog));return;}
+  if(!list)tickets.set(g,list=new Map());
+  const ticket=replay||route.name+'/'+(++serial);
+  list.set(ticket,{...route,round:g.r,owner:warOwner(route.world)});
+  if(list.size>12)list.delete(list.keys().next().value);
+  dialogs.set(dialog,ticket);
+  const dismiss=()=>window.GalacticNav?.closing();
+  dialog.querySelector('[data-close]')?.addEventListener('click',dismiss,{capture:true});
+  dialog.addEventListener('cancel',dismiss);
+  if(!replay)window.GalacticNav?.sync();
+ };
+ register('warDialog',{
+  dialog:true,
+  read(){
+   const key=dialogs.get(current());
+   return key&&commandCanNavigate()&&tickets.get(g)?.has(key)?{key}:null;
+  },
+  leave(previous,next){
+   const el=current(),ticket=dialogs.get(el);
+   if(ticket&&ticket!==next?.key)el.close();
+  },
+  restore(data){
+   if(!commandCanNavigate()||current())return;
+   const route=tickets.get(g)?.get(data.key);
+   if(!route||route.round!==g.r||!warSides().includes(route.faction)||!world(route.world)||
+     warOwner(route.world)!==route.owner)return;
+   const {name,world:i,faction,type,planId,formation:slot}=route;
+   replay=data.key;
+   try{
+    if(name==='admin'&&route.owner===faction)warAdministration(i,faction);
+    if(name==='plan'&&(slot===-1||slots.includes(slot)&&!warFormationBusy(slot,faction)))warPlanner(i,faction,type,planId,slot);
+   }finally{replay='';}
+  }
+ });
+}
+
+}
+
+{
+{
+ // The roster and its authorized options are built by characterList on every fresh render.
+ const string=(value,limit=96)=>typeof value==='string'?value.slice(0,limit):'';
+ const oneOf=(value,choices,fallback=choices[0])=>choices.includes(value)?value:fallback;
+ const bounded=(value,max,fallback=0)=>Number.isSafeInteger(value)&&value>=0?Math.min(value,max):fallback;
+ const profileReader=()=>characterNavigation.readers.get(document.getElementById('character-center-profile'));
+ register('profiles',{
+  read(){
+   return inG&&g&&['cha','people'].includes(tab)?profileReader()?.()||null:null;
+  },
+  prepare(data,old,to){
+   if(g&&!to.menu&&to.tab===(g.im.on?'people':'cha'))characterNavigation.pending=data;
+  },
+  restore(){characterNavigation.pending=null;}
+ });
+ register('factions',{
+  read(){
+   if(!inG||!g||tab!=='factions'||!document.querySelector('.galactic-desk'))return null;
+   const {selected,section}=galacticView;
+   return {key:section+'/'+selected,section,selected,side:galacticPerspective()};
+  },
+  prepare(data,old,to){
+   if(!g||to.menu||to.tab!=='factions')return;
+   galacticView.side=oneOf(data.side,fiscalActive(),activeFaction());
+   galacticView.section=oneOf(data.section,Object.keys(galacticSections),'overview');
+   // galacticFactionDesk resolves membership against present visibility and territory.
+   galacticView.selected=string(data.selected);
+  }
+ });
+ function chartState(){
+  if(!statView||!statRenderTarget?.isConnected||!statRenderTarget.querySelector('.statistics'))return null;
+  const {category,faction,epoch,period,type,trend,metric,person,journalKind,start,end,roundA,roundB,rank,
+   exportCategory,page,chartOffset,chartSpan,markers,search,compare}=statView;
+  return {key:category+(category==='history'&&metric?'/'+metric:''),category,faction,epoch,period,type,
+   trend,metric,person,journalKind,start,end,roundA,roundB,rank,exportCategory,page,chartOffset,chartSpan,markers,
+   search:string(search,256),compare:Array.isArray(compare)?compare.slice(0,4):[]};
+ }
+ function prepareChart(data){
+  const view=statPreferences(),categories=statCategoryKeys(g.im.on);
+  const epoch=Number.isSafeInteger(data.epoch)&&
+    (data.epoch===g.campaign.epoch||g.campaign.timeline.some(row=>row.epoch===data.epoch)||
+     g.analytics?.samples?.some(row=>row[1]===data.epoch))?data.epoch:0;
+  Object.assign(view,{
+   category:oneOf(data.category,categories,'overview'),faction:oneOf(data.faction,statFactionKeys(g.im.on),'all'),epoch,
+   period:oneOf(string(data.period,10),['all','era','custom','5','10','20','25','50','100']),
+   type:oneOf(data.type,Object.keys(statChartKinds),'line'),trend:oneOf(data.trend,['','average','moving','linear','extremes','baseline']),
+   journalKind:oneOf(data.journalKind,['all','era','decisions','sessions','finance']),
+   rank:oneOf(data.rank,['loyal','trust','influence','power','threat']),
+   person:string(data.person)||'all',exportCategory:oneOf(data.exportCategory,['all',...categories]),
+   search:string(data.search,256),markers:data.markers!==false,page:bounded(data.page,100000)
+  });
+  for(const key of ['start','end','roundA','roundB'])view[key]=Number.isSafeInteger(data[key])?bounded(data[key],g.r):undefined;
+  const range=statRange(view),span=Math.max(1,range.end-range.start+1);
+  view.chartSpan=bounded(data.chartSpan,span);
+  view.chartOffset=bounded(data.chartOffset,span-1);
+  const available=id=>typeof id==='string'&&statDefinitions.has(id)&&statAvailable(statDefinitions.get(id),view);
+  view.metric=available(data.metric)?data.metric:undefined;
+  view.compare=Array.isArray(data.compare)?data.compare.slice(0,4).filter(available):[];
+  // statPersonView, statChartPane and statComparison restrict results to authorized live series.
+  // Pinned metrics, favorites, widgets and saved preferences are never rewritten here.
+ }
+ register('statistics',{
+  read(){return inG&&g&&!g.ov&&tab==='stat'?chartState():null;},
+  prepare(data,old,to){if(g&&!g.ov&&!to.menu&&to.tab==='stat')prepareChart(data);}
+ });
+ register('finalStats',{
+  dialog:true,
+  read(){return g?.ov&&document.querySelector('#final-statistics[open]')?chartState():null;},
+  leave(){dismissManagement(document.getElementById('final-statistics'));},
+  restore(data,old,to){
+   if(!g?.ov||to.menu)return;
+   prepareChart(data);
+   finalStatistics();
+  }
+ });
+ const comparisonFields=['approach','comparisonView','historyFirst','historySecond','firstEpoch','secondEpoch','firstRound','secondRound'];
+ function paneInputs(root,keys){
+  const fields={};
+  for(const field of root.querySelectorAll('[data-split-field]')){
+   const name=field.dataset.splitField;
+   if(keys.includes(name))fields[name]=field.type==='checkbox'?field.checked:string(field.value,180);
+  }
+  return fields;
+ }
+ // Only projected IDs and visible comparison controls survive. commandSearchIndex and
+ // characterHistoricalComparison obtain their own current, permission-filtered choices.
+ register('comparison',{
+  dialog:true,
+  read(){
+   const dlg=document.querySelector('dialog.command-comparison[open]');
+   if(!dlg)return null;
+   const kind=dlg.dataset.navKind,first=dlg.querySelector('[data-first]')?.value,second=dlg.querySelector('[data-second]')?.value;
+   const fields=paneInputs(dlg,comparisonFields);
+   return {key:[kind,first,second,fields.comparisonView].join('/'),kind,first,second,...fields};
+  },
+  leave(){dismissManagement(document.querySelector('dialog.command-comparison[open]'));},
+  restore(data,old,to){
+   if(!g||to.menu||!commandCanNavigate()||!['person','world','unit'].includes(data.kind))return;
+   const first=commandSearchIndex([data.kind+'.']).find(row=>row.kind===data.kind&&row.id===data.first&&commandComparisonEligible(row));
+   if(first)commandCompare(first,data);
+  }
+ });
+ const splitFields=[...comparisonFields,'mode','world','worldQuery','activeOnly','orderState','operation','profile',
+    'first','second','fiscalSide','metric','period','round'];
+ register('split',{
+  read(){
+   const pane=commandSplit&&document.querySelector('[data-command-split]:not([hidden])');
+   if(!inG||!g||!pane||!commandSplitState)return null;
+   const fields=paneInputs(pane,splitFields);
+   const navWorld=fields.worldQuery!=null?commandSplitState.navWorld:undefined;
+   return {key:[fields.mode,fields.profile,fields.first,fields.second,fields.comparisonView,navWorld].join('/'),navWorld,...fields};
+  },
+  leave(old,next){
+   if(!next){commandSplit=false;commandSplitResize?.disconnect();}
+  },
+  prepare(data,old,to){
+   if(!g||to.menu||!commandCanNavigate())return;
+   commandSplit=true;
+   // A modal-only transition retains the existing pane and its event closures.
+   if(!commandSplitState)commandResetSplit();
+   const p=commandSplitState;
+   p.world=null;p.worldSource=null;p.operation=null;p.navWorld=undefined;
+   p.mode=oneOf(data.mode,['auto','orders','worlds','finance','people','profile','round']);
+   p.orderState=oneOf(data.orderState,commandSplitOrders.map(row=>row[0]));
+   p.comparisonView=oneOf(data.comparisonView,['current','history']);
+   p.approach=oneOf(data.approach,Object.keys(warPlans),'strategic');
+   p.round=oneOf(data.round,['all','values','journal']);
+   p.fiscalSide=oneOf(data.fiscalSide,fiscalActive(),activeFaction());
+   p.metric=oneOf(data.metric,['balance','revenue','spending']);
+   p.period=Number(oneOf(data.period,['10','30','0']));
+   p.worldQuery=string(data.worldQuery,180);
+   p.activeOnly=data.activeOnly===true;
+   const world=Number(string(data.world));
+   if(data.world&&atlasAlphabetic.includes(world)){p.world=world;p.worldSource=PS;}
+   if(atlasAlphabetic.includes(data.navWorld))p.navWorld=data.navWorld;
+   if(data.operation)p.operation=bounded(Number(string(data.operation)),Number.MAX_SAFE_INTEGER,null);
+   for(const name of ['profile','first','second',...comparisonFields.slice(2)])p[name]=string(data[name]);
+  }
+ });
+}
+
+
+}
+
+{
+// A live decision owns its screen. In particular do not call go(), deb() or dq()
+// while a deadline or an already recorded answer belongs to the current session.
+register('media',{
+ locked(){
+  if(document.querySelector('dialog.cinematic-intro[open]'))cinematicIntro.skip();
+  return Boolean(inG&&g&&!g.ov&&(strategyTimed()||g.campaign.transition||
+   A.querySelector('.command-timed')||document.querySelector('dialog.guide-choice.imperial-tutorial[open]')));
+ },
+ read(){
+  if(!inG||!g||tab!=='press')return null;
+  const root=A.querySelector('#mn .press-reader');
+  if(!root)return null;
+  const holo=pressAppearance.theme==='holonet';
+  const issue=holo?pressReceiverHistory?.id??'':pressIssueId;
+  const feed=holo?pressReceiverHistory?.feed??'':pressFeed;
+  const edition=holo&&issue?issue+':'+feed:!holo&&issue!==g.press?.issues?.at(-1)?.id?issue:'';
+  return {key:'press:'+(pressFull?'full':'reader')+':'+edition,full:pressFull,holo,issue,feed,
+   powered:pressReceiver?.enabled()??true,archive:!!root.querySelector('.press-archive[open]'),
+   filter:{...pressArchiveFilter,query:pressArchiveFilter.query.slice(0,200)},limit:pressLimit,
+   open:[...root.querySelectorAll('details[data-press-detail][open]')].map(n=>n.dataset.pressDetail).slice(0,8)};
+ },
+ leave(old,next,from,to){
+  if(to.tab!=='press'||to.menu){
+   pressPaperController?.();pressReceiverDispose?.();pressPuzzlePause();pressFull=false;
+  }else{
+   pressPaperController?.cancel();pressReceiverDispose?.suspend();
+  }
+ },
+ prepare(data,old,to){
+  if(to.menu||to.tab!=='press'||!inG||!g)return;
+  // Never replay a turn, a tuning gesture, a timer, or a puzzle input. The committed
+  // page, station, programme and puzzle remain owned by the original reader.
+  const all=pressValidIssues(),row=all.find(r=>r.id===data.issue);
+  const known=(table,k)=>typeof k==='string'&&Object.hasOwn(table,k)?k:'';
+  const feed=known(pressFeeds,data.feed),filter=data.filter??{};
+  pressFull=data.full===true;
+  pressResumePower.set(g,data.powered!==false);
+  pressArchiveOpen=data.archive===true;
+  pressArchiveFilter={
+   query:typeof filter.query==='string'?filter.query.slice(0,200):'',
+   feed:known(pressFeeds,filter.feed),desk:known(pressDesks,filter.desk),
+   epoch:all.some(r=>String(r.epoch)===filter.epoch)?filter.epoch:'',
+   order:filter.order==='old'?'old':'new',star:filter.star===true,special:filter.special===true
+  };
+  pressLimit=Number.isSafeInteger(data.limit)?Math.max(18,Math.min(data.limit,all.length*Object.keys(pressFeeds).length)):18;
+  if(pressAppearance.theme==='holonet'){
+   pressReceiverHistory=data.holo===true&&row?.feeds.includes(feed)?{id:row.id,feed}:null;
+  }else if(data.holo===false){
+   pressIssueId=row?.id??'';
+   pressFeed=row?.feeds.includes(feed)?feed:pressAppearance.feed;
+  }
+ },
+ restore(data,old,to){
+  if(to.menu||tab!=='press'||!inG||!g)return;
+  const root=A.querySelector('#mn .press-reader');
+  if(!root)return;
+  for(const node of root.querySelectorAll('details[data-press-detail]')){
+   node.open=Array.isArray(data.open)&&data.open.includes(node.dataset.pressDetail)||
+    node.dataset.pressDetail==='holo'&&pressPreviewDrafts.has(g);
+  }
+  pressResumePower.delete(g);
+ }
+});
+
+register('press-record',{
+ dialog:true,
+ read(){
+  const id=document.querySelector('dialog[open][data-press-record]')?.dataset.pressRecord;
+  return id?{key:id}:null;
+ },
+ leave(){document.querySelector('dialog[open][data-press-record]')?.close();},
+ restore(data){
+  if(inG&&g&&tab==='press'&&typeof data.key==='string'&&data.key.length<=128)pressOpenSession(data.key);
+ }
+});
+
+register('training',{
+ dialog:true,
+ read(){
+  if(!trainingModal?.dialog.open)return null;
+  const section=trainingModal.readSection?.();
+  if(section)return {key:section.mode+':'+(section.opened??''),...section};
+  const id=trainingExercise?.id;
+  return id?{key:'practice:'+id,mode:'free',selected:id,opened:id}:null;
+ },
+ leave(){trainingModal?.close();},
+ restore(data){
+  if(!trainingFlightSafe())return;
+  // Forward may return to a lesson, never to an old simulation, score or deadline.
+  const mode=['steps','free','additions','history'].includes(data.mode)?data.mode:'steps';
+  trainingCenter(mode);
+  trainingModal?.setSection?.(data);
+ }
+});
+
+}
+
+{
+{
+ // The campaign toolbar is a set of dialogs, not a separate tab.
+ const active=id=>commandCanNavigate()&&tab===id;
+ const text=v=>typeof v==='string'?v.slice(0,240):'';
+ register('journal',{
+  read:()=>active('log')?{key:journalUI.type,limit:journalUI.limit,filters:{...journalUI.filters},
+   contact:[holoLogFilter,holoLogDirection,text(holoLogName),holoLogEra,holoLogRound]}:null,
+  prepare(data){
+   journalUI.type=Object.hasOwn(journalNames,data.key)?data.key:'decisions';
+   journalUI.limit=Math.max(50,Math.min(data.limit,Math.max(50,...Object.values(g.journal).filter(Array.isArray).map(x=>x.length+50))));
+   for(const name of Object.keys(journalNames))journalUI.filters[name]=journalFactionKeys(g.im.on).includes(data.filters[name])?data.filters[name]:'all';
+   [holoLogFilter,holoLogDirection,holoLogName,holoLogEra,holoLogRound]=data.contact.map(text);
+  }
+ });
+ register('contacts',{
+  read:()=>active('comms')||active('aud')?{key:holoChannel,filters:[text(holoQuery),holoFilter,holoSort,holoWorld,holoMission,holoStatus]}:null,
+  prepare(data){
+   holoChannel=warSides().includes(data.key)?data.key:warSides()[0];
+   [holoQuery,holoFilter,holoSort,holoWorld,holoMission,holoStatus]=data.filters.map(text);
+  },
+  restore(){
+   const form=document.querySelector('#holo-search');
+   if(!form)return;
+   const bad=k=>form.elements.namedItem(k)?.selectedIndex===-1;
+   if(bad('world')||bad('status')){if(bad('world'))holoWorld='';if(bad('status'))holoStatus='';tabv()}
+  }
+ });
+ register('banking',{
+  read:()=>active('bank')?{key:bankingSide}:null,
+  prepare(data){bankingSide=fiscalActive().includes(data.key)?data.key:fiscalActive()[0]}
+ });
+ register('hierarchy',{
+  read:()=>active('personnel')?{key:'list',filters:{...hierarchyFilter,search:text(hierarchyFilter.search)}}:null,
+  prepare(data){Object.assign(hierarchyFilter,data.filters)},
+  restore(){
+   let reset=false;
+   for(const el of document.querySelectorAll('select[data-rank-filter]')){
+    const name=el.dataset.rankFilter;
+    if(el.value!==hierarchyFilter[name]){hierarchyFilter[name]=el.value;reset=true}
+   }
+   if(reset)hierarchyRenderList();
+  }
+ });
+ register('units',{
+  read:()=>active('units')?{key:expansionFilter.kind==='org'?'org':'units-'+expansionFilter.view,options:{...expansionFilter,query:text(expansionFilter.query)}}:null,
+  prepare(data){Object.assign(expansionFilter,data.options)},
+  restore(){if(expansionFilter.offset&&!document.querySelector('[data-ex-results]>*:not(p)')){expansionFilter.offset=0;expansionDesk()}}
+ });
+ const modalRoutes=new Map([
+  ['language',()=>{if(!inG&&!preferredLanguage)chooseGameLanguage()}],
+  ['new-game',()=>{if(!inG)chooseGameTutorial()}],
+  ['search',()=>commandSearch()],['alerts',()=>commandNotices()],
+  ['threats',()=>commandThreatCenter()],['layout',()=>commandCustomizeDashboard()],
+  ['details',([kind,id])=>{
+    if(!['person','world','unit','org','journal'].includes(kind))return;
+    const row=commandSearchIndex([kind+'.']).find(r=>r.kind===kind&&r.id===id);
+    if(row)commandDetails(row);
+  }],
+  ['status',([id,card])=>commandStatusDetails(id,card)],
+  ['assignment',([id])=>{if(characterPlayerAccess(id,true))characterCenterOpenOperation(id)}],
+  ['task',([id])=>{if(characterPlayerAccess(id,true))characterCenterPlanAssignment(id)}],
+  ['transfer-person',([id])=>expansionTransferDialog(id)],
+  ['program',([id])=>{const row=expansionOrganisations.get(id);if(row&&expansionOrganisationPresent(row))expansionProgramDialog(id)}],
+  ['team-order',([id])=>expansionOrderDialog(id)],
+  ['team-replace',([id])=>{if(expansionTeams.has(id))expansionReplaceDialog(id)}],
+  ['contract',([id])=>{if(characterMetricsVisible(id))expansionContractDialog(id)}],
+  ['contracts',()=>shadowOpenContracts()],['threat-map',()=>shadowOpenThreatAtlas()],
+  ['market',()=>shadowOpenMarket()],['expedition',()=>shadowOpenExpedition()],
+  ['emergency',([side])=>fiscalEmergency(side)],
+  ['finance',([side,action])=>fiscalDialog(side,action)],
+  ['loan',([side])=>{if(fiscalActive().includes(side))bankingLoanDialog(side)}],
+  ['account',([side,action])=>{if(fiscalActive().includes(side))bankingBookDialog(side,action)}],
+ ]);
+ const modalNode=()=>document.querySelector('dialog[open][data-navigation-route]');
+ const editorChanged=()=>modalNode()?.dataset.navigationDirty==='1';
+ register('commandDialog',{
+  dialog:true,
+  read(){
+   const node=modalNode(),id=node?.dataset.navigationRoute;
+   if(!modalRoutes.has(id))return null;
+   const args=JSON.parse(node.dataset.navigationArgs||'[]');
+   const control=node.querySelector('[data-command-type],[data-command-notice-filter],[data-status-period]');
+   return {id,args,key:JSON.stringify([id,...args]),query:text(node.querySelector('[data-command-query]')?.value),
+    size:node.dataset.windowSize,filter:control?.value,mode:node.querySelector('.new-campaign-handbook input:checked')?.value};
+  },
+  guard(from,to,decide){
+   if(!editorChanged()||from.parts.commandDialog?.key===to.parts.commandDialog?.key)return false;
+   const guard=makeGuideDialog(tr('Ungespeicherte Änderungen','Unsaved changes'),'guide-choice nav-guard',true);
+   const d=guard.dialog;
+   const done=choice=>{guard.close();if(choice===1)modalNode()?.querySelector('[data-card-save]')?.click();decide(choice!==0)};
+   const h=document.createElement('h2');h.textContent=tr('Änderungen an der Kommandozentrale übernehmen?','Apply changes to the command center?');d.append(h);
+   for(const [code,label] of [[1,tr('Übernehmen','Apply')],[2,tr('Verwerfen','Discard')],[0,tr('Abbrechen','Cancel')]]){
+    const button=document.createElement('button');button.textContent=label;button.onclick=()=>done(code);d.append(button);
+   }
+   d.oncancel=e=>{e.preventDefault();done(0)};guard.open();return true;
+  },
+  leave(old,next){if(old.key!==next?.key)modalNode()?.close()},
+  restore(data,old,to){
+   if(!modalRoutes.has(data.id)||(!to.menu&&!commandCanNavigate()))return;
+   if(!modalNode())modalRoutes.get(data.id)(data.args);
+   const node=modalNode();if(!node)return;
+   const control=node.querySelector('[data-command-type],[data-command-notice-filter],[data-status-period]');
+   if(control&&control.value!==data.filter&&[...control.options].some(o=>o.value===data.filter)){control.value=data.filter;control.onchange?.()}
+   const query=node.querySelector('[data-command-query]');
+   if(query&&query.value!==data.query){query.value=data.query;query.oninput()}
+   if(data.id==='new-game'&&['safe','full'].includes(data.mode)){
+    const group=node.querySelector('.new-campaign-handbook');
+    const chosen=group?.querySelector('input[value="'+data.mode+'"]');
+    if(chosen){chosen.checked=true;group.onchange()}
+   }
+   if(['normal','wide','full'].includes(data.size))node.dataset.windowSize=data.size;
+  }
+ });
+ // Requests, confirmations and active calls are never replayed on Forward.
+ register('transient',{
+  read(){
+   const d=document.querySelector('dialog[open]:is(.holo-dialog,.hierarchy-confirm,.bank-confirm,.story-choice)');
+   return d?{key:d.classList.contains('holo-dialog')?'contact':'review'}:null;
+  },
+  dialog:true,
+  leave(){
+   if(holoPending)holoResetDial();
+   for(const d of document.querySelectorAll('dialog[open]:is(.holo-dialog,.hierarchy-confirm,.bank-confirm,.story-choice)'))d.close();
+  }
+ });
+}
+}
+
+{
+// Settings drafts live only in the open settings form. Save views hold
+// identifiers and filters. No import text, notes or confirmation callbacks.
+{
+ const navDialog=selector=>document.querySelector('dialog[open]'+selector);
+ const navText=value=>typeof value==='string'?value.slice(0,200):'';
+ const navCategory=data=>settingsCategory(data?.category)?.[0];
+ const navBackup=id=>typeof id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(id)?id:'';
+ const navScroll=(node,y)=>{if(node&&Number.isFinite(y))node.scrollTop=Math.max(0,Math.min(node.scrollHeight-node.clientHeight,y));};
+ let pendingChoice=null;
+ function askSettings(from,to,decide){
+  const state=settingsState;
+  if(!state?.dialog.open||navCategory(to.parts?.settings)||!settingsDirty(state))return false;
+  if(pendingChoice){pendingChoice.decide=decide;return true;}
+  const existing=navDialog('.settings-confirm');
+  if(existing)dismissManagement(existing);
+  const title=tr('Ungespeicherte Einstellungen','Unsaved settings');
+  const modal=makeGuideDialog(title,'guide-choice settings-confirm',true);
+  const {dialog}=modal;
+  dialog.dataset.untranslated='';
+  dialog.dataset.navChoice='';
+  dialog.innerHTML='<h2>'+title+'</h2><p>'+tr('Möchtest du deine Änderungen vor dem Verlassen der Einstellungen übernehmen?',
+   'Apply your changes before leaving settings?')+'</p><div class="guide-choices">'+
+   '<button type="button" data-cancel>'+tr('Hier bleiben','Stay here')+'</button>'+
+   '<button type="button" data-discard>'+tr('Verwerfen','Discard')+'</button>'+
+   '<button type="button" data-apply data-ui-action="primary">'+tr('Übernehmen','Apply')+'</button></div>';
+  const choice=pendingChoice={decide};
+  const finish=action=>{
+   if(pendingChoice!==choice)return;
+   pendingChoice=null;
+   modal.close();
+   let proceed=false;
+   try{
+    if(state===settingsState&&state.dialog.open){
+     if(action==='apply'){settingsApply(state);proceed=!settingsDirty(state);}
+     else if(action==='discard')proceed=true;
+    }
+   }finally{choice.decide(proceed);}
+  };
+  dialog.querySelector('[data-apply]').onclick=()=>finish('apply');
+  dialog.querySelector('[data-discard]').onclick=()=>finish('discard');
+  dialog.querySelector('[data-cancel]').onclick=()=>finish('cancel');
+  dialog.addEventListener('cancel',event=>{event.preventDefault();finish('cancel');});
+  dialog.addEventListener('close',()=>finish('cancel'),{once:true});
+  modal.open();dialog.querySelector('[data-cancel]').focus();
+  return true;
+ }
+ function readManagement(){
+  if(!document.querySelector('dialog[open]'))return null;
+  const state=settingsState?.dialog.open?settingsState:null;
+  const list=navDialog('#campaign-slots'),detail=navDialog('.save-slot-details'),compare=navDialog('.df-dialog');
+  const primary=navDialog('.transfer-dialog')?'transfer':navDialog('#menu-rename-dialog')?'rename':navDialog('#developer-tools')?'developer':'';
+  if(!state&&!list&&!compare&&!primary)return null;
+  const category=state?.category||'',mode=list?.dataset.navMode||'';
+  const slot=detail?.dataset.navSlot||list?.navRequest?.slot||'';
+  const backup=navBackup(navDialog('[data-nav-backup]')?.dataset.navBackup||list?.navRequest?.backup);
+  const difficulty=compare?Number(compare.dataset.navDifficulty):null;
+  const data={key:[primary,category,mode,slot,backup,difficulty].join('/'),category,mode,slot,backup,primary,difficulty};
+  if(state){
+   const scroll=state.dialog.querySelector('.settings-scroll'),preview=state.dialog.querySelector('.settings-preview');
+   Object.assign(data,{query:navText(state.query),changed:state.changed,hints:state.hints,top:scroll.scrollTop,
+    preview:preview?.open??state.preview,profiles:state.dialog.querySelector('.settings-profiles')?.open??state.profilesOpen,
+    expanded:!!preview?.hasAttribute('data-preview-expanded')});
+  }
+  if(list){
+   data.filters={...list.saveFilters,query:navText(list.saveFilters?.query)};
+   data.storage=list.querySelector('[data-save-storage]')?.parentElement.open===true;
+   data.listTop=list.scrollTop;data.detailTop=detail?.scrollTop||0;
+  }
+  if(compare)data.only=compare.querySelector('[data-df-only]').checked;
+  if(primary==='rename')data.menuSlot=menuRun?.visible?.key;
+  return data;
+ }
+ function leaveManagement(old,next){
+  // Always cancel an unfinished request by invalidating its parent. Confirmation
+  // dialogs have no restoration route, even when a save still exists.
+  for(const node of [...document.querySelectorAll('dialog[open]')].reverse()){
+   if(node.matches('#campaign-settings')&&navCategory(next))continue;
+   if(node.matches('.transfer-dialog')&&next?.primary==='transfer')continue;
+   if(node.matches('.save-overwrite,.save-danger,.settings-confirm,[data-nav-copy],.df-dialog,.save-slot-details,#campaign-slots,.transfer-dialog,#developer-tools,#menu-rename-dialog'))dismissManagement(node);
+  }
+  if(settingsState?.dialog.open&&!navCategory(next))settingsState.close();
+ }
+ function restoreSettings(data){
+  const category=navCategory(data);
+  if(!category)return;
+  if(!settingsState?.dialog.open)renderSettings();
+  const state=settingsState;
+  if(!state?.dialog.open)return;
+  const {dialog}=state;
+  state.query=navText(data.query);
+  state.changed=data.changed===true;
+  state.hints=data.hints===true;
+  dialog.querySelector('[data-settings-query]').value=state.query;
+  dialog.querySelector('[data-settings-changed]').checked=state.changed;
+  if(state.category!==category||category==='display'&&state.hints!==dialog.querySelector('[data-settings-hints]')?.checked){
+   state.category=category;
+   settingsRender(state);
+  }else{settingsSearch(state);settingsRefresh(state);}
+  const preview=dialog.querySelector('.settings-preview'),profiles=dialog.querySelector('.settings-profiles');
+  if(profiles)profiles.open=data.profiles===true;
+  if(preview){
+   preview.open=data.preview!==false;
+   const expanded=data.expanded===true,button=preview.querySelector('[data-settings-preview-zoom]');
+   preview.toggleAttribute('data-preview-expanded',expanded);
+   button.setAttribute('aria-pressed',String(expanded));
+   button.textContent=expanded?tr('Vorschau verkleinern','Reduce preview'):tr('Vorschau vergrößern','Enlarge preview');
+  }
+  if(document.activeElement===document.body||document.activeElement?.hasAttribute('data-settings-category'))
+   dialog.querySelector('[data-settings-category][aria-current]')?.focus({preventScroll:true});
+  navScroll(dialog.querySelector('.settings-scroll'),data.top);
+ }
+ async function restoreSlot(list,data){
+  const {slot,mode}=data,backup=navBackup(data.backup),load=mode==='load';
+  if(!scSlots.includes(slot)||![...list.querySelectorAll('[data-save-details]')].some(b=>b.dataset.saveDetails===slot)||!LS.get(slot))return;
+  const request=list.navRequest={slot,backup};
+  const current=()=>list.open&&list.navRequest===request;
+  try{
+   await openSaveSlotDetails(slot,list,()=>slotMenu(load),true);
+   if(!current())return;
+   const details=navDialog('.save-slot-details');
+   if(!details||details.dataset.navSlot!==slot)return;
+   navScroll(details,data.detailTop);
+   if(!backup)return;
+   const entry=await statArchiveTransaction(['saveBackups'],'readonly',tx=>tx.objectStore('saveBackups').get(backup));
+   if(!current()||!details.open||!entry||entry.pending||entry.slot!==slot||entry.id!==backup)return;
+   let save;
+   try{save=readSaveText(entry.payload);}catch{}
+   await openSaveBackup(entry,save,details);
+  }catch{
+   // The slot list is the fallback when the browser archive is unavailable.
+  }finally{
+   if(current()){delete list.navRequest;window.GalacticNav?.replace();}
+  }
+ }
+ function restoreManagement(data){
+  restoreSettings(data);
+  if(data.mode==='load'||data.mode==='save'&&inG&&g&&!g.ov){
+   slotMenu(data.mode==='load');
+   const list=navDialog('#campaign-slots');
+   if(list){
+    const area=list.querySelector('.save-filters'),filters=data.filters;
+    if(area&&filters&&typeof filters==='object'){
+     for(const field of area.querySelectorAll('input,select')){
+      const value=filters[field.name];
+      if(field.name==='favorites')field.checked=value===true;
+      else if(field.name==='query')field.value=navText(value);
+      else if([...field.options].some(option=>option.value===value))field.value=value;
+     }
+     area.oninput();
+    }
+    const storage=list.querySelector('[data-save-storage]');
+    if(storage)storage.parentElement.open=data.storage===true;
+    navScroll(list,data.listTop);
+    if(data.slot)void restoreSlot(list,data);
+   }
+  }else if(!navCategory(data)){
+   if(data.primary==='transfer'&&!navDialog('.transfer-dialog'))saveTransfer();
+   if(data.primary==='developer'&&inG&&g&&!g.ov&&!g.im.on)developerTools();
+   if(data.primary==='rename'&&!inG&&menuRun?.visible?.key===data.menuSlot&&menuRun?.visible?.save?.saveId)menuRename(menuRun);
+  }
+  if(Number.isInteger(data.difficulty)&&data.difficulty>=0&&data.difficulty<DF.length&&!navDialog('.df-dialog')){
+   difficultyCompare(data.difficulty);
+   const filter=navDialog('.df-dialog')?.querySelector('[data-df-only]');
+   if(filter&&data.only===true){filter.checked=true;filter.onchange();}
+  }
+ }
+ register('settings',{dialog:true,read:readManagement,guard:askSettings,leave:leaveManagement,restore:restoreManagement,
+  after(data){
+   navScroll(settingsState?.dialog.querySelector('.settings-scroll'),data.top);
+   navScroll(navDialog('#campaign-slots'),data.listTop);
+   navScroll(navDialog('.save-slot-details'),data.detailTop);
+  }
+ });
+}
+
+}
+
+{
+// The manual uses the same native entries as the rest of the game.
+// No context text, game objects, remembered values or spoiler preferences are copied.
+{
+ const currentBook=()=>document.querySelector('dialog.knowledge-center[open]');
+ const short=(value,n=100)=>typeof value==='string'?value.slice(0,n):'';
+ const names=(list,limit=20)=>Array.isArray(list)?list.slice(0,limit).map(s=>short(s)).filter(Boolean):[];
+ const offset=value=>Number.isFinite(value)?Math.min(1e7,Math.max(0,value)):0;
+ function pageFor(data){
+  const id=knowledgeVisible(data.id)?data.id:'intro',topic=knowledgeTopics.get(id);
+  const section=topic?.chapter&&Number.isSafeInteger(data.section)&&data.section>=0&&
+   data.section<visibleGuideSections(topic.chapter).length?data.section:null;
+  const query=short(data.query,180);
+  const view=data.view==='marks'?'marks':data.view==='search'&&query.trim()?'search':'article';
+  let entry=id===data.id?short(data.entry):'';
+  if(entry&&id==='planet-reference'&&!Object.hasOwn(PD,entry))entry='';
+  if(entry&&['faction-reference','ship-reference','rank-reference'].includes(id)&&
+    !knowledgeCatalog(id).some(([key])=>String(key)===entry))entry='';
+  const state={id,view,section,entry,query,group:knowledgeGroups.some(([code])=>code===data.group)?data.group:'',
+   kind:['article','reference','interface'].includes(data.kind)?data.kind:'',note:null,y:offset(data.y)};
+  if(id==='characters'&&data.ency&&typeof data.ency==='object'){
+   const f=data.ency;
+   state.ency={query:short(f.query,180),faction:short(f.faction),era:short(f.era),sort:short(f.sort)};
+  }
+  return {state,paging:Math.min(100,Math.trunc(offset(data.paging)))};
+ }
+ function readBook(){
+  const dialog=currentBook();
+  if(!dialog?.knowledgeNavigation||dialog.hasAttribute('data-nav-protected'))return null;
+  const {state,paging}=dialog.knowledgeNavigation.current();
+  const reading=dialog.querySelector('.kc-reading'),sidebar=dialog.querySelector('.kc-sidebar');
+  const {id,view,section,entry,group,kind}=state;
+  const data={id,view,section,entry:short(String(entry??'')),group,kind,query:short(state.query,180),paging,
+   y:reading.scrollTop,navY:sidebar.scrollTop,sidebar:sidebar.open,expanded:dialog.classList.contains('kc-expanded'),
+   groups:[...sidebar.querySelectorAll('details[open]')].map(el=>el.dataset.group)};
+  // Live search changes this entry, opening a result advances to that article.
+  data.key=view==='article'?JSON.stringify([id,data.entry,section]):view;
+  if(id==='characters'&&view==='article'&&reading.querySelector('[data-ency-faction]')){
+   data.ency={query:short(reading.querySelector('input[type=search]').value,180),
+    faction:reading.querySelector('[data-ency-faction]').value,era:reading.querySelector('[data-ency-era]').value,
+    sort:reading.querySelector('[data-ency-sort]').value,
+    open:[...reading.querySelectorAll('[data-ency-id][open]')].slice(0,12).map(el=>el.dataset.encyId)};
+  }else if(view==='article'){
+   data.details=[...reading.querySelectorAll('details')].slice(0,60).map(el=>el.open?'1':'0').join('');
+  }
+  return data;
+ }
+ function positionBook(data){
+  const dialog=currentBook();
+  if(!dialog||dialog.hasAttribute('data-nav-protected'))return;
+  dialog.querySelector('.kc-reading').scrollTop=offset(data.y);
+  dialog.querySelector('.kc-sidebar').scrollTop=offset(data.navY);
+ }
+ register('manual',{
+  dialog:true,
+  read:readBook,
+  locked:()=>currentBook()?.hasAttribute('data-nav-protected')===true,
+  leave(old,next,from,to){
+   const dialog=currentBook();
+   if(!dialog||dialog.hasAttribute('data-nav-protected'))return;
+   // Reopen above a replacement parent, even if a multi-step jump lands on
+   // another article. Ordinary article changes reuse the existing dialog.
+   if(!next||from.tab!==to.tab||document.querySelector('dialog[open]:not(.knowledge-center)')||
+    Object.keys(to.parts).some(id=>id!=='manual'&&to.parts[id].key!==from.parts[id]?.key))
+    dialog.knowledgeNavigation.close();
+  },
+  restore(data){
+   if(timedGuideScreen()||currentBook()?.hasAttribute('data-nav-protected'))return;
+   const page=pageFor(data);
+   if(currentBook())currentBook().knowledgeNavigation?.show(page.state,page.paging);
+   else openHandbook(page.state.id,null,null,'',true,page);
+   const dialog=currentBook();
+   if(!dialog)return;
+   const reading=dialog.querySelector('.kc-reading'),sidebar=dialog.querySelector('.kc-sidebar');
+   sidebar.open=data.sidebar===true;
+   dialog.classList.toggle('kc-expanded',data.expanded===true);
+   dialog.querySelector('[data-kc-action=expand]').setAttribute('aria-pressed',String(data.expanded===true));
+   const groups=names(data.groups);
+   for(const node of sidebar.querySelectorAll('[data-group]'))node.open=groups.includes(node.dataset.group);
+   if(page.state.ency){
+    const opened=names(data.ency?.open,12);
+    for(const node of reading.querySelectorAll('[data-ency-id]'))node.open=opened.includes(node.dataset.encyId);
+   }else if(page.state.id===data.id&&typeof data.details==='string'){
+    [...reading.querySelectorAll('details')].slice(0,60).forEach((el,i)=>{
+     if(i<data.details.length)el.open=data.details[i]==='1';
+    });
+   }
+   positionBook(data);
+  },
+  after:positionBook,
+  updated(){currentBook()?.knowledgeNavigation?.updateHistoryButtons();}
+ });
+}
+}
+
+
+ function restore(entry){
+  const from=inspect(),to=snapshot(entry.view);
+  document.querySelector('dialog[open] [data-context-pin]')?.closest('dialog')?.close();
+  const old=from.parts,next=to.parts;
+  const presentation=view=>JSON.stringify([view.tab,...Object.entries(view.parts).filter(([id])=>!sections.get(id).dialog)]);
+  const redraw=to.redraw=!to.menu&&commandCanNavigate()&&(presentation(from)!==presentation(to)||!document.querySelector('.command-shell'));
+  invalidate();
+  const turn=generation;
+  restoring=true;pos=entry.i;active=entry;
+  try{
+   for(const [id,a] of [...sections].reverse())if((redraw||a.dialog)&&old[id]&&a.leave)attempt(()=>a.leave(old[id],next[id],from,to),id);
+   if(!to.menu&&commandCanNavigate())tab=to.tab;
+   for(const [id,a] of sections)if((redraw||a.dialog)&&next[id]&&a.prepare)attempt(()=>a.prepare(next[id],old[id],to,from),id);
+   if(redraw){
+    try{go()}catch(error){
+     console.warn('[GalacticNav] panel',error);
+     tab=g.im.on?'throne':'lage';go();
+    }
+   }
+   for(const [id,a] of sections)if((redraw||a.dialog)&&next[id]&&a.restore)attempt(()=>a.restore(next[id],old[id],to,from),id);
+   if(to.expanded){
+    const open=new Set(to.expanded);
+    disclosureNodes().forEach((node,i)=>{node.open=open.has(markDetail(node,i))});
+   }
+   const actual=inspect();
+   active.view=snapshot({...actual,xy:to.xy,scroll:to.scroll,expanded:to.expanded});
+   if(actual.tab!==to.tab)history.replaceState(ticket(active),'');
+   notify(active.view);
+   scrollView(to);
+   frame=requestAnimationFrame(()=>{
+    if(turn!==generation||!validContext()||active!==entry)return;
+    restoring=true;
+    try{
+     for(const [id,a] of sections)if((redraw||a.dialog)&&next[id]&&a.after)attempt(()=>a.after(next[id],to),id);
+     scrollView(to);
+     const now=inspect();
+     if(identity(now)===identity(actual))active.view=snapshot({...now,xy:to.xy,scroll:to.scroll,expanded:to.expanded});
+    }finally{restoring=false;frame=0}
+   });
+  }finally{restoring=false}
+ }
+ function reconcile(entry){
+  // The actual browser position wins even for multi-entry gestures. Never
+  // reconstruct a campaign or re-execute an old button handler.
+  invalidate();
+  if(entry)pos=entry.i;
+  else{
+   // A previous campaign may precede the current root. Retain the valid
+   // branch while passing over it, without inventing a link across the gap.
+   if(history.state?.galactic?.s===session&&history.state.galactic.c!==campaign&&cache.has(0)){
+    pos=Math.min(0,...cache.keys())-1;
+   }else{cache.clear();pos=0}
+  }
+  const live=inspect();position(live);commit(live,false);
+ }
+ function pop(event){
+  const returning=expected;expected=null;clearTimeout(recovery);
+  invalidate();closing=false;updateContext();
+  const entry=resolve(event.state);
+  if(pending){pending.target=entry;return}
+  if(entry&&entry===active&&returning===pos){notify(entry.view);return}
+  if([...sections].some(([id,a])=>a.locked&&attempt(()=>a.locked(),id)))return reconcile(entry);
+  if(!entry)return reconcile(null);
+  const from=inspect();
+  if(active&&identity(active.view)===identity(from)){
+   position(from);active.view=snapshot(from);
+  }
+  for(const [id,a] of sections)if(a.guard){
+   const decision={target:entry};
+   const decide=ok=>{
+    if(pending!==decision)return;
+    pending=null;
+    const target=decision.target;
+    if(!validContext()||!target){updateContext();reconcile(null);return}
+    if(ok&&target!==active){
+     if([...sections].some(([name,part])=>part.locked&&attempt(()=>part.locked(),name)))reconcile(target);
+     else restore(target);
+    }else if(target!==active){
+     // A popstate event is not cancellable. Compensate exactly once, only
+     // after an explicit cancellation of the unsaved-changes prompt.
+     const delta=pos-target.i;expected=pos;
+     recovery=setTimeout(()=>{if(expected!=null){expected=null;reconcile(resolve(history.state))}},800);
+     history.go(delta);
+    }else notify(active.view);
+   };
+   pending=decision;
+   if(attempt(()=>a.guard(from,entry.view,decide),id))return;
+   pending=null;
+  }
+  restore(entry);
+ }
+ window.GalacticNav=Object.freeze({
+  get restoring(){return restoring},get restoringPanels(){return restoring||!!frame},
+  sync,replace:refresh,neighbor:delta=>{const view=neighbor(delta);return view?snapshot(view):null},go:seek,back:()=>seek(-1),forward:()=>seek(1),
+  closing(){closing=true;sync()},
+  capture(){attempt(()=>capturePrior(),'snapshot')},
+  get registry(){return {routes:[menuRoute,...routes.keys()],sections:[...sections.keys()],size:cache.size,limit}},
+ });
+ // Avoid a second mouse/gesture pipeline. Browser Back/Forward, OS gestures,
+ // keyboard shortcuts and history-menu jumps all dispatch this same event.
+ if('scrollRestoration' in history)history.scrollRestoration='manual';
+ window.addEventListener('popstate',event=>attempt(()=>pop(event),'popstate'));
+ window.addEventListener('pageshow',event=>{if(event.persisted){updateContext();const entry=resolve(history.state);if(!entry||entry!==active)reconcile(entry);else notify(entry.view)}});
+ window.addEventListener('pagehide',()=>{invalidate();clearTimeout(recovery);expected=null;closing=false});
+ let handledHistoryKey='';
+ function inputStart(event){
+  const target=event.target;
+  if(event.type==='keydown'){
+   if(!event.repeat)handledHistoryKey='';
+   // Some desktop hosts deliver Alt+Arrow to the page instead of running
+   // the browser command. Native history remains authoritative everywhere.
+   if(event.altKey&&!event.ctrlKey&&!event.shiftKey&&!event.metaKey&&!event.isComposing&&
+      event.cancelable&&!event.defaultPrevented&&/^Arrow(Left|Right)$/.test(event.key)&&
+      !/Mac|iPhone|iPad/.test(navigator.platform)&&
+      !target.isContentEditable&&!target.closest?.('input,textarea,select,[role="textbox"]')){
+    const delta=event.key==='ArrowLeft'?-1:1;
+    const held=event.repeat&&event.key===handledHistoryKey;
+    if(held||(validContext()&&neighbor(delta)&&(changing()||seek(delta)))){
+     handledHistoryKey=event.key;
+     event.preventDefault();
+     event.stopImmediatePropagation();
+     return;
+    }
+   }
+   if(changing()||event.defaultPrevented)return;
+   if(event.key!=='Escape'&&event.key!=='Enter'&&!(event.ctrlKey||event.metaKey)&&!event.altKey)return;
+   // Existing dialog or surface handlers decide whether Escape closes it.
+   if(event.key==='Escape')closing=true;
+  }else if(changing())return;
+  if(event.type==='click'&&target.closest?.('a.command-skip[href="#mn"]')){
+   event.preventDefault();document.getElementById('mn')?.focus();return;
+  }
+  if(event.type==='cancel')closing=true;
+  attempt(()=>capturePrior(),'prior');sync();
+ }
+ for(const type of ['click','keydown','cancel','submit'])document.addEventListener(type,inputStart,true);
+ for(const type of ['change','close'])document.addEventListener(type,sync,true);
+ // Recompute debounced view parameters, never navigate for individual characters.
+ let parameterTimer=0;
+ document.addEventListener('input',()=>{
+  clearTimeout(parameterTimer);
+  const token=generation;
+  parameterTimer=setTimeout(()=>{if(generation===token)attempt(()=>capturePrior(false),'parameters')},140);
+ },true);
+ const dialogs=new MutationObserver(changes=>{
+  if(changes.some(change=>[...change.addedNodes,...change.removedNodes].some(el=>el.nodeName==='DIALOG')))sync();
+ });
+ dialogs.observe(document.body,{childList:true});
+ updateContext();refresh();
+})();
 </script></body></html>
 
 
