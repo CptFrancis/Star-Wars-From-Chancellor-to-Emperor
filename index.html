@@ -135171,7 +135171,12 @@ const knowledgeRuleLinks={
  'shipbuilding-guide':['cost-reference','time-reference'],
  'help-credits':['cost-reference','systems-reference'],
  'phases-guide':['era-timeline'],
- 'terms-reference':['short-form-reference'],
+ 'terms-reference':['short-form-reference','background-reference'],
+ 'background-reference':['planet-reference','faction-reference','character-reference','terms-reference','era-timeline'],
+ 'planet-reference':['background-reference','faction-reference'],
+ 'faction-reference':['background-reference','planet-reference','character-reference'],
+ 'character-reference':['background-reference','faction-reference'],
+ 'era-timeline':['background-reference'],
  'expert-guide':['systems-reference','formula-reference']
 };
 function knowledgeRegisterRules(){
@@ -136416,7 +136421,20 @@ function knowledgeTrainingSyllabus(){
   '<details data-kc-training-additions><summary>'+knowledgeHtml('Freiwillige Zusatzmodule','Optional modules')+'</summary><ul>'+
   trainingAdditions.map(step=>'<li>'+knowledgeHtml(...step.title)+' '+lessonLink(step.chapter)+'</li>').join('')+'</ul></details></section>';
 }
+function knowledgeBackgroundGuide(){
+ const sections=[
+  [['Ausgangslage der Geschichte','Story background'],
+   ['Zu Beginn der Kampagne stehen sich die Galaktische Republik und die Separatisten gegenüber. Der Senat ist das politische Forum der Republik. Der Jedi-Orden gehört zum historischen Umfeld der Klonkriege.',
+    'At the start of the campaign, the Galactic Republic and the Separatists oppose one another. The Senate is the Republic’s political forum. The Jedi Order is part of the historical setting of the Clone Wars.']],
+  [['Spielverlauf','Campaign progression'],
+   ['Der Epochenzeitstrahl zeigt mögliche Kapitel der Kampagne. Welche tatsächlich eintreten, richtet sich nach den Entscheidungen und dem Spielstand.',
+    'The era timeline shows possible chapters of the campaign. Which ones occur depends on your decisions and the campaign state.']]
+ ];
+ return '<section data-kc-universe-background>'+sections.map(([title,body])=>
+  '<h4>'+knowledgeHtml(...title)+'</h4><p>'+knowledgeHtml(...body)+'</p>').join('')+'</section>';
+}
 function knowledgeRuleMarkup(id,entry){
+ if(id==='background-reference')return knowledgeBackgroundGuide();
  if(Object.hasOwn(knowledgeStrategyPractices,id))return knowledgeStrategyPractice(id);
  if(['status-meaning','status-cards','command-center'].includes(id))return knowledgeStatusIndicators();
  if(id==='stats-guide'||id==='analysis-guide')return knowledgeStatisticsWorkflow();
@@ -136489,8 +136507,9 @@ function knowledgeRuleMarkup(id,entry){
   const links=['clone-guide','help-order','imperial-rule','rebellion','civil-war','victory'];
   const last=handbookMode==='full'?statEpochs.length:Math.min(statEpochs.length,Math.max(2,inG&&g?.campaign?.epoch||0));
   const current=inG&&g?.campaign?.epoch;
-  return '<ol class="kc-epoch-list">'+statEpochs.slice(0,last).map((label,i)=>
-   '<li'+(i+1===current?' aria-current="step"':'')+'>'+knowledgeLink(links[i],tr(...label))+
+  return '<p data-kc-timeline-context>'+knowledgeHtml('Mögliche Epochen im Spielverlauf','Possible eras in the campaign')+'</p>'+
+   '<ol class="kc-epoch-list">'+statEpochs.slice(0,last).map((label,i)=>
+   '<li'+(i+1===current?' aria-current="step"':'')+'>'+(knowledgeVisible(links[i])?knowledgeLink(links[i],tr(...label)):knowledgeHtml(...label))+
    (i+1===current?' <small>'+knowledgeHtml('Aktuelle Epoche','Current era')+'</small>':'')+'</li>').join('')+'</ol>'+knowledgeEraTransitions();
  }
  if(id==='ui-intro'){
