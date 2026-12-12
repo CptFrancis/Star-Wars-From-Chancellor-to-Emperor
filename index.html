@@ -135066,7 +135066,51 @@ function knowledgeKeyboardDirectory(){
    'Under Controls, assign one A–Z or 0–9 key per action. These shortcuts are inactive while typing in an input.')+'</p><ul>'+
   suiteActionKeys.map(id=>'<li data-kc-shortcut="'+guideEscape(id)+'">'+guideEscape(suiteT(id))+'</li>').join('')+'</ul></section>';
 }
+function knowledgeSenateRules(id){
+ const limit=chancellorControlLimits;
+ if(id==='senate'||id==='senate-live'||id==='live-majority'){
+  const absolute=senateMajority({loyal:senateSeatTotal,against:0}).required;
+  return '<section data-kc-senate-rules><h4>'+knowledgeHtml('Sitze und Mehrheiten','Seats and majorities')+'</h4><ul>'+
+   '<li>'+knowledgeHtml('Sitzanzahl','Seat capacity')+' <strong data-kc-senate-seats>'+localizedNumber(senateSeatTotal)+'</strong></li>'+
+   '<li>'+knowledgeHtml('Absolute Mehrheit aller Sitze','Absolute majority of all seats')+' <strong data-kc-senate-absolute>'+localizedNumber(absolute)+'</strong></li>'+
+   '<li>'+knowledgeHtml('Die einfache Mehrheit in einer Abstimmung zählt nur Ja und Nein. Enthaltungen erhöhen die erforderliche Mehrheit nicht.',
+    'A simple majority in a vote counts only votes for and against. Abstentions do not raise the required majority.')+'</li></ul></section>';
+ }
+ return '<section data-kc-removal-rules><h4>'+knowledgeHtml('Wann das Kanzleramt gefährdet ist','When the chancellorship is at risk')+'</h4>'+
+  '<p>'+knowledgeHtml(`Eine reguläre Endprüfung führt zur Absetzung, wenn das Senatsvertrauen höchstens ${limit.confidence} beträgt. Bei politischer Bedrohung ab ${limit.opposition} genügt Senatsvertrauen unter ${limit.oppositionConfidence}.`,
+   `A regular end check removes the Chancellor if Senate trust is at most ${limit.confidence}. With political threat at ${limit.opposition} or above, Senate trust below ${limit.oppositionConfidence} is sufficient.`)+'</p>'+
+  '<p>'+knowledgeHtml('Die Meldungszentrale kann schon vor dem Ende eine Warnung anzeigen. Prüfe deshalb gleichzeitig Senatsvertrauen und politische Bedrohung.',
+   'The notification center may warn you before the campaign ends. Review Senate trust and political threat together.')+'</p></section>';
+}
+function knowledgeTreasuryRules(){
+ const statuses=[
+  ['Positiver Saldo','Positive balance','Die Kasse deckt Kosten bis zum verfügbaren Betrag. Weitere Freigabebedingungen hängen von der jeweiligen Aktion ab.',
+   'Cash covers costs up to the available amount. Other requirements depend on the action.'],
+  ['Saldo null','Zero balance','Eine Aktion mit positiven Kosten kann aus dieser Kasse nicht bezahlt werden. Bei einer kostenlosen Aktion entscheidet die übrige Freigabeprüfung.',
+   'This treasury cannot pay for an action with a positive cost. Other eligibility checks apply to free actions.'],
+  ['Negativer Saldo','Negative balance','Die verfügbaren Credits bleiben bei null. Der Fehlbetrag zählt als Überziehung zur Gesamtschuld. Zusammen mit Krediten, Rückständen und offenem Insolvenzverfahren kann das den Kreditspielraum einschränken.',
+   'Available credits stay at zero. The shortfall counts toward total debt as overdraft. Combined with loans, arrears and open insolvency, it may reduce credit headroom.']
+ ];
+ return '<section data-kc-cash-rules><h4>'+knowledgeHtml('Was der Kontostand erlaubt','What the cash balance permits')+'</h4><dl>'+
+  statuses.map(([de,en,bodyDe,bodyEn])=>'<dt><strong>'+knowledgeHtml(de,en)+'</strong></dt><dd>'+knowledgeHtml(bodyDe,bodyEn)+'</dd>').join('')+
+  '</dl><p>'+knowledgeHtml('Die Kasse und freie Kreditlinie sind getrennte Größen. Eine verfügbare Finanzierung erhöht die Kasse erst, wenn sie im Spiel abgeschlossen wird.',
+   'Cash and unused credit are separate. Available financing increases cash only after the financing is completed in the game.')+'</p></section>';
+}
+function knowledgeTreatyDirectory(){
+ const publicTypes=Object.entries(galacticPactLabels).filter(([id])=>handbookMode==='full'||!galacticPactSecret('rep',id));
+ const credibilityLabel=kind=>galacticCommitmentKinds.has(kind)?tr('Vertragstreue wird erfasst','Commitment is tracked'):tr('Je nach Angebot','Depends on the offer');
+ return '<section data-kc-treaties><h4>'+knowledgeHtml('Vertragsarten und Maßnahmen','Treaties and diplomatic measures')+'</h4>'+
+  knowledgeRuleTable([['Art','Type'],['Bewertung des Abkommens','Commitment tracking']],
+   publicTypes.map(([key,label])=>[tr(...label),credibilityLabel(key)]))+
+  '<p>'+knowledgeHtml('Ein Nichtangriffspakt, Waffenstillstand oder eine entmilitarisierte Zone verändert die Freigabe von Einsätzen. Anerkennung, Handel und Sanktionen sind eigene Maßnahmen. Wirtschaftlicher Einfluss und die militärische Besitzanzeige stehen getrennt.',
+   'A non-aggression pact, ceasefire or demilitarized zone changes which missions can be authorized. Recognition, trade and sanctions are separate measures. Economic influence and military ownership are tracked independently.')+'</p>'+
+  '<p>'+knowledgeHtml('Überprüfe Dauer, Ziel, Kosten und Folgen im Vorschaufenster des konkreten Angebots. Ein Kreditembargo setzt Kontrolle über den Bankenclan voraus. Eine Vermögenssperre braucht ein geeignetes Konto und ein bestehendes Handels-, Vasallen- oder Schutzabkommen.',
+   'Review duration, target, cost and consequences in the specific offer preview. Credit embargoes require control of the Banking Clan. An asset freeze requires an eligible account and an existing trade, vassal, or protection agreement.')+'</p></section>';
+}
 function knowledgeRuleMarkup(id,entry){
+ if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
+ if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules();
+ if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
  if(id==='settings-guide')return knowledgeSettingsDirectory();
  if(id==='keyboard-guide')return knowledgeKeyboardDirectory();
  if(id==='map-guide'||id==='territory-guide')return knowledgeTerritoryDirectory();
