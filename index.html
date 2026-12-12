@@ -130717,10 +130717,12 @@ function shadowTradeStock(s,id,good){
  const site=crisisState(s).sites[id],market=crisisState(s).market?.sites[id]?.[good];
  return market??{stock:Math.max(5,Math.round((site?.trade||0)*.8)),demand:0};
 }
+const shadowTradeLimits={reportAge:8,minQuantity:1,maxQuantity:5};
 function shadowTradeQuote(s,id,good,quantity,mode){
  const c=crisisState(s),known=c.intelligence[id],site=c.sites[id];
  if(!Object.hasOwn(crisisSites,id)||!Object.hasOwn(shadowGoods,good)||!Object.hasOwn(shadowTradeMode,mode)||
-  !site||!known||g.r-known.round>8||!Number.isSafeInteger(quantity)||quantity<1||quantity>5)return null;
+  !site||!known||g.r-known.round>shadowTradeLimits.reportAge||!Number.isSafeInteger(quantity)||
+  quantity<shadowTradeLimits.minQuantity||quantity>shadowTradeLimits.maxQuantity)return null;
  const market=shadowTradeStock(s,id,good),stock=market.stock;
  const cost=Math.max(15,shadowGoods[good].base+Math.max(0,10-stock)*3+market.demand*2+Math.floor(known.influence/10));
  return {cost:quantity*cost,stock,unit:cost,eta:g.r+Math.max(2,Math.ceil(warBetween(holoSeat(),site.world)/180))};
@@ -135878,6 +135880,18 @@ function knowledgeTransferGuide(){
   '<li>'+knowledgeHtml('Genehmige die Aufnahme im Spiel. Sie beendet die bisherige Zugehörigkeit. Dienstgrad und Zuständigkeit werden für die neue Fraktion neu bewertet. Einen Einsatzauftrag genehmigst du separat.',
    'Authorize the transfer in the campaign. It ends the previous affiliation. Grade and authority are reassessed for the new faction. Mission assignment requires separate authorization.')+'</li></ol></section>';
 }
+function knowledgeShadowNetworks(){
+ const limit=shadowTradeLimits;
+ return '<section data-kc-shadow-networks><h4>'+knowledgeHtml('Netzwerke, Abkommen und Versorgung','Networks, arrangements, and supply')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Lageberichte zeigen bekannte Bündnisse und Netzwerke. Aufklärung kann den vermuteten Schwerpunkt und bestätigte Berichte sichtbar machen. Ein vorläufiges Zweckabkommen hat eine eigene Prüfung und Frist.',
+   'Situation reports show known alliances and networks. Intelligence can reveal a likely priority and confirmed reports. A provisional arrangement has its own review and deadline.')+'</li>'+
+  '<li>'+knowledgeHtml('Die Marktansicht prüft den letzten bestätigten Bericht zum Standort. Er darf höchstens '+limit.reportAge+' Runden alt sein. Zulässig sind '+limit.minQuantity+' bis '+limit.maxQuantity+' Einheiten. Preis und Liefertermin stehen in der Vorschau.',
+   'The market checks the most recent confirmed report for the site. It can be at most '+limit.reportAge+' turns old. The allowed quantity is '+limit.minQuantity+' to '+limit.maxQuantity+' units. The preview shows cost and arrival.')+'</li>'+
+  '<li>'+knowledgeHtml('Wähle die Maßnahme für die zivile oder illegale Lieferkette. Die Freigabe prüft Kasse, Bestand und laufende Aufträge am Standort. Prüfe danach den protokollierten Lieferverlauf.',
+   'Choose the action for civilian or illicit supply. Authorization checks funds, inventory, and outstanding orders at the site. Review the recorded delivery afterward.')+'</li>'+
+  '<li>'+knowledgeHtml('Kopfgeldaufträge prüfen Erkenntnisstand, verfügbare Personen und bestehende Verpflichtungen. Die Bestätigung zeigt Kosten und Zeit. Der Krisenbericht enthält bestätigte Ergebnisse.',
+   'Bounty contracts check intelligence coverage, available people, and current commitments. Confirmation shows cost and timing. The crisis report contains confirmed results.')+'</li></ol></section>';
+}
 function knowledgeShadowThreatGuide(){
  const topics=[
   [['Erkenntnisstand','Intelligence coverage'],
@@ -136453,6 +136467,25 @@ function knowledgeRebelCampaign(){
  return '<section data-kc-rebel-campaign><h4>'+knowledgeHtml('Entwicklung der Rebellenallianz','How the Rebel Alliance develops')+'</h4><dl class="kc-defs">'+
   sections.map(([title,body])=>'<dt>'+knowledgeHtml(...title)+'</dt><dd>'+knowledgeHtml(...body)+'</dd>').join('')+'</dl></section>';
 }
+function knowledgeImperialGovernance(){
+ const topics=[
+  ['phases-guide',['Thronsaal und Kampagnenziele','Throne room and campaign objectives'],
+   ['Vergleiche aktuelle Ziele mit Stabilität, Loyalität und Versorgung. Der erreichbare Ausgang richtet sich nach der Epoche und den tatsächlich erfüllten Zielen.',
+    'Compare current objectives with stability, allegiance, and supplies. The outcome depends on the era and the objectives actually achieved.']],
+  ['territory-guide',['Sektoren und Gouverneure','Sectors and governors'],
+   ['Prüfe in der Sektorverwaltung den kontrollierten Raum, verfügbare Personen und den Zustand der einzelnen Systeme. Eine Führungskraft kann durch andere Aufgaben gebunden sein.',
+    'In sector administration, review controlled territory, available personnel, and the condition of individual systems. An officer may already be committed to another duty.']],
+  ['missions-guide',['Behörden und Streitkräfte','Agencies and armed forces'],
+   ['Prüfe vor der Freigabe Leitung, Dauer, Mittel und bereits gebundene Kräfte. Beschaffung, Aufträge und verdeckte Missionen sind getrennte Abläufe.',
+    'Before authorization, verify leadership, duration, funds, and committed forces. Procurement, military operations, and covert missions run through separate workflows.']],
+  ['audiences-guide',['Audienzen und Entscheidungen','Audiences and decisions'],
+   ['Öffne persönliche Entscheidungen aus dem Thronsaal oder der Kommunikation. Ein Gespräch und seine Antwortwirkungen betreffen die aktuelle Lage und können weitere Folgen auslösen.',
+    'Open personal decisions from the throne room or Communications. A conversation and its answer effects apply to the current situation and may have later consequences.']]
+ ];
+ return '<section data-kc-imperial-governance><h4>'+knowledgeHtml('Imperiale Verwaltung','Imperial administration')+'</h4><dl>'+
+  topics.filter(([id])=>knowledgeVisible(id)).map(([id,title,body])=>'<dt>'+knowledgeHtml(...title)+'</dt><dd>'+
+   knowledgeHtml(...body)+' '+knowledgeLink(id,guideLabel(knowledgeTopics.get(id).title))+'</dd>').join('')+'</dl></section>';
+}
 function knowledgeImperialFounding(){
  if(handbookMode!=='full'&&!(inG&&g?.campaign?.epoch>=3))return '';
  const changes=[
@@ -136689,7 +136722,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='log-guide')return knowledgeJournalWorkflow();
  if(id==='saves-guide')return knowledgeSaveWorkflow();
  if(id==='mandalore-guide')return knowledgeMandaloreRules();
- if(id==='shadow-collective')return knowledgeShadowThreatGuide()+knowledgeMandaloreRules();
+ if(id==='shadow-collective')return knowledgeShadowThreatGuide()+knowledgeMandaloreRules()+knowledgeShadowNetworks();
  if(id==='covert-guide')return knowledgeCovertDirectory()+knowledgeAgencyMissionGuide();
  if(['help-contact','holo-comms','audiences-guide','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['basics','first-start','first-turn'].includes(id))return knowledgeCampaignStart();
@@ -136697,7 +136730,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='decisions')return knowledgeTurnSequence()+knowledgePoliticalConsequences();
  if(id==='clone-guide')return knowledgeCloneArmyGuide()+knowledgeOrderTransition();
  if(id==='order')return knowledgeOrderTransition();
- if(id==='imperial-rule')return knowledgeEraTransitions()+knowledgeImperialFounding();
+ if(id==='imperial-rule')return knowledgeImperialGovernance()+knowledgeEraTransitions()+knowledgeImperialFounding();
  if(id==='civil-war'||id==='rebellion')return knowledgeEraTransitions()+knowledgeRebelCampaign();
  if(id==='phases-guide')return knowledgeEraTransitions()+knowledgeEndingRules();
  if(['help-campaign','victory','defeat'].includes(id))return knowledgeEndingRules();
