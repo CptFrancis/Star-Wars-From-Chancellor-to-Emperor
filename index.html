@@ -95491,7 +95491,7 @@ const ORDER_GUIDE_RULES=[
  ['Klonkommandanten vorbereitet: Bereitschaftsprüfung abgeschlossen oder Klonkontrolle ≥ 85',x=>!!x.o6.drill||x.R.klo>=85],
  ['Politische Bedrohung ≤ 66 und Senatsvertrauen ≥ 38',x=>thr(x)<=66&&x.R.sen>=38]
 ];
-XT.o66=()=>{const r=orderEligibility(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button>${ok&&!g.im.on?`<p data-untranslated>${tr('Günstigkeit der Ausgangslage','Estimated chance of success')}: ${localizedPercent(Math.round(orderChance()*100))}</p>`:''}<p><i>Gelingt Order 66, beginnt das Imperium. Entscheidungen während der Ausführung bestimmen das Überleben der Jedi und das Schicksal der Separatisten.</i></p>`)};
+XT.o66=()=>{const r=orderEligibility(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button> ${knowledgeHelpButton('help-order','Voraussetzungen erklären','Explain requirements')}${ok&&!g.im.on?`<p data-untranslated>${tr('Günstigkeit der Ausgangslage','Estimated chance of success')}: ${localizedPercent(Math.round(orderChance()*100))}</p>`:''}<p><i>Gelingt Order 66, beginnt das Imperium. Entscheidungen während der Ausführung bestimmen das Überleben der Jedi und das Schicksal der Separatisten.</i></p>`)};
 const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.cv.ca-50)/300,.1,.9);
 function o6x(){launchOrder();}
 function legacyFoundEmpire(o){holoResetDial();warTransfer();const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+(g.testMode?S.res:0)),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
@@ -96866,7 +96866,7 @@ Object.assign(EN,{
 function campaignEnding(){
  const [title,summary]=EN[g.ov];
  const c=g.im.c,f=c.figures,r=c.rebels;
- A.innerHTML=`<main class="pan end-campaign"><h1>${title}</h1><p>${summary}</p><p>${campaignDate()} · Runde ${g.r} · ${g.n} Entscheidungen · Epoche ${g.campaign.epoch}</p>
+ A.innerHTML=`<main class="pan end-campaign"><h1>${guideEscape(localizeText(title))}</h1><p>${guideEscape(localizeText(summary))}</p><p>${campaignDate()} · Runde ${g.r} · ${g.n} Entscheidungen · Epoche ${g.campaign.epoch}</p>
  <h2>Kampagnenbilanz</h2>${difficultyCampaignBadge(g.d)}${goalList()}<p>Order 66: ${g.campaign.order}. Durchläufe: ${g.campaign.orderAttempts}.</p>
  <p>Vader: ${f.vader.status} · Luke: ${f.luke.status} · Leia: ${f.leia.status}. Verbliebene Rebellenzellen: ${r.cells.length}. Stützpunkte: ${r.bases.length}.</p>
  <h2>Epochen der Kampagne</h2><ol>${g.campaign.timeline.map(h=>`<li>${h.date} · Runde ${h.r}: ${epochs[h.epoch-1]}</li>`).join('')}</ol>
@@ -104783,7 +104783,8 @@ function characterCenterContactActions(id,contact){
   !contact.remote?tr('Hologramm derzeit nicht erreichbar','Hologram currently unavailable')+' · '+
    holoLabel(contact.signal<20&&['local','away','rest','injured','travel','returning','battle'].includes(contact.reason)?contact.connection:contact.reason):'';
  return choices.map(([kind,label])=>'<button type="button" class="cc-person-contact-button" data-cc-contact="'+kind+'">'+label+'</button>').join('')+
-  (reason?'<p class="cc-person-contact-status">'+reason+'</p>':'');
+  (reason?'<div data-kc-contact-context><p class="cc-person-contact-status" data-kc-contact-status>'+reason+'</p>'+
+  knowledgeHelpButton('help-contact','Kontaktstatus erklären','Explain contact status')+'</div>':'');
 }
 const characterCenterDutyKinds={travel:'travel',returning:'travel',mission:'deployed',battle:'deployed',gov:'deployed',rest:'rest'};
 function characterCenterKnownDuty(contact){
@@ -118101,8 +118102,9 @@ function holoMain(){
 }
 function holoContactMarkup(c){
  const can=!holoTimed(),id=c.id,reason=holoPublicReason(c);
- return holoIdentity(c)+'<p>'+holoSafe('Verfügbarkeit','Availability')+' · '+
+ return holoIdentity(c)+'<div data-kc-contact-context><p data-kc-contact-status>'+holoSafe('Verfügbarkeit','Availability')+' · '+
   (c.remote?holoSafe('Erreichbar','Available'):holoSafe('Nicht erreichbar','Unavailable'))+(reason==='away'&&holoKnownWorld(c)!=null?'':' · '+holoLabel(reason))+'</p>'+
+  (!c.remote||!c.personal?knowledgeHelpButton('help-contact','Kontaktstatus erklären','Explain contact status'):'')+'</div>'+
   '<button type="button" data-training-contact="'+([c.personal?'personal':'',c.remote?'holo':''].filter(Boolean).join(',')||'none')+'">'+tr('Gesprächsweg prüfen','Review contact options')+'</button>'+
   '<div class="war-actions"><button type="button" onclick="holoOpen(\''+id+'\',\'personal\')" '+(can&&c.personal?'':'disabled')+'>'+holoLabel('personal')+'</button>'+
   '<button type="button" onclick="holoOpen(\''+id+'\')" '+(can&&c.remote?'':'disabled')+'>'+holoSafe('Hologrammanruf starten','Start Hologram Call')+'</button></div>';
@@ -133521,7 +133523,7 @@ function commandNotices(){
    (row.time?' · '+guideEscape(journalDate(row.time)):'')+'</p><div class="command-controls"><button type="button" data-notice-open="'+row.i+'">'+
    commandText('Öffnen','Open')+'</button><button type="button" data-notice-read="'+row.i+'">'+commandText('Als gelesen markieren','Mark as read')+
    '</button>'+(!row.critical?'<button type="button" data-notice-archive="'+row.i+'">'+(mode==='archive'?commandText('Wiederherstellen','Restore'):commandText('Archivieren','Archive'))+'</button>':'')+
-   (knowledgeWarningTopics[row.key]?knowledgeHelpButton(knowledgeWarningTopics[row.key],'Warnung erklären','Explain warning'):'')+'</div></article>').join('')||'<p>'+commandText('Keine passenden Meldungen.','No matching notifications.')+'</p>';
+   (knowledgeNoticeTopic(row)?knowledgeHelpButton(knowledgeNoticeTopic(row),'Meldung erklären','Explain alert'):'')+'</div></article>').join('')||'<p>'+commandText('Keine passenden Meldungen.','No matching notifications.')+'</p>';
  };
  selector.onchange=draw;
  result.onclick=event=>{
@@ -134322,7 +134324,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   const base=(id==='intro'||id==='ui-training')?'<section class="kc-example"><h4>'+knowledgeHtml('Ausbildungszentrum','Training Center')+'</h4>'+
    '<button type="button" data-kc-action="training">'+knowledgeHtml('Ausbildungszentrum öffnen','Open Training Center')+'</button></section>':'';
   const details='<div class="kc-related">'+links.map(key=>knowledgeLink(key,guideLabel(knowledgeTopics.get(key).title))).join('')+'</div>';
-  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+knowledgeDiagnosticMarkup(id)+knowledgeDecisionWarningMarkup(id)+
+  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+knowledgeDiagnosticMarkup(id)+knowledgeBlockedActionGuide(id)+knowledgeDecisionWarningMarkup(id)+
    (id==='intro'?menuHandbookMarkup():'')+
    sections.map((section,i)=>{
     const heading=guideEscape(guideLabel(section[0])),content=guideContent(section);
@@ -135077,8 +135079,7 @@ function knowledgeRuleMarkup(id,entry){
   pressPageNames.map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ol>';
  if(id==='difficulty-guide')return difficultyRowsFor(true,inG&&g?g.d:difficultyNormal,false);
  if(id==='help-order'&&inG&&!g?.im?.on&&g?.o6&&g?.campaign&&g.pn?.[1]){
-  return '<h4>'+knowledgeHtml('Sichtbare Voraussetzungen deiner Kampagne','Visible requirements in your campaign')+'</h4><ul>'+
-   orderEligibility(g).map(([label,met])=>'<li>'+guideEscape(localizeText(label))+' · '+knowledgeHtml(met?'Erfüllt':'Offen',met?'Met':'Unmet')+'</li>').join('')+'</ul>';
+  return knowledgeOrderReadiness();
  }
  return '';
 }
@@ -135511,10 +135512,30 @@ Object.assign(knowledgePreviewViews,{
 
 
 const knowledgeDiagnosticTopics={
- 'help-credits':['treasury'],'liquidity-guide':['treasury'],
+ 'help-credits':['treasury'],'liquidity-guide':['treasury'],'shadow-collective':['shadow'],
  'help-trust':['senate'],'identity-guide':['jedi'],'help-threat':['shadow','rebels','front','stability'],
  'help-campaign':['shadow','stability','rebels','treasury','jedi','senate','front'],'power-guide':['front']
 };
+const knowledgeWarningAdvice={
+ shadow:['Öffne das Schattenkollektiv und prüfe die bekannten Entwicklungen des Netzwerks und die verfügbaren Reaktionen.',
+  'Open the Shadow Collective to review known developments and available responses.'],
+ stability:['Öffne die Imperiale Regierung und prüfe Stabilität und die Auswirkung verfügbarer Anordnungen.',
+  'Open Imperial Government and review stability and the effects of available directives.'],
+ rebels:['Öffne die Rebellenallianz und prüfe die bereits entdeckten Zellen, Stützpunkte und verfügbaren Maßnahmen.',
+  'Open the Rebel Alliance panel to review discovered cells, bases, and available responses.'],
+ treasury:['Öffne die Wirtschaft. Prüfe in der Abrechnung, welche Ausgaben, Zinsen oder fälligen Verpflichtungen die Kasse belasten.',
+  'Open Economy and check the statement for expenses, interest, and obligations due.'],
+ jedi:['Öffne Ermittlungen und vergleiche den Verdacht der Jedi mit dem Stand der Nachforschungen.',
+  'Open Investigations and compare Jedi suspicion against the state of the investigation.'],
+ senate:['Öffne den Senat. Diese Warnung berücksichtigt politische Bedrohung und Senatsvertrauen gemeinsam.',
+  'Open the Senate. This warning considers political threat and Senate trust together.'],
+ front:['Öffne Militär und prüfe die Frontlage. Eine weit zugunsten einer Seite verschobene Front kann die Kanzlerphase beenden.',
+  'Open Military and review the front line. A front that shifts strongly in either direction can end the chancellorship.']
+};
+function knowledgeNoticeTopic(row){
+ return knowledgeWarningTopics[row.key]??(row.key.startsWith('personnel-loyalty.')?'relations-guide':
+  row.kind==='call'?'holo-comms':row.kind==='shipyard'?'ship-register':row.kind==='report'?'log-guide':'');
+}
 function knowledgeDiagnosticMarkup(id){
  if(!inG||!g||!g.im)return '';
  if(id==='help-campaign'&&g.ov&&Object.hasOwn(EN,g.ov)){
@@ -135527,7 +135548,8 @@ function knowledgeDiagnosticMarkup(id){
  const warnings=commandWarnings().filter(warning=>keys.includes(warning.key));
  if(!warnings.length)return '';
  return '<aside class="guide-note" data-kc-diagnosis><h4>'+knowledgeHtml('Aktive Warnungen zu diesem Thema','Active alerts on this topic')+'</h4><ul>'+
-  warnings.map(warning=>'<li>'+guideEscape(warning.title)+(warning.value==null?'':' · '+guideEscape(warning.value))+'</li>').join('')+
+  warnings.map(warning=>'<li data-kc-warning="'+guideEscape(warning.key)+'"><strong>'+guideEscape(warning.title)+'</strong>'+
+   (warning.value==null?'':' · '+guideEscape(warning.value))+'<p>'+knowledgeHtml(...knowledgeWarningAdvice[warning.key])+'</p></li>').join('')+
   '</ul></aside>';
 }
 function knowledgeVisibleContext(button){
@@ -135536,9 +135558,9 @@ function knowledgeVisibleContext(button){
   tr('Aktuelle Warnmeldung','Current warning'),
   (alert.querySelector('strong')?.textContent||'')+' · '+(alert.querySelector('p')?.textContent||'')
  ];
- const nearby=button.closest('.war-form,[data-yard-order],.end-campaign,.kc-end-republic');
+ const nearby=button.closest('.war-form,[data-yard-order],[data-kc-contact-context],.end-campaign,.kc-end-republic');
  if(!nearby)return null;
- const explanation=nearby.querySelector('[data-error],[data-yard-quote],h1+p');
+ const explanation=nearby.querySelector('[data-error],[data-yard-quote],[data-kc-contact-status],h1+p');
  if(!explanation||explanation.closest('[hidden]')||!explanation.getClientRects().length)return null;
  const message=explanation.innerText.trim().slice(0,480);
  if(!message)return null;
@@ -135552,6 +135574,46 @@ const knowledgeDecisionWarnings={
  'senate-live':['Antwortfrist','Response deadline','Die bestätigte Antwort wird für die aktuelle Frage verarbeitet. Nach dem Fristablauf führt die Sitzung die vorgesehene Folge einer unbeantworteten Frage aus.',
   'A confirmed answer is processed for the current question. When the deadline expires, the session applies the designated consequence for an unanswered question.']
 };
+function knowledgeOrderReadiness(){
+ const blockers=[
+  [g.sitting,'Zuerst die laufende Senatssitzung abschließen.','Finish the current Senate session first.'],
+  [g.office,'Zuerst die laufende Entscheidung abschließen.','Finish the current decision first.'],
+  [g.campaign.transition,'Order 66 läuft bereits.','Order 66 is already in progress.']
+ ].filter(([active])=>active);
+ const requirements=orderEligibility(g);
+ const status=blockers.length?'busy':requirements.every(([,met])=>met)?'ready':'unmet';
+ return '<section data-kc-order-status="'+status+'"><h4>'+
+  knowledgeHtml('Sichtbare Voraussetzungen deiner Kampagne','Visible requirements in your campaign')+'</h4>'+
+  (blockers.length?'<ul>'+blockers.map(([,de,en])=>'<li>'+knowledgeHtml(de,en)+'</li>').join('')+'</ul>':'')+
+  '<ul>'+requirements.map(([label,met])=>'<li data-kc-order-met="'+met+'">'+
+    guideEscape(localizeText(label))+' · '+knowledgeHtml(met?'Erfüllt':'Offen',met?'Met':'Unmet')+'</li>').join('')+'</ul></section>';
+}
+const knowledgeBlockedActionGuides={
+ 'help-attack':[
+  ['Ziel und Abkommen','Target and agreements','Ein erfasstes eigenes System kann nicht erobert werden. Ein geltender Waffenstillstand sperrt Eroberungsaufträge. Je nach Auftrag gelten weitere territoriale Beschränkungen, die der Planer anzeigt.',
+   'A system you already control cannot be conquered. An active ceasefire blocks conquest orders. Other territorial restrictions depend on the mission and appear in the planner.'],
+  ['Personal und Kräfte','Personnel and forces','Prüfe, ob Führung und Unterstützung für den Auftrag verfügbar sind. Der Planer prüft außerdem Ranggrenzen, freie Streitkräfte und bereits eingesetzte Flotten.',
+   'Check whether commanders and support officers are available. The planner also checks rank limits, uncommitted forces, and already deployed fleets.'],
+  ['Freigabe und Budget','Authorization and budget','Das Budget muss mindestens die Kalkulation abdecken und darf die verfügbaren Mittel der Fraktion nicht überschreiten. Ein gleichartiger laufender Auftrag am selben Ziel sperrt eine weitere Freigabe.',
+   'The budget must cover the estimate and stay within the faction’s available funds. An equivalent active order at the same target blocks another authorization.']
+ ],
+ 'help-build':[
+  ['Werft und Kasse','Shipyard and treasury','Wähle einen verfügbaren, geeigneten Standort. Prüfe den Gesamtpreis der ausgewählten Stückzahl und die verfügbaren Credits der Fraktion.',
+   'Choose an available, suitable location. Check the total cost for the selected quantity and the faction’s available credits.'],
+  ['Klonkriege','Clone Wars','Je Fraktion können zwei Bauaufträge gleichzeitig offen sein. Wenn ein Auftrag die Obergrenze von 60 Schiffen überschreiten würde, wird er gesperrt.',
+   'Each faction can have two construction orders open at once. An order exceeding the 60-ship stock limit is blocked.'],
+  ['Imperiale Fertigung','Imperial production','Für eine Serie prüft das Spiel die Forschungsstufe, die Zahl der Werfteinheiten und die Rohstoffe. Es gelten bis zu vier offene Produktionsaufträge sowie ein neuer Auftrag pro Runde. Die Bestandsgrenze wird pro Schiffsklasse geprüft.',
+   'For each batch the game checks research level, shipyard units, and materials. Up to four production orders can be open, with one new order per turn. The stock limit is checked by ship class.',true]
+ ]
+};
+function knowledgeBlockedActionGuide(id){
+ const entries=knowledgeBlockedActionGuides[id];
+ if(!entries)return '';
+ const imperialRules=inG&&g?.im?.on||handbookMode==='full';
+ return '<section data-kc-blockers><h4>'+knowledgeHtml('Was die Freigabe prüft','Authorization checks')+'</h4><dl>'+
+  entries.filter(entry=>!entry[4]||imperialRules).map(([de,en,bodyDe,bodyEn])=>
+   '<dt><strong>'+knowledgeHtml(de,en)+'</strong></dt><dd>'+knowledgeHtml(bodyDe,bodyEn)+'</dd>').join('')+'</dl></section>';
+}
 function knowledgeDecisionWarningMarkup(id){
  const row=knowledgeDecisionWarnings[id];
  if(!row)return '';
