@@ -135313,6 +135313,21 @@ function knowledgeEncyclopediaTable(id){
  }
  return '';
 }
+function knowledgeSettingsWorkflow(){
+ return '<section data-kc-settings-workflow><h4>'+knowledgeHtml('Änderungen ansehen und speichern','Review and save changes')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Suche nach dem Namen der Einstellung oder öffne ihre Kategorie. Änderungen erscheinen zunächst im Entwurf. Die Anzeige lässt sich auf Abweichungen vom Standard beschränken. Ein abhängiges Feld wird erst bedienbar, wenn seine Voraussetzung aktiv ist, etwa die Statusbreite bei sichtbaren Fraktionskarten.',
+   'Search for a setting by name or open its category. Changes are staged in the draft. You can show only values that differ from their defaults. Dependent controls become available once enabled, such as status width when faction cards are visible.')+'</li>'+
+  '<li>'+knowledgeHtml('Die Live-Vorschau für Oberfläche und Anzeige übernimmt den laufenden Spielstand oder den im Hauptmenü ausgewählten Spielstand, soweit verfügbar. Sie zeigt die Statuskarten sowie Frage und Antworten, wenn diese im Spielstand vorhanden sind. Beispielwerte füllen fehlende Daten. Die Vorschau im Hauptmenü zeigt die ausgewählte Menügestaltung. Beide Vorschauen vergrößerst du mit der Schaltfläche an der Vorschau.',
+   'The interface and display preview uses the active campaign or the save selected in the main menu when available. It shows faction cards, the question, and answers when those are present in the save. Sample values fill missing data. The main-menu preview shows the selected menu design. Use the preview button to enlarge either view.')+'</li>'+
+  '<li>'+knowledgeHtml('Übernehmen speichert den Entwurf. Verwerfen lädt die zuletzt gespeicherten Werte. Ein Reset für die Kategorie oder alle Kategorien bereitet Standardwerte im Entwurf vor. Beim Schließen mit Änderungen fragt das Spiel, ob du den Entwurf verwerfen möchtest. Die Schwierigkeit gilt erst für die nächste neue Kampagne.',
+   'Apply saves the draft. Discard restores the last saved values. A section or global reset stages defaults. Closing with unsaved changes asks whether to discard the draft. The difficulty setting applies when you start a new campaign.')+'</li>'+
+  '<li>'+knowledgeHtml('Anzeigeprofile erfassen die Werte aus Oberfläche und Anzeige. Ein persönliches Profil lässt sich erstellen, umbenennen, aktualisieren oder löschen. Ein geladenes Profil wird als Entwurf übernommen. Exportieren gibt die gespeicherten Einstellungen als JSON aus. Importieren prüft eine Einstellungsdatei und lädt die bestätigten Werte in den Entwurf.',
+   'Display profiles capture the interface and display values. You can create, rename, update, and delete personal profiles. Loading a profile stages its values. Export downloads the saved settings as JSON. Import validates a settings file and stages the confirmed values.')+'</li></ol>'+
+  '<p>'+knowledgeHtml('In den Fachansichten findest du weitere Bedieneinstellungen. Der Senat speichert unter anderem die Ansicht des Sitzplans. Das Statistikzentrum speichert Diagrammwahl und Favoriten. Die Zeitung bietet eigene Optionen für Papier und HoloNet. Die Strategieansicht hat eigene Felder für Karte, Fenster, Kontrast, Darstellung und Tastenzuordnung.',
+   'Additional controls are in the relevant panels. The Senate saves seating-plan display options. Statistics saves chart choices and favorites. The newspaper has controls for paper and HoloNet. Strategy view has its own controls for the map, windows, contrast, display, and keyboard assignments.')+'</p>'+
+  '<p>'+knowledgeHtml('Das Hauptmenü bietet die Intro-Wiederholung mit eigener Audiooption. Soundeffekte testest du in ihrer Kategorie. Die Tutorialkategorie führt ins Ausbildungszentrum. Vollbild und die Anpassung der Kommandozentrale stehen in Oberfläche und Anzeige zur Verfügung, wenn die aktuelle Ansicht sie unterstützt.',
+   'Main Menu offers intro replay and its own audio option. Test sound effects in their category. The Tutorial category opens Training Center. Fullscreen and command-center customization are available under Interface and Display when supported by the current view.')+'</p></section>';
+}
 function knowledgeSettingsDirectory(){
  return '<section data-kc-settings-directory><h4>'+knowledgeHtml('Alle registrierten Einstellungen','All registered settings')+'</h4>'+
   settingsCategories.map(([group,,de,en])=>{
@@ -135320,16 +135335,28 @@ function knowledgeSettingsDirectory(){
    if(!rows.length)return '';
    return '<details data-kc-settings-group="'+guideEscape(group)+'"><summary>'+knowledgeHtml(de,en)+'</summary><dl>'+
     rows.map(row=>'<dt data-kc-setting="'+guideEscape(row.id)+'"><strong>'+knowledgeHtml(...row.label)+'</strong></dt><dd>'+
-     knowledgeHtml(...row.description)+' · '+knowledgeHtml('Standard','Default')+' '+guideEscape(settingsLabel(row,row.def))+'</dd>').join('')+
+     knowledgeHtml(...row.description)+' · '+knowledgeHtml('Standard','Default')+' '+guideEscape(settingsLabel(row,row.def))+
+     '<br>'+knowledgeHtml('Verfügbare Werte','Available values')+' '+guideEscape(row.options?
+      row.options.map(([value])=>settingsLabel(row,value)).join(' / '):typeof row.def==='boolean'?
+      tr('Aus / Ein','Off / On'):localizedPercent(0)+'–'+localizedPercent(100))+'</dd>').join('')+
     '</dl></details>';
   }).join('')+'<details><summary>'+knowledgeHtml('Strategieansicht','Strategy view')+'</summary><dl>'+
-  Object.entries(suiteFields).map(([id,[de,en,type,initial,choices]])=>{
-   const label=type==='check'?tr(...(initial?['Ein','On']:['Aus','Off'])):
-    type==='select'?tr(...choices.find(([value])=>value===initial).slice(1)):
-    initial==='none'?tr('Keine','None'):String(initial);
+  Object.entries(suiteFields).map(([id,[de,en,type,initial,min,max,step]])=>{
+   const options=type==='select'?min.map(([value,a,b])=>[value,tr(a,b)]):
+    type==='check'?[[false,tr('Aus','Off')],[true,tr('Ein','On')]]:
+    type==='metric'?[['none',tr('Keine','None')],...suiteMetricKeys.map(key=>[key,suiteT(key)])]:
+    type==='layer'?[['none',tr('Keine','None')],...Object.entries(galacticModes).map(([key,label])=>[key,tr(...label)])]:null;
+   const label=options?options.find(([value])=>value===initial)[1]:localizedNumber(initial);
+   const range=options?options.map(([,text])=>text).join(' / '):
+    localizedNumber(min)+'–'+localizedNumber(max)+' ('+tr('Schritt','Step')+' '+localizedNumber(step)+')';
    return '<dt data-kc-strategy-setting="'+guideEscape(id)+'"><strong>'+knowledgeHtml(de,en)+'</strong></dt><dd>'+
-    knowledgeHtml('Standard','Default')+' '+guideEscape(label)+'</dd>';
-  }).join('')+'</dl></details></section>';
+    knowledgeHtml('Standard','Default')+' '+guideEscape(label)+' · '+knowledgeHtml('Verfügbare Werte','Available values')+' '+guideEscape(range)+'</dd>';
+  }).join('')+'</dl></details><details><summary>'+knowledgeHtml('HoloNet-Projektion','HoloNet projection')+'</summary><dl>'+
+  Object.entries(pressHoloLevels).map(([id,[initial,de,en]])=>'<dt data-kc-holo-setting="'+guideEscape(id)+'">'+knowledgeHtml(de,en)+
+   '</dt><dd>'+knowledgeHtml('Standard','Default')+' '+localizedPercent(initial)+' · '+localizedPercent(0)+'–'+localizedPercent(100)+'</dd>').join('')+
+  Object.entries(pressHoloSwitches).map(([id,[initial,de,en]])=>'<dt data-kc-holo-setting="'+guideEscape(id)+'">'+knowledgeHtml(de,en)+
+   '</dt><dd>'+knowledgeHtml('Standard','Default')+' '+knowledgeHtml(...(initial?['Ein','On']:['Aus','Off']))+'</dd>').join('')+
+  '</dl></details></section>'+knowledgeSettingsWorkflow();
 }
 const knowledgeMapLayers={
  political:['Farbe und Symbol kennzeichnen den erfassten Gebietsstatus.','Color and symbol show recorded ownership status.'],
@@ -135435,12 +135462,20 @@ function knowledgeKeyboardDirectory(){
    [tr('Strg+K / ⌘K','Ctrl+K / ⌘K'),tr('Suche öffnen, wenn die Ansicht es zulässt','Open search when the current view allows it')],
    ['1–4',tr('Antwort auswählen, wenn die Option aktiviert ist und kein Dialog geöffnet ist','Select an answer when enabled and no dialog is open')],
    [tr('Pfeil nach unten, Enter','Down Arrow, Enter'),tr('Suchvorschlag im Handbuch erreichen und übernehmen','Reach and accept a handbook search suggestion')],
-   [tr('Pfeiltasten, Enter','Arrow keys, Enter'),tr('Im Kreuzworträtsel das Feld wechseln und die Schreibrichtung umschalten','Move between crossword cells and switch writing direction')],
+   [tr('Pfeiltasten, Enter oder Leertaste','Arrow keys, Enter or Space'),tr('Im Kreuzworträtsel das Feld wechseln und an einer Kreuzung die Schreibrichtung umschalten','Move between crossword cells and switch writing direction at an intersection')],
    [tr('Bild auf / Bild ab','Page Up / Page Down'),tr('Zum vorherigen oder nächsten Kreuzworträtselwort wechseln','Move to the previous or next crossword word')],
-   ['Escape',tr('Den aktiven Dialog schließen, sofern er das Schließen erlaubt','Close the active dialog when closing is allowed')]
+   [tr('Pfeiltasten, Pos1, Ende','Arrow keys, Home, End'),tr('Im Senat zwischen Sitzen wechseln. Enter oder Leertaste öffnen die Delegation.','Move between Senate seats. Enter or Space opens the delegation.')],
+   [tr('Pfeiltasten, Bild auf / ab, Pos1, Ende','Arrow keys, Page Up / Down, Home, End'),tr('Am HoloNet-Frequenzregler oder der Programmauswahl um einen oder zwei Einträge wechseln oder zum ersten oder letzten Eintrag springen','On the HoloNet frequency dial or programme selector, move by one or two entries or jump to the first or last')],
+   [tr('Pfeiltasten am Statistikgriff','Arrow keys on a statistics handle'),tr('Eine Statistik-Karte in der Übersicht verschieben','Reorder a statistics card on the overview')],
+   [tr('Pfeil links und rechts, Escape','Left and Right, Escape'),tr('Im fokussierten Statistikdiagramm den Messcursor bewegen oder ausblenden','Move or hide the cursor when the statistics chart has focus')],
+   [tr('Pfeiltasten am Kartenfokus, + / = / −','Arrow keys on the focused map, + / = / −'),tr('Strategiekarte verschieben oder zoomen','Pan or zoom the strategy map')],
+   [tr('Pfeiltasten, optional mit Umschalt','Arrow keys, optionally with Shift'),tr('Strategiefenster am fokussierten Griff bewegen oder skalieren. Umschalt vergrößert den Schritt.','Move or resize a strategy window using its focused handle. Shift increases the step size.')],
+   ['Escape',tr('Aktiven Dialog schließen, wenn möglich. Im Tutorial wird die Hilfe eingeklappt. In der Zeitung endet die Vollansicht und im Intro die Wiedergabe.','Close the active dialog when allowed. In training, collapse help. In the newspaper, leave full view. In the intro, end playback.') ]
   ])+'<h4>'+knowledgeHtml('Eigene Kürzel in der Strategieansicht','Custom strategy shortcuts')+'</h4>'+
   '<p>'+knowledgeHtml('Unter Steuerung lässt sich je Aktion eine Taste von A–Z oder 0–9 festlegen. Beim Tippen in einem Eingabefeld sind diese Kürzel inaktiv.',
-   'Under Controls, assign one A–Z or 0–9 key per action. These shortcuts are inactive while typing in an input.')+'</p><ul>'+
+   'Under Controls, assign one A–Z or 0–9 key per action. These shortcuts are inactive while typing in an input.')+'</p>'+
+  '<p>'+knowledgeHtml('In der Einstellungs- und Kommandosuche übernimmt Enter den ersten Treffer. Pfeil nach unten fokussiert ihn. Auf der Atlaskarte übernimmt Enter in der Systemsuche den ersten Treffer. Escape schließt in der Strategieansicht zuerst ein geöffnetes Kontextmenü, beendet dann bei Bedarf den Kartenmodus für Markierungen und kann ein freies Strategiefenster schließen.',
+   'In Settings and command search, Enter selects the first result and Down Arrow focuses it. On the atlas, Enter selects the first world result. In strategy view, Escape first closes an open context menu, then exits a map marking mode when active, or closes an available strategy window.')+'</p><ul>'+
   suiteActionKeys.map(id=>'<li data-kc-shortcut="'+guideEscape(id)+'">'+guideEscape(suiteT(id))+'</li>').join('')+'</ul></section>';
 }
 function knowledgeSenateDirectory(){
