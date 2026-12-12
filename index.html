@@ -135955,6 +135955,46 @@ function knowledgeImperialFounding(){
  return '<section data-kc-imperial-founding><h4>'+knowledgeHtml('Was die Gründung übernimmt und beendet','What the founding carries over and closes')+'</h4><dl class="kc-defs">'+
   changes.map(([label,body])=>'<dt>'+knowledgeHtml(...label)+'</dt><dd>'+knowledgeHtml(...body)+'</dd>').join('')+'</dl></section>';
 }
+function knowledgeTrainingSyllabus(){
+ const full=handbookMode==='full';
+ const phases=[
+  [1,15,['Einführung','Introduction']],
+  [16,45,['Republikanische Kampagne','Republic campaign']],
+  [46,50,['Imperiale Kampagne','Imperial campaign']]
+ ];
+ const lessonLink=chapter=>knowledgeVisible(chapter)?knowledgeLink(chapter,guideLabel(knowledgeTopics.get(chapter).title)):'';
+ const syllabus=phases.map(([first,last,label])=>{
+  const steps=galacticTrainingSteps.filter(step=>step.number>=first&&step.number<=last&&(full||trainingUnlocked(step)));
+  return '<details data-kc-training-phase="'+first+'"'+(first===1?' open':'')+'><summary>'+
+   knowledgeHtml(...label)+' · '+localizedNumber(first)+'–'+localizedNumber(last)+'</summary>'+
+   (steps.length?'<ol start="'+first+'">'+steps.map(step=>'<li data-kc-training-lesson="'+step.id+'"><details><summary>'+
+    knowledgeHtml(...step.title)+'</summary><p>'+knowledgeHtml(...step.task)+'</p>'+lessonLink(step.chapter)+'</details></li>').join('')+'</ol>':
+    '<p>'+knowledgeHtml('Diese Lektionen stehen ab der passenden Kampagnenphase zur Verfügung.','These lessons become available in the relevant campaign phase.')+'</p>')+
+   '</details>';
+ }).join('');
+ const workflows=[
+  [['Neue Kampagne','New campaign'],
+   ['Wähle die Schwierigkeit und den Spoilermodus der Spielanleitung. Starte anschließend mit vollständigem Tutorial (50), kurzem Tutorial (15) oder ohne Tutorial. Beim ersten Start öffnet sich die Einführung der Spielanleitung vor dem Kampagnenbeginn.',
+    'Choose a difficulty and the game manual’s spoiler mode. Then select full training (50), short training (15) or no tutorial. On the first start, the handbook introduction opens before the campaign begins.']],
+  [['Kurzes Tutorial','Short tutorial'],
+   ['Die ersten 15 Schritte erklären Bedienung und Grundlagen. „Weiter“ wird nach der Aufgabe freigegeben. Du kannst einen Schritt überspringen, innerhalb der Einführung zurückgehen oder das Tutorial beenden. Nach Schritt 15 endet die kurze Variante.',
+    'The first 15 lessons introduce the controls and basics. Continue unlocks after the task. You can skip a lesson, go back within the introduction or end the tutorial. Short training ends after lesson 15.']],
+  [['Vollständiges Tutorial','Full tutorial'],
+   ['Nach der Einführung folgen republikanische Lektionen zu passenden Ansichten und Aktionen, wenn die kontextbezogene Hilfe aktiv ist. Nach der Gründung des Imperiums werden die imperialen Lektionen freigeschaltet. Die Lektion über Order 66 ist bereits während des Übergangs verfügbar. Ein minimierter Hinweis lässt sich über die Tutorial-Schaltfläche wieder öffnen.',
+    'After the introduction, Republic lessons appear alongside relevant views and actions when contextual training is enabled. Imperial lessons unlock after the Empire is founded. The Order 66 lesson can open during the transition. A minimized prompt can be reopened using the tutorial button.']],
+  [['Ausbildungszentrum','Training Center'],
+   ['Unter „Schritte“ kannst du nach Thema und Status filtern, einzelne Aufgaben nachlesen und freigegebene Schritte erneut ansehen. „Freies Training“ listet Übungen in isolierten Szenarien. „Zusatzmodule“ ergänzt freiwillige Themen. „Verlauf“ zeigt erledigte und übersprungene Schritte. Fortsetzen, Wiederholen und Zurücksetzen beziehen sich auf das Tutorial der aktuellen Kampagne. Ein Zurücksetzen erfordert Bestätigung.',
+    'Under Lessons, filter by topic and status, read tasks and review unlocked lessons. Free training lists exercises in isolated scenarios. Optional modules add extra topics. History lists completed and skipped lessons. Resume, Repeat and Reset apply to the current campaign’s tutorial. Reset requires confirmation.']],
+  [['Hilfe während des Spiels','Help during play'],
+   ['Das Tutorial stellt Aufgaben und prüft bei interaktiven Lektionen die notwendigen Schritte. Das Ausbildungszentrum bietet Übungen und Wiederholung. Die Spielanleitung ist das Nachschlagewerk. Die kontextbezogene Hilfe öffnet den passenden Artikel oder zeigt während einer laufenden Antwortfrist eine kurze Hilfe. Der Countdown läuft dabei weiter.',
+    'The tutorial gives tasks and checks the required actions in interactive lessons. The Training Center provides exercises and review. The game manual is the reference. Contextual help opens the relevant article, or shows a short explanation during a live response deadline. The countdown continues.']]
+ ];
+ return '<section data-kc-training-workflow><h4>'+knowledgeHtml('Tutorial starten und wiederholen','Starting and reviewing the tutorial')+'</h4><dl class="kc-defs">'+
+  workflows.map(([title,text])=>'<dt>'+knowledgeHtml(...title)+'</dt><dd>'+knowledgeHtml(...text)+'</dd>').join('')+'</dl></section>'+
+  '<section data-kc-training-syllabus><h4>'+knowledgeHtml('Ausbildungsplan','Training syllabus')+'</h4>'+syllabus+
+  '<details data-kc-training-additions><summary>'+knowledgeHtml('Freiwillige Zusatzmodule','Optional modules')+'</summary><ul>'+
+  trainingAdditions.map(step=>'<li>'+knowledgeHtml(...step.title)+' '+lessonLink(step.chapter)+'</li>').join('')+'</ul></details></section>';
+}
 function knowledgeRuleMarkup(id,entry){
  if(id==='stats-guide'||id==='analysis-guide')return knowledgeStatisticsWorkflow();
  if(id==='log-guide')return knowledgeJournalWorkflow();
@@ -136035,15 +136075,7 @@ function knowledgeRuleMarkup(id,entry){
    info.scenes.slice(0,handbookMode==='full'?info.scenes.length:12).map(([time,de,en])=>
     '<li>'+guideEscape(formatClock(time))+' · '+knowledgeHtml(de,en)+'</li>').join('')+'</ol></details>';
  }
- if(id==='ui-training'){
-  const steps=handbookMode==='full'?galacticTrainingSteps:galacticTrainingSteps.slice(0,15);
-  return '<h4>'+knowledgeHtml('Ausbildungsplan','Training syllabus')+'</h4><p>'+
-   knowledgeHtml('Die Kurzeinführung umfasst die ersten 15 Schritte. Die volle Ausbildung kann weitere Lektionen freischalten, wenn die zugehörigen Funktionen verfügbar werden.',
-   'The short introduction covers the first 15 steps. Full training may unlock later lessons as their associated features become available.')+'</p>'+
-   '<ol>'+steps.map(step=>'<li><details><summary>'+knowledgeHtml(...step.title)+'</summary><p>'+
-    knowledgeHtml(...step.task)+'</p>'+(knowledgeVisible(step.chapter)?knowledgeLink(step.chapter,guideLabel(knowledgeTopics.get(step.chapter).title)):'')+
-    '</details></li>').join('')+'</ol>';
- }
+ if(id==='ui-training')return knowledgeTrainingSyllabus();
  if(id==='holonet-guide'||id==='news-guide'){
   const names=Object.values(pressReceiverPrograms).map(([de,en])=>tr(de,en));
   const active=inG&&g?.im&&g?.pn?pressActiveFeeds():['times','markets','republic','separatists'];
