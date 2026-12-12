@@ -96716,7 +96716,8 @@ const imperialTurnsPerYear=3;
 const imperialAge=x=>Math.floor((x.im.c?.turn||0)/imperialTurnsPerYear);
 const alive=p=>!!p&&!['Verstorben','Nicht geboren'].includes(p.status);
 const settled=p=>p.status==='Verstorben'||p.status==='Vollständig bekehrt';
-const honorBound=v=>v.status==='Dauerhaft gebunden'&&v.loyal>=78&&v.dark>=78&&v.oath>=4;
+const vaderBindingGoal={loyalty:78,dark:78,oath:4};
+const honorBound=v=>v.status==='Dauerhaft gebunden'&&v.loyal>=vaderBindingGoal.loyalty&&v.dark>=vaderBindingGoal.dark&&v.oath>=vaderBindingGoal.oath;
 const rebelFormationLimits={years:5,turn:17,command:38,fleet:15};
 const rebelDefeatLimits={command:5,fleet:6,forces:7,quiet:4};
 function rebellionBroken(x){
@@ -98177,19 +98178,26 @@ function updateEpoch(){
  if(g.campaign.epoch===4&&age>=limits.civilWarAge&&r.organized)setEpoch(5,'Die lokalen Konflikte werden zum Galaktischen Bürgerkrieg.');
  if(g.campaign.epoch===5&&age>=limits.finalAge&&r.command<=limits.rebelCommand&&r.fleet<=limits.rebelFleet)setEpoch(6,'Die Allianz ist geschwächt. Die letzten Bedingungen für deine Herrschaft bleiben offen.');
 }
+const imperialLossLimits={
+ family:{luke:77,leia:67},luke:{power:93,morale:68,sith:45},
+ rebellion:{threat:87,forces:72,fleet:55,worlds:4},economy:{strength:3,crisis:6},
+ coup:{officers:15,authority:50},fleet:{imperial:7,rebel:36},
+ control:{authority:12,stability:6},sith:{power:15,inquisition:55,ambition:64}
+};
 function campaignSignals(){
  const c=g.im.c,f=c.figures,r=c.rebels,v=f.vader;
+ const {family,luke,rebellion,economy,coup,fleet,control,sith}=imperialLossLimits;
  return {
   family:v.status==='Übergelaufen'&&['vader','luke','leia'].every(id=>characterCanActInRound(id))&&
-   !settled(f.luke)&&!settled(f.leia)&&f.luke.power>=77&&f.leia.power>=67,
+   !settled(f.luke)&&!settled(f.leia)&&f.luke.power>=family.luke&&f.leia.power>=family.leia,
   vader:vaderCoupReady(v),
-  luke:characterCanActInRound('luke')&&!settled(f.luke)&&f.luke.power>=93&&r.morale>=68&&c.sith<45,
-  irb:g.im.rb>=87&&r.forces>=72&&r.fleet>=55&&g.pn.filter(p=>p.imperial.control==='Rebellenallianz').length>=4,
-  ieco:fiscalModel('imp').stage===6||g.im.iw<=3,
-  coup:c.officers<=15&&c.authority<=50,
-  ifl:g.im.fl<=7&&r.fleet>=36,
-  control:c.authority<=12||g.im.st<=6||g.pn.every((p,i)=>(i>=atlasCoreCount&&!p.atlasManaged)||p.imperial.control!=='Imperium'),
-  sith:c.sith<=15&&c.inq>=55&&v.faction==='Imperium'&&characterCanActInRound('vader')&&v.ambition>=64
+  luke:characterCanActInRound('luke')&&!settled(f.luke)&&f.luke.power>=luke.power&&r.morale>=luke.morale&&c.sith<luke.sith,
+  irb:g.im.rb>=rebellion.threat&&r.forces>=rebellion.forces&&r.fleet>=rebellion.fleet&&g.pn.filter(p=>p.imperial.control==='Rebellenallianz').length>=rebellion.worlds,
+  ieco:fiscalModel('imp').stage===economy.crisis||g.im.iw<=economy.strength,
+  coup:c.officers<=coup.officers&&c.authority<=coup.authority,
+  ifl:g.im.fl<=fleet.imperial&&r.fleet>=fleet.rebel,
+  control:c.authority<=control.authority||g.im.st<=control.stability||g.pn.every((p,i)=>(i>=atlasCoreCount&&!p.atlasManaged)||p.imperial.control!=='Imperium'),
+  sith:c.sith<=sith.power&&c.inq>=sith.inquisition&&v.faction==='Imperium'&&characterCanActInRound('vader')&&v.ambition>=sith.ambition
  };
 }
 const signalText={family:'Die Skywalker planen einen gemeinsamen Angriff.',vader:'Vader sammelt Kräfte für einen Staatsstreich.',luke:'Luke ist stark genug für eine direkte Konfrontation.',irb:'Die Allianz droht die imperiale Zentralregierung zu stürzen.',ieco:'Dem Imperium droht der wirtschaftliche Zusammenbruch.',coup:'Teile des Offizierskorps planen einen Putsch.',ifl:'Die Flotte steht vor der entscheidenden Niederlage.',control:'Die Regierung steht vor dem Kontrollverlust.',sith:'Sith-Rivalen im Inquisitorius drohen die Führung zu übernehmen.'};
@@ -135844,6 +135852,15 @@ function knowledgePersonnelRules(id){
   '<li>'+knowledgeHtml('Rückreise, Erholung und weitere Bindungen können einen sofortigen Wechsel verhindern. Im Spiel prüfen Personalprofil und Planer die Verfügbarkeit für den konkreten Auftrag.',
    'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>'+(id==='missions-guide'?knowledgeMissionWorkflow():'');
 }
+function knowledgeCampaignStart(){
+ return '<section data-kc-campaign-start><h4>'+knowledgeHtml('Rolle und Spielziel','Your role and objective')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Du beginnst als Kanzler der Republik. In Palpatines Doppelrolle stehen dir auch ausgewählte separatistische Befehle zur Verfügung. Beide Seiten führen eigene Kassen und Streitkräfte. Vor einem Auftrag prüfst du die zuständige Fraktion und die vorgesehene Finanzierung.',
+   'You begin as Chancellor of the Republic. Palpatine’s dual role also gives you access to selected Separatist orders. Each side has its own treasury and forces. Before issuing an order, check the responsible faction and funding.')+'</li>'+
+  '<li>'+knowledgeHtml('In der Lageansicht beantwortest du Fragen und prüfst die Folgen. Zwischen Entscheidungen kannst du die Fachansichten öffnen, Personal einsetzen und Aufträge mit der jeweiligen Freigabe bestätigen. Laufende Fristen im Senat oder bei Audienzen gelten auch beim Öffnen der Kurzhilfe.',
+   'In the briefing, answer questions and review their consequences. Between decisions, you can open campaign panels, assign personnel, and confirm authorized orders. Active Senate and audience deadlines continue while you open quick help.')+'</li>'+
+  '<li>'+knowledgeHtml('Die nächste Runde verarbeitet laufende Vorgänge. Aus politischen, wirtschaftlichen und militärischen Entscheidungen entstehen neue Möglichkeiten und Risiken. Prüfe für den angestrebten Verlauf die Ziele und Endbedingungen der erreichten Epoche.',
+   'The next turn advances ongoing activity. Political, economic, and military decisions open new opportunities and create risks. Check the goals and ending conditions of the current era for the outcome you want.')+'</li></ol></section>';
+}
 function knowledgeTurnSequence(){
  const opening=knowledgeHtml('Rundenbeginn','Start of turn'), briefing=knowledgeHtml('Lage und Entscheidungen','Briefing and decisions');
  const settlement=knowledgeHtml('Rundenabschluss','End of turn');
@@ -135866,7 +135883,12 @@ function knowledgeTurnSequence(){
  const discloseImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
  return '<section data-kc-turn-sequence><h4>'+knowledgeHtml('Wann was passiert','When things happen')+'</h4>'+
   '<h5>'+knowledgeHtml('Republik','Republic')+'</h5>'+knowledgeRuleTable([['Abschnitt','Stage'],['Vorgang','What happens']],republican)+
-  (discloseImperial?'<h5>'+knowledgeHtml('Imperium','Empire')+'</h5>'+knowledgeRuleTable([['Abschnitt','Stage'],['Vorgang','What happens']],imperial):'')+'</section>';
+  (discloseImperial?'<h5>'+knowledgeHtml('Imperium','Empire')+'</h5>'+knowledgeRuleTable([['Abschnitt','Stage'],['Vorgang','What happens']],imperial):'')+
+  '<h5>'+knowledgeHtml('Automatische Ereignisse','Automatic events')+'</h5><p>'+
+  knowledgeHtml('Fällige Nachwirkungen werden zu Beginn der angegebenen Runde ausgewertet, im Protokoll erfasst und aus der Warteschlange entfernt. Neue Lagekarten hängen von Epoche, bisher gesehenen Ereignissen und erfüllten Voraussetzungen ab. Ein ausgewähltes Ereignis mit Antwortoptionen bleibt eine Spielerentscheidung.',
+   'Due consequences are resolved at the start of their scheduled turn, recorded in the log, and removed from the queue. New briefing cards depend on the era, previously seen events, and fulfilled prerequisites. A selected event with answer choices remains a player decision.')+'</p>'+
+  '<p>'+knowledgeHtml('Unter anderem können fällige Anhörungen, militärische Berichte oder eine Initiative einer Figur in der Lage erscheinen. Aufträge, Erholung und Zahlungen schreiten mit der Runde fort. Das Aufrufen der Spielhilfe verarbeitet keinen dieser Vorgänge.',
+   'Due hearings, military reports, or a character’s own initiative can appear in the briefing. Assignments, recovery, and payments progress with turns. Opening the handbook does not process any of them.')+'</p></section>';
 }
 function knowledgeRepublicEndings(){
  const political=chancellorControlLimits, war=republicWarEndingLimits;
@@ -136040,6 +136062,42 @@ function knowledgeEraTransitions(){
   (reached>=3?'<p>'+knowledgeHtml(`Das Spiel rechnet in der imperialen Phase ${imperialTurnsPerYear} imperiale Runden als ein Jahr. Epochen werden im Kampagnenzeitstrahl erfasst.`,
    `During the Imperial phase, ${imperialTurnsPerYear} Imperial turns count as one year. Era changes are recorded on the campaign timeline.`)+'</p>':'')+'</section>';
 }
+function knowledgeImperialLosses(){
+ const {family,luke,rebellion,economy,coup,fleet,control,sith}=imperialLossLimits;
+ const vader=vaderBehaviorLimits.coup;
+ const rules=[
+  ['family',`Vader ist übergelaufen. Vader, Luke und Leia können handeln. Luke und Leia leben, sind nicht vollständig bekehrt und haben mindestens ${family.luke} beziehungsweise ${family.leia} Macht.`,
+   `Vader has defected. Vader, Luke, and Leia can act. Luke and Leia are alive, not fully converted, and have at least ${family.luke} and ${family.leia} power respectively.`],
+  ['vader',`Vader ist im Imperium, kann handeln und hat höchstens ${vader.loyalty} Loyalität, mindestens ${vader.ambition} Ehrgeiz und mindestens ${vader.support} Punkte für die Putschvorbereitung.`,
+   `Vader is in the Empire and able to act, with loyalty at most ${vader.loyalty}, ambition at least ${vader.ambition}, and at least ${vader.support} coup-support points.`],
+  ['luke',`Luke kann handeln und ist nicht vollständig bekehrt. Er hat mindestens ${luke.power} Macht, die Rebellen mindestens ${luke.morale} Moral und die Sith weniger als ${luke.sith} Macht.`,
+   `Luke can act and is not fully converted. He has at least ${luke.power} power, Rebel morale is at least ${luke.morale}, and Sith power is below ${luke.sith}.`],
+  ['irb',`Rebellenbedrohung ≥ ${rebellion.threat}, Bodentruppen ≥ ${rebellion.forces}, Flotte ≥ ${rebellion.fleet} und mindestens ${rebellion.worlds} kontrollierte Welten.`,
+   `Rebel threat ≥ ${rebellion.threat}, ground forces ≥ ${rebellion.forces}, fleet ≥ ${rebellion.fleet}, and at least ${rebellion.worlds} controlled worlds.`],
+  ['ieco',`Die Wirtschaft fällt auf höchstens ${economy.strength} oder die Finanzen erreichen Krisenstufe ${economy.crisis}.`,
+   `The economy falls to ${economy.strength} or below, or the financial crisis reaches stage ${economy.crisis}.`],
+  ['coup',`Rückhalt im Offizierskorps ≤ ${coup.officers} und imperiale Autorität ≤ ${coup.authority}.`,
+   `Officer support ≤ ${coup.officers} and Imperial authority ≤ ${coup.authority}.`],
+  ['ifl',`Imperiale Flotte ≤ ${fleet.imperial} und Rebellenflotte ≥ ${fleet.rebel}.`,
+   `Imperial fleet ≤ ${fleet.imperial} and Rebel fleet ≥ ${fleet.rebel}.`],
+  ['control',`Imperiale Autorität ≤ ${control.authority}, Stabilität ≤ ${control.stability} oder alle Kernwelten und aktiv verwalteten Welten sind der imperialen Kontrolle entzogen.`,
+   `Imperial authority ≤ ${control.authority}, stability ≤ ${control.stability}, or all core worlds and actively managed worlds are outside Imperial control.`],
+  ['sith',`Sith-Macht ≤ ${sith.power} und Inquisitorius ≥ ${sith.inquisition}. Vader gehört dem Imperium an, kann handeln und hat mindestens ${sith.ambition} Ehrgeiz.`,
+   `Sith power ≤ ${sith.power} and Inquisitorius strength ≥ ${sith.inquisition}. Vader serves the Empire, can act, and has at least ${sith.ambition} ambition.`]
+ ];
+ return '<details data-kc-imperial-losses><summary>'+knowledgeHtml('Imperiale Niederlagebedingungen','Imperial defeat conditions')+'</summary><p>'+
+  knowledgeHtml('Die Siegprüfung hat Vorrang. Bleiben mehrere Niederlagebedingungen gleichzeitig bestehen, entscheidet der erste passende Eintrag. Ein direkt ausgelöstes Ende wird sofort verarbeitet.',
+   'Victory is checked first. If several defeat conditions persist together, the first matching row applies. A directly triggered ending is processed immediately.')+'</p>'+
+  knowledgeRuleTable([['Ergebnis','Outcome'],['Bedingung','Condition']],rules.map(([key,de,en])=>[localizeText(EN[key][0]),tr(de,en)]))+'</details>';
+}
+function knowledgeImperialVictory(){
+ const bound=vaderBindingGoal, rebels=rebelDefeatLimits;
+ return '<p data-kc-imperial-victory>'+knowledgeHtml(
+  `Eine teilweise oder vollständige Order 66 und die Reichsgründung erfüllen die ersten beiden Ziele. Die organisierte Allianz muss ihre Führung verlieren und auf höchstens ${rebels.command} Führungsstärke, ${rebels.fleet} Flotte und ${rebels.forces} Bodentruppen sinken. Sie darf seit mindestens ${rebels.quiet} Runden keine Reorganisation schaffen. Es dürfen keine Zellen, Stützpunkte oder kontrollierten Welten übrig sein.`,
+  `A partial or complete Order 66 and the founding of the Empire meet the first two goals. The organized Alliance needs neutralized leadership, at most ${rebels.command} command, ${rebels.fleet} fleet and ${rebels.forces} ground forces. It must go at least ${rebels.quiet} turns without reorganizing. No cells, bases, or controlled worlds can remain.`)+'</p><p>'+
+  knowledgeHtml(`Luke und Leia müssen verstorben oder vollständig bekehrt sein. Vader muss verstorben oder dauerhaft gebunden sein. Für die Bindung zählen mindestens ${bound.loyalty} Loyalität, ${bound.dark} Bindung an die dunkle Seite und ${bound.oath} beim Treueeid. In einer Zeitlinie, in der Anakin vor der Reichsgründung stirbt und Vader nie entsteht, können die drei entsprechenden Ziele durch diese veränderten Schicksale erfüllt sein.`,
+   `Luke and Leia must be dead or fully converted. Vader must be dead or permanently bound. Binding requires at least ${bound.loyalty} loyalty, ${bound.dark} dark side alignment, and ${bound.oath} oath points. In a timeline where Anakin dies before the Empire is founded and Vader never emerges, these alternate fates can satisfy the three corresponding goals.`)+'</p>';
+}
 function knowledgeEndingRules(){
  const canDescribeImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
  const available=inG&&g?.campaign&&g?.im;
@@ -136051,7 +136109,8 @@ function knowledgeEndingRules(){
   (canDescribeImperial?'<p>'+knowledgeHtml('In der imperialen Phase gewinnt die Kampagne, wenn alle Ziele erfüllt sind. Eine aktive Niederlagebedingung löst bei der ersten Rundenprüfung eine Warnung aus. Liegt dieselbe Bedingung bei der nächsten Rundenprüfung weiter vor, endet die Kampagne. Fällt sie weg, wird der Warnzähler zurückgesetzt.',
    'In the Imperial phase, the campaign is won when all goals are met. An active defeat condition triggers a warning at the first turn check. If it persists at the next turn check, the campaign ends. If it clears, its warning counter resets.')+'</p>'+
    '<h4>'+knowledgeHtml(available?'Ziele deiner Kampagne':'Allgemeine Kampagnenziele',available?'Your campaign goals':'General campaign goals')+'</h4><ul>'+
-   goals.map(([label,status])=>'<li data-kc-campaign-goal>'+guideEscape(label)+(status?' · '+status:'')+'</li>').join('')+'</ul>':'')+'</section>';
+   goals.map(([label,status])=>'<li data-kc-campaign-goal>'+guideEscape(label)+(status?' · '+status:'')+'</li>').join('')+'</ul>'+
+   knowledgeImperialVictory()+knowledgeImperialLosses():'')+'</section>';
 }
 function knowledgeCovertDirectory(){
  return '<section data-kc-covert-rules><h4>'+knowledgeHtml('Auftrag, Finanzierung und Auswertung','Assignment, funding and resolution')+'</h4><ol>'+
@@ -136186,6 +136245,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='mandalore-guide'||id==='shadow-collective')return knowledgeMandaloreRules();
  if(id==='covert-guide')return knowledgeCovertDirectory();
  if(['help-contact','holo-comms','audiences-guide','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
+ if(['basics','first-start','first-turn'].includes(id))return knowledgeCampaignStart();
  if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
  if(id==='order'||id==='clone-guide')return knowledgeOrderTransition();
  if(id==='imperial-rule')return knowledgeEraTransitions()+knowledgeImperialFounding();
