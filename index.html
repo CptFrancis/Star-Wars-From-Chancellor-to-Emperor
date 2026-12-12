@@ -135215,6 +135215,28 @@ function knowledgeRegisterRules(){
  }
 }
 const knowledgeStatisticSources=new Set(['game','power','budget','atlas']);
+function knowledgeActiveMetricRows(){
+ if(!inG||!g?.im)return [];
+ const campaign=g;
+ const current=statView?.owner===campaign.saveId?statView:null;
+ const view={...statDefaults(),faction:current?.faction??activeFaction(),epoch:current?.epoch??0};
+ g=structuredClone(campaign);
+ try{
+  return [...statDefinitions.values()].filter(def=>statAvailable(def,view));
+ }finally{
+  g=campaign;
+ }
+}
+function knowledgeActiveMetricDirectory(reference){
+ const covered=new Set(reference.map(def=>def.id));
+ const extra=knowledgeActiveMetricRows().filter(def=>!covered.has(def.id));
+ if(!extra.length)return '';
+ const keys=[...new Set(extra.map(def=>def.category))];
+ return '<details data-kc-live-metric-directory><summary>'+knowledgeHtml('Weitere im Statistikzentrum sichtbare Werte','Additional metrics visible in Statistics')+'</summary>'+
+  keys.map(key=>'<details><summary>'+knowledgeHtml(...(statCategories[key]||[key,key]))+'</summary><dl>'+
+   extra.filter(def=>def.category===key).map(def=>'<dt data-kc-live-metric-type="'+guideEscape(def.source)+'">'+guideEscape(statMetric(def))+'</dt><dd>'+
+    guideEscape(statExplanation(def))+'</dd>').join('')+'</dl></details>').join('')+'</details>';
+}
 function knowledgeMetricRows(){
  return [...statDefinitions.values()].filter(def=>knowledgeStatisticSources.has(def.source)&&
   def.id.split('.').length===2&&!['character','career','goals','intel','intelligence','shadow','family','rebels','operations','evidence','sky'].includes(def.category)&&
@@ -136641,6 +136663,17 @@ function knowledgeInterfaceMarkup(id){
    'Use Display style to switch paper editions. Reading options control paper quality, settling speed, and sounds. Page four remains scrollable with the crossword options open.')+'</p></section>';
  return '';
 }
+function knowledgeSystemIndex(){
+ const menuKeys=new Set([...TB.map(row=>row[0]),...imperialTabs.map(row=>row[0]),...Object.keys(campaignPanels)]);
+ const targets=new Set([...menuKeys].map(key=>knowledgeGameMenuTopics[key]).filter(knowledgeVisible));
+ const groups=knowledgeGroups.map(([group,de,en])=>{
+  const topics=[...targets].map(id=>knowledgeTopics.get(id)).filter(topic=>topic.group===group);
+  if(!topics.length)return '';
+  return '<details><summary>'+knowledgeHtml(de,en)+'</summary><ul>'+topics.map(topic=>
+   '<li>'+knowledgeLink(topic.id,guideLabel(topic.title))+'</li>').join('')+'</ul></details>';
+ });
+ return '<section data-kc-system-index><h4>'+knowledgeHtml('Spielbereiche und zugehörige Regeln','Game areas and related rules')+'</h4>'+groups.join('')+'</section>';
+}
 function knowledgeDependencyGuide(){
  const chains=[
   ['treasury-guide','action',['Auftrag bestätigen','Confirm an order'],
@@ -136741,7 +136774,7 @@ function knowledgeSystemSummary(id){
 }
 function knowledgeRuleMarkup(id,entry){
  if(id==='skywalkers-guide'||id==='family')return knowledgeSkywalkerGuide();
- if(id==='systems-reference')return knowledgeStrategyPractice(id)+knowledgeDependencyGuide();
+ if(id==='systems-reference')return knowledgeStrategyPractice(id)+knowledgeDependencyGuide()+knowledgeSystemIndex();
  if(id==='background-reference')return knowledgeBackgroundGuide();
  if(knowledgeInterfaceTopics.has(id))return knowledgeInterfaceMarkup(id);
  if(Object.hasOwn(knowledgeStrategyPractices,id))return knowledgeStrategyPractice(id);
@@ -136788,7 +136821,7 @@ function knowledgeRuleMarkup(id,entry){
    return '<details'+(selected?.category===group?' open':'')+'><summary>'+knowledgeHtml(...name)+'</summary><dl class="kc-defs">'+
     all.filter(def=>def.category===group).map(def=>'<dt>'+guideEscape(statMetric(def))+'</dt><dd>'+
     guideEscape(statExplanation(def))+'</dd>').join('')+'</dl></details>';
-  }).join('');
+  }).join('')+knowledgeActiveMetricDirectory(all);
  }
  if(id==='modifiers-reference'){
   const headers=[['Variante','Option'],['Tempo','Speed'],['Chancenbeitrag','Forecast contribution'],['Kosten','Cost'],['Verluste','Casualties']];
