@@ -110613,11 +110613,17 @@ function characterRelationshipHistory(id,other,range={start:-Infinity,end:Infini
   records.map(row=>'<li>'+tr('Runde','Round')+' '+row.round+' · '+(row.title?journalText(row.title)+' · ':'')+
    row.before+' → '+row.after+'</li>').join('')+'</ol></details>';
 }
+const characterLinkBands=[
+ [60,['Starke Verbindung','Strong connection'],'#7da88d'],
+ [35,['Mittlerer Bereich','Middle range'],'#8c8a83'],
+ [0,['Schwache Verbindung','Weak connection'],'#c8807b']
+];
+const characterLinkBand=value=>characterLinkBands.find(([minimum])=>value>=minimum)??characterLinkBands.at(-1);
 function characterRelationshipNetwork(id){
  const links=characterLinks(id);
  if(!links.length)return '<p>'+tr('Keine bekannten Beziehungen in dieser Phase.','No known relationships in this phase.')+'</p>';
  const width=400,height=Math.max(155,links.length*34+35),middle=height/2;
- const paths=links.map(({value},i)=>'<path d="M92 '+middle+' Q135 '+middle+' 165 '+(25+i*34)+' H193" stroke="'+(value>=60?'#7da88d':value<35?'#c8807b':'#8c8a83')+'" fill="none"/>').join('');
+ const paths=links.map(({value},i)=>'<path d="M92 '+middle+' Q135 '+middle+' 165 '+(25+i*34)+' H193" stroke="'+characterLinkBand(value)[2]+'" fill="none"/>').join('');
  const names=links.map(({other,value,type},i)=>'<text x="202" y="'+(29+i*34)+'"><title>'+safeText(tr(...castLinkLabels[type])+': '+value+'/100')+'</title>'+
   safeText(characterName(other))+' · '+value+'</text>').join('');
  const graphic='<svg class="character-network" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+tr('Beziehungsnetzwerk','Relationship network')+'">'+
@@ -122050,7 +122056,9 @@ function hierarchyCanCommand(id,role){
 }
 function hierarchyForceLimits(id,role){
  if(!id||!['command','fleet','ground','defense'].includes(role))return [Infinity,Infinity];
- const r=hierarchyRank(id);
+ return hierarchyRankForceLimits(hierarchyRank(id));
+}
+function hierarchyRankForceLimits(r){
  const level=r.level;
  const fleet=['republicFleet','separatistFleet','imperialFleet','rebelFleet','rebelAirCommand'].includes(r.org);
  const ground=['clone','cloneCommandos','cloneInfantry','cloneRecon','cloneResistance','republicArmy','imperialArmy','imperialSpecialForces','rebelArmy','rebelCommandos','rebelShipGunners','confederacy'].includes(r.org);
@@ -135005,8 +135013,10 @@ function knowledgeEncyclopediaTable(id){
  if(id==='rank-reference'){
   const rows=[...hierarchyRanks.values()].filter(rank=>handbookMode==='full'||/^(senate|republic|clone(?!Resistance)|jedi|confederacy|separatist|bank)/i.test(rank.org));
   return '<details><summary>'+knowledgeHtml('Rangstufen und Berechtigungen','Rank levels and permissions')+'</summary>'+
-   knowledgeRuleTable([['Rang','Rank'],['Organisation','Organization'],['Rangstufe','Rank level']],rows.map(rank=>[
-    tr(...rank.label),tr(...hierarchyOrganizations[rank.org]),rank.level
+   '<p>'+knowledgeHtml('Die Kräfteobergrenzen gelten für Kommando-, Flotten-, Boden- und Verteidigungsaufträge. Die Rollenfreigabe und die Verfügbarkeit werden zusätzlich im Einsatzplaner geprüft.',
+   'Force limits apply to command, fleet, ground, and defense missions. The planner also checks eligibility for the role and current availability.')+'</p>'+
+   knowledgeRuleTable([['Rang','Rank'],['Organisation','Organization'],['Rangstufe','Rank level'],['Flottengrenze','Fleet limit'],['Bodengrenze','Ground limit']],rows.map(rank=>[
+    tr(...rank.label),tr(...hierarchyOrganizations[rank.org]),rank.level,...hierarchyRankForceLimits(rank)
    ]))+'</details>';
  }
  return '';
@@ -135107,7 +135117,66 @@ function knowledgeTreatyDirectory(){
   '<p>'+knowledgeHtml('Überprüfe Dauer, Ziel, Kosten und Folgen im Vorschaufenster des konkreten Angebots. Ein Kreditembargo setzt Kontrolle über den Bankenclan voraus. Eine Vermögenssperre braucht ein geeignetes Konto und ein bestehendes Handels-, Vasallen- oder Schutzabkommen.',
    'Review duration, target, cost and consequences in the specific offer preview. Credit embargoes require control of the Banking Clan. An asset freeze requires an eligible account and an existing trade, vassal, or protection agreement.')+'</p></section>';
 }
+const knowledgeContactRules={
+ future:['Die Figur steht in der aktuellen Epoche noch nicht für diesen Gesprächsweg bereit.','This contact method is unavailable for the character in the current era.'],
+ dead:['Verstorbene Figuren können keine Audienz und keinen Hologrammanruf annehmen.','Deceased characters cannot accept an audience or a hologram call.'],
+ captured:['Eine gefangene Figur ist für den regulären Kontakt gesperrt.','A captured character is unavailable for regular contact.'],
+ missing:['Solange die Figur als vermisst gilt, bleibt der direkte Kontakt gesperrt.','Direct contact is unavailable while the character is missing.'],
+ denied:['Prüfe die sichtbare Zuständigkeit und vorhandene Gesprächskanäle. Der Status kann vertrauliche Gründe zusammenfassen.','Review visible authority and available communication channels. This status may summarize confidential reasons.'],
+ suspended:['Eine Suspendierung sperrt den gewöhnlichen Kontaktweg, solange sie aktiv ist.','Suspension blocks ordinary contact while it is active.'],
+ retired:['Eine Person im Ruhestand steht für den gewöhnlichen Dienstkontakt nicht zur Verfügung.','Retired personnel are unavailable for ordinary service contact.'],
+ dismissed:['Entlassene Personen stehen für den gewöhnlichen Dienstkontakt nicht zur Verfügung.','Dismissed personnel are unavailable for ordinary service contact.']
+};
+function knowledgeContactDirectory(){
+ return '<section data-kc-contact-rules><h4>'+knowledgeHtml('Wann ein Kontakt gesperrt ist','When contact is blocked')+'</h4><dl>'+
+  [...holoBlockedReasons].map(key=>'<dt data-kc-contact-reason="'+guideEscape(key)+'"><strong>'+guideEscape(holoText(key))+'</strong></dt><dd>'+
+   knowledgeHtml(...(knowledgeContactRules[key]??['','']))+'</dd>').join('')+'</dl><p>'+
+  knowledgeHtml('Auch Standort, Einsatz, Erholung und Signalqualität können die Gesprächswege einschränken. Vergleiche die freigeschalteten Schaltflächen im Profil.',
+   'Location, assignments, recovery and signal quality can also limit contact methods. Compare the enabled buttons in the profile.')+'</p></section>';
+}
+function knowledgePersonnelRules(id){
+ if(id==='help-contact'||id==='holo-comms')return knowledgeContactDirectory();
+ if(id==='relations-guide')return '<section data-kc-relationship-rules><h4>'+knowledgeHtml('Werte im Profil','Profile metrics')+'</h4><dl>'+
+  [['loyal','Loyalität','Loyalty'],['trust','Vertrauen','Trust'],['influence','Einfluss','Influence'],
+   ['favor','Zusammenarbeit','Cooperation'],['expertise','Erfahrung','Experience'],['pressure','Anspannung','Pressure']].map(([key,de,en])=>
+    '<dt data-kc-trait="'+key+'"><strong>'+knowledgeHtml(de,en)+'</strong></dt><dd>'+knowledgeHtml(...characterMetricHelp[key])+'</dd>').join('')+
+  '</dl><h4>'+knowledgeHtml('Beziehungsnetzwerk lesen','Reading the relationship network')+'</h4><ul class="kc-color-key">'+
+  characterLinkBands.map(([minimum,label,color],index)=>'<li data-kc-link-band="'+minimum+'"><span aria-hidden="true" style="--kc-color:'+color+'"></span>'+
+   knowledgeHtml(...label)+' · '+minimum+'–'+(index===0?100:characterLinkBands[index-1][0]-1)+'</li>').join('')+'</ul>'+
+  '<p>'+knowledgeHtml('Der Verbindungstyp steht am Eintrag und im Diagramm. Nur bekannte Beziehungen werden angezeigt. Eine hohe Zahl beschreibt die Verbindung innerhalb ihres Typs, auch bei einer Rivalität.',
+   'The relationship type appears on the entry and in the diagram. Only known relationships appear. A high number reflects the strength of the link within its type, including a rivalry.')+'</p>'+
+  '<ul>'+Object.values(castLinkLabels).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ul></section>';
+ if(id==='promotion-guide')return '<section data-kc-personnel-rules><h4>'+knowledgeHtml('Rangänderung und Dienststatus','Rank changes and service status')+'</h4><ul>'+
+  '<li>'+knowledgeHtml('Eine Beförderung führt in die nächste zulässige Stufe der eigenen Laufbahn. Erfahrung, Zeit im Rang, verfügbares Vertrauen und Kosten werden im Personalangebot einzeln ausgewiesen.',
+   'Promotion moves to the next permitted grade in the same career. The personnel offer lists experience, time in grade, applicable trust, and costs separately.')+'</li>'+
+  '<li>'+knowledgeHtml('Eine außerordentliche Beförderung prüft zusätzlich Verdienste. Eine Degradierung führt höchstens zur nächstniedrigeren zulässigen Stufe. Die Leitung des Bankenclans ist in ihrer Amtszeit von dieser Degradierung ausgenommen.',
+   'Exceptional promotion also checks merit. Demotion goes only to the next permitted lower grade. The Banking Clan chair is exempt from this demotion while in office.')+'</li>'+
+  '<li>'+knowledgeHtml('Rang, Amt und Dienststatus sind getrennt. Eine bereits getroffene Personalentscheidung kann weitere Änderungen an derselben Person in der Runde sperren.',
+   'Grade, office, and service status are separate. A personnel decision already made can block further changes to the same person that turn.')+'</li></ul></section>';
+ return '<section data-kc-personnel-rules><h4>'+knowledgeHtml('Wer einen Auftrag übernehmen kann','Who can take an assignment')+'</h4><ul>'+
+  '<li>'+knowledgeHtml('Der Auftrag prüft Fraktion, berufliche Eignung, Rang und aktuelle Verfügbarkeit. Bei vertraulichen Angaben zeigt die Oberfläche nur den freigegebenen Grund.',
+   'The mission checks faction, occupational aptitude, grade, and current availability. The interface shows only the authorized reason for confidential cases.')+'</li>'+
+  '<li>'+knowledgeHtml('Wähle die Einsatzleitung vor dem Stab. Jede Person kann eine Stelle besetzen und Unterstützungsrollen müssen verschieden sein.',
+   'Choose the commander before assigning staff. Each officer may fill one position, and support roles must be distinct.')+'</li>'+
+  '<li>'+knowledgeHtml('Rückreise, Erholung und weitere Bindungen können einen sofortigen Wechsel verhindern. Im Spiel prüfen Personalprofil und Planer die Verfügbarkeit für den konkreten Auftrag.',
+   'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>';
+}
+function knowledgeEndingRules(){
+ const canDescribeImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ const available=inG&&g?.campaign&&g?.im;
+ const goals=canDescribeImperial?(available?campaignGoals().map(([label,met])=>[localizeText(label),knowledgeHtml(met?'Erfüllt':'Offen',met?'Met':'Unmet')]):
+  CAMPAIGN_GOAL_LABELS.map(label=>[localizeText(label),''])):[];
+ return '<section data-kc-ending-rules><h4>'+knowledgeHtml('Wie das Spiel ein Ende prüft','How the game checks for an ending')+'</h4>'+
+  '<p>'+knowledgeHtml('In der Republik kann die reguläre Prüfung das Kanzleramt, eine Fraktion oder den Kriegsausgang als Ende werten. Der Ergebnisbildschirm zeigt die eingetretene Ursache.',
+   'In the Republic, the regular end check can end the campaign through removal, faction collapse, or the outcome of the war. The ending screen displays the cause that occurred.')+'</p>'+
+  (canDescribeImperial?'<p>'+knowledgeHtml('In der imperialen Phase gewinnt die Kampagne, wenn alle Ziele erfüllt sind. Eine aktive Niederlagebedingung löst bei der ersten Rundenprüfung eine Warnung aus. Liegt dieselbe Bedingung bei der nächsten Rundenprüfung weiter vor, endet die Kampagne. Fällt sie weg, wird der Warnzähler zurückgesetzt.',
+   'In the Imperial phase, the campaign is won when all goals are met. An active defeat condition triggers a warning at the first turn check. If it persists at the next turn check, the campaign ends. If it clears, its warning counter resets.')+'</p>'+
+   '<h4>'+knowledgeHtml(available?'Ziele deiner Kampagne':'Allgemeine Kampagnenziele',available?'Your campaign goals':'General campaign goals')+'</h4><ul>'+
+   goals.map(([label,status])=>'<li data-kc-campaign-goal>'+guideEscape(label)+(status?' · '+status:'')+'</li>').join('')+'</ul>':'')+'</section>';
+}
 function knowledgeRuleMarkup(id,entry){
+ if(['help-contact','holo-comms','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
+ if(['help-campaign','victory','defeat','phases-guide'].includes(id))return knowledgeEndingRules();
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
  if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
