@@ -96509,9 +96509,11 @@ function operationBudget(a,funding=chosenFunding){
  if(a.g==='im')return [g.im,'ik'];
  return funding==='sep'||!funding&&a.cs?[g.S,'res']:[g.R,'kas'];
 }
+const covertEstimateRules={fundsDivisor:6000,resources:[-.06,.07],recordFactor:.012,recordLimit:.09,chance:[.05,.95],risk:[0,.9]};
 function operationSuccessEstimate(base,funds,trackRecord,support,leader){
- const resources=C(funds/6000,-.06,.07);
- return C(base+resources+C(trackRecord*.012,-.09,.09)+support+leader,.05,.95);
+ const rules=covertEstimateRules;
+ const resources=C(funds/rules.fundsDivisor,...rules.resources);
+ return C(base+resources+C(trackRecord*rules.recordFactor,-rules.recordLimit,rules.recordLimit)+support+leader,...rules.chance);
 }
 function operationChance(a,lead,role,funding,viewer){
  const [pool,key]=operationBudget(a,funding);
@@ -96520,7 +96522,7 @@ function operationChance(a,lead,role,funding,viewer){
  const support=a.g==='o6'?0:(hierarchyOfficeSupport(side,'security',[],Boolean(viewer))+(intelligence?fiscalStrategicSupport(side,'intelligence'):0))/100;
  return operationSuccessEstimate(pc(a),pool[key]-a.c,g.operationWins-g.operationLosses,support,characterMissionEffects(lead,role,viewer).success/100);
 }
-function operationRisk(a,lead,role,viewer){return C(dr(a)+characterMissionEffects(lead,role,viewer).risk/100,0,.9);}
+function operationRisk(a,lead,role,viewer){return C(dr(a)+characterMissionEffects(lead,role,viewer).risk/100,...covertEstimateRules.risk);}
 function activeOperations(){
  if(!g.operations.length)return '<p data-untranslated>'+tr('Keine laufenden Operationen.','No operations in progress.')+'</p>';
  const viewer=activeFaction();
@@ -107347,6 +107349,7 @@ function roundReportView(markup){
  return creditReport(markup);
 }
 
+const republicPowerRules={baseline:20,front:.6,military:.13,economy:.08,core:12};
 function powerBreakdown(s=g){
  const imperial=Boolean(s.im.on);
  const m=s.im,c=m.c,r=c?.rebels;
@@ -107362,12 +107365,12 @@ function powerBreakdown(s=g){
   factor('Imperiale Stabilität','Imperial stability',m.st-50,.08,pair(m.st,50)),
   factor('Imperial kontrollierte Kernsysteme','Imperial control of core systems',left/atlasCoreCount-.5,24,left+' / '+atlasCoreCount)
  ]:[
-  factor('Frontlage zugunsten der Republik','Front balance toward the Republic',s.fro,.6,s.fro+'/100',50),
-  factor('Militärische Stärke','Military strength',s.R.mil-s.S.mils,.13,pair(s.R.mil,s.S.mils)),
-  factor('Wirtschaftsstärke','Economic strength',s.R.wir-s.S.wirs,.08,pair(s.R.wir,s.S.wirs)),
-  factor('Kontrollierte Kernsysteme','Controlled core systems',(left-right)/atlasCoreCount,12,pair(left,right)+' ('+atlasCoreCount+')')
+  factor('Frontlage zugunsten der Republik','Front balance toward the Republic',s.fro,republicPowerRules.front,s.fro+'/100',50),
+  factor('Militärische Stärke','Military strength',s.R.mil-s.S.mils,republicPowerRules.military,pair(s.R.mil,s.S.mils)),
+  factor('Wirtschaftsstärke','Economic strength',s.R.wir-s.S.wirs,republicPowerRules.economy,pair(s.R.wir,s.S.wirs)),
+  factor('Kontrollierte Kernsysteme','Controlled core systems',(left-right)/atlasCoreCount,republicPowerRules.core,pair(left,right)+' ('+atlasCoreCount+')')
  ];
- const raw=rows.reduce((sum,row)=>sum+row.value*row.weight,imperial?50:20);
+ const raw=rows.reduce((sum,row)=>sum+row.value*row.weight,imperial?50:republicPowerRules.baseline);
  return {share:Math.round(C(raw,0,100)),rows};
 }
 function controlBalance(){return powerBreakdown().share;}
@@ -113855,9 +113858,11 @@ function warOpenCloneFleet(faction){
  const cycle=[0,1,2,2];
  for(let i=0;i<size;i++)warRegisterVessel(classes[cycle[i%cycle.length]],-1,undefined,undefined,faction);
 }
+const cloneBuildScheduleRules={yardFirst:2,standardFirst:3,additional:3};
 function warCloneBuildSchedule(price,quantity,wait,hasYard){
- const firstDuration=hasYard&&!wait?2:3;
- return {priceTotal:price*quantity,firstDuration,duration:wait+firstDuration+(quantity-1)*3};
+ const rules=cloneBuildScheduleRules;
+ const firstDuration=hasYard&&!wait?rules.yardFirst:rules.standardFirst;
+ return {priceTotal:price*quantity,firstDuration,duration:wait+firstDuration+(quantity-1)*rules.additional};
 }
 function warCloneBuildQuote(faction,kind,quantity=1,selectedYard){
  const limit=warConstructionLimits;
@@ -135321,22 +135326,27 @@ function knowledgeWarCostRules(){
   ]))+'</details></section>';
 }
 function knowledgeFormulaArticle(){
- const duration=warDurationRules;
+ const duration=warDurationRules,covert=covertEstimateRules,build=cloneBuildScheduleRules,power=republicPowerRules;
+ const threat=oppositionThreatWeights,bonus=oppositionCoalitionBonus;
+ const number=factor=>localizedNumber(factor,2);
+ const percent=factor=>localizedPercent(factor*100);
+ const points=factor=>localizedNumber(factor*100,1);
+ const range=limits=>localizedPercentRange(...limits.map(value=>value*100));
  const formulas=[
   [['Mehrheit im Senat','Senate majority'],['Ja-Stimmen müssen mindestens Abrunden((Ja + Nein) ÷ 2) + 1 erreichen. Enthaltungen bleiben aus der Summe. Bei 51 zu 49 Stimmen sind 51 Ja-Stimmen nötig.','Votes for must reach at least floor((for + against) ÷ 2) + 1. Abstentions are excluded. At 51 to 49, 51 votes are needed.'],'live-majority'],
   [['Zinsen und Kreditspielraum','Interest and credit headroom'],['Je Darlehen werden Kapital × Zinssatz auf ganze Credits aufgerundet. Aufschubzinsen kommen bei der Fälligkeit hinzu. Das Kreditmodell addiert Überziehung, Kapital und Rückstände zur Gesamtschuld. Der Spielraum ist Kreditlimit minus Gesamtschuld, mindestens null. Ein offenes Insolvenzverfahren setzt ihn auf null.','For each loan, principal × interest rate is rounded up to whole credits. Deferred interest is added at maturity. Total debt is overdraft plus outstanding principal plus arrears. Headroom is credit limit minus total debt, floored at zero. Open insolvency sets it to zero.'],'loan-guide'],
-  [['Bauzeit und Kosten der Klonkriege','Clone Wars construction time and cost'],['Kosten sind Klassenpreis × Stückzahl. Zur Wartezeit kommen die Dauer des ersten Schiffs und drei Runden je weiterem Schiff. Das erste Schiff braucht ohne Wartezeit in einer geeigneten Werft zwei Runden, regulär drei.','Cost is class price × quantity. Add the wait, the first ship’s duration, then three turns for each additional ship. The first takes two turns at an eligible yard with no wait, otherwise three.'],'shipbuilding-guide'],
+  [['Bauzeit und Kosten der Klonkriege','Clone Wars construction time and cost'],[`Kosten sind Klassenpreis × Stückzahl. Zur Wartezeit kommen die Dauer des ersten Schiffs und ${build.additional} Runden je weiterem Schiff. Das erste Schiff braucht ohne Wartezeit in einer geeigneten Werft ${build.yardFirst} Runden, regulär ${build.standardFirst}.`,`Cost is class price × quantity. Add the wait, the first ship’s duration, then ${build.additional} turns for each additional ship. The first takes ${build.yardFirst} turns at an eligible yard with no wait, otherwise ${build.standardFirst}.`],'shipbuilding-guide'],
   [['Dauer eines Militäreinsatzes','Military operation duration'],[
    `Addiere Grunddauer und Vorbereitung. Die Entfernung trägt höchstens ${duration.distanceMax} Runden bei, berechnet als Abrunden(Entfernung ÷ ${duration.distanceStep}). Teile durch die Tempofaktoren der Strategie und Einsatzregel und runde. Das Ergebnis beträgt mindestens ${duration.conquestMinimum} Runden bei Eroberungen und ${duration.minimum} bei anderen Einsätzen.`,
    `Add base duration and preparation. Distance contributes at most ${duration.distanceMax} turns as floor(distance ÷ ${duration.distanceStep}). Divide by the plan and rules-of-engagement speed factors, then round. The result is at least ${duration.conquestMinimum} turns for conquest and ${duration.minimum} for other missions.`],'modifiers-reference'],
   [['Militärische Grunddauer','Military base duration'],[
    `Eroberung und Rückeroberung starten bei ${duration.conquestBase} Runden plus Abrunden(${localizedNumber(duration.importanceWeight)} × Planetenbedeutung). Ab Bedeutung ${duration.majorThreshold} kommen ${duration.majorExtra} Runden hinzu. Die Grunddauer folgender Aufträge beträgt ${duration.longBase} Runden. ${warLongOperations.map(id=>tr(...warTypes[id].slice(0,2))).join(' · ')}. Andere Einsatzarten starten bei ${duration.shortBase}.`,
    `Conquest and recapture start at ${duration.conquestBase} turns plus floor(${localizedNumber(duration.importanceWeight)} × system importance). Importance of ${duration.majorThreshold} or higher adds ${duration.majorExtra} turns. The following missions start at ${duration.longBase} turns. ${warLongOperations.map(id=>tr(...warTypes[id].slice(0,2))).join(' · ')}. Other missions start at ${duration.shortBase}.`],'time-reference'],
-  [['Aufdeckungsrisiko verdeckter Aktionen','Covert action exposure risk'],['Das Spiel addiert den Risikobeitrag der Einsatzleitung zum Grundrisiko und begrenzt das Ergebnis auf 0 bis 90 %. Erfolg und Entdeckung werden getrennt ausgewertet.','The game adds the commander’s risk modifier to base exposure risk, then caps it at 0–90%. Success and discovery are resolved separately.'],'covert-guide'],
+  [['Aufdeckungsrisiko verdeckter Aktionen','Covert action exposure risk'],[`Das Spiel addiert den Risikobeitrag der Einsatzleitung zum Grundrisiko und begrenzt das Ergebnis auf ${range(covert.risk)}. Erfolg und Entdeckung werden getrennt ausgewertet.`,`The game adds the commander’s risk modifier to base exposure risk, then bounds it to ${range(covert.risk)}. Success and discovery are resolved separately.`],'covert-guide'],
   [['Zahlungsbetrag und Überziehung','Payment and authorized overdraft'],['Eine Abrechnung zahlt höchstens den fälligen Betrag. Wirklich zahlbar ist der Kassenbestand plus gegebenenfalls erlaubter Überziehungsrahmen, mindestens null. Ein unbeglichener Teil kann als Rückstand verbleiben.','A settlement pays at most the amount due. The amount payable is cash plus any permitted overdraft allowance, floored at zero. An unpaid portion can remain in arrears.'],'liquidity-guide'],
-  [['Schätzung verdeckter Aktionen','Covert action estimate'],['Zur Grundchance addiert das Spiel den Mittelbeitrag (verfügbare Mittel nach Kosten ÷ 6000, begrenzt auf −6 bis +7 Prozentpunkte), die Bilanz vergangener Einsätze (1,2 Prozentpunkte je Nettoerfolg, begrenzt auf ±9), Amtshilfe und den Vorteil der Leitung. Das Resultat wird auf 5–95 % begrenzt.','The game adds the resource contribution (funds after costs ÷ 6000, capped at −6 to +7 percentage points), track record (1.2 points per net success, capped at ±9), office support and command modifiers to the base chance. The result is capped at 5–95%.'],'covert-guide'],
-  [['Politische Bedrohung','Political threat'],['Der Grundwert addiert 30 % des Senatsrückhalts, 20 % der Glaubwürdigkeit, 15 % der Informationen der Opposition, 20 % der Allianzen und 11 % der Ermittlungen. Der Zusatz beträgt 4 % der Summe aus Senatsrückhalt und Allianzen oberhalb von 35, höchstens vier Punkte. Das Spiel begrenzt das Ergebnis auf 0–100 und rundet es.','Add 30% of Senate support, 20% of credibility, 15% of opposition intelligence, 20% of alliances and 11% of investigations. Add 4% of combined Senate support and alliances above 35, capped at four points. The game caps the result at 0–100 and rounds it.'],'help-threat'],
-  [['Machtverhältnis der Klonkriege','Clone Wars power balance'],['Der Grundwert 20 erhält 0,6 × Frontlage, 0,13 × Differenz der Militärstärken, 0,08 × Differenz der Wirtschaftsstärken und 12 × Differenz der kontrollierten Kernsysteme ÷ Gesamtzahl der Kernsysteme. Das Spiel begrenzt den Anteil auf 0–100 und rundet ihn.','The baseline 20 receives 0.6 × front balance, 0.13 × military difference, 0.08 × economic difference, and 12 × difference in controlled core systems ÷ total core systems. The result is capped at 0–100 and rounded.'],'power-guide']
+  [['Schätzung verdeckter Aktionen','Covert action estimate'],[`Zur Grundchance addiert das Spiel den Mittelbeitrag (verfügbare Mittel nach Kosten ÷ ${covert.fundsDivisor}, begrenzt auf ${points(covert.resources[0])} bis +${points(covert.resources[1])} Prozentpunkte), die Bilanz vergangener Einsätze (${points(covert.recordFactor)} Prozentpunkte je Nettoerfolg, begrenzt auf ±${points(covert.recordLimit)}), Amtshilfe und den Vorteil der Leitung. Das Resultat wird auf ${range(covert.chance)} begrenzt.`,`The game adds the resource contribution (funds after costs ÷ ${covert.fundsDivisor}, capped at ${points(covert.resources[0])} to +${points(covert.resources[1])} percentage points), track record (${points(covert.recordFactor)} points per net success, capped at ±${points(covert.recordLimit)}), office support and command modifiers to the base chance. The result is bounded to ${range(covert.chance)}.`],'covert-guide'],
+  [['Politische Bedrohung','Political threat'],[`Der Grundwert addiert ${percent(threat.sup)} des Senatsrückhalts, ${percent(threat.cr)} der Glaubwürdigkeit, ${percent(threat.oi)} der Informationen der Opposition, ${percent(threat.al)} der Allianzen und ${percent(threat.inv)} der Ermittlungen. Der Zusatz beträgt ${percent(bonus.factor)} der Summe aus Senatsrückhalt und Allianzen oberhalb von ${bonus.baseline}, höchstens ${bonus.cap} Punkte. Das Spiel begrenzt das Ergebnis auf 0–100 und rundet es.`,`Add ${percent(threat.sup)} of Senate support, ${percent(threat.cr)} of credibility, ${percent(threat.oi)} of opposition intelligence, ${percent(threat.al)} of alliances and ${percent(threat.inv)} of investigations. Add ${percent(bonus.factor)} of combined Senate support and alliances above ${bonus.baseline}, capped at ${bonus.cap} points. The game caps the result at 0–100 and rounds it.`],'help-threat'],
+  [['Machtverhältnis der Klonkriege','Clone Wars power balance'],[`Der Grundwert ${power.baseline} erhält ${number(power.front)} × Frontlage, ${number(power.military)} × Differenz der Militärstärken, ${number(power.economy)} × Differenz der Wirtschaftsstärken und ${power.core} × Differenz der kontrollierten Kernsysteme ÷ Gesamtzahl der Kernsysteme. Das Spiel begrenzt den Anteil auf 0–100 und rundet ihn.`,`The baseline ${power.baseline} receives ${number(power.front)} × front balance, ${number(power.military)} × military difference, ${number(power.economy)} × economic difference, and ${power.core} × difference in controlled core systems ÷ total core systems. The result is capped at 0–100 and rounded.`],'power-guide']
  ];
  return knowledgeWarCostRules()+knowledgeWarChanceRules()+knowledgeFiscalCreditFormula()+knowledgeImperialPowerFormula()+formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
   knowledgeLink(id,guideLabel(knowledgeTopics.get(id).title))+'</details>').join('');
