@@ -136453,8 +136453,59 @@ function knowledgeBackgroundGuide(){
  return '<section data-kc-universe-background>'+sections.map(([title,body])=>
   '<h4>'+knowledgeHtml(...title)+'</h4><p>'+knowledgeHtml(...body)+'</p>').join('')+'</section>';
 }
+const knowledgeInterfaceTopics=new Set([
+ 'settings-guide','keyboard-guide','ui-intro','ui-training','holonet-guide','news-guide','newspaper-guide'
+]);
+function knowledgeInterfaceMarkup(id){
+ if(id==='settings-guide')return knowledgeSettingsDirectory();
+ if(id==='keyboard-guide')return knowledgeKeyboardDirectory();
+ if(id==='ui-intro'){
+  const info=cinematicIntro.details();
+  const formatClock=seconds=>String(Math.floor(seconds/60))+':'+String(seconds%60).padStart(2,'0');
+  return '<h4>'+knowledgeHtml('Laufzeit und Kapitel','Duration and chapters')+'</h4><p>'+
+   guideEscape(formatClock(info.duration))+' · '+guideEscape(info.scenes.length)+' '+knowledgeHtml('Kapitel','chapters')+'</p>'+
+   '<p>'+knowledgeHtml('Bei einem frischen Start öffnet sich die Introansicht automatisch. Erkennt das Spiel bereits vorhandene Daten, führt es beim nächsten regulären Start ins Hauptmenü. Die Wiedergabe beginnt nach „Start“ und der Vorbereitung. Wenn das Intro-Audio ausgeschaltet ist, heißt die Schaltfläche „Intro starten“. Escape schließt das Intro. Beim Neuladen während eines unterbrochenen Intros erscheint die Startansicht erneut.',
+   'On a fresh launch, the intro opens automatically. If existing data is recognized, a regular return opens the main menu. Playback begins after Start and preparation. With intro audio off, the button reads Start Intro. Escape closes the intro. Reloading during an interrupted intro shows its start screen again.')+'</p>'+
+   '<p>'+knowledgeHtml('Erneut abspielen unter Einstellungen → Hauptmenü → Intro abspielen. Die Option Intro-Audio gilt für Musik und Effekte der Einleitung.',
+   'To replay, open Settings → Main menu → Play Intro. Intro audio controls the introduction’s music and effects.')+'</p>'+
+   '<details><summary>'+knowledgeHtml('Kapitelübersicht','Chapter list')+'</summary><ol>'+
+   info.scenes.slice(0,handbookMode==='full'?info.scenes.length:12).map(([time,de,en])=>
+    '<li>'+guideEscape(formatClock(time))+' · '+knowledgeHtml(de,en)+'</li>').join('')+'</ol></details>';
+ }
+ if(id==='ui-training')return knowledgeTrainingSyllabus();
+ if(id==='holonet-guide'||id==='news-guide'){
+  const names=Object.values(pressReceiverPrograms).map(([de,en])=>tr(de,en));
+  const active=inG&&g?.im&&g?.pn?pressActiveFeeds():['times','markets','republic','separatists'];
+  const feeds=Object.entries(pressFeeds).filter(([key])=>handbookMode==='full'||active.includes(key));
+  const holonet='<section data-kc-holonet-controls><h4>'+knowledgeHtml('Empfänger bedienen','Using the receiver')+'</h4><ul>'+
+   '<li>'+knowledgeHtml('Der senkrechte Frequenzregler wählt den Sender. Ziehe ihn, nutze das Mausrad oder stelle ihn mit den Pfeiltasten ein. Ein einfacher Klick stellt die Frequenz nicht um.',
+    'The vertical frequency tuner selects the station. Drag it, use the mouse wheel, or tune with the arrow keys. A click alone does not change frequency.')+'</li>'+
+   '<li>'+knowledgeHtml('Das waagerechte Karussell wechselt das Programm des eingestellten Senders. Nutze eine horizontale Ziehbewegung oder die Pfeiltasten. Der Empfänger merkt sich die Programmauswahl je Sender.',
+    'The horizontal carousel switches programs on the tuned station. Drag horizontally or use the arrow keys. The receiver remembers the program for each station.')+'</li>'+
+   '<li>'+knowledgeHtml('Über die Einschalttaste steuerst du die Projektion. Ein Senderwechsel kann hörbare und sichtbare Störungen auslösen. Im HoloNet-Menü findest du die Regler für diese Effekte.',
+    'The power button controls the projection. Tuning can cause visible and audible interference. The HoloNet menu contains the settings for these effects.')+'</li></ul></section>';
+  return holonet+'<h4>'+knowledgeHtml('Programme','Programs')+'</h4><ol>'+names.map(name=>'<li>'+guideEscape(name)+'</li>').join('')+'</ol>'+
+   '<h4>'+knowledgeHtml('Nachrichtendienste','News services')+'</h4>'+knowledgeRuleTable([['Sender','Station'],['Kanal','Channel'],['Ausrichtung','Focus']],
+    feeds.map(([id,row])=>[row[0],pressReceiverChannels[id],tr(...row[1])]))+
+   '<details><summary>'+knowledgeHtml('HoloNet-Standardeinstellungen','HoloNet defaults')+'</summary>'+
+   knowledgeRuleTable([['Anzeige oder Effekt','Display or effect'],['Standard','Default']],[
+    ...Object.values(pressHoloLevels).map(([value,de,en])=>[tr(de,en),localizedPercent(value)]),
+    ...Object.values(pressHoloSwitches).map(([value,de,en])=>[tr(de,en),value?tr('Ein','On'):tr('Aus','Off')])
+   ])+'</details>';
+ }
+ if(id==='newspaper-guide')return '<section data-kc-paper-controls><h4>'+knowledgeHtml('Seiten der Zeitung','Newspaper pages')+'</h4><ol>'+
+  pressPageNames.map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ol>'+
+  '<p>'+knowledgeHtml('Ziehe eine obere oder untere Papierecke zur Gegenseite, um umzublättern. Mit der Tastatur erreichst du die obere Ecke per Tab und blätterst mit Enter oder Leertaste.',
+   'Drag a top or bottom corner toward the opposite edge to turn a page. With the keyboard, use Tab to reach the upper corner and Enter or Space to turn.')+'</p>'+
+   '<p>'+knowledgeHtml('Ein kurzer Zug legt das Blatt zurück. Beim Ziehen mit der Maus darf der Zeiger auf der Zielseite über die Papierkante hinaus. Oberhalb, unterhalb und außerhalb des Browserfensters bricht die Bewegung ab. Mit Escape lässt sich ein aktiver Zug abbrechen.',
+    'A short drag returns the sheet to its original position. When dragging with the mouse, you can cross the paper edge on the destination side. Leaving above or below the sheet or leaving the browser window cancels the gesture. Press Escape to cancel an active drag.')+'</p>'+
+  '<p>'+knowledgeHtml('Die Papierdarstellungen kannst du unter Darstellung wechseln. Im Leseoptionsmenü stellst du Papierqualität, Ablagegeschwindigkeit und Geräusche ein. Seite vier bleibt auch mit geöffneten Rätseloptionen scrollbar.',
+   'Use Display style to switch paper editions. Reading options control paper quality, settling speed, and sounds. Page four remains scrollable with the crossword options open.')+'</p></section>';
+ return '';
+}
 function knowledgeRuleMarkup(id,entry){
  if(id==='background-reference')return knowledgeBackgroundGuide();
+ if(knowledgeInterfaceTopics.has(id))return knowledgeInterfaceMarkup(id);
  if(Object.hasOwn(knowledgeStrategyPractices,id))return knowledgeStrategyPractice(id);
  if(['status-meaning','status-cards','command-center'].includes(id))return knowledgeStatusIndicators();
  if(id==='stats-guide'||id==='analysis-guide')return knowledgeStatisticsWorkflow();
@@ -136483,8 +136534,6 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='identity-guide'||id==='investigation-guide')return knowledgeIdentityInvestigations();
  if(id==='loan-guide')return knowledgeFiscalCreditFormula()+knowledgeLoanContracts()+knowledgeDebtSettlement()+knowledgeBankCreditRelationships();
  if(id==='power-guide')return knowledgeImperialPowerFormula();
- if(id==='settings-guide')return knowledgeSettingsDirectory();
- if(id==='keyboard-guide')return knowledgeKeyboardDirectory();
  if(id==='map-guide'||id==='territory-guide')return knowledgeTerritoryDirectory();
  if(id==='ship-reference'||id==='rank-reference')return knowledgeEncyclopediaTable(id);
  if(id==='formula-reference')return knowledgeFormulaArticle();
@@ -136533,48 +136582,6 @@ function knowledgeRuleMarkup(id,entry){
    '<li'+(i+1===current?' aria-current="step"':'')+'>'+(knowledgeVisible(links[i])?knowledgeLink(links[i],tr(...label)):knowledgeHtml(...label))+
    (i+1===current?' <small>'+knowledgeHtml('Aktuelle Epoche','Current era')+'</small>':'')+'</li>').join('')+'</ol>'+knowledgeEraTransitions();
  }
- if(id==='ui-intro'){
-  const info=cinematicIntro.details();
-  const formatClock=seconds=>String(Math.floor(seconds/60))+':'+String(seconds%60).padStart(2,'0');
-  return '<h4>'+knowledgeHtml('Laufzeit und Kapitel','Duration and chapters')+'</h4><p>'+
-   guideEscape(formatClock(info.duration))+' · '+guideEscape(info.scenes.length)+' '+knowledgeHtml('Kapitel','chapters')+'</p>'+
-   '<p>'+knowledgeHtml('Bei einem frischen Start öffnet sich die Introansicht automatisch. Erkennt das Spiel bereits vorhandene Daten, führt es beim nächsten regulären Start ins Hauptmenü. Die Wiedergabe beginnt nach „Start“ und der Vorbereitung. Wenn das Intro-Audio ausgeschaltet ist, heißt die Schaltfläche „Intro starten“. Escape schließt das Intro. Beim Neuladen während eines unterbrochenen Intros erscheint die Startansicht erneut.',
-   'On a fresh launch, the intro opens automatically. If existing data is recognized, a regular return opens the main menu. Playback begins after Start and preparation. With intro audio off, the button reads Start Intro. Escape closes the intro. Reloading during an interrupted intro shows its start screen again.')+'</p>'+
-   '<p>'+knowledgeHtml('Erneut abspielen unter Einstellungen → Hauptmenü → Intro abspielen. Die Option Intro-Audio gilt für Musik und Effekte der Einleitung.',
-   'To replay, open Settings → Main menu → Play Intro. Intro audio controls the introduction’s music and effects.')+'</p>'+
-   '<details><summary>'+knowledgeHtml('Kapitelübersicht','Chapter list')+'</summary><ol>'+
-   info.scenes.slice(0,handbookMode==='full'?info.scenes.length:12).map(([time,de,en])=>
-    '<li>'+guideEscape(formatClock(time))+' · '+knowledgeHtml(de,en)+'</li>').join('')+'</ol></details>';
- }
- if(id==='ui-training')return knowledgeTrainingSyllabus();
- if(id==='holonet-guide'||id==='news-guide'){
-  const names=Object.values(pressReceiverPrograms).map(([de,en])=>tr(de,en));
-  const active=inG&&g?.im&&g?.pn?pressActiveFeeds():['times','markets','republic','separatists'];
-  const feeds=Object.entries(pressFeeds).filter(([key])=>handbookMode==='full'||active.includes(key));
-  const holonet='<section data-kc-holonet-controls><h4>'+knowledgeHtml('Empfänger bedienen','Using the receiver')+'</h4><ul>'+
-   '<li>'+knowledgeHtml('Der senkrechte Frequenzregler wählt den Sender. Ziehe ihn, nutze das Mausrad oder stelle ihn mit den Pfeiltasten ein. Ein einfacher Klick stellt die Frequenz nicht um.',
-    'The vertical frequency tuner selects the station. Drag it, use the mouse wheel, or tune with the arrow keys. A click alone does not change frequency.')+'</li>'+
-   '<li>'+knowledgeHtml('Das waagerechte Karussell wechselt das Programm des eingestellten Senders. Nutze eine horizontale Ziehbewegung oder die Pfeiltasten. Der Empfänger merkt sich die Programmauswahl je Sender.',
-    'The horizontal carousel switches programs on the tuned station. Drag horizontally or use the arrow keys. The receiver remembers the program for each station.')+'</li>'+
-   '<li>'+knowledgeHtml('Über die Einschalttaste steuerst du die Projektion. Ein Senderwechsel kann hörbare und sichtbare Störungen auslösen. Im HoloNet-Menü findest du die Regler für diese Effekte.',
-    'The power button controls the projection. Tuning can cause visible and audible interference. The HoloNet menu contains the settings for these effects.')+'</li></ul></section>';
-  return holonet+'<h4>'+knowledgeHtml('Programme','Programs')+'</h4><ol>'+names.map(name=>'<li>'+guideEscape(name)+'</li>').join('')+'</ol>'+
-   '<h4>'+knowledgeHtml('Nachrichtendienste','News services')+'</h4>'+knowledgeRuleTable([['Sender','Station'],['Kanal','Channel'],['Ausrichtung','Focus']],
-    feeds.map(([id,row])=>[row[0],pressReceiverChannels[id],tr(...row[1])]))+
-   '<details><summary>'+knowledgeHtml('HoloNet-Standardeinstellungen','HoloNet defaults')+'</summary>'+
-   knowledgeRuleTable([['Anzeige oder Effekt','Display or effect'],['Standard','Default']],[
-    ...Object.values(pressHoloLevels).map(([value,de,en])=>[tr(de,en),localizedPercent(value)]),
-    ...Object.values(pressHoloSwitches).map(([value,de,en])=>[tr(de,en),value?tr('Ein','On'):tr('Aus','Off')])
-   ])+'</details>';
- }
- if(id==='newspaper-guide')return '<section data-kc-paper-controls><h4>'+knowledgeHtml('Seiten der Zeitung','Newspaper pages')+'</h4><ol>'+
-  pressPageNames.map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ol>'+
-  '<p>'+knowledgeHtml('Ziehe eine obere oder untere Papierecke zur Gegenseite, um umzublättern. Mit der Tastatur erreichst du die obere Ecke per Tab und blätterst mit Enter oder Leertaste.',
-   'Drag a top or bottom corner toward the opposite edge to turn a page. With the keyboard, use Tab to reach the upper corner and Enter or Space to turn.')+'</p>'+
-   '<p>'+knowledgeHtml('Ein kurzer Zug legt das Blatt zurück. Beim Ziehen mit der Maus darf der Zeiger auf der Zielseite über die Papierkante hinaus. Oberhalb, unterhalb und außerhalb des Browserfensters bricht die Bewegung ab. Mit Escape lässt sich ein aktiver Zug abbrechen.',
-    'A short drag returns the sheet to its original position. When dragging with the mouse, you can cross the paper edge on the destination side. Leaving above or below the sheet or leaving the browser window cancels the gesture. Press Escape to cancel an active drag.')+'</p>'+
-  '<p>'+knowledgeHtml('Die Papierdarstellungen kannst du unter Darstellung wechseln. Im Leseoptionsmenü stellst du Papierqualität, Ablagegeschwindigkeit und Geräusche ein. Seite vier bleibt auch mit geöffneten Rätseloptionen scrollbar.',
-   'Use Display style to switch paper editions. Reading options control paper quality, settling speed, and sounds. Page four remains scrollable with the crossword options open.')+'</p></section>';
  if(id==='crossword-guide')return '<section data-kc-crossword-config><h4>'+knowledgeHtml('Konfiguration und Statistik','Configuration and statistics')+'</h4>'+
   knowledgeRuleTable([['Einstellung','Setting'],['Verfügbare Werte','Available values']],[
    [tr('Thema','Theme'),Object.values(pressPuzzleThemes).map(pair=>tr(...pair)).join(' · ')],
