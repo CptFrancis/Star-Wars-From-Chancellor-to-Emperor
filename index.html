@@ -135909,8 +135909,56 @@ function knowledgeMissionWorkflow(){
   '<p>'+knowledgeHtml('Die Liste beschreibt die Grundrolle. Fraktion, Epoche, Ziel, Strategie und Rang entscheiden über die konkrete Freigabe. Bei einer diplomatischen Übernahme gilt die diplomatische Leitungsrolle.',
    'The list gives the default role. Faction, era, target, strategy and grade determine actual eligibility. A diplomatic takeover uses the diplomacy lead role.')+'</p></details></section>';
 }
+function knowledgeProfileWorkflow(){
+ return '<section data-kc-profile-workflow><h4>'+knowledgeHtml('Ein Charakterprofil lesen','Read a character profile')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Öffne Charaktere, wähle eine sichtbare Fraktion und eine Person. Prüfe gemeldeten Dienststatus, Fraktion, Organisation, Rang und Amt. Die Rolle im Dossier beschreibt den verfügbaren Bericht. Die Zuständigkeit für neue Aufträge steht im aktuellen Profil und beim konkreten Angebot.',
+   'Open Characters, select a visible faction and person, and review reported service status, faction, organization, grade, and office. A dossier role reflects the available record. The current profile and individual offer show authority for new assignments.')+'</li>'+
+  '<li>'+knowledgeHtml('Vergleiche aktuelle Loyalität, Vertrauen, Einfluss, Zusammenarbeit, Erfahrung und Anspannung. Aktionen können einzelne Werte unterschiedlich verändern. Der Beziehungsverlauf zeigt erfasste Änderungen mit Runde und auslösendem Ereignis, soweit bekannt. Hintergründe und historische Ränge sind als Referenz getrennt.',
+   'Compare current loyalty, trust, influence, cooperation, experience, and pressure. An action can affect those metrics differently. Relationship history shows recorded changes with their turn and triggering event when known. Background and historical grades are separate references.')+'</li>'+
+  '<li>'+knowledgeHtml('Eine Figur kann grundsätzlich aktiv sein und vorübergehend reisen, sich erholen oder einen laufenden Auftrag haben. Prüfe deshalb die Schaltflächen für Gespräch, Entsendung und Personalentscheidungen. Unbekannte oder vertrauliche Informationen werden aus der gewählten Perspektive eingeschränkt.',
+   'A generally active character can be traveling, recovering, or already assigned. Review the available controls for contact, deployment, and personnel actions. Unknown or classified details are limited by the selected perspective.')+'</li></ol>'+
+  '<p data-kc-personality>'+knowledgeHtml('Bei Figuren mit einem individuellen Profil stehen Stärke, Herausforderung, Motivation, Überzeugung und wichtigste Bindung. Andere Dossiers beschreiben den Rollenschwerpunkt. Die Belastungsgrenze und politische Interessen helfen, unterschiedliche Reaktionen auf dieselbe Entscheidung zu verstehen. Eine bestätigte Personalentscheidung kann je nach Figur auch eine Weigerung oder eine Änderung des Vertrauens auslösen.',
+   'Characters with an individual profile show strengths, challenges, motivations, convictions, and primary allegiance. Other dossiers describe the role focus. Strain thresholds and political interests help explain why two characters can respond differently to the same decision. A confirmed personnel decision may also trigger a refusal or a change in trust, depending on the character.')+'</p></section>';
+}
+function knowledgeRankLadders(){
+ const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ const revealAll=handbookMode==='full';
+ const publicOrganizations=['executive','senate','alderaanRoyal','bank','trade','republicArmy','republicFleet',
+  'confederacy','separatistFleet','jedi','clone','cloneCommandos','cloneInfantry','cloneRecon','jediInitiates','jediApprentices'];
+ if(imperial)publicOrganizations.push('imperialAdmin','imperialCourt','imperialArmy','imperialFleet','imperialIntelligence',
+  'isb','inquisitors','science','resistance','rebelFleet');
+ const organizations=Object.entries(hierarchyRungs).filter(([id])=>revealAll||publicOrganizations.includes(id));
+ const positions=Object.entries(hierarchyOffices).filter(([,office])=>office[2].some(id=>{
+  const rank=hierarchyRanks.get(id);
+  return rank&&(revealAll||publicOrganizations.includes(rank.org));
+ }));
+ return '<section data-kc-rank-ladders><h4>'+knowledgeHtml('Laufbahnen und Ämter','Career ladders and offices')+'</h4>'+
+  '<p>'+knowledgeHtml('Die Stufen gelten innerhalb einer Laufbahn. Ein gleicher Titel oder eine gleiche Stufennummer in zwei Organisationen gibt nicht automatisch dieselbe Zuständigkeit. Ränge bleiben von der tatsächlichen Amtsbesetzung getrennt. Persönliche Laufbahngrenzen und die Lage der Figur schränken Angebote ein.',
+   'Grades apply within each career. The same title or grade number in two organizations does not automatically grant the same authority. Grade remains distinct from appointment. Personal career limits and the character’s current situation can restrict offers.')+'</p>'+
+  '<p>'+knowledgeHtml('Die Staatsführung enthält das höchste Amt der jeweiligen Epoche. Der Senat, das Königshaus von Alderaan und der Bankenrat haben eigene Laufbahnen. Republik, Separatisten, Imperium und Allianz führen getrennte Armeen und Flotten. Rangstufen, Ämter und Freigaben ändern sich mit dem Wechsel der Organisation oder Epoche.',
+   'The head-of-state career contains the highest office of each era. The Senate, Royal House of Alderaan, and Banking Council have their own ladders. The Republic, Separatists, Empire, and Alliance have separate armies and fleets. Grades, offices, and permissions can change when an organization or era changes.')+'</p>'+
+  '<details><summary>'+knowledgeHtml('Rangstufen pro Organisation','Grades by organization')+'</summary><dl>'+
+  organizations.map(([id,rows])=>'<dt data-kc-ladder="'+guideEscape(id)+'"><strong>'+knowledgeHtml(...hierarchyOrganizations[id])+'</strong></dt><dd>'+
+   rows.filter(([key])=>imperial||key!=='emperor').map(([key,de,en])=>guideEscape(hierarchyRanks.get(key).level+' · '+tr(de,en))).join(' / ')+'</dd>').join('')+'</dl></details>'+
+  '<details><summary>'+knowledgeHtml('Zulässige Ränge für ein Amt','Grades eligible for an office')+'</summary><dl>'+
+  positions.map(([id,[de,en,grades]])=>'<dt data-kc-rank-office="'+guideEscape(id)+'"><strong>'+knowledgeHtml(de,en)+'</strong></dt><dd>'+
+   grades.filter(key=>{const rank=hierarchyRanks.get(key);return rank&&(revealAll||publicOrganizations.includes(rank.org));})
+    .map(key=>guideEscape(tr(...hierarchyRanks.get(key).label))).join(' / ')+'</dd>').join('')+'</dl></details></section>';
+}
+function knowledgeIndependentActions(){
+ return '<section data-kc-independent-actors><h4>'+knowledgeHtml('Eigenständiges Handeln erkennen','Recognize independent action')+'</h4><dl>'+
+  '<dt>'+knowledgeHtml('Eigenständige Initiative','Independent initiative')+'</dt><dd>'+
+  knowledgeHtml('Eine Figur kann eine Lagekarte auslösen, wenn ihre Epoche, Verfügbarkeit und Bedingungen erfüllt sind. Das Spiel wählt die Karte; die angebotene Antwort entscheidest du. Andere persönliche Entwicklungen laufen bei der Abrechnung ab und erscheinen als Meldung oder Protokolleintrag.',
+   'A character can trigger a briefing card when their era, availability, and conditions allow it. The game selects the card and you choose the offered response. Other personal developments resolve during settlement and appear as alerts or log entries.')+'</dd>'+
+  '<dt>'+knowledgeHtml('Bestätigter Auftrag','Confirmed assignment')+'</dt><dd>'+
+  knowledgeHtml('Ein Vorschlag oder eine Beratung entsendet niemanden. Prüfe den konkreten Auftrag und bestätige ihn im Spiel. Ein gültiger genehmigter Auftrag bindet Führung und weitere zugeteilte Kräfte.',
+   'A suggestion or consultation does not deploy anyone. Review the order and confirm it in the game. A valid authorized assignment commits its lead and assigned forces.')+'</dd>'+
+  '<dt>'+knowledgeHtml('Passive Änderung','Passive change')+'</dt><dd>'+
+  knowledgeHtml('Erholung, Rückkehr und laufende Verwaltung können mit der Runde fortschreiten. Die verfügbare Hilfe erklärt Auswirkungen und Grenzen. Sie löst keine Aktion und keine Rollenänderung aus.',
+   'Recovery, return travel, and routine administration can advance with the turn. The handbook explains their effects and limits without triggering an action or a change of role.')+'</dd></dl></section>';
+}
 function knowledgePersonnelRules(id){
- if(id==='authority-guide')return knowledgePlayerAuthority()+knowledgeTransferGuide();
+ if(id==='authority-guide')return knowledgePlayerAuthority()+knowledgeTransferGuide()+knowledgeIndependentActions();
  if(id==='help-contact'||id==='holo-comms')return knowledgeContactDirectory()+knowledgeHologramWorkflow();
  if(id==='audiences-guide')return knowledgeContactDirectory()+knowledgeAudienceWorkflow();
  if(id==='relations-guide')return '<section data-kc-relationship-rules><h4>'+knowledgeHtml('Werte im Profil','Profile metrics')+'</h4><dl>'+
@@ -136343,6 +136391,8 @@ function knowledgeRuleMarkup(id,entry){
  if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis()+
   (id==='help-credits'?knowledgeCreditLossWorkflow():'');
  if(id==='faction-reference')return knowledgeFactionWorkflow();
+ if(['characters','personnel-guide','character-reference'].includes(id))return knowledgeProfileWorkflow();
+ if(['ranks-guide','rank-reference','hierarchy'].includes(id))return knowledgeRankLadders();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
  if(id==='conquest-guide'||id==='operations-guide')return knowledgeConquestWorkflow()+knowledgeMissionWorkflow()+knowledgeWarLogistics();
  if(id==='military-strategy')return knowledgeWarLogistics()+knowledgeWarChanceRules()+knowledgeWarCostRules();
