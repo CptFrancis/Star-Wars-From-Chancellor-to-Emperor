@@ -135431,6 +135431,29 @@ function knowledgeRepublicEndings(){
   knowledgeRuleTable([['Ergebnis','Outcome'],['Bedingung bei der Prüfung','Condition at the check']],
    rules.map(([key,de,en])=>[localizeText(EN[key][0]),tr(de,en)]))+'</details>';
 }
+function knowledgeCrosswordScoring(){
+ const actions={
+  'check-letter':['Markiert Fehler im ausgewählten Feld.','Marks errors in the selected cell.'],
+  'check-word':['Prüft die vorhandenen Buchstaben im ausgewählten Wort.','Checks the filled letters in the selected word.'],
+  'check-grid':['Prüft die vorhandenen Buchstaben im gesamten Raster.','Checks the filled letters across the grid.'],
+  hint:['Gibt einen Hinweis im ausgewählten Wort. Die Hilfe wird gezählt.','Gives a hint in the selected word and counts it as assistance.'],
+  'reveal-letter':['Trägt den richtigen Buchstaben ein und zählt als Hilfe.','Fills in the correct letter and counts as assistance.'],
+  'reveal-word':['Trägt das richtige Wort ein und zählt als Hilfe.','Fills in the correct word and counts as assistance.'],
+  'reveal-grid':['Füllt das Raster aus. Die Auflösung zählt nicht als gelöstes Rätsel.','Fills the grid. A revealed solution does not count as a solved crossword.'],
+  reset:['Leert die bisherigen Eingaben nach Bestätigung.','Clears existing entries after confirmation.']
+ };
+ return '<div data-kc-crossword-scoring><details><summary>'+knowledgeHtml('Rätsel prüfen und Hilfen','Checking and assistance')+'</summary>'+
+  knowledgeRuleTable([['Schaltfläche','Button'],['Wirkung','Effect']],pressPuzzleControls.map(([id,de,en])=>[tr(de,en),tr(...actions[id])]))+'</details>'+
+  '<details><summary>'+knowledgeHtml('So entstehen die neun Kennzahlen','How the nine statistics are counted')+'</summary><ul>'+
+  '<li>'+knowledgeHtml('Begonnen zählt die erfassten Rätseltage seit dem letzten Statistikreset. Gelöst umfasst selbst gelöste und mit Hilfe gelöste Rätsel. Die Erfolgsquote teilt gelöste durch begonnene Rätseltage.',
+    'Started counts crossword dates recorded since the last statistics reset. Solved includes independent and assisted solves. The success rate divides solved dates by started dates.')+'</li>'+
+  '<li>'+knowledgeHtml('Die aktuelle und längste Serie zählen aufeinanderfolgende gewertete Tagesrätsel. Die aktuelle Serie endet, wenn das letzte gewertete Rätsel älter als gestern ist.',
+    'Current and longest streaks count consecutive eligible daily crossword dates. The current streak ends when the latest eligible solve is older than yesterday.')+'</li>'+
+  '<li>'+knowledgeHtml('Durchschnitt und Bestzeit verwenden gewertete Tagesrätsel, die beim ersten Versuch mit Stoppuhr und ohne Hilfe gelöst wurden. Persönliche Rekorde führen den schnellsten gültigen Versuch je Thema, Art, Schwierigkeit, Raster und Sprache.',
+    'Average time and best time use eligible daily puzzles solved independently on the first attempt with the stopwatch enabled. Personal records keep the fastest valid result for each theme, type, difficulty, grid size and language.')+'</li>'+
+  '<li>'+knowledgeHtml('Hinweise zählt die verwendeten Hilfen. Wenn du eine begonnene Konfiguration ersetzt oder ein Archivrätsel startest, zählt dieser Versuch weder für Serien noch für Bestzeiten.',
+    'Hints counts the assistance used. Replacing a started configuration or starting an archived crossword excludes that attempt from streaks and personal bests.')+'</li></ul></details></div>';
+}
 function knowledgeEndingRules(){
  const canDescribeImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
  const available=inG&&g?.campaign&&g?.im;
@@ -135586,6 +135609,8 @@ function knowledgeRuleMarkup(id,entry){
   pressPageNames.map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ol>'+
   '<p>'+knowledgeHtml('Ziehe eine obere oder untere Papierecke zur Gegenseite, um umzublättern. Mit der Tastatur erreichst du die obere Ecke per Tab und blätterst mit Enter oder Leertaste.',
    'Drag a top or bottom corner toward the opposite edge to turn a page. With the keyboard, use Tab to reach the upper corner and Enter or Space to turn.')+'</p>'+
+   '<p>'+knowledgeHtml('Ein kurzer Zug legt das Blatt zurück. Beim Ziehen mit der Maus darf der Zeiger auf der Zielseite über die Papierkante hinaus. Oberhalb, unterhalb und außerhalb des Browserfensters bricht die Bewegung ab. Mit Escape lässt sich ein aktiver Zug abbrechen.',
+    'A short drag returns the sheet to its original position. When dragging with the mouse, you can cross the paper edge on the destination side. Leaving above or below the sheet or leaving the browser window cancels the gesture. Press Escape to cancel an active drag.')+'</p>'+
   '<p>'+knowledgeHtml('Die Papierdarstellungen kannst du unter Darstellung wechseln. Im Leseoptionsmenü stellst du Papierqualität, Ablagegeschwindigkeit und Geräusche ein. Seite vier bleibt auch mit geöffneten Rätseloptionen scrollbar.',
    'Use Display style to switch paper editions. Reading options control paper quality, settling speed, and sounds. Page four remains scrollable with the crossword options open.')+'</p></section>';
  if(id==='crossword-guide')return '<section data-kc-crossword-config><h4>'+knowledgeHtml('Konfiguration und Statistik','Configuration and statistics')+'</h4>'+
@@ -135597,7 +135622,7 @@ function knowledgeRuleMarkup(id,entry){
   ])+'<p>'+knowledgeHtml('Das Tagesrätsel folgt dem lokalen Kalendertag. Kalender und Archiv öffnen frühere Rätsel. Die Stoppuhr ist optional.',
    'The daily crossword follows the local calendar day. The calendar and archive open earlier crosswords. The stopwatch is optional.')+'</p>'+
   '<p>'+knowledgeHtml('Die Rätselstatistik und ihre Datei sind vom Kampagnenspielstand getrennt. „Nur Statistik zurücksetzen“ und „Rätselprofil zurücksetzen“ betreffen jeweils den in der Schaltfläche genannten Umfang.',
-   'Crossword statistics and their file are separate from campaign saves. Reset Statistics Only and Reset Crossword Profile affect the scope indicated by each button.')+'</p></section>';
+   'Crossword statistics and their file are separate from campaign saves. Reset Statistics Only and Reset Crossword Profile affect the scope indicated by each button.')+'</p>'+knowledgeCrosswordScoring()+'</section>';
  if(id==='difficulty-guide')return difficultyRowsFor(true,inG&&g?g.d:difficultyNormal,false);
  if(id==='help-order'&&inG&&!g?.im?.on&&g?.o6&&g?.campaign&&g.pn?.[1]){
   return knowledgeOrderReadiness();
@@ -141627,6 +141652,11 @@ function pressPuzzleGridMarkup(record,mode='interactive'){
  return '<div class="press-grid-scroll" tabindex="0" aria-label="'+tr('Kreuzworträtselraster','Crossword grid')+'"><div class="press-grid" style="--cells:'+
   grid.size+';--puzzle-zoom:'+(interactive?pressPuzzleZoom:1)+'">'+body+'</div></div><div class="press-clue-lists">'+directions+'</div>';
 }
+const pressPuzzleControls=[
+ ['check-letter','Buchstaben prüfen','Check letter'],['check-word','Wort prüfen','Check word'],['check-grid','Rätsel prüfen','Check crossword'],
+ ['hint','Hinweis','Hint'],['reveal-letter','Buchstaben zeigen','Reveal letter'],['reveal-word','Wort zeigen','Reveal word'],
+ ['reveal-grid','Auflösen','Reveal crossword'],['reset','Zurücksetzen','Reset']
+];
 function pressPuzzleMarkup({print=false,mode='clean'}={}){
  const today=pressDay(),day=print?today:(pressPuzzleDay||today),record=pressVault().days[day];
  const label=tr('Das tägliche Kreuzworträtsel','The daily crossword');
@@ -141635,11 +141665,7 @@ function pressPuzzleMarkup({print=false,mode='clean'}={}){
   const copy=record||pressCreatePuzzle(today,pressPuzzleConfig(pressVault().defaults),null,true);
   return intro+pressPuzzleGridMarkup(copy,mode);
  }
- const controls=[
-  ['check-letter','Buchstaben prüfen','Check letter'],['check-word','Wort prüfen','Check word'],['check-grid','Rätsel prüfen','Check crossword'],
-  ['hint','Hinweis','Hint'],['reveal-letter','Buchstaben zeigen','Reveal letter'],['reveal-word','Wort zeigen','Reveal word'],
-  ['reveal-grid','Auflösen','Reveal crossword'],['reset','Zurücksetzen','Reset']
- ];
+
  const grid=record?'<div class="press-puzzle-status"><b>'+pressPuzzleStatus(record)+'</b><span data-puzzle-progress></span>'+
   (record.config.timer?'<output data-puzzle-timer>'+pressPuzzleDuration(record.elapsed)+'</output>':'')+'</div>'+
   (record.config.language!==gameLanguage?'<p>'+tr('Das begonnene Rätsel bleibt in seiner ursprünglichen Sprache.',
@@ -141647,7 +141673,7 @@ function pressPuzzleMarkup({print=false,mode='clean'}={}){
   '<p class="press-active-clue" data-puzzle-clue></p>'+pressPuzzleGridMarkup(record)+
   '<p class="press-grid-keys">'+tr('Pfeiltasten für Felder · Eingabetaste für die Richtung · Bild auf und ab für Wörter',
    'Arrow keys move cells · Enter switches direction · Page Up and Down choose words')+'</p>'+
-  '<div class="press-puzzle-actions">'+controls.map(([id,de,en])=>'<button type="button" data-puzzle-action="'+id+'" '+
+  '<div class="press-puzzle-actions">'+pressPuzzleControls.map(([id,de,en])=>'<button type="button" data-puzzle-action="'+id+'" '+
    (record.status!=='playing'?'disabled':'')+'>'+tr(de,en)+'</button>').join('')+
   '<label>'+tr('Rasterzoom','Grid zoom')+' <input type="range" min="1" max="2" step=".1" value="'+pressPuzzleZoom+'" data-puzzle-zoom></label></div>'+
   (record.status==='playing'?'<details><summary>'+tr('Konfiguration ändern','Change configuration')+'</summary>'+pressPuzzleSettingsMarkup(day,record)+'</details>':''):
