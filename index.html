@@ -97853,18 +97853,19 @@ function characterMissionEffects(lead,role,viewer){
  return {success:C(Math.round((skill-6)/2),-4,6),risk:C(Math.round((6-skill)/3),-4,2)};
 }
 const agencyLeadEffects=(row,lead,viewer)=>characterMissionEffects(lead,agencySpecialtyRoles[missions.indexOf(row)]??'intel',viewer);
+const agencyMissionLimits={active:7,success:[25,96],risk:[6,69]};
 function missionChance(row,lead,viewer){
  const c=g.im.c,r=c.rebels;
- return C(Math.round(row[4]+(c[row[0]]-35)*.6+c.security*2-r.stealth*.12+DF[g.d].agencySuccess+fiscalStrategicSupport('imp','intelligence')+agencyLeadEffects(row,lead,viewer).success),25,96);
+ return C(Math.round(row[4]+(c[row[0]]-35)*.6+c.security*2-r.stealth*.12+DF[g.d].agencySuccess+fiscalStrategicSupport('imp','intelligence')+agencyLeadEffects(row,lead,viewer).success),...agencyMissionLimits.success);
 }
 function missionRisk(row,lead,viewer){
  const c=g.im.c;
- return C(Math.round(22+c.rebels.infiltration*.3-c.security*3 +DF[g.d].agencyRisk+(row[2]>=400?7:0)+agencyLeadEffects(row,lead,viewer).risk),6,69);
+ return C(Math.round(22+c.rebels.infiltration*.3-c.security*3 +DF[g.d].agencyRisk+(row[2]>=400?7:0)+agencyLeadEffects(row,lead,viewer).risk),...agencyMissionLimits.risk);
 }
 function assignMission(i,lead){
  if(!g?.im.on||warBlocked())return;
  const c=g.im.c,row=missions[i];
- if(!row||c.used['mission'+row[0]]===g.r||c.missions.length>=7||c.missions.some(m=>m.i===i)||row[8]&&!row[8]())return;
+ if(!row||c.used['mission'+row[0]]===g.r||c.missions.length>=agencyMissionLimits.active||c.missions.some(m=>m.i===i)||row[8]&&!row[8]())return;
  const assignment=holoAgencyAssignment(i,lead);
  if(!assignment)return;
  const chance=missionChance(row,assignment.lead),risk=missionRisk(row,assignment.lead);
@@ -97918,7 +97919,7 @@ function agencyPanel(agency){
   tr('Verbleibend','Remaining')+' '+duration(Math.max(0,job.due-c.turn))+' · <span data-untranslated>'+holoAgencyLeadLabel(job)+'</span></li>').join('')+'</ul>':''}
  <label data-untranslated>${tr('Einsatzleitung für neue Aufträge','Lead for new assignments')}
  ${warSelect('agency-lead',[...available.map(id=>[id,guideEscape(warFleetOfficerLabel(id,'imp'))]),['',holoSafe('Behördenteam','Agency team')]],available[0]??'')}</label>
- ${missions.map((row,i)=>row[0]===agency?`<button class="ch" data-untranslated data-agency-order="${i}" ${c.used['mission'+agency]===g.r||c.missions.some(m=>m.i===i)||c.missions.length>=7||i===13&&!holoAgencyReady('vader')||row[8]&&!row[8]()||!treasuryCanSpend('imp',row[2])?'disabled':''}>${guideEscape(localizeText(row[1]))} · ${credit(row[2])} · ${duration(row[3])} <span data-agency-odds></span></button>`:'').join('')}
+ ${missions.map((row,i)=>row[0]===agency?`<button class="ch" data-untranslated data-agency-order="${i}" ${c.used['mission'+agency]===g.r||c.missions.some(m=>m.i===i)||c.missions.length>=agencyMissionLimits.active||i===13&&!holoAgencyReady('vader')||row[8]&&!row[8]()||!treasuryCanSpend('imp',row[2])?'disabled':''}>${guideEscape(localizeText(row[1]))} · ${credit(row[2])} · ${duration(row[3])} <span data-agency-odds></span></button>`:'').join('')}
  <button data-untranslated onclick="takeAgencyTraining('${agency}')">${tr('Personal ausbilden','Train personnel')} (${credit(260)})</button>`);
  const picker=$('#mn select[name=agency-lead]');
  const buttons=[...$('#mn').querySelectorAll('[data-agency-order]')];
@@ -135967,6 +135968,19 @@ function knowledgeConquestWorkflow(){
   '<p>'+knowledgeHtml('Aufklärung, Verteidigung, Blockade und humanitäre Hilfe haben eigene Wirkungen. Ein Teilerfolg oder eine erfolgreiche Blockade überträgt keinen Planeten. Nach einem Einsatz können Kräfte für Erholung oder Reparaturen vorübergehend gebunden bleiben.',
    'Reconnaissance, defense, blockade, and humanitarian aid have their own effects. A partial success or successful blockade does not transfer a world. Forces can remain committed for recovery or repairs after an operation.')+'</p></section>';
 }
+function knowledgeAgencyMissionGuide(){
+ if(!knowledgeVisible('imperial-rule'))return '';
+ const bounds=kind=>localizedPercentRange(...agencyMissionLimits[kind]);
+ return '<section data-kc-agency-missions><h4>'+knowledgeHtml('Imperiale Geheimmissionen','Imperial classified assignments')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Wähle die zuständige Behörde und das Missionsziel in der imperialen Ansicht. Pro Runde kann jede Behörde eine Mission genehmigen. Gleichzeitig können höchstens '+agencyMissionLimits.active+' Missionen laufen. Ein bereits laufender Auftrag desselben Typs belegt die Option.',
+   'Choose the responsible agency and objective in the Imperial view. Each agency can authorize one mission per turn. Up to '+agencyMissionLimits.active+' missions can run at once. An assignment of the same type makes the option unavailable until it resolves.')+'</li>'+
+  '<li>'+knowledgeHtml('Prüfe die verfügbare Leitung, Voraussetzungen und Mittel vor Bestätigung. Dabei werden Zieltermin und Werte der Mission erfasst. Eine passende Leitungsrolle kann die Auswertung beeinflussen.',
+   'Review the eligible lead, requirements, and funds before confirmation. This records the due turn and resolution values. A suitable specialty can affect the outcome.')+'</li>'+
+  '<li>'+knowledgeHtml('Die tatsächliche Erfolgschance liegt bei '+bounds('success')+', das Aufdeckungsrisiko zwischen '+bounds('risk')+'. Erfolg und Aufdeckung werden unabhängig ausgewertet. Das berechtigte Protokoll zeigt das Ergebnis.',
+   'Actual success chance ranges across '+bounds('success')+' and exposure risk from '+bounds('risk')+'. Success and exposure are resolved independently. The authorized log shows the result.')+'</li>'+
+  '<li>'+knowledgeHtml('Wird die Leitung unverfügbar oder entfällt die Zielvoraussetzung, kann der Auftrag abgebrochen werden. Ein geheimer Auftrag zeigt im öffentlichen Profil nur die freigegebenen Angaben.',
+   'If the lead becomes unavailable or the target requirement ceases to apply, the assignment can be cancelled. A classified assignment exposes only the permitted details in the public profile.')+'</li></ol></section>';
+}
 function knowledgeMissionWorkflow(){
  const imperial=knowledgeVisible('imperial-rule');
  const roles=Object.entries(warTypes).filter(([id])=>id!=='raid'&&(imperial||id!=='jedi'));
@@ -136059,7 +136073,7 @@ function knowledgePersonnelRules(id){
   '<li>'+knowledgeHtml('Wähle die Einsatzleitung vor dem Stab. Jede Person kann eine Stelle besetzen und Unterstützungsrollen müssen verschieden sein.',
    'Choose the commander before assigning staff. Each officer may fill one position, and support roles must be distinct.')+'</li>'+
   '<li>'+knowledgeHtml('Rückreise, Erholung und weitere Bindungen können einen sofortigen Wechsel verhindern. Im Spiel prüfen Personalprofil und Planer die Verfügbarkeit für den konkreten Auftrag.',
-   'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>'+(id==='missions-guide'?knowledgeMissionWorkflow():'');
+   'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>'+(id==='missions-guide'?knowledgeMissionWorkflow()+knowledgeAgencyMissionGuide():'');
 }
 function knowledgeCampaignStart(){
  return '<section data-kc-campaign-start><h4>'+knowledgeHtml('Rolle und Spielziel','Your role and objective')+'</h4><ol>'+
@@ -136572,7 +136586,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='saves-guide')return knowledgeSaveWorkflow();
  if(id==='mandalore-guide')return knowledgeMandaloreRules();
  if(id==='shadow-collective')return knowledgeShadowThreatGuide()+knowledgeMandaloreRules();
- if(id==='covert-guide')return knowledgeCovertDirectory();
+ if(id==='covert-guide')return knowledgeCovertDirectory()+knowledgeAgencyMissionGuide();
  if(['help-contact','holo-comms','audiences-guide','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['basics','first-start','first-turn'].includes(id))return knowledgeCampaignStart();
  if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
