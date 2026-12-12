@@ -119033,13 +119033,17 @@ function fiscalTerritoryRevenue(){
  });
  return revenue.map(Math.round);
 }
+const fiscalIncomeRates={surcharge:.12,trade:.09};
+function fiscalIncomeParts(base,territory,withSurcharge,withTrade){
+ const surcharge=Math.round(base*(withSurcharge?fiscalIncomeRates.surcharge:0));
+ const trade=withTrade?Math.round(base*fiscalIncomeRates.trade):0;
+ return {income:base+territory+surcharge+trade,surcharge,trade};
+}
 function fiscalSettle(f,baseIncome,items,notes,territory=0,corruptionBasis=null){
  const a=fiscalLedger(f);
  if(a.lastRound===g.r)return a.last;
  const [pool,key]=pools()[f],before=pool[key],prior=fiscalModel(f);
- const surcharge=Math.round(baseIncome*(a.policy.tax?.12:0));
- const trade=a.tradeUntil>=g.r&&a.tradeUntil?Math.round(baseIncome*.09):0;
- const income=baseIncome+territory+surcharge+trade;
+ const {income,surcharge,trade}=fiscalIncomeParts(baseIncome,territory,a.policy.tax,a.tradeUntil>=g.r&&a.tradeUntil);
  pool[key]+=income;
  const cap=fiscalCreditBuffer(before,income,prior.headroom);
  const territoryCosts=galacticTerritoryBudget(f);
@@ -135496,6 +135500,36 @@ function knowledgeTreasuryRules(){
   '</dl><p>'+knowledgeHtml('Die Kasse und freie Kreditlinie sind getrennte Größen. Eine verfügbare Finanzierung erhöht die Kasse erst, wenn sie im Spiel abgeschlossen wird.',
    'Cash and unused credit are separate. Available financing increases cash only after the financing is completed in the game.')+'</p></section>';
 }
+function knowledgeBudgetSources(){
+ const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ const incomeRows=[
+  [tr('Republik','Republic'),tr('Wirtschaftskraft × 10 + Rückhalt der Bevölkerung × 2, gerundet','Economy × 10 + population support × 2, rounded')],
+  [tr('Separatisten','Separatists'),tr('Wirtschaftskraft × 10 + Systemkontrolle × 2, gerundet','Economy × 10 + system control × 2, rounded')]
+ ];
+ if(imperial)incomeRows.push([tr('Imperium','Empire'),tr(
+  'Steuern aus (410 + Wirtschaft × 9 + Planetenloyalität × 2 + kontrollierte Kernwelten × 12), multipliziert mit der Steuerstufe (0,84 / 1 / 1,18) und gerundet. Dazu kommen planetare Produktion, 12 Credits je Industriestufe der kontrollierten Kernwelten, Handel über aktive Kernweltrouten und 22 Credits je Infrastrukturstufe.',
+  'Taxes use 410 + economy × 9 + planetary loyalty × 2 + controlled core worlds × 12, multiplied by the tax setting (0.84 / 1 / 1.18) and rounded. Add planetary production, 12 credits per industry level on controlled core worlds, trade from active core-world routes, and 22 credits per infrastructure level.')]);
+ const expenseRows=[
+  [tr('Republik','Republic'),tr('Militärstärke × 12 × Budgetfaktor. Korruption aus Grundeinnahmen × (100 minus Senatsvertrauen) × 0,0004. Dazu kommen Personalkosten.',
+   'Military strength × 12 × budget factor. Corruption uses base revenue × (100 minus Senate trust) × 0.0004. Add personnel costs.')],
+  [tr('Separatisten','Separatists'),tr('Militärstärke × 7 × Budgetfaktor und Droidenproduktion × 5 × Budgetfaktor. Korruption aus Grundeinnahmen × (100 minus Dookus Loyalität) × 0,0004. Dazu kommen Personalkosten.',
+   'Military strength × 7 × budget factor and droid production × 5 × budget factor. Corruption uses base revenue × (100 minus Dooku’s loyalty) × 0.0004. Add personnel costs.')]
+ ];
+ if(imperial)expenseRows.push([tr('Imperium','Empire'),tr(
+  'Flottenstärke × 3, Sturmtruppenstärke × 2 und Unterhalt der Einheitentypen, gemeinsam mit dem Verteidigungsfaktor (0,77 / 1 / 1,28). Hinzu kommen Garnisonen, Personal, Forschung, Infrastruktur, Aufklärung, Bauvorhaben und Korruption. Imperiale Korruption kostet gerundet Grundeinnahmen × Korruption × 0,0026.',
+  'Fleet strength × 3, stormtrooper strength × 2 and maintenance by unit type are combined and multiplied by the defense factor (0.77 / 1 / 1.28). Add garrisons, personnel, research, infrastructure, intelligence, construction and corruption. Imperial corruption costs base revenue × corruption × 0.0026, rounded.')]);
+ const {income,surcharge,trade}=fiscalIncomeParts(503,70,true,true);
+ return '<details data-kc-budget-sources><summary>'+knowledgeHtml('Einnahmen und Ausgaben nach Fraktion','Revenue and expenses by faction')+'</summary><h5>'+knowledgeHtml('Grundeinnahmen','Base revenue')+'</h5>'+
+  knowledgeRuleTable([['Fraktion','Faction'],['Berechnung','Calculation']],incomeRows)+'<p>'+
+  knowledgeHtml('Republik und Separatisten addieren Einnahmen aus kontrollierten Welten und aktiven Handelsabkommen. Blockaden, Routen, Weltgewicht und lokale Wirtschaft verändern den Ertrag. Der Steuerzuschlag beträgt '+localizedPercent(Math.round(fiscalIncomeRates.surcharge*100))+' und der zeitlich befristete Handelsbonus '+localizedPercent(Math.round(fiscalIncomeRates.trade*100))+' der Grundeinnahmen. Beide Zuschläge werden einzeln gerundet.',
+   'The Republic and Separatists add income from controlled worlds and active trade agreements. Blockades, routes, world weight and local economic conditions affect the yield. The tax surcharge is '+localizedPercent(Math.round(fiscalIncomeRates.surcharge*100))+' and the temporary trade bonus '+localizedPercent(Math.round(fiscalIncomeRates.trade*100))+' of base revenue. Each bonus is rounded separately.')+'</p>'+
+  '<p data-kc-budget-example>'+knowledgeHtml('Beispiel mit 503 Grund- und 70 Gebietseinnahmen. Mit beiden Zuschlägen kommen '+surcharge+' Credits Steuern und '+trade+' Credits Handel hinzu. Das ergibt '+income+' Credits.',
+   'Example with 503 base revenue and 70 territorial revenue. With both bonuses, tax adds '+surcharge+' credits and trade adds '+trade+' credits, for '+income+' credits in total.')+'</p>'+
+  '<h5>'+knowledgeHtml('Geplante Grundausgaben','Planned base expenses')+'</h5>'+
+  knowledgeRuleTable([['Fraktion','Faction'],['Berechnung','Calculation']],expenseRows)+'<p>'+
+  knowledgeHtml('Der republikanische und separatistische Budgetfaktor beträgt je nach Stufe 0,6, 1 oder 1,4. Danach kommen die Gebietskosten einschließlich Verwaltung, Besatzung und Versorgung hinzu. Vor der Zahlung beeinflussen Haushaltsvorlage, Kürzung, Prüfung und Beschaffungsunterstützung einzelne Ausgaben. Der Schuldendienst wird nach seiner Priorität aus Zins und Kapital beglichen.',
+   'The Republic and Separatist budget factor is 0.6, 1 or 1.4 according to its setting. Territorial administration, occupation and supply costs are then added. Budget templates, cuts, auditing and procurement support adjust individual expenses before payment. Debt service pays interest and principal according to its priority.')+'</p></details>';
+}
 function knowledgeBudgetCycle(){
  const categories=Object.values(fiscalCategories).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('');
  const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
@@ -135508,7 +135542,7 @@ function knowledgeBudgetCycle(){
    'Settlement adjusts each expense for budget rules, audits and procurement support. It then sorts obligations by payment priority and schedules debt service accordingly.')+'</li>'+
   '<li>'+knowledgeHtml('Geplant, fällig und bezahlt können verschiedene Beträge sein. Bei einer Finanzkrise können Ausgaben zurückgestellt werden. Nicht gedeckte fällige Zahlungen erscheinen als Rückstand. Die Vorhersage nutzt die aktuelle Grundlage für die nächste Runde.',
    'Planned, due and paid amounts can differ. In a financial crisis, some spending may be suspended. Unpaid amounts that are already due become arrears. The forecast uses current information for the next turn.')+'</li></ol>'+
-  '<details><summary>'+knowledgeHtml('Ausgabengruppen des Spiels','Expense categories used by the game')+'</summary><ul>'+categories+'</ul></details></section>';
+  knowledgeBudgetSources()+'<details><summary>'+knowledgeHtml('Ausgabengruppen des Spiels','Expense categories used by the game')+'</summary><ul>'+categories+'</ul></details></section>';
 }
 function knowledgeFiscalCrisis(){
  const t=fiscalCrisisThresholds,s=fiscalStressLimits;
