@@ -96712,9 +96712,11 @@ const imperialAge=x=>Math.floor((x.im.c?.turn||0)/imperialTurnsPerYear);
 const alive=p=>!!p&&!['Verstorben','Nicht geboren'].includes(p.status);
 const settled=p=>p.status==='Verstorben'||p.status==='Vollständig bekehrt';
 const honorBound=v=>v.status==='Dauerhaft gebunden'&&v.loyal>=78&&v.dark>=78&&v.oath>=4;
+const rebelFormationLimits={years:5,turn:17,command:38,fleet:15};
+const rebelDefeatLimits={command:5,fleet:6,forces:7,quiet:4};
 function rebellionBroken(x){
- const r=x.im.c?.rebels;
- return !!r&&r.organized&&r.commandNeutral&&r.command<=5&&r.fleet<=6&&r.forces<=7&&r.cells.length===0&&!r.bases.length&&r.quiet>=4&&!x.pn.some(p=>p.imperial.control==='Rebellenallianz');
+ const r=x.im.c?.rebels,limits=rebelDefeatLimits;
+ return !!r&&r.organized&&r.commandNeutral&&r.command<=limits.command&&r.fleet<=limits.fleet&&r.forces<=limits.forces&&r.cells.length===0&&!r.bases.length&&r.quiet>=limits.quiet&&!x.pn.some(p=>p.imperial.control==='Rebellenallianz');
 }
 const CAMPAIGN_GOAL_LABELS=[
  'Order 66 erfolgreich ausgeführt',
@@ -97360,6 +97362,7 @@ function rebelReceiveSupply(notes){
 }
 function rebelTurn(L){
  const c=g.im.c,r=c.rebels;
+ const founding=rebelFormationLimits,defeat=rebelDefeatLimits;
  rebelReceiveSupply(L);
  const pressure=Math.round((r.forces+r.fleet+r.public+r.morale)/4);
  g.im.rb=C(Math.round(g.im.rb*.52+pressure*.38+r.cells.length*2+r.bases.length*2),0,100);
@@ -97367,8 +97370,8 @@ function rebelTurn(L){
  if(!targets.length)return;
  const safe=(targets.find(target=>!r.cells.some(cell=>cell.world===target.world))??targets[0]).world;
  const offensive=targets.find(target=>target.owner==='imp'&&target.observed);
- if(!r.organized&&imperialAge(g)>=5&&c.turn>=17){
-  r.organized=true;r.commandNeutral=false;r.command=Math.max(38,r.command);r.fleet=Math.max(15,r.fleet);
+ if(!r.organized&&imperialAge(g)>=founding.years&&c.turn>=founding.turn){
+  r.organized=true;r.commandNeutral=false;r.command=Math.max(founding.command,r.command);r.fleet=Math.max(founding.fleet,r.fleet);
   addCell(safe);addBase(safe);L.push('Widerstandsgruppen bilden die Rebellenallianz. Lokale Zellen teilen ihre Versorgung.');
  }
  if(!r.organized){
@@ -97376,11 +97379,11 @@ function rebelTurn(L){
   r.public=C(r.public+(c.fear>=62?2:c.tax===0?-1:1),5,100);
   return;
  }
- const disarmed=r.commandNeutral&&r.command<=5;
+ const disarmed=r.commandNeutral&&r.command<=defeat.command;
  if(disarmed){
-  r.quiet=r.bases.length===0&&r.cells.length===0&&r.fleet<=6&&r.forces<=7?Math.min(10,r.quiet+1):0;
+  r.quiet=r.bases.length===0&&r.cells.length===0&&r.fleet<=defeat.fleet&&r.forces<=defeat.forces?Math.min(10,r.quiet+1):0;
   ce('funds-2 morale-2 politics-1');
-  if(r.quiet>=4){r.plan='Zersplittert';return;}
+  if(r.quiet>=defeat.quiet){r.plan='Zersplittert';return;}
  }else{
   r.quiet=0;
   ce(g.im.pl>=65?'pub-1':'pub+1');
@@ -97411,7 +97414,7 @@ function rebelTurn(L){
  const choice=candidates.map(([name,value,doIt])=>[name,value+RI(18)-(name===r.plan?12:0),doIt]).sort((a,b)=>b[1]-a[1])[0];
  r.plan=choice[0];choice[2]();
  if(!disarmed&&r.supply>=25){ce('rf+2 forces+2 command+1');}
- if(r.commandNeutral&&r.command>5)r.command=5;
+ if(r.commandNeutral&&r.command>defeat.command)r.command=defeat.command;
  L.push('Rebellenaktivität: '+r.plan+'.');
 }
 function rebelPanel(){
@@ -135753,6 +135756,32 @@ function knowledgeSaveWorkflow(){
  return '<section data-kc-save-workflow><h4>'+knowledgeHtml('Spielstände verwalten','Manage your saves')+'</h4><dl class="kc-defs">'+
   tasks.map(([de,en,bodyDe,bodyEn])=>'<dt>'+knowledgeHtml(de,en)+'</dt><dd>'+knowledgeHtml(bodyDe,bodyEn)+'</dd>').join('')+'</dl></section>';
 }
+function knowledgeRebelCampaign(){
+ if(handbookMode!=='full'&&!(inG&&g?.campaign?.epoch>=3))return '';
+ const start=rebelFormationLimits,end=rebelDefeatLimits;
+ const sections=[
+  [['Vom Widerstand zur Allianz','From resistance to Alliance'],
+   [`Lokale Gruppen können bereits vor der Gründung Zellen bilden. Voraussetzung dafür ist ein öffentlicher Rückhalt ab 32 in einer durch fünf teilbaren imperialen Runde. Die Allianz wird organisiert, sobald mindestens ${start.years} imperiale Jahre und ${start.turn} imperiale Runden erreicht sind und eine geeignete Welt verfügbar ist. Sie startet dann mit mindestens ${start.command} Führungsstärke und ${start.fleet} Flottenstärke und legt eine Zelle und einen Stützpunkt an.`,
+    `Local groups can form cells before the Alliance is founded. This requires at least 32 public backing on an Imperial turn divisible by five. The Alliance organizes when at least ${start.years} Imperial years and ${start.turn} Imperial turns have elapsed and a suitable world is available. It then starts with at least ${start.command} command and ${start.fleet} fleet strength and creates a cell and a base.`]],
+  [['Einflusszonen und Aufstände','Influence and uprisings'],
+   ['Eine Zelle, ein Stützpunkt und die Kontrolle einer Welt sind getrennte Zustände. Die Allianz bewertet erreichbare Welten nach Unruhe, Wirtschaft und Verteidigung. Eigene Kontakte und neue Aufklärungsberichte verbessern ihre Informationen. Auf imperialen Welten steigen Aufstände schneller bei niedriger Loyalität oder starkem Widerstand. Bei 85 oder mehr Aufstandspunkten fällt eine solche Welt an die organisierte Allianz oder wird vor ihrer Gründung umkämpft. Im Rebellenbericht erscheinen nur bestätigte Standorte.',
+    'A cell, a base and control of a world are separate states. The Alliance evaluates eligible worlds by unrest, economic value and defenses. Local contacts and recent reconnaissance improve its intelligence. On Imperial worlds, unrest grows faster with low loyalty or strong resistance. At 85 or more uprising points, the world falls to an organized Alliance or becomes contested before the Alliance forms. The Rebel report identifies confirmed locations only.']],
+  [['Militär und selbstständige Aktionen','Military strength and independent actions'],
+   ['Bodenkräfte, Flotte, Mitglieder, Moral und Führungsstärke sind getrennte Werte. In geraden imperialen Runden wählt die organisierte Allianz abhängig von Lage, Versorgung und Aufklärung eine Aktion. Dazu gehören die Verteidigung bedrohter Systeme, Rekrutierung, Nachschub, Sabotage, politische Bündnisse, Offensiven und Infiltration. Mit mindestens 25 Versorgung wachsen nach der Aktion bei intakter Führung Flotte und Bodenkräfte jeweils um zwei und die Führung um einen Punkt.',
+    'Ground forces, fleet, membership, morale and command are separate values. On even Imperial turns, the organized Alliance chooses an action according to its situation, supplies and intelligence. Options include defending threatened systems, recruitment, supply, sabotage, political allies, offensives and infiltration. With at least 25 supplies and intact command, fleet and ground forces each grow by two after the action, and command grows by one.']],
+  [['Finanzen und Versorgung','Funding and supplies'],
+   ['Finanzierungsindex und Guthaben in Credits sind getrennt. Der Rundenhaushalt rundet Einnahmen aus dreimal Finanzierung plus zweimal Moral und Ausgaben aus dreimal Bodentruppen plus zweimal Flotte. Die Kasse bleibt zwischen 0 und 3.200 Credits. Fehlbeträge belasten Finanzierung und Haushaltslage. Ein verdeckter Nachschubtransport kostet Credits und vier Finanzierungspunkte. Er dauert zwei Runden vor Ort oder drei über eine Versorgungsverbindung. Eine Blockade am Ziel, ein verlorener Kontakt oder neutralisierte Führung verhindert die Zustellung.',
+    'The funding index and cash in credits are separate. The turn budget rounds revenue from three times funding plus twice morale and expenses from three times ground forces plus twice fleet strength. Cash stays between 0 and 3,200 credits. A shortfall reduces funding and increases budget pressure. A covert shipment spends credits and four funding points. It takes two turns locally or three along a supply connection. A blockade at the destination, a lost contact or neutralized command prevents delivery.']],
+  [['Imperiale Gegenmaßnahmen','Imperial countermeasures'],
+   ['Nutze den Geheimdienst zur Ortung, zur Schwächung der Führung und zur Störung der Versorgung. Das ISB kann bekannte Zellen auflösen. Für den Auftrag gegen die Führung muss die Allianz organisiert sein. Der Auftrag setzt mindestens 42 Aufklärung und höchstens 46 Führungsstärke voraus. Die Führung wird bei Erfolg neutralisiert, wenn ihre Stärke dabei auf höchstens fünf fällt. Blockaden, lokale Hilfe und militärische Operationen wirken auf Transport, Unruhe oder Besitz entsprechend der jeweiligen Einsatzregeln.',
+    'Use intelligence to locate cells and bases, weaken command and disrupt supply. The ISB can dismantle known cells. The operation against the leadership requires an organized Alliance, at least 42 intelligence and no more than 46 command. A successful operation neutralizes command if its strength falls to five or below. Blockades, local aid and military operations affect shipments, unrest or ownership according to their respective rules.']],
+  [['Endgültige Niederlage der Allianz','Defeating the Alliance permanently'],
+   [`Das Kampagnenziel verlangt eine organisierte Allianz mit neutralisierter Führung, Führungsstärke höchstens ${end.command}, Flotte höchstens ${end.fleet} und Bodenkräften höchstens ${end.forces}. Alle Zellen und Stützpunkte müssen beseitigt sein, die Allianz darf keine Welt kontrollieren und der Zähler ohne Reorganisation muss mindestens ${end.quiet} Runden erreichen. Der vollständige Kampagnensieg verlangt auch die übrigen Ziele der imperialen Kampagne.`,
+    `The campaign objective requires an organized Alliance with neutralized leadership, command at most ${end.command}, fleet at most ${end.fleet} and ground forces at most ${end.forces}. All cells and bases must be gone, the Alliance must control no worlds, and the counter without reorganization must reach at least ${end.quiet} turns. Overall victory also requires completing the other Imperial campaign objectives.`]]
+ ];
+ return '<section data-kc-rebel-campaign><h4>'+knowledgeHtml('Entwicklung der Rebellenallianz','How the Rebel Alliance develops')+'</h4><dl class="kc-defs">'+
+  sections.map(([title,body])=>'<dt>'+knowledgeHtml(...title)+'</dt><dd>'+knowledgeHtml(...body)+'</dd>').join('')+'</dl></section>';
+}
 function knowledgeImperialFounding(){
  if(handbookMode!=='full'&&!(inG&&g?.campaign?.epoch>=3))return '';
  const changes=[
@@ -135788,7 +135817,7 @@ function knowledgeRuleMarkup(id,entry){
  if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
  if(id==='order'||id==='clone-guide')return knowledgeOrderTransition();
  if(id==='imperial-rule')return knowledgeEraTransitions()+knowledgeImperialFounding();
- if(id==='civil-war'||id==='rebellion')return knowledgeEraTransitions();
+ if(id==='civil-war'||id==='rebellion')return knowledgeEraTransitions()+knowledgeRebelCampaign();
  if(id==='phases-guide')return knowledgeEraTransitions()+knowledgeEndingRules();
  if(['help-campaign','victory','defeat'].includes(id))return knowledgeEndingRules();
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
