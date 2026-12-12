@@ -119969,7 +119969,8 @@ function fiscalDialog(f,action,suggestedAmount){
  if(!fiscalActive().includes(f)||!Object.hasOwn(fiscalNames,action)||timedGuideScreen())return;
  const holder=makeGuideDialog(tr(...fiscalNames[action]),'finance-dialog');
  if(!holder)return;
- holder.dialog.dataset.navigationRoute="finance";holder.dialog.dataset.navigationArgs=JSON.stringify([f,action]);
+ holder.dialog.dataset.navigationRoute="finance";
+ holder.dialog.dataset.navigationArgs=JSON.stringify(suggestedAmount===undefined?[f,action]:[f,action,suggestedAmount]);
  const {dialog}=holder,m=fiscalModel(f),a=fiscalLedger(f);
  const amountAction=['loan','bond','repay','reserve','release','legacyPayment','legacyRelease'].includes(action);
  const shareAction=['allocation','institutions'].includes(action);
@@ -119997,7 +119998,8 @@ function fiscalDialog(f,action,suggestedAmount){
  '<p data-estimate aria-live="polite"></p><button type="submit" class="ch">'+tr('Genehmigen','Approve')+'</button> <button type="button" data-cancel>'+tr('Abbrechen','Cancel')+'</button></form>';
  const form=dialog.querySelector('form'),estimate=dialog.querySelector('[data-estimate]'),submit=form.querySelector('[type=submit]');
  if(amountAction&&Number.isSafeInteger(suggestedAmount))form.querySelector('input').value=suggestedAmount;
- if(typeof suggestedAmount==='string'&&form.querySelector('select'))form.querySelector('select').value=suggestedAmount;
+ const selection=form.querySelector('select');
+ if(typeof suggestedAmount==='string'&&selection&&Array.from(selection.options).some(option=>option.value===suggestedAmount))selection.value=suggestedAmount;
  const getAmount=()=>shareAction?Object.fromEntries([...form.querySelectorAll('[data-share]')].map(e=>[e.dataset.share,e.valueAsNumber])):
   amountAction?form.querySelector('input').valueAsNumber:form.querySelector('select')?.value;
  const financing=action==='loan'||action==='bond';
@@ -150842,7 +150844,7 @@ register('training',{
   ['contracts',()=>shadowOpenContracts()],['threat-map',()=>shadowOpenThreatAtlas()],
   ['market',()=>shadowOpenMarket()],['expedition',()=>shadowOpenExpedition()],
   ['emergency',([side])=>fiscalEmergency(side)],
-  ['finance',([side,action])=>fiscalDialog(side,action)],
+  ['finance',([side,action,suggestion])=>fiscalDialog(side,action,suggestion)],
   ['loan',([side])=>{if(fiscalActive().includes(side))bankingLoanDialog(side)}],
   ['account',([side,action])=>{if(fiscalActive().includes(side))bankingBookDialog(side,action)}],
  ]);
