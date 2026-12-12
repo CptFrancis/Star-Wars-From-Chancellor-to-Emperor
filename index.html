@@ -112293,21 +112293,35 @@ function warEstimate(o,actual=false,explain=false){
  const degree=separateBase?(baseKnown?7:23):intel.exact?4:intel.fresh?7:intel.found?15:23;
  return {value,low:Math.round(C(value-degree,4,94)),high:Math.round(C(value+degree,7,96)),factors,...(explain?{command}:{}),defender,defenderRank:defenderGrade?.id,degree,defense,known:separateBase?baseKnown:intel.exact||intel.fresh};
 }
+const warDurationRules={
+ conquestBase:4, importanceWeight:.56, majorThreshold:9, majorExtra:2,
+ longBase:4, shortBase:2, distanceStep:245, distanceMax:3, conquestMinimum:4, minimum:2
+};
+const warLongOperations=['defend','blockade','base','fleet','unrest'];
 function warOperationDuration(type,importance,distance,prep,plan,rules){
- const conquest=warTaking(type);
- const days=conquest?4+Math.floor(importance*.56)+(importance>=9?2:0):['defend','blockade','base','fleet','unrest'].includes(type)?4:2;
- return Math.max(conquest?4:2,Math.round((days+prep+Math.min(3,Math.floor(distance/245)))/(warPlans[plan][2]*warRules[rules][2])));
+ const conquest=warTaking(type),rule=warDurationRules;
+ const days=conquest?rule.conquestBase+Math.floor(importance*rule.importanceWeight)+(importance>=rule.majorThreshold?rule.majorExtra:0):
+  warLongOperations.includes(type)?rule.longBase:rule.shortBase;
+ const travel=Math.min(rule.distanceMax,Math.floor(distance/rule.distanceStep));
+ return Math.max(conquest?rule.conquestMinimum:rule.minimum,Math.round((days+prep+travel)/(warPlans[plan][2]*warRules[rules][2])));
 }
 function warDuration(o){
  return warOperationDuration(o.type,PD[o.world][4],warRouteDistance(o),o.prep,o.plan,o.rules);
 }
+const warBasePrices={capture:180,retake:170,defend:110,recon:95,blockade:160,fleet:260,base:320,diplomacy:95,trade:125,treaty:140,council:110,aid:150,covert:130,unrest:110,jedi:150,repair:150,rescue:165,exchange:105,redeploy:45,outreach:110};
+const warPriceRates={fleet:6,ground:5,turn:13,rebelsBase:14,rebelsForce:.45,raidBase:34,raidForce:3,raidTurn:4};
+function warPriceEstimate(type,faction,fleet,ground,duration,plan,rules,efficiency=1){
+ const rate=warPriceRates;
+ if(faction==='reb')return Math.round(rate.rebelsBase+(fleet+ground)*rate.rebelsForce);
+ if(type==='raid')return rate.raidBase+fleet*rate.raidForce+ground*rate.raidForce+duration*rate.raidTurn;
+ return Math.round((warBasePrices[type]+fleet*rate.fleet+ground*rate.ground+duration*rate.turn)*warPlans[plan][4]*warRules[rules][4]*efficiency);
+}
 function warPrice(o){
- const base={capture:180,retake:170,defend:110,recon:95,blockade:160,fleet:260,base:320,diplomacy:95,trade:125,treaty:140,council:110,aid:150,covert:130,unrest:110,jedi:150,repair:150,rescue:165,exchange:105,redeploy:45,outreach:110}[o.type];
- if(o.faction==='reb')return Math.round(14+(o.fleet+o.ground)*.45);
- if(o.type==='raid')return 34+o.fleet*3+o.ground*3+warDuration(o)*4;
+ if(o.faction==='reb'||o.type==='raid')return warPriceEstimate(o.type,o.faction,o.fleet,o.ground,
+  o.faction==='reb'?0:warDuration(o),o.plan,o.rules);
  const action=['fleet','base','blockade'].indexOf(o.type);
  const efficiency=action>=0&&o.lead==='thrawn'&&o.formation>=0?thrawnFleetCost(o.formation,action)/[310,390,180][action]:1;
- return Math.round((base+o.fleet*6+o.ground*5+warDuration(o)*13)*warPlans[o.plan][4]*warRules[o.rules][4]*efficiency);
+ return warPriceEstimate(o.type,o.faction,o.fleet,o.ground,warDuration(o),o.plan,o.rules,efficiency);
 }
 function warReason(d,e){return [d,e];}
 function warCustodian(id,p){
@@ -134493,6 +134507,27 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
 
 
 const knowledgeExamples={
+ 'operation-cost':{
+  articles:['operations-guide','cost-reference'],
+  title:['Militärauftrag kalkulieren','Estimate an operation cost'],
+  presets:[
+   [['Eroberung mit Standardregeln','Conquest with standard rules'],['capture','regular',8,12,6,'strategic','balanced']],
+   [['Blockade mit Belagerungsplanung','Blockade with siege planning'],['blockade','regular',10,0,4,'blockade','balanced']],
+   [['Regionaler Überfall','Regional raid'],['raid','regular',5,4,3,'strategic','balanced']]
+  ],
+  fields:()=>[
+   ['Auftrag','Mission',Object.entries(warTypes).map(([id,[de,en]])=>[id,tr(de,en)])],
+   ['Berechnung','Cost schedule',[['regular',tr('Regulär','Standard')],['reb',tr('Rebellenkalkulation','Rebel pricing')]]],
+   ['Flottenkräfte','Fleet forces',0,200],['Bodenkräfte','Ground forces',0,200],['Dauer in Runden','Duration in turns',2,45],
+   ['Strategie','Plan',Object.entries(warPlans).map(([id,[de,en]])=>[id,tr(de,en)])],
+   ['Einsatzregeln','Rules of engagement',Object.entries(warRules).map(([id,[de,en]])=>[id,tr(de,en)])]
+  ],
+  calculate([type,faction,fleet,ground,duration,plan,rules]){
+   return [[['Geschätzte Credits','Estimated credits'],warPriceEstimate(type,faction,fleet,ground,duration,plan,rules)]];
+  },
+  details:['Die fiktive Kalkulation zeigt nur die Kostenformel. Prüfe zulässige Kombinationen, notwendige Mittel und Sonderboni im aktuellen Einsatzplaner.',
+   'The fictional estimate shows the cost formula. Check valid combinations, available funds, and special modifiers in the active operation planner.']
+ },
  mission:{
   articles:['covert-guide','missions-guide'],
   title:['Erfolgschance einer Geheimoperation nachvollziehen','Explore covert operation success chance'],
@@ -135054,19 +135089,41 @@ function knowledgeRuleTable(headers,rows){
   rows.map(row=>'<tr><th scope="row">'+guideEscape(row[0])+'</th>'+row.slice(1).map(value=>'<td>'+guideEscape(value)+'</td>').join('')+
    '</tr>').join('')+'</tbody></table></div>';
 }
+function knowledgeWarCostRules(){
+ const rate=warPriceRates;
+ return '<section data-kc-war-costs><h4>'+knowledgeHtml('Militärische Kosten und Sonderfälle','Military costs and exceptions')+'</h4><ul>'+
+  '<li>'+knowledgeHtml(`Regulär kommen zum Grundpreis ${rate.fleet} Credits je Flottenkraft, ${rate.ground} je Bodenkraft und ${rate.turn} je Runde. Danach multipliziert das Spiel mit Strategie, Einsatzregel und gegebenenfalls dem Flottenbonus von Thrawn. Erst am Ende wird gerundet.`,
+   `The standard price adds ${rate.fleet} credits per fleet force, ${rate.ground} per ground force, and ${rate.turn} per turn to the base cost. The game then applies the plan, rules of engagement and any applicable Thrawn fleet modifier. Rounding happens last.`)+'</li>'+
+  '<li>'+knowledgeHtml(`Für die Rebellen beginnt die separate Kalkulation bei ${rate.rebelsBase} Credits. Pro eingesetzter Kraft kommen ${localizedNumber(rate.rebelsForce)} Credits hinzu. Das Ergebnis wird gerundet.`,
+   `The separate Rebel calculation begins at ${rate.rebelsBase} credits and adds ${localizedNumber(rate.rebelsForce)} per committed force, then rounds the result.`)+'</li>'+
+  '<li>'+knowledgeHtml(`Regionale Überfälle kosten ${rate.raidBase} Credits plus ${rate.raidForce} je Kraft und ${rate.raidTurn} je Runde.`,
+   `Regional raids cost ${rate.raidBase} credits plus ${rate.raidForce} per force and ${rate.raidTurn} per turn.`)+'</li></ul>'+
+  '<details><summary>'+knowledgeHtml('Grundpreise nach Einsatzart','Base costs by mission type')+'</summary>'+
+  knowledgeRuleTable([['Einsatzart','Mission type'],['Credits','Credits']],Object.entries(warBasePrices).map(([key,value])=>[
+   tr(...warTypes[key].slice(0,2)),value
+  ]))+'</details></section>';
+}
 function knowledgeFormulaArticle(){
+ const duration=warDurationRules;
  const formulas=[
   [['Mehrheit im Senat','Senate majority'],['Ja-Stimmen müssen mindestens Abrunden((Ja + Nein) ÷ 2) + 1 erreichen. Enthaltungen bleiben aus der Summe. Bei 51 zu 49 Stimmen sind 51 Ja-Stimmen nötig.','Votes for must reach at least floor((for + against) ÷ 2) + 1. Abstentions are excluded. At 51 to 49, 51 votes are needed.'],'live-majority'],
   [['Zinsen und Kreditspielraum','Interest and credit headroom'],['Je Darlehen werden Kapital × Zinssatz auf ganze Credits aufgerundet. Aufschubzinsen kommen bei der Fälligkeit hinzu. Das Kreditmodell addiert Überziehung, Kapital und Rückstände zur Gesamtschuld. Der Spielraum ist Kreditlimit minus Gesamtschuld, mindestens null. Ein offenes Insolvenzverfahren setzt ihn auf null.','For each loan, principal × interest rate is rounded up to whole credits. Deferred interest is added at maturity. Total debt is overdraft plus outstanding principal plus arrears. Headroom is credit limit minus total debt, floored at zero. Open insolvency sets it to zero.'],'loan-guide'],
   [['Bauzeit und Kosten der Klonkriege','Clone Wars construction time and cost'],['Kosten sind Klassenpreis × Stückzahl. Zur Wartezeit kommen die Dauer des ersten Schiffs und drei Runden je weiterem Schiff. Das erste Schiff braucht ohne Wartezeit in einer geeigneten Werft zwei Runden, regulär drei.','Cost is class price × quantity. Add the wait, the first ship’s duration, then three turns for each additional ship. The first takes two turns at an eligible yard with no wait, otherwise three.'],'shipbuilding-guide'],
-  [['Dauer eines Militäreinsatzes','Military operation duration'],['Die Dauer verwendet die Grundrunden der Einsatzart plus Vorbereitung und Entfernung. Die Entfernung trägt höchstens drei Runden bei, berechnet als Abrunden(Entfernung ÷ 245). Das Ergebnis wird durch die Tempofaktoren der Strategie und Einsatzregel geteilt, gerundet und auf mindestens vier Runden bei Eroberungen oder zwei bei anderen Einsätzen begrenzt.','Duration starts with the operation type’s base turns, plus preparation and distance. Distance contributes at most three turns as floor(distance ÷ 245). Divide by the plan and rules-of-engagement speed factors, round, then apply a minimum of four turns for conquest or two for other operations.'],'modifiers-reference'],
+  [['Dauer eines Militäreinsatzes','Military operation duration'],[
+   `Addiere Grunddauer und Vorbereitung. Die Entfernung trägt höchstens ${duration.distanceMax} Runden bei, berechnet als Abrunden(Entfernung ÷ ${duration.distanceStep}). Teile durch die Tempofaktoren der Strategie und Einsatzregel und runde. Das Ergebnis beträgt mindestens ${duration.conquestMinimum} Runden bei Eroberungen und ${duration.minimum} bei anderen Einsätzen.`,
+   `Add base duration and preparation. Distance contributes at most ${duration.distanceMax} turns as floor(distance ÷ ${duration.distanceStep}). Divide by the plan and rules-of-engagement speed factors, then round. The result is at least ${duration.conquestMinimum} turns for conquest and ${duration.minimum} for other missions.`],'modifiers-reference'],
+  [['Militärische Grunddauer','Military base duration'],[
+   `Eroberung und Rückeroberung starten bei ${duration.conquestBase} Runden plus Abrunden(${localizedNumber(duration.importanceWeight)} × Planetenbedeutung). Ab Bedeutung ${duration.majorThreshold} kommen ${duration.majorExtra} Runden hinzu. Die Grunddauer folgender Aufträge beträgt ${duration.longBase} Runden. ${warLongOperations.map(id=>tr(...warTypes[id].slice(0,2))).join(' · ')}. Andere Einsatzarten starten bei ${duration.shortBase}.`,
+   `Conquest and recapture start at ${duration.conquestBase} turns plus floor(${localizedNumber(duration.importanceWeight)} × system importance). Importance of ${duration.majorThreshold} or higher adds ${duration.majorExtra} turns. The following missions start at ${duration.longBase} turns. ${warLongOperations.map(id=>tr(...warTypes[id].slice(0,2))).join(' · ')}. Other missions start at ${duration.shortBase}.`],'time-reference'],
+  [['Aufdeckungsrisiko verdeckter Aktionen','Covert action exposure risk'],['Das Spiel addiert den Risikobeitrag der Einsatzleitung zum Grundrisiko und begrenzt das Ergebnis auf 0 bis 90 %. Erfolg und Entdeckung werden getrennt ausgewertet.','The game adds the commander’s risk modifier to base exposure risk, then caps it at 0–90%. Success and discovery are resolved separately.'],'covert-guide'],
+  [['Zahlungsbetrag und Überziehung','Payment and authorized overdraft'],['Eine Abrechnung zahlt höchstens den fälligen Betrag. Wirklich zahlbar ist der Kassenbestand plus gegebenenfalls erlaubter Überziehungsrahmen, mindestens null. Ein unbeglichener Teil kann als Rückstand verbleiben.','A settlement pays at most the amount due. The amount payable is cash plus any permitted overdraft allowance, floored at zero. An unpaid portion can remain in arrears.'],'liquidity-guide'],
   [['Schätzung verdeckter Aktionen','Covert action estimate'],['Zur Grundchance addiert das Spiel den Mittelbeitrag (verfügbare Mittel nach Kosten ÷ 6000, begrenzt auf −6 bis +7 Prozentpunkte), die Bilanz vergangener Einsätze (1,2 Prozentpunkte je Nettoerfolg, begrenzt auf ±9), Amtshilfe und den Vorteil der Leitung. Das Resultat wird auf 5–95 % begrenzt.','The game adds the resource contribution (funds after costs ÷ 6000, capped at −6 to +7 percentage points), track record (1.2 points per net success, capped at ±9), office support and command modifiers to the base chance. The result is capped at 5–95%.'],'covert-guide'],
   [['Militärische Erfolgsspanne','Military forecast range'],['Die Planung startet bei 48 und addiert unter anderem Kräfte, Führung, Verteidigung, Planung und Versorgung. Spezialisierte Schiffe können die Schätzung erhöhen. Der Zentralwert liegt zwischen 6 und 91. Die Bandbreite richtet sich nach der Aufklärung und ist kein garantierter Ausgang.','Planning starts at 48 and adds forces, command, defense, planning and supply, among other factors. Specialist ships may improve the estimate. The central value is capped at 6–91. The range reflects intelligence quality and does not guarantee an outcome.'],'operations-guide'],
   [['Politische Bedrohung','Political threat'],['Der Grundwert addiert 30 % des Senatsrückhalts, 20 % der Glaubwürdigkeit, 15 % der Informationen der Opposition, 20 % der Allianzen und 11 % der Ermittlungen. Der Zusatz beträgt 4 % der Summe aus Senatsrückhalt und Allianzen oberhalb von 35, höchstens vier Punkte. Das Spiel begrenzt das Ergebnis auf 0–100 und rundet es.','Add 30% of Senate support, 20% of credibility, 15% of opposition intelligence, 20% of alliances and 11% of investigations. Add 4% of combined Senate support and alliances above 35, capped at four points. The game caps the result at 0–100 and rounds it.'],'help-threat'],
   [['Auswertung eines Militäreinsatzes','Military operation resolution'],['Bei der Auswertung liegt die Erfolgsschwelle zwischen 6 und 94. Vereinbarte Bedingungen erhöhen den Ausgangswert um zwölf Punkte. Ein Ergebnis bis 13 Punkte unter der Schwelle kann als Teilerfolg oder Pattsituation enden. Der individuelle Ausgang steht in der Planung noch nicht fest.','Resolution caps the success threshold at 6–94. Agreed terms add twelve points before that cap. A result up to thirteen points below the threshold can yield a partial result or stalemate. Planning does not determine the individual outcome.'],'operations-guide'],
   [['Machtverhältnis der Klonkriege','Clone Wars power balance'],['Der Grundwert 20 erhält 0,6 × Frontlage, 0,13 × Differenz der Militärstärken, 0,08 × Differenz der Wirtschaftsstärken und 12 × Differenz der kontrollierten Kernsysteme ÷ Gesamtzahl der Kernsysteme. Das Spiel begrenzt den Anteil auf 0–100 und rundet ihn.','The baseline 20 receives 0.6 × front balance, 0.13 × military difference, 0.08 × economic difference, and 12 × difference in controlled core systems ÷ total core systems. The result is capped at 0–100 and rounded.'],'power-guide']
  ];
- return formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
+ return knowledgeWarCostRules()+formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
   knowledgeLink(id,guideLabel(knowledgeTopics.get(id).title))+'</details>').join('');
 }
 function knowledgeEncyclopediaTable(id){
