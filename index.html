@@ -97693,11 +97693,16 @@ const vaderCommandTitles=[
  'Exploit the tension between Vader’s legacy and family','Give Vader supreme military command',
  'Bind Vader by the Sith oath','Confront Vader in a duel'
 ];
+const vaderOathRequirements={loyalty:76,dark:76,trust:62,age:15};
 function vaderActionAvailable(index){
  const c=g.im.c,v=c.figures.vader,action=vaderActions[index];
  if(!action||!alive(v)||!hierarchyDutyAvailable('vader')||index!==6&&warAllegiance('vader')!=='imp'||
     c.used.vader===g.r||!treasuryCanSpend('imp',action[1]))return false;
- if(index===5)return !v.oath&&v.loyal>=76&&v.dark>=76&&v.trust>=62&&imperialAge(g)>=15&&v.status!=='Übergelaufen';
+ if(index===5){
+  const requirement=vaderOathRequirements;
+  return !v.oath&&v.loyal>=requirement.loyalty&&v.dark>=requirement.dark&&v.trust>=requirement.trust&&
+   imperialAge(g)>=requirement.age&&v.status!=='Übergelaufen';
+ }
  if(index===6)return v.loyal<=55&&c.sith>=68&&c.intel>=55;
  return true;
 }
@@ -97716,7 +97721,9 @@ function vaderPanel(){
  Q2(`<h3>Darth Vader · ${field?holoLabel(field):v.status}</h3><p>${holoProfileLocation('vader')} · ${tr('Bestätigter Eid','Confirmed oath')} ${v.oath}/4.</p>${vaderRiskExplanation(v)}
  ${empireBar([['loyal','Loyalität'],['dark','Dunkle Seite'],['ambition','Ehrgeiz'],['trust','Vertrauen'],['fear','Angst'],['hate','Hass'],['power','Macht'],['bond','Familienbindung']],v)}
  ${alive(v)?vaderActions.map(([n,k],i)=>`<button class="ch" onclick="vaderAction(${i})" ${!vaderActionAvailable(i)?'disabled':''}>${n} (${k})</button>`).join(''):''}
- <p>Für den Eid sind Loyalität und dunkle Bindung von je 76, Vertrauen von 62 und vier Runden Bewährung nötig. Für ein Duell musst du erst die Sith-Herrschaft und deine Aufklärung stärken.</p>`);
+ <p data-untranslated>${tr(
+  `Der Eid kann ab Reichsjahr ${vaderOathRequirements.age} bei Loyalität ${vaderOathRequirements.loyalty}, dunkler Bindung ${vaderOathRequirements.dark} und Vertrauen ${vaderOathRequirements.trust} beginnen. Die dauerhafte Bindung entwickelt sich im Rundenverlauf. Für ein Duell prüft das Spiel Loyalität, Sith-Herrschaft und Aufklärung.`,
+  `The oath can begin in Imperial year ${vaderOathRequirements.age} with loyalty ${vaderOathRequirements.loyalty}, dark alignment ${vaderOathRequirements.dark}, and trust ${vaderOathRequirements.trust}. Lasting allegiance develops during turn settlement. A duel depends on loyalty, Sith control, and intelligence.`)}</p>`);
 }
 const skyOffers=[
  ['Vertrauliches Gespräch anbieten',200,11,'trust',8],
@@ -136467,6 +136474,17 @@ function knowledgeRebelCampaign(){
  return '<section data-kc-rebel-campaign><h4>'+knowledgeHtml('Entwicklung der Rebellenallianz','How the Rebel Alliance develops')+'</h4><dl class="kc-defs">'+
   sections.map(([title,body])=>'<dt>'+knowledgeHtml(...title)+'</dt><dd>'+knowledgeHtml(...body)+'</dd>').join('')+'</dl></section>';
 }
+function knowledgeImperialFigures(){
+ if(handbookMode!=='full')return '';
+ const requirement=vaderOathRequirements;
+ return '<section data-kc-imperial-figures><h4>'+knowledgeHtml('Figuren und alternative Verläufe','Characters and alternate timelines')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Figuren beginnen mit eigener Rolle und eigenen Ausgangswerten. Manche werden erst später aktiv. Lebensstatus, Verfügbarkeit im Feld, Fraktion und Rang entscheiden über mögliche Aufträge und Gespräche.',
+   'Characters start with their own roles and standing. Some become active later. Life status, field availability, faction, and grade determine possible assignments and conversations.')+'</li>'+
+  '<li>'+knowledgeHtml(`Vaders Eid setzt Reichsjahr ${requirement.age}, mindestens ${requirement.loyalty} Loyalität, ${requirement.dark} dunkle Bindung und ${requirement.trust} Vertrauen voraus. Die Bestätigung startet einen Verlauf. Erst die dauerhafte Bindung und die Zielwerte erfüllen das entsprechende Kampagnenziel.`,
+   `Vader’s oath requires Imperial year ${requirement.age}, loyalty of at least ${requirement.loyalty}, dark alignment of ${requirement.dark}, and trust of ${requirement.trust}. Confirmation starts a progression. Lasting allegiance and the required metrics fulfill the corresponding campaign objective.`)+'</li>'+
+  '<li>'+knowledgeHtml('In der alternativen Zeitlinie nach Anakins Tod erscheint Vader als verstorben. Luke und Leia sind dann nicht geboren. Die Kampagnenziele berücksichtigen diese Ausgangslage. In anderen Verläufen verändern Entscheidungen Familienbeziehungen, Loyalität und mögliche Schicksale.',
+   'In the alternate timeline after Anakin’s death, Vader appears as deceased. Luke and Leia are not born. Campaign objectives account for that starting state. In other paths, decisions affect family ties, allegiance, and possible outcomes.')+'</li></ol></section>';
+}
 function knowledgeImperialGovernance(){
  const topics=[
   ['phases-guide',['Thronsaal und Kampagnenziele','Throne room and campaign objectives'],
@@ -136730,7 +136748,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='decisions')return knowledgeTurnSequence()+knowledgePoliticalConsequences();
  if(id==='clone-guide')return knowledgeCloneArmyGuide()+knowledgeOrderTransition();
  if(id==='order')return knowledgeOrderTransition();
- if(id==='imperial-rule')return knowledgeImperialGovernance()+knowledgeEraTransitions()+knowledgeImperialFounding();
+ if(id==='imperial-rule')return knowledgeImperialGovernance()+knowledgeEraTransitions()+knowledgeImperialFounding()+knowledgeImperialFigures();
  if(id==='civil-war'||id==='rebellion')return knowledgeEraTransitions()+knowledgeRebelCampaign();
  if(id==='phases-guide')return knowledgeEraTransitions()+knowledgeEndingRules();
  if(['help-campaign','victory','defeat'].includes(id))return knowledgeEndingRules();
