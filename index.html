@@ -95509,7 +95509,13 @@ const ORDER_GUIDE_RULES=[
  ['Politische Bedrohung ≤ 66 und Senatsvertrauen ≥ 38',x=>thr(x)<=66&&x.R.sen>=38]
 ];
 XT.o66=()=>{const r=orderEligibility(),ok=r.every(x=>x[1]);Q2(`<h3>Klonarmee / Order 66</h3>${bars([['klo','Kontrolle über die Klonarmee']],g.R,'#4a86d8')}${bars([['p','Vorbereitung von Order 66']],g.o6,'#c33')}<ul>${r.map(x=>`<li class="${x[1]?'up':'dn'}">${x[0]}: ${x[1]?'erfüllt':'offen'}</li>`).join('')}</ul>${acl('o6')}<button class="ch" ${ok&&!g.im.on?'':'disabled'} onclick="o6x()">Order 66 ausführen</button> ${knowledgeHelpButton('help-order','Voraussetzungen erklären','Explain requirements')}${ok&&!g.im.on?`<p data-untranslated>${tr('Günstigkeit der Ausgangslage','Estimated chance of success')}: ${localizedPercent(Math.round(orderChance()*100))}</p>`:''}<p><i>Gelingt Order 66, beginnt das Imperium. Entscheidungen während der Ausführung bestimmen das Überleben der Jedi und das Schicksal der Separatisten.</i></p>`)};
-const orderChance=()=>C(.45+(g.R.klo-70)/80-g.ver/150-g.o.inv/250-g.o.oi/300+(g.cv.ca-50)/300,.1,.9);
+const orderChanceRules={base:.45,cloneBaseline:70,cloneDivisor:80,suspicionDivisor:150,investigationDivisor:250,
+ intelligenceDivisor:300,loyaltyBaseline:50,loyaltyDivisor:300,min:.1,max:.9};
+const orderChance=()=>{
+ const rule=orderChanceRules;
+ return C(rule.base+(g.R.klo-rule.cloneBaseline)/rule.cloneDivisor-g.ver/rule.suspicionDivisor-
+  g.o.inv/rule.investigationDivisor-g.o.oi/rule.intelligenceDivisor+(g.cv.ca-rule.loyaltyBaseline)/rule.loyaltyDivisor,rule.min,rule.max);
+};
 function o6x(){launchOrder();}
 function legacyFoundEmpire(o){holoResetDial();warTransfer();const R=g.R,S=g.S,O=g.o;g.im={on:1,ik:Math.max(500,R.kas+(g.testMode?S.res:0)),fl:Math.round((R.mil+S.mils)/2),ss:R.klo,pl:Math.round((R.vol+S.sys)/2),gv:Math.round((R.inf+S.einf)/2),st:Math.round((R.sen+R.vol)/2),rb:Math.round(10+(O.sup+O.al)/4+(o?0:15)),iw:Math.round((R.wir+S.wirs)/2),pk:R.inf,r0:g.r,i1:0,i2:0};
  g.h.push({r:g.r,e:'Machtübernahme',c:'Order 66 · '+g.campaign.order});g.n++;log('Das Galaktische Imperium wird ausgerufen.');
@@ -136210,8 +136216,24 @@ function knowledgeOrderChoiceTables(){
    'The first three answers replace the opening stage. The military-reserves answer replaces Anakin’s support in the third stage.')+'</p>'+
   makeTable([...orderStageAt(0,true)[2],alternative])+'</details>';
 }
+function knowledgeCloneArmyGuide(){
+ const rules=[
+  [['Militärstärke und Kontrolle','Military strength and control'],
+   ['Die militärische Stärke beschreibt die Einsatzkraft der Republik. Die Klonkontrolle beschreibt den Einfluss auf die Befehlsstruktur. Sie ist eine eigene Kennzahl und eine Voraussetzung für Order 66.',
+    'Military strength describes the Republic’s fighting capacity. Clone control measures influence over the chain of command. It is a distinct metric and a requirement for Order 66.']],
+  [['Planung und Bereitschaft','Planning and readiness'],
+   ['Militärische Befehle verwenden die verfügbaren Einheiten der gewählten Seite und brauchen eine berechtigte Leitung. Im Klonarmee-Menü prüfst du separat Kamino, die Bereitschaft der Kommandanten und den Vorbereitungsstand.',
+    'Military orders use the available units of the selected side and need an authorized commander. The Clone Army panel separately shows Kamino, commander readiness, and preparation.']]
+ ];
+ return '<section data-kc-clone-army><h4>'+knowledgeHtml('Klonarmee in der Republik','Clone Army in the Republic')+'</h4><dl>'+
+  rules.map(([title,body])=>'<dt>'+knowledgeHtml(...title)+'</dt><dd>'+knowledgeHtml(...body)+'</dd>').join('')+'</dl></section>';
+}
 function knowledgeOrderTransition(){
- const limits=orderOutcomeLimits;
+ const limits=orderOutcomeLimits,rule=orderChanceRules;
+ const range=[rule.min,rule.max].map(value=>localizedPercent(value*100)).join('–');
+ const formula=knowledgeHtml(
+  `${localizedNumber(rule.base,2)} + (Klonkontrolle − ${rule.cloneBaseline}) / ${rule.cloneDivisor} − Verdacht / ${rule.suspicionDivisor} − Ermittlungen / ${rule.investigationDivisor} − Informationen der Opposition / ${rule.intelligenceDivisor} + (Anakins Loyalität − ${rule.loyaltyBaseline}) / ${rule.loyaltyDivisor}`,
+  `${localizedNumber(rule.base,2)} + (clone control − ${rule.cloneBaseline}) / ${rule.cloneDivisor} − suspicion / ${rule.suspicionDivisor} − investigations / ${rule.investigationDivisor} − opposition intelligence / ${rule.intelligenceDivisor} + (Anakin’s loyalty − ${rule.loyaltyBaseline}) / ${rule.loyaltyDivisor}`);
  const describeOutcomes=handbookMode==='full'||Boolean(inG&&g?.campaign?.epoch>=2);
  const score=value=>localizedNumber(value,1);
  return '<section data-kc-order-transition><h4>'+knowledgeHtml('Ausführung und Ergebnis','Execution and outcome')+'</h4>'+
@@ -136222,8 +136244,11 @@ function knowledgeOrderTransition(){
   '<details data-kc-order-preparation><summary>'+knowledgeHtml('Vorbereitung und Geheimhaltung','Preparation and secrecy')+'</summary>'+
   '<p>'+knowledgeHtml('Nutze die Aktionen im Bereich „Klonarmee / Order 66“. Die Vorbereitung steigt bei Erfolg um 20 und bei einem Fehlschlag um 5, bis höchstens 100. Sichere die Befehlsstruktur mit einem erfolgreichen Einsatz. Eine erfolgreiche Bereitschaftsprüfung bereitet die Garnisonen vor. Die Aktionen können Verdacht erregen. Wenn du die Jedi erfolgreich beruhigst, steigt ihr Vertrauen um 8 und der Verdacht sinkt um 4. Bei einem Fehlschlag sinkt ihr Vertrauen um 3 und der Verdacht steigt um 4.',
    'Use the actions in Clone Army / Order 66. Preparation rises by 20 on success and by 5 on failure, up to 100. Secure the chain of command with a successful operation. A successful readiness check prepares the garrisons. These actions can arouse suspicion. Successfully reassuring the Jedi raises their trust by 8 and lowers suspicion by 4. Failure lowers their trust by 3 and raises suspicion by 4.')+'</p>'+
-  '<p>'+knowledgeHtml('Die Ausgangslage steigt mit Klonkontrolle und Anakins Loyalität. Verdacht, Ermittlungen und die gesammelten Informationen der Opposition senken sie. Berechnung als Dezimalzahl: 0,45 + (Klonkontrolle − 70) / 80 − Verdacht / 150 − Ermittlungen / 250 − Informationen der Opposition / 300 + (Anakins Loyalität − 50) / 300. Das Spiel begrenzt das Ergebnis auf 10 bis 90 % und speichert es beim Start.',
-   'The opening estimate rises with clone control and Anakin’s loyalty. Suspicion, investigations and intelligence gathered by the opposition lower it. As a decimal: 0.45 + (clone control − 70) / 80 − suspicion / 150 − investigations / 250 − opposition intelligence / 300 + (Anakin’s loyalty − 50) / 300. The game clamps the estimate to 10–90% and stores it when the order begins.')+'</p></details>'+
+  '<p>'+knowledgeHtml('Die Ausgangslage steigt mit Klonkontrolle und Anakins Loyalität. Verdacht, Ermittlungen und Informationen der Opposition senken sie.',
+   'The opening estimate rises with clone control and Anakin’s loyalty. Suspicion, investigations, and opposition intelligence lower it.')+'</p>'+
+  '<p data-kc-order-chance-formula>'+formula+'</p>'+
+  '<p>'+knowledgeHtml('Die Auswertung speichert bei Beginn die auf '+range+' begrenzte Ausgangslage.',
+   'At launch, the game stores the opening estimate, limited to '+range+'.')+'</p></details>'+
   (describeOutcomes?'<details data-kc-order-stages><summary>'+knowledgeHtml('Entscheidungen während der Ausführung','Decisions during execution')+'</summary><ol>'+
    [
     ['Anakin und Befehlslage. Du kannst Anakin durch das Versprechen, seine Familie zu schützen, oder durch eine Wahl zwischen Rat und Aufstieg einbinden. Ist er bereits tot, stehen Entscheidungen zur Koordination ohne ihn zur Verfügung.',
@@ -136551,7 +136576,8 @@ function knowledgeRuleMarkup(id,entry){
  if(['help-contact','holo-comms','audiences-guide','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['basics','first-start','first-turn'].includes(id))return knowledgeCampaignStart();
  if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
- if(id==='order'||id==='clone-guide')return knowledgeOrderTransition();
+ if(id==='clone-guide')return knowledgeCloneArmyGuide()+knowledgeOrderTransition();
+ if(id==='order')return knowledgeOrderTransition();
  if(id==='imperial-rule')return knowledgeEraTransitions()+knowledgeImperialFounding();
  if(id==='civil-war'||id==='rebellion')return knowledgeEraTransitions()+knowledgeRebelCampaign();
  if(id==='phases-guide')return knowledgeEraTransitions()+knowledgeEndingRules();
