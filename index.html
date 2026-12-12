@@ -135685,6 +135685,30 @@ function knowledgeBudgetSources(){
   knowledgeHtml('Der republikanische und separatistische Budgetfaktor beträgt je nach Stufe 0,6, 1 oder 1,4. Danach kommen die Gebietskosten einschließlich Verwaltung, Besatzung und Versorgung hinzu. Vor der Zahlung beeinflussen Haushaltsvorlage, Kürzung, Prüfung und Beschaffungsunterstützung einzelne Ausgaben. Der Schuldendienst wird nach seiner Priorität aus Zins und Kapital beglichen.',
    'The Republic and Separatist budget factor is 0.6, 1 or 1.4 according to its setting. Territorial administration, occupation and supply costs are then added. Budget templates, cuts, auditing and procurement support adjust individual expenses before payment. Debt service pays interest and principal according to its priority.')+'</p></details>';
 }
+function knowledgeFiscalCountermeasures(){
+ const activeImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ const descriptions={
+  loan:['Das Angebot des Bankenclans prüft Kreditspielraum, Liquidität, Mandat und Vertragsart. Der abgeschlossene Kredit belastet die Bankkasse und erhöht die Staatskasse.','The Banking Clan offer checks headroom, bank liquidity, mandate, and contract type. A completed loan debits the bank’s cash and adds funds to the treasury.'],
+  bond:['Die Anleihe verschafft sofort Liquidität. Tilgung und Zinsen werden über die Vertragslaufzeit fällig. Kredit und Anleihe teilen sich die Abschlussgrenze der Runde.','A bond provides cash immediately and creates a repayment and interest schedule. Loans and bonds share a per-turn signing limit.'],
+  budget:['Die Vorlage übernimmt die zugehörigen Haushaltsregeln und kann die Zahlungspriorität setzen. Prüfe danach, welche Forderungen offen bleiben.','The template applies its budget rules and may set a payment priority. Check which obligations will remain outstanding afterward.']
+ };
+ const measures=Object.entries(fiscalNames).filter(([id])=>activeImperial||!id.startsWith('legacy'));
+ return '<section data-kc-fiscal-countermeasures><h4>'+knowledgeHtml('Haushaltsmaßnahmen und ihre Folgen','Budget measures and their effects')+'</h4><p>'+
+  knowledgeHtml('Wähle die zuständige Fraktion im Finanzbereich. Vergleiche die Änderung der Kasse bei Bestätigung mit der nächsten Abrechnung. Die Vorschau verwendet die aktuelle Lage und erfasst je nach Maßnahme auch fällige Zahlungen. Wiederhole die Prüfung, wenn sich während der Planung Kasse, Rückstände oder Abkommen geändert haben.',
+   'Select the responsible faction in Finance. Compare the immediate change on confirmation with the next settlement. The forecast reflects current conditions and, where applicable, scheduled payments. Review it again if cash, arrears, or agreements change while planning.')+'</p>'+
+  '<details><summary>'+knowledgeHtml('Verfügbare Maßnahmen','Available measures')+'</summary><dl>'+
+  measures.map(([id,label])=>'<dt data-kc-fiscal-measure="'+guideEscape(id)+'"><strong>'+knowledgeHtml(...label)+'</strong></dt><dd>'+
+   knowledgeHtml(...(descriptions[id]??fiscalImpacts[id]))+'</dd>').join('')+'</dl></details>'+
+  '<p>'+knowledgeHtml('Gebietswechsel, Blockaden und Handel verändern die Einnahmen. Die Wirtschafts- und Kreditlage beeinflusst Finanzierung und Nachschub. Prioritäten ordnen fällige Forderungen. Sie geben kein zusätzliches Guthaben frei. Bereits gebundene Einsatzmittel stehen einem zweiten Auftrag nicht zur Verfügung.',
+   'Territorial changes, blockades, and trade affect revenue. Economic and credit conditions influence financing and supply. Payment priorities order outstanding obligations. They do not create new cash. Funds committed to an operation are unavailable for a second order.')+'</p></section>';
+}
+function knowledgeBankCreditRelationships(){
+ return '<section data-kc-bank-credit-relationships><h4>'+knowledgeHtml('Beziehung zur Bank und Kreditangebot','Bank relationship and credit offer')+'</h4>'+
+  '<p>'+knowledgeHtml('Ein Bankkredit wird durch die schwächere Grenze aus staatlichem Kreditspielraum und freier Liquidität des Bankenclans begrenzt. Die Bank berücksichtigt ihre Verbindlichkeiten und Einlagen, eigene Finanznot und ihre Kreditpolitik. Sie benötigt einen geöffneten intakten Standort. Bei fremder Kontrolle kann ein Mandat für die laufende Runde erforderlich sein. Liquidation und ein geltendes Kreditembargo können das Angebot sperren.',
+   'A bank loan is capped by the lower of sovereign headroom and the Banking Clan’s available liquidity. The bank accounts for liabilities, deposits, its own fiscal stress, and lending policy. It requires an open, sufficiently intact facility. Under another faction’s control, a mandate for the current turn may be required. Liquidation and an active credit embargo can block the offer.')+'</p>'+
+  '<p>'+knowledgeHtml('Zins und Angebot hängen unter anderem von Einfluss oder Vertrauen bei der Bank und den diplomatischen Beziehungen ab. Eine Aufsicht kann die Beziehung zum Kreditgeber begünstigen. Auch Rückstände und Finanzdruck können die Konditionen verschlechtern. Bei Bankkrediten fließen Zinsen und Tilgung an den Bankenclan. Eine Staatsanleihe ist eine getrennte Finanzierung ohne Auszahlung aus der Bankkasse.',
+   'Rates and availability depend in part on influence or bank trust and diplomatic relations. Supervision can improve the lender relationship. Arrears and bank pressure can worsen terms. Bank loan interest and repayments return to the Banking Clan. A government bond is separate financing and is not paid out by the bank.')+'</p></section>';
+}
 function knowledgeBudgetCycle(){
  const categories=Object.values(fiscalCategories).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('');
  const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
@@ -136409,7 +136433,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='phases-guide')return knowledgeEraTransitions()+knowledgeEndingRules();
  if(['help-campaign','victory','defeat'].includes(id))return knowledgeEndingRules();
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
- if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis()+
+ if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis()+knowledgeFiscalCountermeasures()+
   (id==='help-credits'?knowledgeCreditLossWorkflow():'');
  if(id==='faction-reference')return knowledgeFactionWorkflow();
  if(['characters','personnel-guide','character-reference'].includes(id))return knowledgeProfileWorkflow();
@@ -136418,7 +136442,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='conquest-guide'||id==='operations-guide')return knowledgeConquestWorkflow()+knowledgeMissionWorkflow()+knowledgeWarLogistics();
  if(id==='military-strategy')return knowledgeWarLogistics()+knowledgeWarChanceRules()+knowledgeWarCostRules();
  if(id==='identity-guide'||id==='investigation-guide')return knowledgeIdentityInvestigations();
- if(id==='loan-guide')return knowledgeFiscalCreditFormula()+knowledgeLoanContracts()+knowledgeDebtSettlement();
+ if(id==='loan-guide')return knowledgeFiscalCreditFormula()+knowledgeLoanContracts()+knowledgeDebtSettlement()+knowledgeBankCreditRelationships();
  if(id==='power-guide')return knowledgeImperialPowerFormula();
  if(id==='settings-guide')return knowledgeSettingsDirectory();
  if(id==='keyboard-guide')return knowledgeKeyboardDirectory();
