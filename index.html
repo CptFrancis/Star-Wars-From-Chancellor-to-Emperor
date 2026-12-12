@@ -96707,7 +96707,8 @@ function campaignDate(x=g){
  const elapsed=imperialAge(x), year=19-elapsed;
  return year>0?year+' VSY':year===0?'Schlachtjahr von Yavin':Math.abs(year)+' NSY';
 }
-const imperialAge=x=>Math.floor((x.im.c?.turn||0)/3);
+const imperialTurnsPerYear=3;
+const imperialAge=x=>Math.floor((x.im.c?.turn||0)/imperialTurnsPerYear);
 const alive=p=>!!p&&!['Verstorben','Nicht geboren'].includes(p.status);
 const settled=p=>p.status==='Verstorben'||p.status==='Vollständig bekehrt';
 const honorBound=v=>v.status==='Dauerhaft gebunden'&&v.loyal>=78&&v.dark>=78&&v.oath>=4;
@@ -96807,6 +96808,7 @@ function orderPanel(){
  const [title,message,choices]=orderStageAt(state.step);
  A.innerHTML=campaignToolBar()+campaignProgress()+`<div class="top"><strong>Order 66 · Schritt ${state.step+1}/${orderStages.length}</strong>${difficultyHeader()}${commandStageControls()}</div><nav class="nav" aria-label="Spielbereiche"><button type="button" onclick="holoMain()" data-untranslated>${tr(...holoHeading)}${holoCount()?' ('+holoCount()+')':''}</button></nav><section class="pan">${commandScene(SC,false,true)}<h3>${title}</h3><p>${message}</p><p><button type="button" onclick="openHandbook('hierarchy')" data-untranslated>${tr('Rangpyramiden öffnen','Open rank pyramids')}</button></p>${choices.map(([label],i)=>`<button class="ch" onclick="orderDecision(${i},${state.step})">${label}</button>`).join('')}<button onclick="saveTransfer()">Spielstand exportieren</button></section>`;
 }
+const orderOutcomeLimits={partial:5.2,complete:9.5,baselineWeight:3,anakinLoyalty:75};
 function orderDecision(choice,step){
  const t=g.campaign.transition;
  const stage=orderStageAt(step);
@@ -96819,15 +96821,16 @@ function orderDecision(choice,step){
  if(t.step<orderStages.length){auto();go();return;}
  g.campaign.transition=null;
  g.campaign.orderAttempts++;
- const score=t.score+t.baseline*3+(g.cv.ca>=75?1:0);
- if(score<5.2){
+ const limits=orderOutcomeLimits;
+ const score=t.score+t.baseline*limits.baselineWeight+(g.cv.ca>=limits.anakinLoyalty?1:0);
+ if(score<limits.partial){
   g.campaign.order='gescheitert';ap('ver+29 klo-18 sen-12 jed-13 sup+13');
   g.o6.p=45;g.o6.drill=false;delete g.f.chip;
   setEpoch(1,'Die Jedi widerstehen. Du kannst die Klonarmee neu vorbereiten.');
   g.m='rep';g.fx='';VH='';g.rep='<p>Order 66 ist gescheitert. Die Republik bleibt bestehen.</p>';tab='lage';
   if(!chkEnd()){auto();go();}return;
  }
- const complete=score>=9.5;
+ const complete=score>=limits.complete;
  g.campaign.order=complete?'vollständig':'teilweise';
  g.campaign.founded=true;
  g.campaign.legacyImperium=false;
@@ -98158,12 +98161,13 @@ function audiencePanel(){
  holoPanel(`<h3>Audienzen</h3><p>${c.senate?'Der Imperiale Senat, interne Audienzen und der Führungsrat beraten über die Regierung.':'Der Führungsrat und persönliche Audienzen haben den Senat abgelöst.'}</p>
  <p>Nächste Sitzung in ${Math.max(0,c.dueAudience-c.turn)} Runden.</p><button onclick="openAudience()" ${c.turn<c.dueAudience?'disabled':''}>Audienz einberufen</button>`);
 }
+const imperialEraConditions={civilWarAge:14,finalAge:18,rebelCommand:28,rebelFleet:24};
 function updateEpoch(){
  if(!g.im.on)return;
- const c=g.im.c,r=c.rebels,age=imperialAge(g);
+ const c=g.im.c,r=c.rebels,age=imperialAge(g),limits=imperialEraConditions;
  if(g.campaign.epoch===3&&r.organized)setEpoch(4,'Die Rebellenallianz entsteht aus koordinierten Widerstandsgruppen.');
- if(g.campaign.epoch===4&&age>=14&&r.organized)setEpoch(5,'Die lokalen Konflikte werden zum Galaktischen Bürgerkrieg.');
- if(g.campaign.epoch===5&&age>=18&&r.command<=28&&r.fleet<=24)setEpoch(6,'Die Allianz ist geschwächt. Die letzten Bedingungen für deine Herrschaft bleiben offen.');
+ if(g.campaign.epoch===4&&age>=limits.civilWarAge&&r.organized)setEpoch(5,'Die lokalen Konflikte werden zum Galaktischen Bürgerkrieg.');
+ if(g.campaign.epoch===5&&age>=limits.finalAge&&r.command<=limits.rebelCommand&&r.fleet<=limits.rebelFleet)setEpoch(6,'Die Allianz ist geschwächt. Die letzten Bedingungen für deine Herrschaft bleiben offen.');
 }
 function campaignSignals(){
  const c=g.im.c,f=c.figures,r=c.rebels,v=f.vader;
@@ -114685,11 +114689,14 @@ function warAtlasYardMatches(site){
   }
  })[filter]?.()??true;
 }
+function warAtlasYardGlyph(damaged){
+ return '<path class="atlas-yard-marker'+(damaged?' is-damaged':'')+'" d="M-5 4v-7h2v3l3-2v2l4-2v6zm1-1h1m2 0h1m2 0h1"/>';
+}
 function warAtlasYardMarker(site,side,x,y,spot,live=false){
  const yard=warAtlasYard(site,side,live);
  if(!yard)return '';
  return '<g data-atlas-yard transform="translate('+x+' '+(y+spot+6)+')"><title>'+warL('Bekannter Werftstandort','Known shipyard location')+
-  '</title><path class="atlas-yard-marker'+(yard.damaged?' is-damaged':'')+'" d="M-5 4v-7h2v3l3-2v2l4-2v6zm1-1h1m2 0h1m2 0h1"/></g>';
+  '</title>'+warAtlasYardGlyph(yard.damaged)+'</g>';
 }
 function warMapShipyard(site,owner,perspective){
  const yard=warAtlasYard(site,perspective);
@@ -135268,6 +135275,45 @@ const knowledgeMapLayers={
  supply:['Zeigt bekannte Versorgung aus laufenden Einsätzen und die Versorgungsrouten in der Strategieansicht.','Shows known supply from ongoing operations and supply routes in strategy view.'],
  crime:['Zeigt kriminellen Einfluss aus einer aktuellen bestätigten Aufklärung.','Shows criminal influence from current confirmed intelligence.']
 };
+function knowledgeAtlasSymbols(){
+ const markers=[
+  ['selected','Gewähltes System','Selected system','Ein heller Ring umgibt das ausgewählte System.','A bright ring surrounds the selected system.',
+   '<circle r="9" fill="none" stroke="#f8e7c5" stroke-width="1.5"/>'],
+  ['operation','Sichtbarer Einsatz','Visible operation','Der gestrichelte orangefarbene Ring erscheint, wenn an diesem System ein Einsatz für die gewählte Perspektive sichtbar ist.',
+   'A dashed orange ring appears when an operation at this system is visible to the selected perspective.',
+   '<circle r="9" fill="none" stroke="#f2a85c" stroke-dasharray="2 2"/>'],
+  ['boundaries','Gebietszugehörigkeit','Territorial ownership','Die politische Ebene zeichnet den Rand in der Farbe des Besitzers. Beim Bankenclan und bestimmten Syndikaten ist er rautenförmig. Besondere territoriale Zustände haben eigene Symbole in der Legende.',
+   'The political layer draws a border in the owner’s color. The Banking Clan and certain syndicates use a diamond. Special territorial statuses use their own symbols in the legend.',
+   galacticSystemBoundary(-6,0,3.8,'Republik','political')+galacticSystemBoundary(6,0,3.8,'Bankenclan','political')],
+  ['yard','Werftstandort','Shipyard location','Das Werftsymbol markiert einen bekannten Standort. Die beschädigte Variante hat eine rötliche Kontur. Prüfe im Systemfenster, welche Angaben bestätigt sind.',
+   'The shipyard symbol marks a known site. The damaged variant has a reddish outline. Check the system panel for confirmed information.',
+   '<g transform="translate(-7 0)">'+warAtlasYardGlyph(false)+'</g><g transform="translate(7 0)">'+warAtlasYardGlyph(true)+'</g>'],
+  ['current',...shadowAtlasLabels.current,'Ein durchgezogener violetter Ring weist auf einen bestätigten Bericht hin. Eine Markierung am Ring kennzeichnet einen bestätigten Standort.',
+   'A solid purple ring indicates a confirmed report. A pin beside the ring identifies a confirmed site.',shadowAtlasMarker({kind:'current'},-2,-2,3)],
+  ['stale',...shadowAtlasLabels.stale,'Ein gestrichelter violetter Ring zeigt eine Vermutung auf Grundlage eines älteren Berichts. Er zeigt keine bestätigte aktuelle Kontrolle.',
+   'A dashed purple ring indicates suspected presence based on an older report. It does not show confirmed current control.',shadowAtlasMarker({kind:'stale'},0,0,3)],
+  ['seat',...shadowAtlasLabels.seat,'Eine violette Markierung zeigt einen bekannten Hauptsitz. Sie kann zusammen mit einem Aufklärungsring erscheinen.',
+   'A purple pin shows a known headquarters. An intelligence ring may appear alongside it.',shadowAtlasMarker({seat:true},-4,-3,3)]
+ ];
+ return '<section data-kc-atlas-symbols><h4>'+knowledgeHtml('Symbole auf der Sternenkarte','Symbols on the star map')+'</h4>'+
+  markers.map(([id,de,en,descriptionDe,descriptionEn,glyph])=>'<details data-kc-atlas-symbol="'+id+'"><summary><svg aria-hidden="true" width="38" height="28" viewBox="-16 -12 32 24" style="vertical-align:middle">'+glyph+
+   '</svg> '+knowledgeHtml(de,en)+'</summary><p>'+knowledgeHtml(descriptionDe,descriptionEn)+'</p></details>').join('')+
+  '<p>'+knowledgeHtml('Hyperraumrouten verbinden Systeme. Die Karte kann sie ein- und ausblenden. Die Strategieansicht zeichnet zusätzlich sichtbare eigene Einsatzwege in passenden Kartenmodi.',
+   'Hyperspace routes connect systems. You can toggle their visibility. The strategy view also draws routes for visible friendly operations in the relevant modes.')+'</p>'+
+  '<p>'+knowledgeHtml('In der Strategieansicht zeigen zusätzliche Ringe die zweite Kartenebene oder Änderungen gegenüber einem historischen Stand. Ein Ausrufezeichen markiert eine fällige Aufgabe. Eine Zahl bündelt mehrere sichtbare Markierungen am selben System.',
+   'In the strategy view, additional rings show a second map layer or changes from a historical snapshot. An exclamation mark indicates a due task. A number groups multiple visible markers at the same system.')+'</p></section>';
+}
+function knowledgeAtlasWorkflow(){
+ return '<section data-kc-atlas-workflow><h4>'+knowledgeHtml('Systeme finden und Informationen einordnen','Find systems and interpret information')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Wähle ein System auf der Karte, über die Namenssuche oder aus der Systemliste. Ziehen verschiebt die Karte. Zoom ändert nur den Ausschnitt. Die Auswahl öffnet die verfügbaren Systemdaten.',
+   'Select a system on the map, through name search or from the system list. Drag to pan. Zoom adjusts the view. Selecting a system opens the data available for it.')+'</li>'+
+  '<li>'+knowledgeHtml('Fraktions- und Regionsfilter grenzen Systeme ein. In der Gegenwart stehen zusätzlich Werftstandorte und Kartenmerkmale zur Wahl. Die Perspektive beeinflusst, welche Aufklärung und welche Einsätze sichtbar sind.',
+   'Faction and region filters narrow the systems shown. In the present, you can also filter by shipyard and map feature. Perspective affects which intelligence and operations are visible.')+'</li>'+
+  '<li>'+knowledgeHtml('Der Zeitpunkt wechselt zwischen Gegenwart und aufgezeichneten Besitzständen. Die historische Ansicht verwendet die politische Ebene. Der aktuelle Modus zeigt beispielsweise Gebietskontrolle, Wirtschaft, Stabilität oder Aufklärung.',
+   'Time switches between the present and recorded ownership snapshots. The historical view uses the political layer. Current modes include territorial control, economy, stability and intelligence.')+'</li>'+
+  '<li>'+knowledgeHtml('Zivile Zugehörigkeit, militärische Kontrolle und wirtschaftlicher oder krimineller Einfluss können sich unterscheiden. Ein Ring für Einfluss oder ein Bericht über eine Werft wechselt den Besitzer nicht.',
+   'Civilian affiliation, military control and economic or criminal influence can differ. An influence ring or shipyard report does not transfer ownership.')+'</li></ol></section>';
+}
 function knowledgeTerritoryDirectory(){
  const statuses=Object.entries(galacticFactions).filter(([id])=>!Object.hasOwn(galacticKinds,id));
  return '<section data-kc-territory-key><h4>'+knowledgeHtml('Gebietsstatus','Territorial status')+'</h4><ul class="kc-color-key">'+
@@ -135279,7 +135325,7 @@ function knowledgeTerritoryDirectory(){
   Object.entries(galacticModes).map(([id,label])=>'<dt data-kc-map-mode="'+guideEscape(id)+'"><strong>'+knowledgeHtml(...label)+
    '</strong></dt><dd>'+knowledgeHtml(...(knowledgeMapLayers[id]??['','']))+'</dd>').join('')+'</dl>'+
   '<p>'+knowledgeHtml('Unbekannte Werte erscheinen grau. Ein farbiger Balken oder Ring zeigt die jeweilige Kartenebene. Die politische Ansicht behält ihre eigene Gebietslegende.',
-   'Unknown values appear gray. A colored bar or ring shows the selected layer. Political view keeps its own territorial legend.')+'</p></section>';
+   'Unknown values appear gray. A colored bar or ring shows the selected layer. Political view keeps its own territorial legend.')+'</p></section>'+knowledgeAtlasWorkflow()+knowledgeAtlasSymbols();
 }
 function knowledgeKeyboardDirectory(){
  return '<section data-kc-shortcuts><h4>'+knowledgeHtml('Feste und optionale Tasten','Standard and optional keys')+'</h4>'+
@@ -135582,6 +135628,42 @@ function knowledgeJournalWorkflow(){
   '<p>'+knowledgeHtml('„Alle Fraktionen“ zeigt öffentlich sichtbare Einträge. Ein Fraktionsfilter zeigt die dieser Fraktion zugänglichen Einträge. Geheimberichte werden durch die Gesamtauswahl nicht offengelegt. Bei alten übernommenen Notizen können Zeit und Fraktion fehlen.',
    'All factions shows publicly visible entries. A faction filter shows the entries accessible to that faction. Selecting all factions does not disclose classified reports. Older imported notes may lack a time and faction.')+'</p></section>';
 }
+function knowledgeOrderTransition(){
+ const limits=orderOutcomeLimits;
+ const describeOutcomes=handbookMode==='full'||Boolean(inG&&g?.campaign?.epoch>=2);
+ const score=value=>localizedNumber(value,1);
+ return '<section data-kc-order-transition><h4>'+knowledgeHtml('Ausführung und Ergebnis','Execution and outcome')+'</h4>'+
+  '<p>'+knowledgeHtml('Starte Order 66 ausdrücklich über „Klonarmee / Order 66“, sobald alle Freigaben vorliegen. Eine laufende Senatssitzung, eine Begegnung im Kanzlerbüro und eine bereits begonnene Ausführung sperren den Start.',
+   'Explicitly authorize Order 66 in Clone Army / Order 66 when all requirements are met. An ongoing Senate session, a Chancellor’s office encounter or an execution already underway blocks the launch.')+'</p>'+
+  '<p>'+knowledgeHtml(`Beim Start beginnt die zweite Epoche. Danach folgen ${orderStages.length} Entscheidungen. Die Auswertung nutzt die Ausgangslage beim Start und die gewählten Antworten. Antworten mit Kosten brauchen ausreichende Mittel.`,
+   `Launching starts the second era. It is followed by ${orderStages.length} decisions. Resolution uses the opening conditions and the selected answers. Choices with costs require sufficient funds.`)+'</p>'+
+  (describeOutcomes?'<details data-kc-order-scores><summary>'+knowledgeHtml('Mögliche Ergebnisse und ihre Grenzen','Possible outcomes and thresholds')+'</summary><p>'+
+   knowledgeHtml(`Die Antworten geben Punkte. Dazu kommen die beim Start gespeicherte Ausgangslage, multipliziert mit ${limits.baselineWeight}, und ein Punkt, falls Anakins Loyalität bei der Auswertung mindestens ${limits.anakinLoyalty} beträgt. Der angezeigte Prozentwert zur Ausgangslage ist kein separater Würfelwurf.`,
+    `Answers award points. The opening estimate is multiplied by ${limits.baselineWeight}, and one point is added if Anakin’s loyalty is at least ${limits.anakinLoyalty} at resolution. The opening percentage does not represent a separate random roll.`)+'</p>'+
+   knowledgeRuleTable([['Punkte','Score'],['Ergebnis','Outcome']],[['< '+score(limits.partial),tr('Gescheitert. Die Kampagne bleibt bei der Republik. Eine neue Vorbereitung ist möglich, wenn die Kampagne weiterläuft.','Failed. The campaign remains in the Republic. Preparations may restart if the campaign continues.')],
+    ['≥ '+score(limits.partial)+' · < '+score(limits.complete),tr('Teilweise gelungen. Das Imperium entsteht. Mehr Jedi entkommen.','Partial success. The Empire is founded. More Jedi escape.')],
+    ['≥ '+score(limits.complete),tr('Vollständig gelungen. Das Imperium entsteht. Weniger Jedi entkommen.','Full success. The Empire is founded. Fewer Jedi escape.')]])+'</details>':'')+'</section>';
+}
+function knowledgeEraTransitions(){
+ const reached=handbookMode==='full'?statEpochs.length:Math.max(2,inG&&g?.campaign?.epoch||0);
+ const limits=imperialEraConditions;
+ const rows=[
+  [2,['Die ausdrücklich bestätigte Order 66 beginnt. Scheitert sie, springt die Kampagne in die erste Epoche zurück.',
+      'An explicit launch of Order 66 starts this era. Failure returns the campaign to its first era.']],
+  [3,['Eine teilweise oder vollständig erfolgreiche Order 66 gründet das Imperium.',
+      'A partially or fully successful Order 66 founds the Empire.']],
+  [4,['Die organisierte Rebellenallianz löst diese Epoche bei der Epochenprüfung aus.',
+      'An organized Rebel Alliance triggers this era at the era check.']],
+  [5,[`Die Allianz ist organisiert und seit der Gründung des Imperiums sind mindestens ${limits.civilWarAge} Jahre vergangen.`,
+      `The Alliance is organized and at least ${limits.civilWarAge} years have passed since the Empire was founded.`]],
+  [6,[`Nach mindestens ${limits.finalAge} Jahren erreicht das Imperium diese Epoche, wenn der Rebellenbefehl höchstens ${limits.rebelCommand} und ihre Flottenstärke höchstens ${limits.rebelFleet} beträgt. Sind alle Siegziele erfüllt, setzt der Spielsieg die letzte Epoche direkt.`,
+      `After at least ${limits.finalAge} years, the Empire reaches this era if Rebel command is at most ${limits.rebelCommand} and Rebel fleet strength at most ${limits.rebelFleet}. Winning with all campaign goals met sets the final era directly.`]]
+ ];
+ return '<section data-kc-era-transitions><h4>'+knowledgeHtml('Was einen Epochenwechsel auslöst','What triggers an era change')+'</h4>'+
+  knowledgeRuleTable([['Neue Epoche','New era'],['Auslöser','Trigger']],rows.filter(([era])=>era<=reached).map(([era,body])=>[statEpoch(era),tr(...body)]))+
+  (reached>=3?'<p>'+knowledgeHtml(`Das Spiel rechnet in der imperialen Phase ${imperialTurnsPerYear} imperiale Runden als ein Jahr. Epochen werden im Kampagnenzeitstrahl erfasst.`,
+   `During the Imperial phase, ${imperialTurnsPerYear} Imperial turns count as one year. Era changes are recorded on the campaign timeline.`)+'</p>':'')+'</section>';
+}
 function knowledgeEndingRules(){
  const canDescribeImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
  const available=inG&&g?.campaign&&g?.im;
@@ -135638,7 +135720,10 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='covert-guide')return knowledgeCovertDirectory();
  if(['help-contact','holo-comms','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
- if(['help-campaign','victory','defeat','phases-guide'].includes(id))return knowledgeEndingRules();
+ if(id==='order'||id==='clone-guide')return knowledgeOrderTransition();
+ if(id==='civil-war'||id==='rebellion'||id==='imperial-rule')return knowledgeEraTransitions();
+ if(id==='phases-guide')return knowledgeEraTransitions()+knowledgeEndingRules();
+ if(['help-campaign','victory','defeat'].includes(id))return knowledgeEndingRules();
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
  if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
@@ -135691,7 +135776,7 @@ function knowledgeRuleMarkup(id,entry){
   const current=inG&&g?.campaign?.epoch;
   return '<ol class="kc-epoch-list">'+statEpochs.slice(0,last).map((label,i)=>
    '<li'+(i+1===current?' aria-current="step"':'')+'>'+knowledgeLink(links[i],tr(...label))+
-   (i+1===current?' <small>'+knowledgeHtml('Aktuelle Epoche','Current era')+'</small>':'')+'</li>').join('')+'</ol>';
+   (i+1===current?' <small>'+knowledgeHtml('Aktuelle Epoche','Current era')+'</small>':'')+'</li>').join('')+'</ol>'+knowledgeEraTransitions();
  }
  if(id==='ui-intro'){
   const info=cinematicIntro.details();
@@ -135754,8 +135839,9 @@ function knowledgeRuleMarkup(id,entry){
   '<p>'+knowledgeHtml('Die Rätselstatistik und ihre Datei sind vom Kampagnenspielstand getrennt. „Nur Statistik zurücksetzen“ und „Rätselprofil zurücksetzen“ betreffen jeweils den in der Schaltfläche genannten Umfang.',
    'Crossword statistics and their file are separate from campaign saves. Reset Statistics Only and Reset Crossword Profile affect the scope indicated by each button.')+'</p>'+knowledgeCrosswordScoring()+'</section>';
  if(id==='difficulty-guide')return difficultyRowsFor(true,inG&&g?g.d:difficultyNormal,false);
- if(id==='help-order'&&inG&&!g?.im?.on&&g?.o6&&g?.campaign&&g.pn?.[1]){
-  return knowledgeOrderReadiness();
+ if(id==='help-order'){
+  const readiness=inG&&!g?.im?.on&&g?.o6&&g?.campaign&&g.pn?.[1]?knowledgeOrderReadiness():'';
+  return readiness+knowledgeOrderTransition();
  }
  return '';
 }
