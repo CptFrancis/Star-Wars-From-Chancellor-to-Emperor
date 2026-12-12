@@ -135188,6 +135188,44 @@ function knowledgeFiscalCreditFormula(){
   '<p>'+knowledgeHtml('Der freie Kreditspielraum zieht die Gesamtschuld vom Limit ab und bleibt mindestens null. Bei einem offenen Insolvenzverfahren ist er null.',
    'Headroom subtracts total debt from the limit, floored at zero. It is zero during open insolvency.')+'</p></section>';
 }
+function knowledgeLoanContracts(){
+ const percentagePoints=rate=>localizedNumber(rate*100,1);
+ return '<section data-kc-loan-contracts><h4>'+knowledgeHtml('Kredit oder Anleihe aufnehmen','Taking out a loan or issuing a bond')+'</h4><p>'+
+  knowledgeHtml('Kredit und Anleihe teilen sich die Grenze von einem Abschluss pro Runde. Für reguläre Neuverträge gelten mindestens 25 Bonitätspunkte, höchstens sechs laufende Verträge einschließlich des neuen Vertrags und der freie Kreditspielraum. Die Abschlussmaske prüft Betrag, Kasse, Kreditgeber und Vertragsbedingungen. Eine Umschuldung ersetzt einen zulässigen bestehenden Bankkredit.',
+   'Loans and bonds share a limit of one new contract per turn. Standard financing requires a credit score of at least 25, no more than six open contracts including the new one, and sufficient headroom. The offer checks amount, treasury, lender and contractual terms. Refinancing replaces an eligible existing bank loan.')+'</p>'+
+  knowledgeRuleTable([['Finanzierung','Financing'],['Grundlaufzeit in Runden','Base term in turns'],['Grundzins vor Aufschlägen','Base rate before adjustments']],[
+   [tr('Kredit','Loan'),5,localizedPercent(3)],[tr('Anleihe','Bond'),9,localizedPercent(2)]
+  ])+'<p>'+knowledgeHtml('Zum Grundzins kommen (100 minus Bonitätspunkte) geteilt durch 4.000 als Dezimalzins hinzu. Ein berechtigter Finanzberater senkt den Zins. Bei Bankkrediten ändern Beziehung, Vertrauen, Schwierigkeiten, Druck und Rückstände den Satz zusätzlich. Die Bankquote ist durch freien Kreditspielraum und verfügbare Bankmittel begrenzt. Liquidation, ein Kreditembargo, fehlende geöffnete Standorte oder eine fremde Bankkontrolle ohne gültiges Mandat können den Kredit sperren.',
+   'The base rate adds (100 minus credit score) divided by 4,000 as a decimal rate. An eligible financial adviser lowers it. Bank loans also adjust the rate for relations, confidence, difficulty, pressure and arrears. Bank offers are limited by credit headroom and the bank’s available funds. Liquidation, a credit embargo, no open eligible sites, or another faction controlling the bank without a valid mandate can block a loan.')+'</p>'+
+  '<details data-kc-banking-products><summary>'+knowledgeHtml('Bankprodukte und Vertragsklauseln','Bank products and contract clauses')+'</summary>'+
+  knowledgeRuleTable([['Produkt','Product'],['Standardlaufzeit','Default term'],['Aufschlag in Prozentpunkten','Surcharge in percentage points']],
+   Object.values(bankProducts).map(spec=>[tr(...spec.label),spec.term,percentagePoints(spec.rate)]))+
+  '<p>'+knowledgeHtml('Die vereinbarte Laufzeit kann um eine Runde vom Produktstandard abweichen und muss zwischen fünf und neun Runden liegen. Jede zusätzliche Runde erhöht den Zins um 0,2 Prozentpunkte, jede kürzere senkt ihn entsprechend. Der fertige Bankzins liegt zwischen 1,2 und 9 Prozent.',
+   'The agreed term can vary by one turn from the product default and must remain between five and nine turns. Each extra turn adds 0.2 percentage points and each shorter turn subtracts the same amount. The final bank rate stays between 1.2% and 9%.')+'</p>'+
+  '<p>'+knowledgeHtml('Eine gebundene Rücklage von aufgerundet einem Viertel der Kreditsumme reduziert den Zins um 0,8 Prozentpunkte. Ein Prüfmandat reduziert ihn um 0,4 Prozentpunkte und verändert das Vertrauen der Bank. Der Überbrückungskredit verschiebt die erste Kapitaltilgung um eine Rate. Der Verteidigungskredit erfordert mindestens 35 Standortintegrität auf Scipio. Die Umschuldung übernimmt die offene Kapitalsumme sowie aufgeschobene Zinsen. Sie kostet zwei Prozent der Kapitalsumme, aufgerundet, und zahlt keine neue Kreditsumme aus.',
+   'Pledging reserves equal to one-quarter of the loan, rounded up, reduces the rate by 0.8 percentage points. An audit mandate lowers it by 0.4 percentage points and affects bank trust. A bridge loan defers the first principal instalment. A defense loan requires at least 35 site integrity on Scipio. Refinancing carries over the outstanding principal and deferred interest, charges two percent of principal rounded up, and does not disburse new principal.')+'</p></details></section>';
+}
+function knowledgeDebtSettlement(){
+ const loan={original:501,principal:301,term:5,rate:.03};
+ const examples=[
+  [tr('Reguläre Rate','Standard instalment'),loan],
+  [tr('Rate in der Schonfrist','Instalment during grace'),{...loan,contractTerms:{grace:1}}]
+ ];
+ return '<section data-kc-debt-settlement><h4>'+knowledgeHtml('Tilgung, Zinsen und Rückstände','Repayment, interest and arrears')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Die Gesamtschuld setzt sich aus offenem Kreditkapital, fälligen Rückständen und einer Überziehung der Kasse zusammen. Der Zins einer Überziehung beträgt 2,5 Prozent des negativen Anfangssaldos, auf ganze Credits gerundet.',
+   'Total debt includes outstanding principal, arrears and any treasury overdraft. Overdraft interest is 2.5% of the negative opening balance, rounded to whole credits.')+'</li>'+
+  '<li>'+knowledgeHtml('Bei fälligen Verträgen wird zuerst der Zins bezahlt. Die reguläre Zinsrate ist das offene Kapital mal Zinssatz, aufgerundet, plus gegebenenfalls aufgeschobene Zinsen. Die geplante Kapitalrate ist der ursprüngliche Betrag geteilt durch die Laufzeit, aufgerundet und durch das offene Kapital begrenzt. In der Schonfrist ist die Kapitalrate null.',
+   'For due contracts, interest is paid first. Regular interest is outstanding principal times the rate, rounded up, plus any deferred interest. Scheduled principal is the original amount divided by the term, rounded up and capped at outstanding principal. Principal is zero during the grace period.')+'</li>'+
+  '<li>'+knowledgeHtml('Reichen die Mittel nicht, entsteht ein Fehlbetrag. Ungezahlte Zinsen werden als Rückstand erfasst. Ungetilgte Hauptschuld bleibt offen. Eine vorzeitige Tilgung reduziert zuerst erfasste Rückstände und danach offene Kredite in der Reihenfolge des Kontos. Nach vollständiger Tilgung gelangt eine verbleibende gebundene Rücklage zurück in die freie Rücklage.',
+   'Insufficient funds create a shortfall. Unpaid interest becomes arrears. Unpaid principal stays outstanding. An early repayment pays recorded arrears first, then outstanding loans in ledger order. On full repayment any remaining pledge returns to available reserves.')+'</li>'+
+  '<li>'+knowledgeHtml('Ein geeigneter Vertrag kann einmal aufgeschoben werden. Die Maßnahme braucht mindestens 25 Bonitätspunkte und ist bei Rückstand des Vertrags gesperrt. Sie verschiebt die Fälligkeit um zwei Runden ab dem späteren Zeitpunkt aus der nächsten Runde und der bisherigen Fälligkeit und addiert zweimal den aktuellen Zinsbetrag. Die einmalige Verlängerung erhöht die Laufzeit um vier Runden, verlegt die Fälligkeit auf frühestens zwei Runden später und kostet zwei Prozent des offenen Kapitals, aufgerundet.',
+   'An eligible contract can be deferred once. This requires at least 25 credit score and a contract without past-due payments. It moves the due date two turns beyond the later of next turn and the existing due date and adds twice the current interest amount. A one-time extension adds four turns to the term, moves the due date to at least two turns from now and costs two percent of outstanding principal, rounded up.')+'</li></ol>'+
+  '<details><summary>'+knowledgeHtml('Beispiel mit 501 Credits Kreditbetrag, 301 offen und 3 % Zins','Example with 501 credits borrowed, 301 outstanding and 3% interest')+'</summary>'+
+  knowledgeRuleTable([['Zahlung','Payment'],['Zins','Interest'],['Kapital','Principal']], examples.map(([label,contract])=>{
+   const {interest,principal}=fiscalInstalment(contract);
+   return [label,localizedNumber(interest),localizedNumber(principal)];
+  }))+'</details></section>';
+}
 function knowledgeImperialPowerFormula(){
  if(!knowledgeVisible('rebellion'))return '';
  const world={imperial:{control:'Imperium'}},empty={imperial:{control:''}};
@@ -135899,7 +135937,7 @@ function knowledgeRuleMarkup(id,entry){
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
  if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
- if(id==='loan-guide')return knowledgeFiscalCreditFormula();
+ if(id==='loan-guide')return knowledgeFiscalCreditFormula()+knowledgeLoanContracts()+knowledgeDebtSettlement();
  if(id==='power-guide')return knowledgeImperialPowerFormula();
  if(id==='settings-guide')return knowledgeSettingsDirectory();
  if(id==='keyboard-guide')return knowledgeKeyboardDirectory();
