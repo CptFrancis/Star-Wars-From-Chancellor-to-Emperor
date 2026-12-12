@@ -143883,13 +143883,39 @@ const cinematicIntro=(()=>{
   return new Blob([...header.parts,...segment.parts],{type:'video/webm'});
  }
 
- async function encodeIntro(canvas,renderer,signal,progress){
+ const captureProfiles=[
+  {raster:.5,fps:18,detail:.48,bitrate:680000},
+  {raster:.72,fps:24,detail:.68,bitrate:1320000},
+  {raster:1,fps:24,detail:.9,bitrate:2500000},
+  {raster:1.28,fps:30,detail:1,bitrate:4300000}
+ ];
+ function selectCaptureProfile(renderer,signal,reduced){
+  const pixels=Math.min(innerWidth,innerHeight*2.39)*Math.min(devicePixelRatio,1.5);
+  const samples=[accents[1][0],accents[4][0],finaleCues.title+.5];
+  // Allocate the shared atlas and canvases before measuring render work.
+  signal.throwIfAborted();
+  renderer.render(samples[0],samples[0]*1000,.72,.68);
+  const costs=samples.map(time=>{
+   signal.throwIfAborted();
+   const started=performance.now();
+   renderer.render(time,time*1000,.72,.68);
+   return performance.now()-started;
+  });
+  const average=costs.sort((a,b)=>a-b)[1];
+  if(pixels<740||average>32)return captureProfiles[0];
+  if(reduced||pixels<1050||average>17)return captureProfiles[1];
+  if(pixels>=1660&&average<=9&&(navigator.hardwareConcurrency||0)>=8)return captureProfiles[3];
+  return captureProfiles[2];
+ }
+
+ async function encodeIntro(canvas,renderer,signal,progress,reduced){
   const yieldToBrowser=()=>new Promise(resolve=>setTimeout(resolve,0));
   const probe=document.createElement('video');
   if(!probe.canPlayType('video/webm; codecs="vp8"'))throw new Error('Intro video is unavailable');
   async function prepare(useCodec){
-   const fps=useCodec?24:18,raster=useCodec?1:.5,frames=duration*fps;
-   renderer.render(0,0,raster);
+   const {fps,raster,detail,bitrate}=useCodec?selectCaptureProfile(renderer,signal,reduced):captureProfiles[0];
+   const frames=duration*fps;
+   renderer.render(0,0,raster,detail);
    const {width,height}=canvas;
    let encoder,problem,cluster,count=0;
    const clusters=[];
@@ -143906,7 +143932,7 @@ const cinematicIntro=(()=>{
    }
    try{
     if(useCodec){
-     const config={codec:'vp8',width,height,framerate:fps,bitrate:2500000,latencyMode:'quality'};
+     const config={codec:'vp8',width,height,framerate:fps,bitrate,latencyMode:'quality'};
      if(!(await VideoEncoder.isConfigSupported(config)).supported)return null;
      signal.throwIfAborted();
      encoder=new VideoEncoder({output(chunk){
@@ -143923,7 +143949,7 @@ const cinematicIntro=(()=>{
      signal.throwIfAborted();
      if(problem)throw problem;
      const time=i/fps;
-     if(i)renderer.render(time,time*1000,raster);
+     if(i)renderer.render(time,time*1000,raster,detail);
      if(encoder){
       const timestamp=Math.round(time*1e6);
       const frame=new VideoFrame(canvas,{timestamp,duration:Math.round((i+1)*1e6/fps)-timestamp});
@@ -143999,7 +144025,7 @@ const cinematicIntro=(()=>{
   dialog.toggleAttribute('data-intro-reduced-motion',reduced);
   const origin=document.activeElement,scope=new AbortController(),listener={signal:scope.signal};
   const run={frame:0,audio:null,url:null};
-  let renderer,requested=false,playing=false,retry=false;
+  let renderer,requested=false,playing=false,retry=false,lastSoundCheck=0;
   try{
    document.body.append(dialog);
    dialog.showModal();
@@ -144030,11 +144056,21 @@ const cinematicIntro=(()=>{
    if(automatic&&(requested||result==='skipped'))LS.set(statusKey,result);
    if(origin?.isConnected)origin.focus({preventScroll:true});
   }
-  function frame(){
+  function soundCanFollow(){
+   return playing&&!video.paused&&!video.seeking&&video.readyState>=HTMLMediaElement.HAVE_FUTURE_DATA;
+  }
+  function followSound(){
+   if(soundCanFollow())run.audio?.sync();
+  }
+  function frame(now=performance.now()){
    if(active!==run||!playing)return;
+   if(now-lastSoundCheck>400){
+    lastSoundCheck=now;
+    followSound();
+   }
    const time=elapsed();
    const reveal=Math.max(0,Math.min(1,(time-duration+menuFade)/menuFade));
-   if(reveal>0)dialog.style.setProperty('--intro-menu-reveal',reveal*reveal*(3-2*reveal));
+   dialog.style.setProperty('--intro-menu-reveal',reveal*reveal*(3-2*reveal));
    renderer.captionAt(time);
    if(!document.hidden)run.frame=requestAnimationFrame(frame);
   }
@@ -144096,10 +144132,19 @@ const cinematicIntro=(()=>{
     if(active!==run)return;
     renderer=makeFilm(canvas,caption,gameLanguage==='de',reduced,marks);
     if(!renderer)throw new Error('Intro rendering is unavailable');
-    const movie=await encodeIntro(canvas,renderer,scope.signal,progress);
+    const movie=await encodeIntro(canvas,renderer,scope.signal,progress,reduced);
     if(active!==run)return;
     renderer.releaseFrames();
-    await soundReady;
+    let audioTimeout;
+    try{
+     await Promise.race([soundReady,new Promise(resolve=>{
+      audioTimeout=setTimeout(()=>{
+       run.audio?.dispose();
+       run.audio=null;
+       resolve();
+      },4000);
+     })]);
+    }finally{clearTimeout(audioTimeout);}
     if(active!==run)return;
     run.url=URL.createObjectURL(movie);
     video.src=run.url;
@@ -144118,10 +144163,9 @@ const cinematicIntro=(()=>{
   },listener);
   video.addEventListener('ended',()=>finish('completed'),listener);
   video.addEventListener('error',()=>{if(playing)finish('error');},listener);
-  video.addEventListener('waiting',()=>{if(playing)run.audio?.hold();},listener);
-  video.addEventListener('playing',()=>{if(playing)run.audio?.sync();},listener);
-  video.addEventListener('seeking',()=>{if(playing)run.audio?.hold();},listener);
-  video.addEventListener('seeked',()=>{if(playing&&!video.paused)run.audio?.sync();},listener);
+  const holdSound=()=>{if(playing)run.audio?.hold();};
+  for(const event of ['waiting','seeking','pause'])video.addEventListener(event,holdSound,listener);
+  for(const event of ['playing','seeked'])video.addEventListener(event,followSound,listener);
   dialog.addEventListener('cancel',event=>{event.preventDefault();finish('skipped');},listener);
   dialog.addEventListener('close',()=>finish('interrupted'),listener);
   window.addEventListener('keydown',event=>{
@@ -144134,7 +144178,7 @@ const cinematicIntro=(()=>{
   document.addEventListener('visibilitychange',()=>{
    cancelAnimationFrame(run.frame);
    if(playing&&!document.hidden){
-    run.audio?.sync();
+    followSound();
     frame();
    }
   },listener);
@@ -144143,7 +144187,7 @@ const cinematicIntro=(()=>{
 
  function makeScore(elapsed,onPlayback,deferred=false,onPrepared=()=>{}){
   if(!window.AudioContext)return null;
-  let audio,master,buffer,noise,atmosphere,source,sourceTime,sourceOffset,closed=false,revealed=false,interrupted=false,ready=!deferred;
+  let audio,master,buffer,noise,atmosphere,source,sourceTime,sourceOffset,closed=false,revealed=false,interrupted=false,held=false,ready=!deferred;
   const effects=new Set();
   function clearSchedule(){
    for(const node of effects){try{node.stop();}catch{}}
@@ -144151,15 +144195,18 @@ const cinematicIntro=(()=>{
    if(source){try{source.stop();}catch{}source=null;}
   }
   function stop(){
+   if(closed)return;
    closed=true;
    onPrepared();
    clearSchedule();
    if(!audio)return;
    audio.onstatechange=null;
+   master?.disconnect();
+   buffer=noise=atmosphere=null;
    if(audio.state!=='closed')void audio.close().catch(()=>{});
   }
   function align(force=false){
-   if(closed||!ready||!buffer||audio.state!=='running')return;
+   if(closed||!ready||held||!buffer||audio.state!=='running')return;
    const offset=elapsed(),now=audio.currentTime;
    if(offset>=duration)return;
    const musicAt=Math.max(0,duration-buffer.duration);
@@ -144297,8 +144344,8 @@ const cinematicIntro=(()=>{
    return {
     resume:()=>{if(!closed)void audio.resume().then(()=>sync(),()=>{});},
     play:()=>{ready=true;sync();},
-    hold:clearSchedule,
-    sync,
+    hold:()=>{held=true;clearSchedule();},
+    sync:()=>{held=false;sync();},
     dispose:stop
    };
   }catch{stop();return null;}
@@ -145623,6 +145670,18 @@ const cinematicIntro=(()=>{
      }
      ship(482,214,3.8,.14,col,0,true);
      for(let j=0;j<4;j++)ship(824-x*(14+j*3)-j*71,281+j*15,.19+j*.06,pi,'#ffad6e',3);
+     if(x<3){
+      const transit=ease(x/3);
+      c.save();
+      c.globalAlpha=(1-transit)*.89;
+      if(!reduced&&quality>=.68)c.filter='blur(2px)';
+      for(const side of [-1,1]){
+       const X=500+side*(283+transit*295);
+       polygon([[X-27,0],[X+30,0],[X+18,423],[X-43,423]],'#111a27','#657e97aa');
+       line(X+side*7,8,X+side*6,327,'#8eacc9ce',4);
+      }
+      c.restore();
+     }
      label(say('ORBITALE WERFT  /  DOCK  /  NACHSCHUB','ORBITAL SHIPYARD  /  DOCK  /  SUPPLY'),500,398,col);
      break;
     case 5:{
@@ -145862,7 +145921,7 @@ const cinematicIntro=(()=>{
    feather.addColorStop(.977,'#fff');feather.addColorStop(1,'transparent');
    c.fillStyle=feather;c.fillRect(0,0,W,H);c.restore();
   }
-  function render(time,now,capture){
+  function render(time,now,capture,captureDetail){
    const cssWidth=Math.min(innerWidth,innerHeight*frameWidth/H);
    const base=Math.min(1.45,Math.max(.5,cssWidth*Math.min(devicePixelRatio,1.5)/frameWidth));
    if(!raster||Math.abs(base-previousBase)>.16){
@@ -145878,6 +145937,7 @@ const cinematicIntro=(()=>{
     }
    }
    previousTime=now;
+   if(captureDetail)quality=Math.min(captureDetail,reduced?.58:1);
    const nextRaster=capture||Math.max(.4,Math.round(base*quality*8)/8);
    if(nextRaster!==raster){
     raster=nextRaster;
@@ -145890,13 +145950,23 @@ const cinematicIntro=(()=>{
    c=output;c.setTransform(raster,0,0,raster,0,0);t=reduced?time*.14:time;
    space(col,next?.[6],mix);
    shot(layer,i,time);
+   if(!reduced&&quality>=.68&&[0,1,4,17].includes(i)){
+    const motion=impact*(i===0?2:6);
+    if(motion>.21){
+     output.save();
+     output.globalAlpha=(1-mix)*.18;
+     output.filter='blur(1.3px)';
+     output.drawImage(art,margin-motion,1,W,H);
+     output.restore();
+    }
+   }
    output.globalAlpha=1-mix;output.drawImage(art,margin,0,W,H);
    if(mix>0){
     shot(transition,i+1,time);
     output.globalAlpha=mix;output.drawImage(incoming,margin,0,W,H);
    }
    output.globalAlpha=1;c=output;
-   if(bloom)highlights(canvas);
+   if(bloom&&quality>=.64)highlights(canvas);
    if(time>=scenes[13][0]&&i<19){
     const shift=ease((time-accents[13][0])/2.3);
     const grading=c.createLinearGradient(0,0,frameWidth,H);
