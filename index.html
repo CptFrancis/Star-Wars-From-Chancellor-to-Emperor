@@ -2791,7 +2791,8 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
 .kc-sidebar nav button { max-width:100%; text-align:left; overflow-wrap:anywhere; }
 .kc-sidebar details button { display:block; width:100%; margin:.22em 0; }
 .kc-sidebar [aria-current=page] { border-color:#efc479; color:#ffe3a7; }
-.kc-nav-actions,.kc-related,.kc-search-filters,.kc-votes { display:flex; flex-wrap:wrap; gap:.55em; margin:.5em 0; }
+.kc-suggestions h4 { margin:0; }
+.kc-nav-actions,.kc-related,.kc-search-filters,.kc-votes,.kc-suggestions > div { display:flex; flex-wrap:wrap; gap:.55em; margin:.5em 0; }
 .kc-page { min-height:0; min-width:0; display:grid; grid-template-rows:auto minmax(0,1fr); }
 .kc-crumbs { flex-wrap:wrap; font-size:.8rem; color:#bbccde; }
 .kc-crumbs p { flex:1 1 125px; }
@@ -134253,6 +134254,21 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
      topics.map(topic=>knowledgeLink(topic.id,guideLabel(topic.title),topic.id===state.id&&state.view==='article'?'aria-current="page"':'')).join('')+'</details>';
    }).join('');
  }
+ function renderSearchSuggestions(hits){
+  const search=guideNormalize(state.query);
+  if(search.length<2)return '';
+  const titles=new Map();
+  for(const hit of hits){
+   if(hit.score>2||hit.normalTitle===search||titles.has(hit.normalTitle))continue;
+   titles.set(hit.normalTitle,hit.title);
+   if(titles.size===4)break;
+  }
+  if(!titles.size)return '';
+  return '<section class="kc-suggestions" aria-label="'+knowledgeHtml('Suchvorschläge','Search suggestions')+'">'+
+   '<h4>'+knowledgeHtml('Suchvorschläge','Search suggestions')+'</h4><div>'+
+   [...titles.values()].map(title=>'<button type="button" class="kc-link" data-kc-suggest="'+
+    guideEscape(title)+'">'+knowledgeHighlight(title,state.query)+'</button>').join('')+'</div></section>';
+ }
  function renderSearch(){
   const hits=knowledgeResults(state.query,state.group,state.kind);
   const slices=hits.slice(0,40*(paging+1));
@@ -134262,6 +134278,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
    '</select></label><label>'+knowledgeHtml('Inhalt','Content type')+'<select data-kc-filter="kind"><option value="">'+knowledgeHtml('Alle Inhalte','All content')+
    '</option><option value="article">'+knowledgeHtml('Artikel','Articles')+'</option><option value="reference">'+knowledgeHtml('Lexikon','Encyclopedia')+
    '</option><option value="interface">'+knowledgeHtml('Oberfläche','Interface')+'</option></select></label></div>'+
+   renderSearchSuggestions(hits)+
    '<p role="status">'+hits.length+' '+knowledgeHtml('Treffer für','results for')+' „'+guideEscape(state.query)+'“</p>'+
    (hits.length?knowledgeGroups.map(([group,de,en])=>{
     const items=slices.filter(hit=>hit.group===group);
@@ -134370,7 +134387,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
    event.preventDefault();event.stopPropagation();query.focus();query.select();
   }
   if(event.target===query&&event.key==='ArrowDown'&&state.view==='search'){
-   event.preventDefault();reading.querySelector('.kc-results button')?.focus();
+   event.preventDefault();(reading.querySelector('[data-kc-suggest]')||reading.querySelector('.kc-results button'))?.focus();
   }
  });
  dialog.addEventListener('input',event=>{
@@ -134408,6 +134425,14 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   if(step){knowledgeInLanguage(prefs.language,()=>knowledgeDrawDiagram(step.closest('[data-kc-diagram]'),Number(step.dataset.kcDiagramStep)));return;}
   const reset=event.target.closest('[data-kc-reset]');
   if(reset){knowledgeInLanguage(prefs.language,()=>knowledgeResetExample(reset.closest('[data-kc-lab]')));return;}
+  const suggestion=event.target.closest('[data-kc-suggest]');
+  if(suggestion){
+   paging=0;
+   navigate({...state,query:suggestion.dataset.kcSuggest,y:0});
+   query.focus({preventScroll:true});
+   query.select();
+   return;
+  }
   const link=event.target.closest('[data-kc-go],[data-guide-result]');
   if(link){
    const part=link.dataset.kcSection;
