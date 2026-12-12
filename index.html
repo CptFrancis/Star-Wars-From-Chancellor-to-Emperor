@@ -130093,8 +130093,10 @@ const shadowNames={
  imperial:['Imperiale Verwaltung','Imperial administration']
 };
 const shadowKnown=s=>s.knowledge>=30;
+const shadowMandateMinimum={evidence:2,contacts:2,trust:60};
 function shadowNeedsMandate(s){
- return !g.im.on&&s.controller==='maul'&&s.evidence>=2&&s.request&&s.contacts>=2&&g.R.sen>=60&&!s.mandate&&g.r>=(s.nextVote||0);
+ return !g.im.on&&s.controller==='maul'&&s.evidence>=shadowMandateMinimum.evidence&&s.request&&
+  s.contacts>=shadowMandateMinimum.contacts&&g.R.sen>=shadowMandateMinimum.trust&&!s.mandate&&g.r>=(s.nextVote||0);
 }
 function shadowActions(s){
  const canAct=!warBlocked();
@@ -135853,6 +135855,21 @@ function knowledgeTransferGuide(){
   '<li>'+knowledgeHtml('Genehmige die Aufnahme im Spiel. Sie beendet die bisherige Zugehörigkeit. Dienstgrad und Zuständigkeit werden für die neue Fraktion neu bewertet. Einen Einsatzauftrag genehmigst du separat.',
    'Authorize the transfer in the campaign. It ends the previous affiliation. Grade and authority are reassessed for the new faction. Mission assignment requires separate authorization.')+'</li></ol></section>';
 }
+function knowledgeShadowThreatGuide(){
+ const topics=[
+  [['Erkenntnisstand','Intelligence coverage'],
+   ['Im Lagebild stehen bestätigte Erkenntnisse und Schätzungen. Bei schwacher Aufklärung können Reserven, Kräfte und Bündnisse unbekannt sein. Eine Zahlenspanne beschreibt eine Schätzung. Das Beobachtungsdatum zeigt, wann der Bericht erfasst wurde.',
+    'The briefing contains confirmed information and estimates. With limited intelligence, reserves, forces, and alliances may be unknown. A numeric range represents an estimate. The observation date shows when the report was recorded.']],
+  [['Gegenmaßnahmen','Countermeasures'],
+   ['Ermittlungen können den Erkenntnisstand und die Belege erhöhen. Bei einer bestätigten Bedrohung lassen sich je nach Lage Versorgung und Personen schützen oder Netzwerkeinnahmen unterbinden. Prüfe den Preis und die verfügbaren Maßnahmen im Krisenmenü.',
+    'Intelligence work can improve coverage and corroborate evidence. When a threat is confirmed, available countermeasures may include securing supplies, protecting people, or disrupting network revenue. Review prices and available actions in the crisis menu.']],
+  [['Persönlicher Kontakt','Personal contact'],
+   ['Für eine persönliche Begegnung prüft die Planung Ziel, Begleitung und gebundene Kräfte. Maul kann vor der Ankunft den Ort wechseln. Nach einer Konfrontation stehen verfügbare Folgeschritte im Lagebild, etwa die Sicherung der Gefangenschaft.',
+    'Planning a personal encounter checks the destination, escort, and committed forces. Maul can leave before the party arrives. After a confrontation, the briefing shows available follow-up actions, such as securing detention.']]
+ ];
+ return '<section data-kc-shadow-threat><h4>'+knowledgeHtml('Bedrohung beurteilen','Assessing the threat')+'</h4><dl>'+
+  topics.map(([title,body])=>'<dt>'+knowledgeHtml(...title)+'</dt><dd>'+knowledgeHtml(...body)+'</dd>').join('')+'</dl></section>';
+}
 function knowledgeMandaloreRules(){
  const missions=shadowMandaloreRestrictedTypes.map(id=>tr(...warTypes[id].slice(0,2)));
  return '<section data-kc-mandalore-rules><h4>'+knowledgeHtml('Mandat und Aufklärung in der Mandalore-Krise','Mandate and intelligence in the Mandalore crisis')+'</h4><ol>'+
@@ -135860,6 +135877,9 @@ function knowledgeMandaloreRules(){
    'Review the confirmed report and its observation date. Contacts and evidence may make more responses available in the crisis menu.')+'</li>'+
   '<li>'+knowledgeHtml('In der republikanischen Phase benötigt eine Intervention ein offizielles Hilfeersuchen und ein Senatsmandat. Die Separatisten dürfen die unten aufgeführten Angriffe auf Mandalore in dieser Phase nicht durchführen.',
    'In the Republic phase, intervention requires an official appeal for aid and a Senate mandate. The Separatists are barred from carrying out the attacks on Mandalore listed below during this era.')+'</li>'+
+  '<li data-kc-mandalore-mandate>'+knowledgeHtml(
+   'Für den Debattenantrag brauchst du mindestens '+shadowMandateMinimum.evidence+' Belege, '+shadowMandateMinimum.contacts+' Gespräche mit Bo-Katan und '+shadowMandateMinimum.trust+' Senatsvertrauen. Das Hilfeersuchen muss bereits angenommen sein und die Wartefrist nach einer Abstimmung muss abgelaufen sein.',
+   'To request a debate, you need at least '+shadowMandateMinimum.evidence+' pieces of evidence, '+shadowMandateMinimum.contacts+' talks with Bo-Katan, and '+shadowMandateMinimum.trust+' Senate trust. The appeal must already be accepted and any waiting period after a vote must have elapsed.')+'</li>'+
   '<li>'+knowledgeHtml('Bei einem Wechsel der militärischen Kontrolle wird das Mandat zurückgesetzt. Vergleiche anschließend die öffentliche Lage und die verfügbaren Verwaltungsoptionen.',
    'A change in military control resets the mandate. Review the public situation and available administrative options afterward.')+'</li></ol>'+
   '<details><summary>'+knowledgeHtml('Aufträge mit besonderer Freigabeprüfung','Missions with a special authorization check')+'</summary><ul>'+
@@ -136440,7 +136460,8 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='stats-guide'||id==='analysis-guide')return knowledgeStatisticsWorkflow();
  if(id==='log-guide')return knowledgeJournalWorkflow();
  if(id==='saves-guide')return knowledgeSaveWorkflow();
- if(id==='mandalore-guide'||id==='shadow-collective')return knowledgeMandaloreRules();
+ if(id==='mandalore-guide')return knowledgeMandaloreRules();
+ if(id==='shadow-collective')return knowledgeShadowThreatGuide()+knowledgeMandaloreRules();
  if(id==='covert-guide')return knowledgeCovertDirectory();
  if(['help-contact','holo-comms','audiences-guide','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['basics','first-start','first-turn'].includes(id))return knowledgeCampaignStart();
