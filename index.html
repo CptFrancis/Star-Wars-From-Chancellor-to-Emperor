@@ -136503,7 +136503,41 @@ function knowledgeInterfaceMarkup(id){
    'Use Display style to switch paper editions. Reading options control paper quality, settling speed, and sounds. Page four remains scrollable with the crossword options open.')+'</p></section>';
  return '';
 }
+function knowledgeDependencyGuide(){
+ const chains=[
+  ['treasury-guide','action',['Auftrag bestätigen','Confirm an order'],
+   ['Eine genehmigte Aktion mit Preis belastet die zuständige Kasse.','Authorizing a priced action charges the responsible treasury.'],
+   ['Der Abfluss kann die verfügbaren Mittel für den nächsten Auftrag verringern. Die laufende Abrechnung berücksichtigt weitere Einnahmen und Zahlungen.','The payment can reduce the cash available for the next order. The regular settlement accounts for further receipts and payments.']],
+  ['shipbuilding-guide','action',['Werftauftrag erteilen','Place a shipyard order'],
+   ['Der bezahlte Auftrag belegt die für ihn eingeplante Werftkapazität bis zur Fertigstellung.','The paid order takes up its assigned shipyard capacity until completion.'],
+   ['Das Schiff verstärkt die Flotte erst nach Fertigstellung. Die nächste Auswahl greift dann auf die tatsächlich verfügbaren Schiffe zu.','The ship joins the fleet upon completion. Later orders can select it when it is available.']],
+  ['command-guide','passive',['Dienstposten und Rang','Office and rank'],
+   ['Das Spiel berücksichtigt bei der Freigabe den Rang, die Zuständigkeit und die verfügbaren Kräfte.','Authorization takes grade, authority, and available forces into account.'],
+   ['Eine Beförderung kann größere Aufträge erlauben. Die übrigen Bedingungen wie Verfügbarkeit und Finanzierung gelten weiter.','Promotion can permit larger orders. The other requirements, such as availability and funding, still apply.']],
+  ['military-strategy','passive',['Strategie und Einsatzregeln','Plan and rules of engagement'],
+   ['Die Auswahl kann Dauer, Kosten, Erfolgsbeitrag und Verluste beeinflussen.','These choices can change duration, cost, forecast contribution, and casualties.'],
+   ['Eine schnellere Durchführung kann mit anderen Kosten oder höheren Verlusten einhergehen. Vergleiche dafür die Vorschau des konkreten Einsatzes.','Faster execution can come with different costs or higher casualties. Compare the preview for that specific operation.']],
+  ['covert-guide','automatic',['Fälliger verdeckter Auftrag','Covert assignment due'],
+   ['Bei Fälligkeit verwendet die Auswertung die bei Genehmigung gespeicherten Werte, sofern die Leitung zuständig und verfügbar bleibt.','When the assignment falls due, resolution uses the confirmed values if the lead remains authorized and available.'],
+   ['Erfolg und Entdeckung können gemeinsam eintreten. Der berechtigte Bericht zeigt die Folgen der Entdeckung auch bei Erfolg.','Success and exposure can occur together. The authorized report shows the consequences of exposure even when the assignment succeeds.']],
+  ['phases-guide','automatic',['Übergang und Kampagnenende','Transition and campaign ending'],
+   ['Automatische Prüfungen werten die für die aktuelle Epoche gültigen Voraussetzungen aus.','Automatic checks evaluate the conditions that apply to the current era.'],
+   ['Ein Epochenwechsel kann andere Aufträge und Ziele verfügbar machen. Die Hilfe zeigt die für den erreichten Stand sichtbaren Regeln.','An era transition can make different orders and goals available. Help shows the rules visible at the reached stage.']]
+ ];
+ const kinds={
+  action:['Aktive Entscheidung','Player action'],
+  passive:['Passiver Einfluss','Passive effect'],
+  automatic:['Automatische Auswertung','Automatic resolution']
+ };
+ return '<section data-kc-dependency-guide><h4>'+knowledgeHtml('Auslöser und Folgen','Triggers and consequences')+'</h4>'+
+  chains.filter(([id])=>knowledgeVisible(id)).map(([id,kind,title,direct,subsequent])=>
+   '<details data-kc-dependency="'+kind+'"><summary>'+knowledgeHtml(...title)+' · '+knowledgeHtml(...kinds[kind])+'</summary><dl>'+
+   '<dt>'+knowledgeHtml('Direkte Folge','Immediate consequence')+'</dt><dd>'+knowledgeHtml(...direct)+'</dd>'+
+   '<dt>'+knowledgeHtml('Weitere Folge','Subsequent consequence')+'</dt><dd>'+knowledgeHtml(...subsequent)+'</dd></dl>'+
+   knowledgeLink(id,guideLabel(knowledgeTopics.get(id).title))+'</details>').join('')+'</section>';
+}
 function knowledgeRuleMarkup(id,entry){
+ if(id==='systems-reference')return knowledgeStrategyPractice(id)+knowledgeDependencyGuide();
  if(id==='background-reference')return knowledgeBackgroundGuide();
  if(knowledgeInterfaceTopics.has(id))return knowledgeInterfaceMarkup(id);
  if(Object.hasOwn(knowledgeStrategyPractices,id))return knowledgeStrategyPractice(id);
