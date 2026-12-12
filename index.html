@@ -2820,6 +2820,16 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
   .kc-sidebar { max-height:26dvh; border-right:0; border-bottom:1px solid #37465a; }
   .kc-tools,.kc-header,.kc-crumbs { padding:6px 9px; gap:6px; }
 }
+.kc-lab label { display:grid; gap:.3em; }
+.kc-lab-fields,.kc-lab-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:.65em; margin:.8em 0; }
+.kc-lab-results>div { border:1px solid #53667c; padding:.5em .7em; border-radius:6px; }
+.kc-lab-results dt { color:#bcd2ea; font-size:.9em; }
+.kc-lab-results dd { margin:0; color:#efc479; font-size:1.28em; font-weight:700; }
+.kc-diagram-steps { display:flex; flex-wrap:wrap; gap:.55em 1.6em; list-style:none; padding:0; }
+.kc-diagram-steps li { position:relative; }
+.kc-diagram-steps li:not(:last-child)::after { content:'→'; position:absolute; inset-inline-end:-1.3em; top:50%; transform:translateY(-50%); color:#a0b7d0; }
+.kc-diagram-steps [aria-pressed=true] { border-color:#efc479; color:#ffe3a7; background:#283044; }
+.kc-diagram h5 { color:#efc479; font-size:1em; margin:.6em 0; }
 </style>
 </head><body><div id="app"></div>
 <script type="application/octet-stream" id="cinematic-intro-music">
@@ -96456,13 +96466,16 @@ function operationBudget(a,funding=chosenFunding){
  if(a.g==='im')return [g.im,'ik'];
  return funding==='sep'||!funding&&a.cs?[g.S,'res']:[g.R,'kas'];
 }
+function operationSuccessEstimate(base,funds,trackRecord,support,leader){
+ const resources=C(funds/6000,-.06,.07);
+ return C(base+resources+C(trackRecord*.012,-.09,.09)+support+leader,.05,.95);
+}
 function operationChance(a,lead,role,funding,viewer){
  const [pool,key]=operationBudget(a,funding);
- const resources=C((pool[key]-a.c)/6000,-.06,.07);
  const side=key==='ik'?'imp':key==='res'?'sep':'rep';
  const intelligence=a.g.split(' ').includes('op')||a.g==='iv'||a===AC.iv||a===AC.iq;
  const support=a.g==='o6'?0:(hierarchyOfficeSupport(side,'security',[],Boolean(viewer))+(intelligence?fiscalStrategicSupport(side,'intelligence'):0))/100;
- return C(pc(a)+resources+C((g.operationWins-g.operationLosses)*.012,-.09,.09)+support+characterMissionEffects(lead,role,viewer).success/100,.05,.95);
+ return operationSuccessEstimate(pc(a),pool[key]-a.c,g.operationWins-g.operationLosses,support,characterMissionEffects(lead,role,viewer).success/100);
 }
 function operationRisk(a,lead,role,viewer){return C(dr(a)+characterMissionEffects(lead,role,viewer).risk/100,0,.9);}
 function activeOperations(){
@@ -107261,10 +107274,10 @@ function roundReportView(markup){
  return creditReport(markup);
 }
 
-function powerBreakdown(){
- const imperial=Boolean(g.im.on);
- const m=g.im,c=m.c,r=c?.rebels;
- const planets=g.pn.slice(0,atlasCoreCount);
+function powerBreakdown(s=g){
+ const imperial=Boolean(s.im.on);
+ const m=s.im,c=m.c,r=c?.rebels;
+ const planets=s.pn.slice(0,atlasCoreCount);
  const left=planets.filter(p=>imperial?p.imperial?.control==='Imperium':p.s===0).length;
  const right=planets.filter(p=>imperial?p.imperial?.control==='Rebellenallianz':p.s===1).length;
  const factor=(de,en,value,weight,inputs,neutral=0)=>({label:tr(de,en),value,weight,inputs,neutral});
@@ -107276,9 +107289,9 @@ function powerBreakdown(){
   factor('Imperiale Stabilität','Imperial stability',m.st-50,.08,pair(m.st,50)),
   factor('Imperial kontrollierte Kernsysteme','Imperial control of core systems',left/atlasCoreCount-.5,24,left+' / '+atlasCoreCount)
  ]:[
-  factor('Frontlage zugunsten der Republik','Front balance toward the Republic',g.fro,.6,g.fro+'/100',50),
-  factor('Militärische Stärke','Military strength',g.R.mil-g.S.mils,.13,pair(g.R.mil,g.S.mils)),
-  factor('Wirtschaftsstärke','Economic strength',g.R.wir-g.S.wirs,.08,pair(g.R.wir,g.S.wirs)),
+  factor('Frontlage zugunsten der Republik','Front balance toward the Republic',s.fro,.6,s.fro+'/100',50),
+  factor('Militärische Stärke','Military strength',s.R.mil-s.S.mils,.13,pair(s.R.mil,s.S.mils)),
+  factor('Wirtschaftsstärke','Economic strength',s.R.wir-s.S.wirs,.08,pair(s.R.wir,s.S.wirs)),
   factor('Kontrollierte Kernsysteme','Controlled core systems',(left-right)/atlasCoreCount,12,pair(left,right)+' ('+atlasCoreCount+')')
  ];
  const raw=rows.reduce((sum,row)=>sum+row.value*row.weight,imperial?50:20);
@@ -113727,6 +113740,10 @@ function warOpenCloneFleet(faction){
  const cycle=[0,1,2,2];
  for(let i=0;i<size;i++)warRegisterVessel(classes[cycle[i%cycle.length]],-1,undefined,undefined,faction);
 }
+function warCloneBuildSchedule(price,quantity,wait,hasYard){
+ const firstDuration=hasYard&&!wait?2:3;
+ return {priceTotal:price*quantity,firstDuration,duration:wait+firstDuration+(quantity-1)*3};
+}
 function warCloneBuildQuote(faction,kind,quantity=1,selectedYard){
  const type=warCloneFleets[faction]?.[kind];
  if(!type||!warVesselKind(faction,kind)||!warSides().includes(faction)||!Number.isInteger(quantity)||quantity<1||quantity>3)return null;
@@ -113735,14 +113752,14 @@ function warCloneBuildQuote(faction,kind,quantity=1,selectedYard){
  const pending=warCloneBuildPipeline(faction),activeOrders=new Set(pending.map(ship=>ship.build?.order??0)).size;
  const wait=Math.max(0,(pending.at(-1)?.repairAt??g.r)-g.r);
  const eligible=wait?[]:warFleetYards(faction).filter(site=>warYardSupports(site,faction,kind)),{yard,invalid}=warChooseProductionSite(eligible,selectedYard);
- const price=type[3],priceTotal=price*quantity,firstDuration=yard===undefined?3:2;
+ const price=type[3],schedule=warCloneBuildSchedule(price,quantity,wait,yard!==undefined);
  const blocked=[
   [invalid,['Die gewählte Werft ist nicht verfügbar','The selected yard is unavailable']],
   [count+quantity>60,['Bestandsobergrenze erreicht','Stock limit reached']],
   [activeOrders>=2,['Beide Auftragsplätze dieser Fraktion sind belegt','Both order slots for this faction are occupied']],
-  [!treasuryCanSpend(faction,priceTotal),['Zu wenig Credits','Insufficient credits']]
+  [!treasuryCanSpend(faction,schedule.priceTotal),['Zu wenig Credits','Insufficient credits']]
  ].filter(([condition])=>condition).map(([,label])=>label);
- return {kind,quantity,price,priceTotal,yard,eligible,firstDuration,wait,activeOrders,duration:wait+firstDuration+(quantity-1)*3,available:blocked.length===0,blocked};
+ return {kind,quantity,price,yard,eligible,wait,activeOrders,...schedule,available:blocked.length===0,blocked};
 }
 function warConfirmBuild(faction,quote){
  const place=quote.yard===undefined?warL('Reguläre Produktion','Standard production'):warName(quote.yard);
@@ -118669,6 +118686,7 @@ function fiscalLedger(f,s=g){
 function fiscalArrears(a){return Object.values(a.arrears).reduce((sum,n)=>sum+fiscalAmount(n),0)}
 function fiscalPrincipal(a){return a.loans.reduce((sum,d)=>sum+fiscalAmount(d.principal),0)}
 const fiscalCrisisThresholds={severe:2,insolvency:4,collapse:7,collapseStability:25};
+function fiscalLoanInterest({principal,rate}){return Math.ceil(principal*rate);}
 function fiscalModel(f,s=g){
  const a=fiscalLedger(f,s),cash=f==='rep'?s.R.kas:f==='sep'?s.S.res:f==='imp'?s.im.ik:a.cash||0;
  const overdraft=Math.max(0,-cash),principal=fiscalPrincipal(a),arrears=fiscalArrears(a),debt=overdraft+principal+arrears;
@@ -118677,7 +118695,7 @@ function fiscalModel(f,s=g){
  const revenue=a.last?.income??Math.round(economy*10),expenses=a.last?.expense??Math.round(revenue*.9);
  const forces=f==='rep'?s.R.mil:f==='sep'?s.S.mils:f==='imp'?s.im.fl:s.im.c?.rebels?.fleet||0;
  const assets=a.last?.territory??0;
- const interest=a.loans.reduce((sum,d)=>sum+Math.ceil(d.principal*d.rate),0)+Math.round(overdraft*.025);
+ const interest=a.loans.reduce((sum,d)=>sum+fiscalLoanInterest(d),0)+Math.round(overdraft*.025);
  const ratingFactors=[42,economy*.21,stability*.21,(revenue-expenses)/Math.max(40,revenue)*17,
   Math.min(7,(Math.max(0,cash)+a.reserve)/150),-debt/Math.max(200,revenue)*14,-a.pressure*4,
   C((forces-50)*.05,-2.5,2.5),Math.min(3,assets/Math.max(40,revenue)*6),
@@ -119022,7 +119040,7 @@ function fiscalServiceDebt(f,before,result){
 }
 function fiscalInstalment(d){
  return {principal:d.contractTerms?.grace?0:Math.min(d.principal,Math.ceil(d.original/d.term)),
-  interest:Math.ceil(d.principal*d.rate)+(d.deferredInterest||0)};
+  interest:fiscalLoanInterest(d)+(d.deferredInterest||0)};
 }
 function fiscalArchiveLoans(f,a){
  const completed=a.loans.filter(d=>d.principal===0);
@@ -134241,7 +134259,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
     const heading=guideEscape(guideLabel(section[0])),content=guideContent(section);
     if(i>0&&!prefs.expert&&i!==state.section)return '<details data-kc-part="'+i+'"><summary>'+heading+'</summary>'+content+'</details>';
     return '<section data-kc-part="'+i+'"><h4>'+heading+'</h4>'+content+'</section>';
-   }).join('')+knowledgeExtras(id,state)+base+
+   }).join('')+knowledgeExtras(id,state)+knowledgeInteractiveMarkup(id)+base+
    (links.length?'<section><h4>'+knowledgeHtml('Weiterlesen','Related topics')+'</h4>'+details+'</section>':'');
  }
  function updateVotes(){
@@ -134279,6 +134297,8 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
     '<p>'+knowledgeHtml('Du hast noch keine sichtbaren Lesezeichen.','You have no visible bookmarks yet.')+'</p>');
   }else renderArticle(topic);
   updateVotes();
+  reading.querySelectorAll('[data-kc-lab]').forEach(knowledgeUpdateExample);
+  reading.querySelectorAll('[data-kc-diagram]').forEach(panel=>knowledgeDrawDiagram(panel,0));
   reading.scrollTop=state.y;
   if(state.section!==null&&state.view==='article')reading.querySelector('[data-kc-part="'+state.section+'"]')?.scrollIntoView({block:'start'});
   if(state.id==='glossary'&&state.entry&&state.view==='article'){
@@ -134300,9 +134320,11 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
    navigate({...state,view:value.trim()?'search':'article',query:value,section:null,entry:'',y:0},state.view==='search');
   }
   if(event.target.matches('[data-kc-vote]'))updateVotes();
+  if(event.target.matches('[data-kc-lab-field]'))knowledgeUpdateExample(event.target.closest('[data-kc-lab]'));
  });
  dialog.addEventListener('change',event=>{
   const input=event.target;
+  if(input.matches('[data-kc-preset]')){knowledgeResetExample(input.closest('[data-kc-lab]'));return;}
   if(input.matches('[data-kc-expert]'))prefs.expert=input.value==='expert';
   else if(input.matches('[data-kc-font]')){
    prefs.font=parseInt(input.value,10);
@@ -134315,6 +134337,10 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
   remember();store();render();
  });
  dialog.addEventListener('click',event=>{
+  const step=event.target.closest('[data-kc-diagram-step]');
+  if(step){knowledgeDrawDiagram(step.closest('[data-kc-diagram]'),Number(step.dataset.kcDiagramStep));return;}
+  const reset=event.target.closest('[data-kc-reset]');
+  if(reset){knowledgeResetExample(reset.closest('[data-kc-lab]'));return;}
   const link=event.target.closest('[data-kc-go],[data-guide-result]');
   if(link){
    const part=link.dataset.kcSection;
@@ -134350,6 +134376,230 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
  render();modal.open();query.focus({preventScroll:true});
 }
 
+
+
+
+const knowledgeExamples={
+ mission:{
+  articles:['covert-guide','missions-guide'],
+  title:['Erfolgschance einer Geheimoperation nachvollziehen','Explore covert operation success chance'],
+  presets:[
+   [['Ausgeglichene Ausgangslage','Balanced starting point'],[50,0,0,0,0,0]],
+   [['Positiver Verlauf und Unterstützung','Successes and support'],[50,420,4,0,5,3]],
+   [['Knappes Budget und Rückschläge','Tight budget and setbacks'],[50,-360,0,10,0,-4]]
+  ],
+  fields:[['Grundchance in %','Base chance in %',5,95],['Mittel abzüglich Aktionskosten','Funds after action cost',-6000,6000],
+   ['Vorherige Erfolge','Previous successes',0,100],['Vorherige Fehlschläge','Previous failures',0,100],
+   ['Amts- und Geheimdienstbonus','Office and intelligence bonus',-25,25],
+   ['Bonus der Einsatzleitung','Commander bonus',-25,25]],
+  calculate([base,funds,wins,losses,support,leader]){
+   const chance=operationSuccessEstimate(base/100,funds,wins-losses,support/100,leader/100);
+   return [[['Geschätzter Erfolg','Estimated success'],Math.round(chance*100)+' %'],
+    [['Mittelbeitrag in Prozentpunkten','Resource contribution in percentage points'],Number((C(funds/6000,-.06,.07)*100).toFixed(2))],
+    [['Erfahrungsbeitrag in Prozentpunkten','Experience contribution in percentage points'],Number((C((wins-losses)*.012,-.09,.09)*100).toFixed(2))]];
+  },
+  details:['Der Schätzwert addiert die begrenzten Beiträge aus Mitteln und bisherigen Ergebnissen sowie sichtbare Unterstützungswerte zur Grundchance. Die Kampagne begrenzt das Ergebnis auf 5 bis 95 %. Die Grundchance wird hier vorgegeben. Im Spiel enthält sie weitere Modifikatoren.',
+   'The estimate adds bounded resource and track record contributions and visible support modifiers to the base chance. The campaign clamps the result to 5–95%. This example supplies the base chance as an input. In the campaign, it includes further modifiers.']
+ },
+ finance:{
+  articles:['treasury-guide','liquidity-guide','help-credits'],
+  title:['Finanzkrise simulieren','Simulate a fiscal crisis'],
+  presets:[
+   [['Ausgeglichener Haushalt','Balanced budget'],[1200,850,700,0,0,0,0,65]],
+   [['Zahlungsrückstände','Overdue payments'],[0,650,800,400,200,4,0,40]],
+   [['Niedrige Stabilität','Low stability'],[0,300,860,900,500,7,0,25]]
+  ],
+  fields:[['Kassenbestand','Cash balance',-10000,50000],['Einnahmen','Revenue',0,50000],['Ausgaben','Expenses',0,50000],
+   ['Kreditsumme','Outstanding principal',0,50000],['Rückstände','Arrears',0,50000],['Krisendruck','Crisis pressure',0,12],
+   ['Rücklagen','Reserve',0,50000],['Stabilität','Stability',0,100]],
+  calculate([cash,income,expense,principal,arrears,pressure,reserve,stability]){
+   const example={d:1,R:{kas:cash,wir:60,sen:stability,mil:50},fiscal:{rep:{
+    reserve,arrears:{military:arrears},loans:[{principal,rate:.03}],pressure,recovery:0,last:{income,expense,territory:0}
+   }}};
+   const result=fiscalModel('rep',example);
+   return [
+    [['Krisenstufe','Crisis stage'],result.stage], [['Kreditrating','Credit rating'],result.rating],
+    [['Gesamtschuld','Total debt'],result.debt], [['Kreditspielraum','Credit headroom'],result.headroom],
+    [['Saldo der Runde','Turn balance'],income-expense]
+   ];
+  },
+  details:['Der Rechner verwendet das Finanzmodell der Republik mit fiktiven Werten. Wirtschaftsstärke 60, Militärstärke 50, Kreditrate 3 %. Die Krisenstufen hängen unter anderem von Kasse, Rückständen, Druck und Stabilität ab.',
+   'This example uses the Republic fiscal model with fictional inputs. Economic strength 60, military strength 50, interest rate 3%. Crisis stages depend on cash, arrears, fiscal pressure and stability, among other inputs.']
+ },
+ interest:{
+  articles:['loan-guide','banking-role'],
+  title:['Zinsen für eine Fälligkeit berechnen','Calculate interest at a payment date'],
+  presets:[[['Kleiner Kredit','Small loan'],[250,3,0]],[['Aufgeschobene Zinsen','Deferred interest'],[480,5.5,12]]],
+  fields:[['Offener Kreditbetrag','Outstanding principal',0,50000],['Zinssatz in %','Interest rate in %',0,9,.1],
+   ['Aufgeschobene Zinsen','Deferred interest',0,50000]],
+  calculate([principal,rate,deferred]){
+   const base=fiscalLoanInterest({principal,rate:rate/100});
+   return [[['Gerundete Zinsen','Rounded interest'],base],[['Zinsen bei Fälligkeit','Interest due'],base+deferred]];
+  },
+  details:['Aufrunden(Kreditbetrag × Zinssatz ÷ 100) + bereits aufgeschobene Zinsen. Tilgung und Gebühren werden separat abgerechnet.',
+   'Round up(principal × rate ÷ 100), then add deferred interest. Principal payments and fees are accounted for separately.']
+ },
+ yard:{
+  articles:['shipbuilding-guide','help-build'],
+  title:['Schiffsbau in den Klonkriegen durchspielen','Try Clone Wars shipbuilding'],
+  presets:[[['Regulärer Bau','Standard construction'],['venator',1,0,'regular']],
+   [['Auftrag in der Warteschlange','Queued order'],['recusant',3,2,'regular']],
+   [['Erster Bau in einer Werft','First order at a shipyard'],['v19',2,0,'yard']]],
+  fields(){
+   const classes=Object.entries(warCloneFleets).flatMap(([side,rows])=>Object.keys(rows).map(id=>[id,warShipyardClass(side,id)]));
+   return [['Schiffsklasse','Ship class',classes],['Stückzahl','Quantity',1,3],['Wartezeit in Runden','Wait in turns',0,30],
+    ['Produktion','Production',[['regular',tr('Regulär','Standard')],['yard',tr('Geeignete Werft','Eligible shipyard')]]]];
+  },
+  calculate([kind,quantity,wait,site]){
+   const type=warCloneFleets.rep[kind]||warCloneFleets.sep[kind];
+   const quote=warCloneBuildSchedule(type[3],quantity,wait,site==='yard');
+   return [[['Credits','Credits'],quote.priceTotal],[['Erstes Schiff nach Runden','First ship after turns'],wait+quote.firstDuration],
+    [['Letztes Schiff nach Runden','Last ship after turns'],quote.duration]];
+  },
+  details:['Der Klassenpreis gilt je Schiff. Bei verfügbarer Werft und ohne Wartezeit dauert das erste Schiff zwei Runden. Regulär und für jedes weitere Schiff sind es drei Runden. Genehmigungen und Kapazitätsgrenzen prüft die Spielwerft.',
+   'The class price is per ship. At an eligible shipyard with an empty queue, the first ship takes two turns. Standard construction and each subsequent ship take three turns. The campaign shipyard checks permissions and capacity.']
+ },
+ repair:{
+  articles:['repair-guide'],
+  title:['Kosten einer beschleunigten Reparatur','Repair acceleration costs'],
+  presets:[[['Ein Schiff','One ship'],[1]],[['Drei Schiffe','Three ships'],[3]]],
+  fields:[['Berechtigte Schiffe','Eligible ships',1,60]],
+  calculate([count]){
+   return [[['Gesamtkosten','Total cost'],count*warRepairRushCost],[['Runden früher pro Schiff','Turns saved per ship'],1]];
+  },
+  details:['Der Preis je berechtigtem Schiff stammt aus dem Werftsystem. Die Werft prüft Restdauer, verfügbare Plätze und bereits beschleunigte Reparaturen.',
+   'The cost per eligible ship comes from the repair system. The shipyard checks remaining time, free repair slots and previous acceleration.']
+ },
+ power:{
+  articles:['power-guide'],
+  title:['Machtverhältnis der Klonkriege durchspielen','Try the Clone Wars power balance'],
+  presets:[[['Gleichstand','Balanced front'],[50,50,50,50,50,0,0]],[['Vorteil der Republik','Republic advantage'],[65,70,50,55,50,1,0]]],
+  fields:[['Frontlage','Front balance',0,100],['Militärstärke Republik','Republic military strength',0,100],
+   ['Militärstärke Separatisten','Separatist military strength',0,100],['Wirtschaft Republik','Republic economy',0,100],
+   ['Wirtschaft Separatisten','Separatist economy',0,100],['Kernsysteme Republik','Republic core systems',0,atlasCoreCount],
+   ['Kernsysteme Separatisten','Separatist core systems',0,atlasCoreCount]],
+  calculate([fro,mil,mils,wir,wirs,left,right]){
+   const pn=Array.from({length:atlasCoreCount},(_,i)=>({s:i<left?0:i<left+right?1:2}));
+   const result=powerBreakdown({im:{on:false},R:{mil,wir},S:{mils,wirs},fro,pn});
+   return [[['Anteil der Republik','Republic share'],result.share+' %'],...result.rows.map(row=>[
+    [row.label,row.label],Number((row.value*row.weight).toFixed(2))
+   ])];
+  },
+  details:['Die Anzeige nutzt die echten Gewichte der Klonkriege. Die Zahlen unter dem Anteil sind gewichtete Beiträge zum Grundwert 20. Insgesamt werden höchstens so viele Systeme gezählt, wie auf der Kernkarte vorhanden sind.',
+   'The display uses the actual Clone Wars weights. The values below the share are weighted contributions added to a baseline of 20. The total number of counted systems is capped at the size of the core map.']
+ }
+};
+function knowledgeExampleMarkup(id,spec){
+ const fields=typeof spec.fields==='function'?spec.fields():spec.fields;
+ const preset=spec.presets[0][1];
+ return '<section class="kc-example kc-lab" data-kc-lab="'+id+'"><h4>'+knowledgeHtml(...spec.title)+'</h4><p>'+
+  knowledgeHtml('Simulation mit fiktiven Eingaben','Simulation with fictional inputs')+'</p>'+
+  '<label>'+knowledgeHtml('Beispiel','Example')+'<select data-kc-preset>'+spec.presets.map(([label],i)=>
+   '<option value="'+i+'">'+knowledgeHtml(...label)+'</option>').join('')+'</select></label>'+
+  '<div class="kc-lab-fields">'+fields.map(([de,en,min,max,step],i)=>{
+   const data=' data-kc-lab-field="'+i+'"';
+   const control=Array.isArray(min)?'<select'+data+'>'+min.map(([value,label])=>'<option value="'+guideEscape(value)+'"'+
+    (preset[i]===value?' selected':'')+'>'+guideEscape(label)+'</option>').join('')+'</select>':
+    '<input type="number"'+data+' min="'+min+'" max="'+max+'" step="'+(step||1)+'" value="'+preset[i]+'">';
+   return '<label>'+knowledgeHtml(de,en)+control+'</label>';
+  }).join('')+'</div><button type="button" data-kc-reset>'+knowledgeHtml('Beispiel zurücksetzen','Reset example')+
+  '</button><output data-kc-lab-output aria-live="polite"></output><details><summary>'+
+  knowledgeHtml('Berechnung und Modifikatoren','Calculation and modifiers')+'</summary><p>'+knowledgeHtml(...spec.details)+'</p></details></section>';
+}
+function knowledgeUpdateExample(panel){
+ const spec=knowledgeExamples[panel.dataset.kcLab];
+ const values=[...panel.querySelectorAll('[data-kc-lab-field]')].map(field=>field.tagName==='SELECT'?field.value:
+  Math.min(Number(field.max),Math.max(Number(field.min),field.valueAsNumber||0)));
+ const format=new Intl.NumberFormat(gameLanguage);
+ panel.querySelector('[data-kc-lab-output]').innerHTML='<dl class="kc-lab-results">'+spec.calculate(values).map(([label,value])=>
+  '<div><dt>'+knowledgeHtml(...label)+'</dt><dd>'+guideEscape(typeof value==='number'?format.format(value):value)+'</dd></div>').join('')+'</dl>';
+}
+function knowledgeResetExample(panel){
+ const spec=knowledgeExamples[panel.dataset.kcLab],preset=spec.presets[Number(panel.querySelector('[data-kc-preset]').value)][1];
+ panel.querySelectorAll('[data-kc-lab-field]').forEach((field,i)=>{field.value=preset[i];});
+ knowledgeUpdateExample(panel);
+}
+const knowledgeDiagrams={
+ 'relations-guide':[
+  ['Delegationen','Delegations','Senatorinnen und Senatoren vertreten Mitgliedssysteme. Das Stimmverhalten hängt von der jeweiligen Entscheidung und vom politischen Umfeld ab.',
+   'Senators represent member systems. Voting behavior depends on the decision and the political context.','senate'],
+  ['Senatsführung','Senate leadership','Der Kanzler führt die Regierung. Der Vizevorsitz hat eine eigene Rolle im Senat. Formale Positionen zeigen keine geheime Loyalität an.',
+   'The Chancellor heads the government. The Vice Chair has a separate role in the Senate. Formal positions do not reveal private loyalty.','ranks-guide'],
+  ['Militär und Jedi','Military and Jedi','Jedi können mit militärischen Rollen auftreten. Berechtigungen hängen von Organisation, Rang und aktuellem Auftrag ab.',
+   'Jedi may hold military roles. Authority depends on organization, rank and current assignment.','authority-guide']
+ ],
+ 'liquidity-guide':[
+  ['Einnahmen','Revenue','Einnahmen erhöhen die verfügbaren Mittel. Der Finanzbericht zeigt die erfassten Einnahmen und Ausgaben der Runde.',
+   'Revenue increases available funds. The fiscal report shows recorded income and expenditure for the turn.','treasury-guide'],
+  ['Ausgaben','Expenses','Laufende Verpflichtungen und Aufträge belasten die Kasse. Prioritäten beeinflussen, welche Verpflichtungen bei knapper Liquidität zuerst bezahlt werden.',
+   'Recurring obligations and orders draw on cash. Priorities affect which obligations are paid first when funds are tight.','help-credits'],
+  ['Rückstände','Arrears','Unbezahlte Verpflichtungen erhöhen die Rückstände. Rückstände erhöhen zusammen mit laufenden Krediten und einer überzogenen Kasse die Gesamtschuld.',
+   'Unpaid obligations add to arrears. Arrears, outstanding loans and an overdrawn treasury all contribute to total debt.','loan-guide'],
+  ['Rücklagen','Reserves','Rücklagen werden getrennt von der verfügbaren Kasse geführt. Prüfe, welche Zahlung sofort möglich ist und welche Verpflichtungen weiterlaufen.',
+   'Reserves are tracked separately from available cash. Check which payments can be made immediately and which obligations remain.','treasury-guide']
+ ],
+ 'operations-guide':[
+  ['Ziel und Einsatzart','Target and operation type','Die verfügbaren Einsatzarten richten sich nach dem Ziel, seiner Kontrolle und den einschlägigen Abkommen. Ein Stützpunktangriff kann aktuelle Aufklärung voraussetzen.',
+   'Available operations depend on the target, its controller and applicable treaties. A base strike may require current intelligence.','map-guide'],
+  ['Auftrag vorbereiten','Prepare the order','Wähle die berechtigte Leitung, gegebenenfalls Unterstützung, Strategie, Einsatzregeln und Budget.',
+   'Choose an eligible commander, optional support, a strategy, rules of engagement and a budget.','command-guide'],
+  ['Freigabe und Fortschritt','Authorization and progress','Nach der Bestätigung schreitet der Auftrag mit regulären Runden fort. Prüfe neue Berichte, Versorgung und mögliche Unterbrechungen.',
+   'After confirmation, the operation advances with regular turns. Check new reports, supply and possible interruptions.','conquest-guide'],
+  ['Ergebnis und Folgeschritte','Outcome and follow-up','Der Einsatzbericht zeigt die Folge des Einsatzes. Prüfe Verluste, gegebenenfalls Besatzung und die Reparatur beschädigter Einheiten.',
+   'The operation report shows the outcome. Review losses, occupation when applicable, and repairs for damaged units.','repair-guide']
+ ],
+ 'senate-live':[
+  ['Debattenfrage','Debate question','Lies die Frage und prüfe die verfügbaren Antworten während der Antwortfrist.',
+   'Read the question and review the available responses during the response window.','decisions'],
+  ['Abstimmung','Vote','Bei einer einfachen Mehrheit bestimmen Ja- und Nein-Stimmen die Schwelle. Enthaltungen bleiben separat sichtbar.',
+   'For a simple majority, votes for and against determine the threshold. Abstentions are shown separately.','live-majority'],
+  ['Sitzungsprotokoll','Session record','Das Ergebnis und die sichtbar gewordenen Folgen stehen im Sitzungsprotokoll.',
+   'The outcome and disclosed consequences are recorded in the session record.','log-guide']
+ ],
+ 'help-attack':[
+  ['Ziel auswählen','Select a target','Prüfe, welche Seite und welches System du ausgewählt hast.',
+   'Check the selected side and target system.','map-guide'],
+  ['Abkommen prüfen','Check treaties','Ein gültiges Abkommen kann bestimmte militärische Befehle sperren.',
+   'An active treaty may restrict certain military orders.','diplomacy-guide'],
+  ['Freigabe prüfen','Check authorization','Wenn die Aktion weiterhin gesperrt ist, prüfe die im Spiel angezeigte Begründung, etwa Reichweite, Aufklärung oder fehlende Mittel.',
+   'If the action is still disabled, review the reason shown in the game, such as range, reconnaissance or insufficient funds.','operations-guide']
+ ],
+ 'covert-guide':[
+  ['Sichtbare Information','Visible information','Beginne mit Berichten, deren Inhalt für deine Fraktion sichtbar ist.',
+   'Start with reports visible to the faction you are playing.','investigation-guide'],
+  ['Vorschlag','Proposal','Prüfe in der Einsatzmaske die angezeigten Voraussetzungen, verfügbaren Personen und Kosten.',
+   'Review the displayed requirements, available personnel and costs in the operation panel.','missions-guide'],
+  ['Nachbereitung','Follow-up','Folge dem sichtbaren Protokoll und bestätigten Meldungen. Fehlende Erkenntnisse bleiben offen.',
+   'Follow the visible log and confirmed reports. Unresolved information remains unknown.','log-guide']
+ ],
+ 'phases-guide':[
+  ['Ausgangslage','Starting situation','Die Klonkriege bilden den Start der Kampagne.',
+   'The campaign starts during the Clone Wars.','clone-guide'],
+  ['Fortschritt','Progress','Die aktuelle Epoche steht in der Kommandozentrale. Voraussetzungen und Ereignisse hängen vom Kampagnenverlauf ab.',
+   'The current era appears in the command center. Requirements and events depend on the campaign.','round-loop'],
+  ['Spätere Epochen','Later eras','Weitere Epochen stehen im geschützten Teil der Anleitung.',
+   'Later eras are described in the spoiler section of the manual.','civil-war']
+ ]
+};
+function knowledgeDiagramMarkup(id,rows){
+ return '<section class="kc-example kc-diagram" data-kc-diagram="'+id+'"><h4>'+knowledgeHtml('Ablauf und Zusammenhänge','Workflow and dependencies')+
+  '</h4><p>'+knowledgeHtml('Wähle einen Schritt für seine Erklärung. Die Pfeile zeigen die Leserichtung.',
+  'Select a step for its explanation. Arrows show reading order.')+'</p><ol class="kc-diagram-steps">'+rows.map(([de,en],i)=>
+  '<li><button type="button" aria-pressed="'+(i===0)+'" data-kc-diagram-step="'+i+'">'+knowledgeHtml(de,en)+'</button></li>').join('')+
+  '</ol><div data-kc-diagram-detail aria-live="polite"></div></section>';
+}
+function knowledgeDrawDiagram(panel,index){
+ const row=knowledgeDiagrams[panel.dataset.kcDiagram][index];
+ const [de,en,bodyDe,bodyEn,link]=row;
+ panel.querySelectorAll('[data-kc-diagram-step]').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
+ panel.querySelector('[data-kc-diagram-detail]').innerHTML='<h5>'+knowledgeHtml(de,en)+'</h5><p>'+knowledgeHtml(bodyDe,bodyEn)+'</p>'+
+  (knowledgeVisible(link)?knowledgeLink(link,guideLabel(knowledgeTopics.get(link).title)):'');
+}
+function knowledgeInteractiveMarkup(id){
+ const examples=Object.entries(knowledgeExamples).filter(([,spec])=>spec.articles.includes(id));
+ const diagram=knowledgeDiagrams[id];
+ return (diagram?knowledgeDiagramMarkup(id,diagram):'')+examples.map(([key,spec])=>knowledgeExampleMarkup(key,spec)).join('');
+}
 
 
 
