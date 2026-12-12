@@ -97060,9 +97060,13 @@ function economyTurn(L){
  if(m.ik<200||exp>inc*1.12)L.push('Die laufenden Ausgaben belasten die imperiale Staatskasse.');
  c.corruption=C(c.corruption+(c.authority<40?2:0)+(c.infrastructure>3?-1:0),0,100);
 }
+const warConstructionLimits={
+ batchesPerOrder:3,cloneOrders:2,cloneHullLimit:60,imperialOrders:4,imperialUnitStock:45,imperialHullLimit:48
+};
 function warImperialBuildQuote(i,batches=1,selectedYard){
+ const limit=warConstructionLimits;
  const c=g.im.c,plan=unitPlans[i];
- if(!g.im.on||!plan||!Number.isInteger(batches)||batches<1||batches>3)return null;
+ if(!g.im.on||!plan||!Number.isInteger(batches)||batches<1||batches>limit.batchesPerOrder)return null;
  const [kind,name,price,perBatch,raw,,turns,research,yards]=plan,naval=fleetUnits.includes(kind);
  if(!naval&&batches!==1)return null;
  const pending=c.builds.reduce((sum,job)=>sum+(job.k===kind?job.quantity:0),0);
@@ -97071,8 +97075,8 @@ function warImperialBuildQuote(i,batches=1,selectedYard){
  const blocked=[
   [invalid,['Die gewählte Werft ist nicht verfügbar','The selected yard is unavailable']],
   [c.used.production===g.r,['Produktionsauftrag in dieser Runde bereits erteilt','A production order was already placed this round']],
-  [c.builds.length>=4,['Alle Produktionsplätze sind belegt','All production slots are occupied']],
-  [c.units[kind]>=45||naval&&quantity+c.units[kind]+pending>48,['Bestandsobergrenze erreicht','Stock limit reached']],
+  [c.builds.length>=limit.imperialOrders,['Alle Produktionsplätze sind belegt','All production slots are occupied']],
+  [c.units[kind]>=limit.imperialUnitStock||naval&&quantity+c.units[kind]+pending>limit.imperialHullLimit,['Bestandsobergrenze erreicht','Stock limit reached']],
   [c.raw<materials,['Zu wenig Rohstoffe','Insufficient materials']],
   [c.research<research,['Forschungsstufe zu niedrig','Research level too low']],
   [c.units.shipyard<yards,['Zu wenige Werfteinheiten','Insufficient shipyard units']],
@@ -113799,8 +113803,9 @@ function warCloneBuildSchedule(price,quantity,wait,hasYard){
  return {priceTotal:price*quantity,firstDuration,duration:wait+firstDuration+(quantity-1)*3};
 }
 function warCloneBuildQuote(faction,kind,quantity=1,selectedYard){
+ const limit=warConstructionLimits;
  const type=warCloneFleets[faction]?.[kind];
- if(!type||!warVesselKind(faction,kind)||!warSides().includes(faction)||!Number.isInteger(quantity)||quantity<1||quantity>3)return null;
+ if(!type||!warVesselKind(faction,kind)||!warSides().includes(faction)||!Number.isInteger(quantity)||quantity<1||quantity>limit.batchesPerOrder)return null;
  const state=warData(),ships=(state.fleetShips??[]).filter(ship=>warShipSide(ship)===faction);
  const count=state.cloneFleetOpened?.[faction]?ships.length:Math.min(48,warMetrics(faction)[2]);
  const pending=warCloneBuildPipeline(faction),activeOrders=new Set(pending.map(ship=>ship.build?.order??0)).size;
@@ -113809,8 +113814,8 @@ function warCloneBuildQuote(faction,kind,quantity=1,selectedYard){
  const price=type[3],schedule=warCloneBuildSchedule(price,quantity,wait,yard!==undefined);
  const blocked=[
   [invalid,['Die gewählte Werft ist nicht verfügbar','The selected yard is unavailable']],
-  [count+quantity>60,['Bestandsobergrenze erreicht','Stock limit reached']],
-  [activeOrders>=2,['Beide Auftragsplätze dieser Fraktion sind belegt','Both order slots for this faction are occupied']],
+  [count+quantity>limit.cloneHullLimit,['Bestandsobergrenze erreicht','Stock limit reached']],
+  [activeOrders>=limit.cloneOrders,['Beide Auftragsplätze dieser Fraktion sind belegt','Both order slots for this faction are occupied']],
   [!treasuryCanSpend(faction,schedule.priceTotal),['Zu wenig Credits','Insufficient credits']]
  ].filter(([condition])=>condition).map(([,label])=>label);
  return {kind,quantity,price,yard,eligible,wait,activeOrders,...schedule,available:blocked.length===0,blocked};
@@ -115160,7 +115165,7 @@ function warShipyardReserveSummary(faction,rows,active){
 function warShipyardGroup(faction,formation){
  return formation<0?tr('Reserve','Reserve'):tr('Flotte','Fleet')+' '+(formation+1);
 }
-const warRepairRushCost=75;
+const warRepairRushCost=75,warRepairRushMinimum=3;
 const warRepairPriorities=[['Niedrig','Low'],['Normal','Normal'],['Hoch','High'],['Kritisch','Critical']];
 const warCompareRepairPriority=(a,b)=>(b.ship.repairPriority??1)-(a.ship.repairPriority??1)||a.ship.repairAt-b.ship.repairAt;
 function warEarlyRepairPool(faction){
@@ -115214,7 +115219,7 @@ function warRushRepairWorlds(faction){
 function warRushRepairs(faction,ids){
  if(warBlocked()||!warSides().includes(faction)||!ids.length)return false;
  const requested=new Set(ids),committed=warCommittedVessels();
- const rows=warVesselInventory(faction).filter(row=>requested.has(row.ship.id)&&!row.ship.repairRush&&row.ship.repairAt>=g.r+3&&
+ const rows=warVesselInventory(faction).filter(row=>requested.has(row.ship.id)&&!row.ship.repairRush&&row.ship.repairAt>=g.r+warRepairRushMinimum&&
   warVesselStatus(row,faction,committed,true)==='repair');
  if(rows.length!==requested.size||ids.length!==requested.size)return false;
  const sites=warPlanServiceSites(faction,rows.map(({ship})=>ship),warRushRepairWorlds(faction));
@@ -134362,7 +134367,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   const base=(id==='intro'||id==='ui-training')?'<section class="kc-example"><h4>'+knowledgeHtml('Ausbildungszentrum','Training Center')+'</h4>'+
    '<button type="button" data-kc-action="training">'+knowledgeHtml('Ausbildungszentrum öffnen','Open Training Center')+'</button></section>':'';
   const details='<div class="kc-related">'+links.map(key=>knowledgeLink(key,guideLabel(knowledgeTopics.get(key).title))).join('')+'</div>';
-  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+knowledgeDiagnosticMarkup(id)+knowledgeBlockedActionGuide(id)+knowledgeDecisionWarningMarkup(id)+
+  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+knowledgeDiagnosticMarkup(id)+knowledgeBlockedActionGuide(id)+knowledgeShipyardRules(id)+knowledgeDecisionWarningMarkup(id)+
    (id==='intro'?menuHandbookMarkup():'')+
    sections.map((section,i)=>{
     const heading=guideEscape(guideLabel(section[0])),content=guideContent(section);
@@ -136009,12 +136014,49 @@ const knowledgeBlockedActionGuides={
  'help-build':[
   ['Werft und Kasse','Shipyard and treasury','Wähle einen verfügbaren, geeigneten Standort. Prüfe den Gesamtpreis der ausgewählten Stückzahl und die verfügbaren Credits der Fraktion.',
    'Choose an available, suitable location. Check the total cost for the selected quantity and the faction’s available credits.'],
-  ['Klonkriege','Clone Wars','Je Fraktion können zwei Bauaufträge gleichzeitig offen sein. Wenn ein Auftrag die Obergrenze von 60 Schiffen überschreiten würde, wird er gesperrt.',
-   'Each faction can have two construction orders open at once. An order exceeding the 60-ship stock limit is blocked.'],
-  ['Imperiale Fertigung','Imperial production','Für eine Serie prüft das Spiel die Forschungsstufe, die Zahl der Werfteinheiten und die Rohstoffe. Es gelten bis zu vier offene Produktionsaufträge sowie ein neuer Auftrag pro Runde. Die Bestandsgrenze wird pro Schiffsklasse geprüft.',
-   'For each batch the game checks research level, shipyard units, and materials. Up to four production orders can be open, with one new order per turn. The stock limit is checked by ship class.',true]
+  ['Klonkriege','Clone Wars',`Je Fraktion können ${warConstructionLimits.cloneOrders} Bauaufträge gleichzeitig offen sein. Wenn ein Auftrag die Obergrenze von ${warConstructionLimits.cloneHullLimit} Schiffen überschreiten würde, wird er gesperrt.`,
+   `Each faction can have ${warConstructionLimits.cloneOrders} construction orders open at once. An order exceeding the ${warConstructionLimits.cloneHullLimit}-ship stock limit is blocked.`],
+  ['Imperiale Fertigung','Imperial production',`Für eine Serie prüft das Spiel die Forschungsstufe, die Zahl der Werfteinheiten und die Rohstoffe. Es gelten bis zu ${warConstructionLimits.imperialOrders} offene Produktionsaufträge sowie ein neuer Auftrag pro Runde. Die Bestandsgrenze wird pro Schiffsklasse geprüft.`,
+   `For each batch the game checks research level, shipyard units, and materials. Up to ${warConstructionLimits.imperialOrders} production orders can be open, with one new order per turn. The stock limit is checked by ship class.`,true]
  ]
 };
+function knowledgeShipyardRules(id){
+ if(id==='help-build'||id==='shipbuilding-guide'){
+  const l=warConstructionLimits;
+  const imperial=knowledgeVisible('imperial-rule');
+  return '<section data-kc-shipyard-rules><h4>'+knowledgeHtml('Bauaufträge und Bestandsgrenzen','Build orders and stock limits')+'</h4>'+
+   knowledgeRuleTable([['Regel','Rule'],['Grenze','Limit']],[
+    [tr('Schiffe je Klonkriegsauftrag','Ships per Clone Wars order'),l.batchesPerOrder],
+    [tr('Offene Klonkriegsaufträge je Fraktion','Open Clone Wars orders per faction'),l.cloneOrders],
+    [tr('Klonkriegsbestand einschließlich bestellter Rümpfe','Clone Wars stock including ordered hulls'),l.cloneHullLimit],
+    ...(imperial?[
+     [tr('Serien je imperialem Schiffsauftrag','Batches per Imperial ship order'),l.batchesPerOrder],
+     [tr('Gleichzeitig offene imperiale Aufträge','Concurrent Imperial orders'),l.imperialOrders],
+     [tr('Imperialer Bestand je Klasse vor dem Auftrag','Imperial stock per class before ordering'),l.imperialUnitStock],
+     [tr('Imperiale Schiffe je Klasse einschließlich bestellter Exemplare','Imperial ships per class including queued units'),l.imperialHullLimit]
+    ]:[])
+   ])+'<p>'+knowledgeHtml('Der Auftrag zeigt den zuerst verfügbaren Ablauf für die gewünschte Menge. Belegte Werften oder eine ungeeignete Klasse können einen ausgewählten Standort sperren. Die Vorschau zeigt Kosten, Rohstoffe, Liefertermin und Wartezeit, soweit sie für den Auftrag gelten.',
+    'The order shows the earliest available schedule for the requested quantity. An occupied yard or an unsupported ship class can make a selected site unavailable. The preview shows applicable costs, materials, completion date and waiting time.')+'</p></section>';
+ }
+ if(id==='repair-guide')return '<section data-kc-shipyard-rules><h4>'+knowledgeHtml('Reparatur und Werftplätze','Repairs and yard capacity')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Die Warteschlange sortiert nach Priorität und geplantem Abschluss. Ein geeigneter freier Platz kann einen Abschluss um eine Runde vorziehen. Die Werft zeigt den Termin und, soweit vorgesehen, den Standort.',
+   'The queue sorts by priority and scheduled completion. An eligible free slot may move completion one turn earlier. The yard shows the date and the intended site when assigned.')+'</li>'+
+  '<li>'+knowledgeHtml(`Eine bezahlte Beschleunigung braucht einen passenden freien Werftplatz, mindestens ${warRepairRushMinimum} Runden Restzeit und ${warRepairRushCost} Credits pro Rumpf. Sie verkürzt um eine Runde und ist je Reparatur einmal möglich.`,
+   `Paid acceleration requires an eligible free yard slot, at least ${warRepairRushMinimum} turns remaining, and ${warRepairRushCost} credits per hull. It brings completion forward by one turn and can be used once per repair.`)+'</li>'+
+  '<li>'+knowledgeHtml('Rumpfschutz ist eine eigene Modernisierung. Das Schiff benötigt passenden Schiffstyp, unverletzten Rumpf, freie Werft und Einsatzreserve. Die Bestätigung zeigt Kosten und Zeitbindung.',
+   'Hull protection is a separate retrofit. It requires a supported class, an undamaged reserve hull, and a free suitable yard. Confirmation shows the cost and time commitment.')+'</li></ol></section>';
+ if(id==='reserve-guide')return '<section data-kc-shipyard-rules><h4>'+knowledgeHtml('Von der Reserve zum Verband','From reserve to formation')+'</h4><p>'+
+  knowledgeHtml('Wähle einsatzbereite, unbeschädigte Rümpfe. Der Verband braucht freie Plätze und die Klasse muss für die Fraktion verfügbar sein. Prüfe in der Bestätigung, wie sich die belegten Plätze ändern.',
+   'Select eligible undamaged hulls. The formation needs free berths and the class must be available to the faction. Review berth occupancy in the confirmation.')+'</p><p>'+
+  knowledgeHtml('Eine endgültige Außerdienststellung entfernt den Rumpf. Die Vorschau zeigt, ob Credits zurückgewonnen werden. Ein bereits gebundener oder beschädigter Rumpf kann nicht auf diesem Weg entfernt werden.',
+   'Decommissioning permanently removes a hull. The preview shows any salvage. A deployed or damaged hull cannot be removed this way.')+'</p></section>';
+ if(id==='ship-register')return '<section data-kc-shipyard-rules><h4>'+knowledgeHtml('Diagnostik und Schiffschronik','Diagnostics and ship history')+'</h4><p>'+
+  knowledgeHtml('Die Diagnose zeigt Integrität und aktuellen Status. Öffne die Schiffschronik für erfasste Ereignisse. Eine fehlende Chronik bedeutet, dass dafür kein sichtbarer Eintrag vorliegt.',
+   'Diagnostics show integrity and current status. Open the ship history to review recorded events. An empty history means no visible record is available.')+'</p><ul>'+
+  Object.entries(warShipServiceLabels).filter(([id])=>!['inherited','construction-ended'].includes(id)||knowledgeVisible('imperial-rule')).
+   map(([,label])=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ul></section>';
+ return '';
+}
 function knowledgeBlockedActionGuide(id){
  const entries=knowledgeBlockedActionGuides[id];
  if(!entries)return '';
