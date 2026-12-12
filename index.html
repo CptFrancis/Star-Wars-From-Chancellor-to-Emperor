@@ -94773,9 +94773,10 @@ function endRound(){
   [['Republik',g.st.inc,re,R.kas],['Separatisten',g.st.si,se,S.res]],
   [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]],causes.rows);g.m='rep';galacticCaptureHistory();statCampaignData().republicBudget=[ri,g.st.inc-ri,si,g.st.si-si];statsSnapshot('end');if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
 const chancellorControlLimits={confidence:0,opposition:95,oppositionConfidence:30,loyalty:0,identity:100};
+const republicWarEndingLimits={jointCollapse:15,collapse:0,republicVictory:95,separatistVictory:5};
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  const limit=chancellorControlLimits;
- if(R.sen<=limit.confidence||(thr()>=limit.opposition&&R.sen<limit.oppositionConfidence))k='abs';else if(S.doo<=limit.loyalty)k='dok';else if(g.ver>=limit.identity)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
+ if(R.sen<=limit.confidence||(thr()>=limit.opposition&&R.sen<limit.oppositionConfidence))k='abs';else if(S.doo<=limit.loyalty)k='dok';else if(g.ver>=limit.identity)k='jed';else if(R.wir<=republicWarEndingLimits.jointCollapse&&S.wirs<=republicWarEndingLimits.jointCollapse)k='kri';else if(R.wir<=republicWarEndingLimits.collapse||S.wirs<=republicWarEndingLimits.collapse)k='eco';else if(g.fro>=republicWarEndingLimits.republicVictory)k='rep';else if(g.fro<=republicWarEndingLimits.separatistVictory)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
 function over(){clearInterval(debateTimer);recordFinalStatistics();const autosave=playSaveKey('a',g.testMode);if(!statSaveFailed&&activeSaveKey!==statArchiveViewKey&&activeSaveKey!==statFinalKey(g.testMode)&&(saveData(autosave)?.saveId===g.saveId||statExtendedWrites.get(autosave)?.saveId===g.saveId))clearStatGameSlot(autosave);inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
  A.innerHTML=`<div class="mid kc-end-republic" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${guideEscape(localizeText(e[0]))}</h1><p>${guideEscape(localizeText(e[1]))}</p><h3>${tr('Zusammenfassung','Summary')}</h3>${difficultyCampaignBadge(g.d)}<p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="finalStatistics()">Kampagnenstatistik</button> ${knowledgeHelpButton('help-campaign','Kampagnenende erklären','Explain campaign ending')} <button onclick="home()">Hauptmenü</button></div>`}
@@ -135388,6 +135389,48 @@ function knowledgePersonnelRules(id){
   '<li>'+knowledgeHtml('Rückreise, Erholung und weitere Bindungen können einen sofortigen Wechsel verhindern. Im Spiel prüfen Personalprofil und Planer die Verfügbarkeit für den konkreten Auftrag.',
    'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>';
 }
+function knowledgeTurnSequence(){
+ const opening=knowledgeHtml('Rundenbeginn','Start of turn'), briefing=knowledgeHtml('Lage und Entscheidungen','Briefing and decisions');
+ const settlement=knowledgeHtml('Rundenabschluss','End of turn');
+ const republican=[
+  [opening,knowledgeHtml('Fällige Aufträge und Nachwirkungen werden ausgewertet. Das Spiel prüft auch die Erholung von Charakteren.',
+   'Due assignments and delayed consequences are resolved. The game also checks character recovery.')],
+  [briefing,knowledgeHtml('Die Lage enthält verfügbare Meldungen und Entscheidungen. „Weiter“ führt zur nächsten Meldung. Erst nach der letzten folgt der Lagebericht.',
+   'The briefing contains available reports and decisions. Continue advances to the next item. The situation report follows after the final item.')],
+  [settlement,knowledgeHtml('Abrechnung, Frontverlauf und politische Entwicklungen werden verarbeitet. Anschließend prüft das Spiel die republikanischen Endbedingungen.',
+   'Settlements, changes at the front and political developments are processed. The game then checks the Republic-era ending conditions.')]
+ ];
+ const imperial=[
+  [opening,knowledgeHtml('Produktion und Missionen schreiten fort. Fällige Nachwirkungen werden verarbeitet, bevor die neuen Meldungen ausgewählt werden.',
+   'Production and missions advance. Due consequences are processed before new briefings are selected.')],
+  [briefing,knowledgeHtml('Eine fällige Audienz kann Teil der Lage sein. Die Ergebnisse einer laufenden Entscheidung erscheinen vor dem nächsten Eintrag.',
+   'An audience can be part of the briefing when it is due. A decision shows its outcome before the next item.')],
+  [settlement,knowledgeHtml('Das Spiel rechnet die Wirtschaft ab und verarbeitet Widerstand, Charaktere und Regierungsfolgen. Danach prüft es Epochenentwicklung und Kampagnenende.',
+   'The game settles finances and processes resistance, characters and government effects. It then checks era progression and the campaign ending.')]
+ ];
+ const discloseImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ return '<section data-kc-turn-sequence><h4>'+knowledgeHtml('Wann was passiert','When things happen')+'</h4>'+
+  '<h5>'+knowledgeHtml('Republik','Republic')+'</h5>'+knowledgeRuleTable([['Abschnitt','Stage'],['Vorgang','What happens']],republican)+
+  (discloseImperial?'<h5>'+knowledgeHtml('Imperium','Empire')+'</h5>'+knowledgeRuleTable([['Abschnitt','Stage'],['Vorgang','What happens']],imperial):'')+'</section>';
+}
+function knowledgeRepublicEndings(){
+ const political=chancellorControlLimits, war=republicWarEndingLimits;
+ const rules=[
+  ['abs',`Senatsvertrauen ≤ ${political.confidence} oder politische Bedrohung ≥ ${political.opposition} bei Senatsvertrauen unter ${political.oppositionConfidence}.`,
+   `Senate trust ≤ ${political.confidence}, or political threat ≥ ${political.opposition} with Senate trust below ${political.oppositionConfidence}.`],
+  ['dok',`Dookus Loyalität ≤ ${political.loyalty}.`,`Dooku's loyalty ≤ ${political.loyalty}.`],
+  ['jed',`Verdacht der Jedi ≥ ${political.identity}.`,`Jedi suspicion ≥ ${political.identity}.`],
+  ['kri',`Wirtschaft beider Seiten jeweils ≤ ${war.jointCollapse}.`,`Both sides' economies ≤ ${war.jointCollapse}.`],
+  ['eco',`Wirtschaft mindestens einer Seite ≤ ${war.collapse}.`,`At least one side's economy ≤ ${war.collapse}.`],
+  ['rep',`Frontlage ≥ ${war.republicVictory} auf der Skala von 0 bis 100.`,`Frontline control ≥ ${war.republicVictory} on the 0–100 scale.`],
+  ['sep',`Frontlage ≤ ${war.separatistVictory} auf der Skala von 0 bis 100.`,`Frontline control ≤ ${war.separatistVictory} on the 0–100 scale.`]
+ ];
+ return '<details data-kc-republic-endings><summary>'+knowledgeHtml('Reguläre Endbedingungen der Republik','Regular Republic-era ending conditions')+'</summary><p>'+
+  knowledgeHtml('Bei mehreren erfüllten Bedingungen gilt der erste passende Eintrag der Tabelle. Eine Entscheidung kann unmittelbar ein eigenes Ende auslösen.',
+   'When several conditions apply, the first matching row takes priority. A decision can also trigger a separate ending immediately.')+'</p>'+
+  knowledgeRuleTable([['Ergebnis','Outcome'],['Bedingung bei der Prüfung','Condition at the check']],
+   rules.map(([key,de,en])=>[localizeText(EN[key][0]),tr(de,en)]))+'</details>';
+}
 function knowledgeEndingRules(){
  const canDescribeImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
  const available=inG&&g?.campaign&&g?.im;
@@ -135395,7 +135438,7 @@ function knowledgeEndingRules(){
   CAMPAIGN_GOAL_LABELS.map(label=>[localizeText(label),''])):[];
  return '<section data-kc-ending-rules><h4>'+knowledgeHtml('Wie das Spiel ein Ende prüft','How the game checks for an ending')+'</h4>'+
   '<p>'+knowledgeHtml('In der Republik kann die reguläre Prüfung das Kanzleramt, eine Fraktion oder den Kriegsausgang als Ende werten. Der Ergebnisbildschirm zeigt die eingetretene Ursache.',
-   'In the Republic, the regular end check can end the campaign through removal, faction collapse, or the outcome of the war. The ending screen displays the cause that occurred.')+'</p>'+
+   'In the Republic, the regular end check can end the campaign through removal, faction collapse, or the outcome of the war. The ending screen displays the cause that occurred.')+'</p>'+knowledgeRepublicEndings()+
   (canDescribeImperial?'<p>'+knowledgeHtml('In der imperialen Phase gewinnt die Kampagne, wenn alle Ziele erfüllt sind. Eine aktive Niederlagebedingung löst bei der ersten Rundenprüfung eine Warnung aus. Liegt dieselbe Bedingung bei der nächsten Rundenprüfung weiter vor, endet die Kampagne. Fällt sie weg, wird der Warnzähler zurückgesetzt.',
    'In the Imperial phase, the campaign is won when all goals are met. An active defeat condition triggers a warning at the first turn check. If it persists at the next turn check, the campaign ends. If it clears, its warning counter resets.')+'</p>'+
    '<h4>'+knowledgeHtml(available?'Ziele deiner Kampagne':'Allgemeine Kampagnenziele',available?'Your campaign goals':'General campaign goals')+'</h4><ul>'+
@@ -135419,6 +135462,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='mandalore-guide'||id==='shadow-collective')return knowledgeMandaloreRules();
  if(id==='covert-guide')return knowledgeCovertDirectory();
  if(['help-contact','holo-comms','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
+ if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
  if(['help-campaign','victory','defeat','phases-guide'].includes(id))return knowledgeEndingRules();
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
  if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules();
