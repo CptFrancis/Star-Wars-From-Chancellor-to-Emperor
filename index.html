@@ -2830,6 +2830,8 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
 .kc-diagram-steps li:not(:last-child)::after { content:'→'; position:absolute; inset-inline-end:-1.3em; top:50%; transform:translateY(-50%); color:#a0b7d0; }
 .kc-diagram-steps [aria-pressed=true] { border-color:#efc479; color:#ffe3a7; background:#283044; }
 .kc-diagram h5 { color:#efc479; font-size:1em; margin:.6em 0; }
+.kc-context-button { margin:.25em .35em .25em 0; align-self:start; }
+.kc-live-values { border-color:#6e8aa9; }
 </style>
 </head><body><div id="app"></div>
 <script type="application/octet-stream" id="cinematic-intro-music">
@@ -99567,7 +99569,7 @@ function trainingPanelMarkup(step,state,complete,prefs,condensed,contact){
    'Practised before. You can repeat this lesson.')+'</p>':'')+'<p class="guide-task"><strong>'+trainingText('Aktuelle Aufgabe','Current task')+'</strong> '+trainingPair(step.task)+'</p>'+
   '<p role="status">'+(step.kind==='info'?'':complete?trainingText('Aufgabe erfüllt.','Task met.'):
     trainingText('Aufgabe offen.','Task pending.'))+'</p>'+hint+contactPrompt+tour+
-  '<div class="guide-tutorial-actions">'+(state&&step.number>1&&step.number<=15?button('back','Zurück','Back'):'')+
+  '<div class="guide-tutorial-actions">'+knowledgeHelpButton(knowledgeTrainingTopics[step.id]||(knowledgeVisible(step.chapter)?step.chapter:'ui-training'),'Im Handbuch nachlesen','Read the handbook')+(state&&step.number>1&&step.number<=15?button('back','Zurück','Back'):'')+
   button('next',...(condensed?['Lernziel bestätigen','Confirm objective']:nextLabel),complete)+button('hint','Hinweis','Hint')+
   (condensed?button('full','Vollständige Erklärung','Full explanation'):'')+
   (trainingHint>=3?button('navigate','Zum Bereich','Go to section'):'')+
@@ -100433,7 +100435,7 @@ function atlasSystemPanel(i,owner){
  ${g.im.on?atlasImperialPanel(p,i):atlasRepublicPanel(p,i)}
  ${i===shadowWorld()?shadowStatusMarkup():''}
  ${crisisAtlasMarkup(i)}${shadowAtlasDetail(i)}${galacticAtlasDetail(i)}${galacticAtlasProfile(i)}
- ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${bankingMap(i)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}</section>`;
+ ${fiscalPlanet(i)}${fiscalRegionalReport(p)}${bankingMap(i)}${atlasTradeButtons(p,owner)}${warWorldActions(i)}${knowledgeHelpButton('planet-reference','Zum Planetenregister','Open planet directory',i)}</section>`;
 }
 function atlasGridLabel({x,y,grid}){
  const sourceX=(x-20)/.49+800,sourceY=(y-17)/.425+710;
@@ -105652,7 +105654,7 @@ function characterList(title,render){
   const header='<header class="cc-person-identity">'+characterAvatar(id,entry.accent)+
    '<div><h4>'+guideEscape(entry.name)+'</h4><p class="cc-person-role">'+mark+guideEscape(entry.rank)+' · '+guideEscape(characterCenterFaction(entry.faction))+
    '</p>'+(organization?'<p>'+organization+'</p>':'')+'<p>'+
-   guideEscape(rosterStatusText(entry))+' · '+characterCenterLocation(contact)+'</p></div>'+
+   guideEscape(rosterStatusText(entry))+' · '+characterCenterLocation(contact)+'</p>'+knowledgeHelpButton('relations-guide','Hilfe zu Charakterbeziehungen','Help with character relationships')+'</div>'+
    '<button type="button" class="cc-person-favorite" aria-label="'+tr('Favorit','Favorite')+'" aria-pressed="'+pinned+
     '" data-character-favorite>'+(pinned?'★':'☆')+'</button></header>';
   const metrics='<div class="cc-person-metrics">'+['loyal','trust','influence'].map(key=>characterCenterMeter(key,entry[key])).join('')+'</div>';
@@ -108304,7 +108306,7 @@ function statExplanation(def,firstRound){
 function statMetricInfo(def,firstRound){
  const name=safeText(statMetric(def)),text=safeText(statExplanation(def,firstRound));
  return '<details class="stat-help"><summary aria-label="'+safeText(tr('Informationen zur Kennzahl','Metric information'))+' · '+name+'" title="'+text+'">ⓘ</summary>'+
-  '<p><strong>'+name+'</strong> '+text+'</p></details>';
+  '<p><strong>'+name+'</strong> '+text+'</p>'+knowledgeHelpButton(knowledgeMetricTopics[def.id]||'log-guide','Kennzahl im Handbuch erklären','Explain metric in handbook')+'</details>';
 }
 function statDelta(def,current,previous){
  if(!Number.isFinite(current)||!Number.isFinite(previous))return '—';
@@ -114575,7 +114577,7 @@ function warWorldActions(i,side=''){
    (own?'<button type="button" onclick="warAdministration('+i+',\''+f+'\')">'+warL('Planet verwalten','Administer planet')+'</button>':'')+'</div>';
  }).join('');
  const local=current.includes(target)&&w?'<p>'+warL('Loyalität / Stabilität / Infrastruktur / Aufstandsrisiko','Loyalty / stability / infrastructure / unrest')+' · '+w.loyalty+' / '+w.stability+' / '+w.infrastructure+' / '+w.unrest+' · '+warL('Politischer Rückhalt','Political support')+' '+localizedPercent(w.political??55)+'</p>':'';
- return '<section class="war-atlas" data-untranslated><h4>'+warL('Militärische Befehle','Military orders')+'</h4><p>'+guideEscape(tr(...warStrategic(i).slice(0,2)))+'</p>'+local+warMapShipyard(i,target,side||galacticPerspective())+factionTools+
+ return '<section class="war-atlas" data-untranslated><h4>'+warL('Militärische Befehle','Military orders')+'</h4><p>'+guideEscape(tr(...warStrategic(i).slice(0,2)))+'</p>'+local+warMapShipyard(i,target,side||galacticPerspective())+factionTools+knowledgeHelpButton('help-attack','Voraussetzungen für einen Angriff','Attack requirements')+
   active.map(o=>'<p><button type="button" onclick="warOpenDesk(\''+(warHostile(o)?(side||galacticPerspective()):o.faction)+'\')">'+warMapOrderLabel(o)+'</button></p>').join('')+'</section>';
 }
 const warAtlasYardFilters={
@@ -115440,7 +115442,7 @@ function warShipDiagnostic({ship,status},view,repairCompletion){
   '<div class="shipyard-diagnostic-readout"><strong class="shipyard-diagnostic-number">'+localizedPercent(condition)+
   '</strong><span class="shipyard-diagnostic-state">'+name+'</span><dl><dt>'+warL('Strukturschaden','Structural Damage')+'</dt><dd>'+
   (condition===null?'—':localizedPercent(ship.damage))+'</dd><dt>'+warL('Schiffsstatus','Ship status')+'</dt><dd>'+
-  warL(...warShipyardStatus[status])+'</dd></dl>'+repair+'</div></div>'+
+  warL(...warShipyardStatus[status])+'</dd></dl>'+repair+(status==='repair'?knowledgeHelpButton('repair-guide','Hilfe zur Reparatur','Repair help'):'')+'</div></div>'+
   '<div class="shipyard-diagnostic-footer"><span>'+history.latest+'</span><details><summary>'+
   warL('Zustandsfarben','Condition colors')+'</summary><ul class="shipyard-diagnostic-legend">'+
   warDiagnosticBands.map(([,kind,tone,de,en,range])=>'<li data-legend-tone="'+kind+'"><i aria-hidden="true" style="--tone:'+tone+'"></i>'+
@@ -115455,7 +115457,7 @@ function warShipyardDetail(row,view,active,repairCompletion){
  const fleets=active?[0,1,2].filter(slot=>!warFormationBusy(slot,view.faction)&&warFleetCanReceive(view.faction,slot,1)):[];
  return '<article class="shipyard-detail" data-yard-detail="'+ship.id+'"><button type="button" data-yard-close>'+warL('Zur Schiffsliste','Back to ship list')+'</button>'+
   '<h3 tabindex="-1">'+guideEscape(ship.name)+'</h3><p>'+guideEscape(warShipyardClass(view.faction,warVisibleHullKind(ship)))+' · '+warL(...warShipRoles[warVisibleHullKind(ship)])+' · '+guideEscape(warShipyardGroup(view.faction,formation))+
-  (flag?' · '+warL('Flaggschiff','Flagship'):'')+'</p>'+warShipDiagnostic(row,view,repairCompletion)+
+  (flag?' · '+warL('Flaggschiff','Flagship'):'')+'</p>'+knowledgeHelpButton('ship-reference','Zur Schiffsklasse','Look up ship class',warVisibleHullKind(ship))+warShipDiagnostic(row,view,repairCompletion)+
   '<p>'+warL(...warShipDescriptions[warVisibleHullKind(ship)])+'</p><p>'+warL('Einsatzbonus im Spiel','Operation bonus in this game')+' · '+warShipSpecialtyLabel(warVisibleHullKind(ship))+
   (ship.heritage?' · '+warL('Republikanischer Rumpf im imperialen Dienst','Republic hull in Imperial service'):'')+'</p>'+
   warShipyardService(row,view.faction,active)+warRefitProfile(view.faction,ship,active)+
@@ -119543,10 +119545,10 @@ function fiscalLoanDetails(d,f){
  return '<li><details><summary>'+guideEscape(d.id)+' · '+tr(...fiscalNames[d.kind])+' · '+fiscalCredits(d.principal)+' · '+fiscalRateText(d.rate)+' · '+state+
   '</summary><dl class="fiscal-values">'+rows.map(([de,en,v])=>'<div><dt>'+tr(de,en)+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'+fiscalContractProjection(d)+'</details></li>';
 }
-function fiscalThresholdDetails(a){
+function fiscalThresholdDetails(a=null){
  const t=fiscalCrisisThresholds;
  return '<details data-fiscal-thresholds><summary>'+tr('Schwellen der Finanzkrise','Financial crisis thresholds')+'</summary><p>'+
-  tr('Aktueller Finanzdruck','Current fiscal pressure')+' '+a.pressure+' · '+tr(
+  (a?tr('Aktueller Finanzdruck','Current fiscal pressure')+' '+a.pressure+' · ':'')+tr(
    `Ab ${t.severe} kann eine ungelöste Finanzierungslücke zur schweren Krise werden.`,
    `From ${t.severe}, unresolved funding pressure can become a severe crisis.`)+'</p><p>'+tr(
    `Ab ${t.insolvency} entsteht Zahlungsunfähigkeit, wenn Rückstände und eine leere Staatskasse zusammenkommen. Gefährlich wird sie ab ${t.collapse}, wenn die Stabilität höchstens ${t.collapseStability} beträgt.`,
@@ -133495,11 +133497,12 @@ function commandNotices(){
    (row.time?' · '+guideEscape(journalDate(row.time)):'')+'</p><div class="command-controls"><button type="button" data-notice-open="'+row.i+'">'+
    commandText('Öffnen','Open')+'</button><button type="button" data-notice-read="'+row.i+'">'+commandText('Als gelesen markieren','Mark as read')+
    '</button>'+(!row.critical?'<button type="button" data-notice-archive="'+row.i+'">'+(mode==='archive'?commandText('Wiederherstellen','Restore'):commandText('Archivieren','Archive'))+'</button>':'')+
-   '</div></article>').join('')||'<p>'+commandText('Keine passenden Meldungen.','No matching notifications.')+'</p>';
+   (knowledgeWarningTopics[row.key]?knowledgeHelpButton(knowledgeWarningTopics[row.key],'Warnung erklären','Explain warning'):'')+'</div></article>').join('')||'<p>'+commandText('Keine passenden Meldungen.','No matching notifications.')+'</p>';
  };
  selector.onchange=draw;
  result.onclick=event=>{
   const button=event.target.closest('button');if(!button)return;
+  if(button.hasAttribute('data-knowledge-topic'))return;
   const {noticeOpen,noticeRead,noticeArchive}=button.dataset,row=rows[+(noticeOpen??noticeRead??noticeArchive)];
   if(!row)return;
   if(noticeArchive!==undefined){if(commandArchivedNotices.has(row.key))commandArchivedNotices.delete(row.key);else commandArchivedNotices.add(row.key);commandStoreNotices();draw();return;}
@@ -134033,6 +134036,10 @@ function knowledgeSearchRows(){
   id:'settings-guide',group:'ui',title:tr(...row.label),label:tr('Einstellungen','Settings'),
   plain:row.description?tr(...row.description):'',kind:'interface'
  });
+ for(const [index,[group,id,de,en,answerDe,answerEn]] of knowledgeFAQ.entries())if(knowledgeVisible(id))rows.push({
+  id:'frequent-questions',entry:String(index),group,title:tr(de,en),label:tr('Häufige Fragen','Frequently asked questions'),
+  plain:tr(answerDe,answerEn),kind:'article'
+ });
  for(const row of rows){
   row.terms=guideNormalize([row.title,row.label,row.alias||'',row.plain].join(' '));
   row.normalTitle=guideNormalize(row.title);
@@ -134102,7 +134109,14 @@ function knowledgeExtras(id,state){
  }
  if(id==='planet-reference'){
   const name=state.entry&&PD[state.entry]?localizeText(PD[state.entry][0]):'';
-  if(name)panes.push('<p class="kc-selection">'+guideEscape(name)+'</p>');
+  if(name){
+   const record=PD[state.entry],where=atlasLocations[state.entry];
+   panes.push('<section class="kc-example"><h4>'+guideEscape(name)+'</h4><p>'+
+    guideEscape(localizeText(record[1]))+'</p><dl class="kc-lab-results">'+
+    [[tr('Region','Region'),where?.region?localizeText(where.region):'—'],
+     [tr('Wirtschaft','Economy'),record[3]+'/10'],[tr('Strategie','Strategy'),record[4]+'/10']]
+     .map(([label,value])=>'<div><dt>'+guideEscape(label)+'</dt><dd>'+guideEscape(value)+'</dd></div>').join('')+'</dl></section>');
+  }
   panes.push('<details'+(name?' open':'')+'><summary>'+knowledgeHtml('Bekannte Planetennamen','Known planet names')+'</summary><div class="kc-worlds">'+
    atlasAlphabetic.map(key=>guideEscape(localizeText(PD[key][0]))).join(' · ')+'</div></details>');
  }
@@ -134111,6 +134125,7 @@ function knowledgeExtras(id,state){
    [...settingsRegistry.values()].map(row=>'<dt>'+guideEscape(tr(...row.label))+'</dt><dd>'+
     (row.description?guideEscape(tr(...row.description)):'')+' <small>'+knowledgeHtml('Standard','Default')+' · '+guideEscape(settingsLabel(row,row.def))+'</small></dd>').join('')+'</dl></details>');
  }
+ if(id==='frequent-questions')panes.push(knowledgeFAQMarkup(state.entry));
  const catalog=knowledgeCatalog(id);
  if(catalog.length){
   const selection=catalog.find(([key])=>key===state.entry);
@@ -134130,19 +134145,19 @@ function knowledgeExtras(id,state){
  }
  return panes.join('');
 }
-function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
+function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',allowNested=false){
  if(timedGuideScreen()){
-  knowledgeInline(knowledgeTitle(),context?.[1]||tr(
+  knowledgeInline(knowledgeTopics.has(id)&&knowledgeVisible(id)?guideLabel(knowledgeTopics.get(id).title):knowledgeTitle(),tr(
    'Die Antwortfrist läuft weiter. Lies die Frage und prüfe die verfügbaren Antworten. Das vollständige Handbuch ist nach der Entscheidung wieder verfügbar.',
-   'The response timer is still running. Read the question and review the available answers. The full handbook is available after the decision.'));
+   'The response timer is still running. Read the question and review the available answers. The full handbook is available after the decision.')+(knowledgeVisible(id)&&knowledgeTopics.get(id).summary?' '+descriptionOf(knowledgeTopics.get(id)):''));
   return;
  }
- const modal=makeGuideDialog(knowledgeTitle(),'handbook knowledge-center',false,()=>{saveReading();onDismiss?.();});
+ const modal=makeGuideDialog(knowledgeTitle(),'handbook knowledge-center',allowNested,()=>{saveReading();onDismiss?.();});
  if(!modal)return;
  const {dialog}=modal;
  const prefs=knowledgePreferences();
  const requested=id==='intro'&&!context&&!onDismiss&&knowledgeVisible(prefs.last)?prefs.last:id;
- let state={id:knowledgeTopics.has(requested)?requested:'intro',entry,section:null,query:'',group:'',kind:'',view:'article',y:0,note:context};
+ let state={id:knowledgeTopics.has(requested)?requested:'intro',entry,section:null,query:'',group:'',kind:'',view:'article',y:context||entry?0:(prefs.positions[requested]||0),note:context};
  let history=[state],cursor=0,paging=0,dismissed=false;
  dialog.dataset.untranslated='';
  dialog.style.setProperty('--kc-font',prefs.font+'%');
@@ -134253,7 +134268,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
   const base=(id==='intro'||id==='ui-training')?'<section class="kc-example"><h4>'+knowledgeHtml('Ausbildungszentrum','Training Center')+'</h4>'+
    '<button type="button" data-kc-action="training">'+knowledgeHtml('Ausbildungszentrum öffnen','Open Training Center')+'</button></section>':'';
   const details='<div class="kc-related">'+links.map(key=>knowledgeLink(key,guideLabel(knowledgeTopics.get(key).title))).join('')+'</div>';
-  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+
+  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+
    (id==='intro'?menuHandbookMarkup():'')+
    sections.map((section,i)=>{
     const heading=guideEscape(guideLabel(section[0])),content=guideContent(section);
@@ -134301,6 +134316,9 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
   reading.querySelectorAll('[data-kc-diagram]').forEach(panel=>knowledgeDrawDiagram(panel,0));
   reading.scrollTop=state.y;
   if(state.section!==null&&state.view==='article')reading.querySelector('[data-kc-part="'+state.section+'"]')?.scrollIntoView({block:'start'});
+  if(state.id==='frequent-questions'&&state.entry&&state.view==='article'){
+   [...reading.querySelectorAll('[data-kc-faq]')].find(el=>el.dataset.kcFaq===state.entry)?.scrollIntoView({block:'start'});
+  }
   if(state.id==='glossary'&&state.entry&&state.view==='article'){
    [...reading.querySelectorAll('[data-kc-term]')].find(el=>el.dataset.kcTerm===state.entry)?.scrollIntoView({block:'start'});
   }
@@ -134348,13 +134366,13 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
   }
   const button=event.target.closest('[data-kc-action],[data-guide-training]');
   const action=button?.dataset.kcAction||(button?.hasAttribute('data-guide-training')?'training':'');
-  if(action==='close'){modal.close();return;}
+  if(action==='close'){saveReading();modal.close();return;}
   if(action==='expand'){
    const expanded=dialog.classList.toggle('kc-expanded');
    button.setAttribute('aria-pressed',String(expanded));return;
   }
   if(action==='training'){
-   if(!timedGuideScreen()&&!onDismiss){modal.close();trainingCenter();}
+   if(!timedGuideScreen()&&!onDismiss){saveReading();modal.close();trainingCenter();}
    return;
   }
   if(action==='back'||action==='forward'){
@@ -134371,9 +134389,10 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry=''){
  });
  function saveReading(){
   if(dismissed)return;
-  remember();dismissed=true;store();
+  if(dialog.isConnected)remember();dismissed=true;store();
  }
- render();modal.open();query.focus({preventScroll:true});
+ dialog.addEventListener('cancel',saveReading,true);
+ modal.open();render();query.focus({preventScroll:true});
 }
 
 
@@ -134601,6 +134620,119 @@ function knowledgeInteractiveMarkup(id){
  return (diagram?knowledgeDiagramMarkup(id,diagram):'')+examples.map(([key,spec])=>knowledgeExampleMarkup(key,spec)).join('');
 }
 
+
+
+const knowledgeWarningTopics={
+ shadow:'shadow-collective',stability:'help-campaign',rebels:'help-threat',
+ treasury:'help-credits',jedi:'identity-guide',senate:'help-trust',front:'power-guide'
+};
+const knowledgeMetricTopics={'rep.kas':'help-credits','sep.res':'help-credits','imp.ik':'help-credits','rep.sen':'help-trust','rep.threat':'opposition-guide','rep.ver':'identity-guide','sep.doo':'relations-guide'};
+const knowledgeTrainingTopics={
+ 'command-center':'command-center',decision:'decisions',senate:'senate-live',map:'map-guide',
+ economy:'treasury-guide',audiences:'audiences-guide',characters:'relations-guide',
+ fleet:'fleet-guide',bank:'banking-role',shipyard:'shipbuilding-guide',news:'holonet-guide',
+ saves:'saves-guide',settings:'settings-guide',operations:'operations-guide'
+};
+function knowledgeHelpButton(id,de='Im Wissenszentrum nachschlagen',en='Look up in the Knowledge Center',entry=''){
+ return '<button type="button" class="kc-context-button" data-untranslated data-knowledge-topic="'+guideEscape(id)+
+  '"'+(entry!==''?' data-knowledge-entry="'+guideEscape(entry)+'"':'')+'>'+knowledgeHtml(de,en)+'</button>';
+}
+function knowledgeOpenContext(button){
+ const id=button.dataset.knowledgeTopic;
+ if(!knowledgeVisible(id))return;
+ const surrounding=button.closest('.command-notice');
+ const snapshot=surrounding?[
+  tr('Aktuelle Warnmeldung','Current warning'),
+  (surrounding.querySelector('strong')?.textContent||'')+' · '+(surrounding.querySelector('p')?.textContent||'')
+ ]:null;
+ openHandbook(id,snapshot,null,button.dataset.knowledgeEntry||'',Boolean(button.closest('dialog[open]')));
+}
+function knowledgeLiveValues(id){
+ if(!inG||!g||!g.R||!g.S||!g.im)return '';
+ const finance=['treasury-guide','liquidity-guide','help-credits','loan-guide','banking-role'];
+ let values=[];
+ if(finance.includes(id)){
+  const side=g.im.on?'imp':'rep';
+  const base=g.fiscal?.[side];
+  const cash=side==='imp'?g.im.ik:g.R.kas;
+  // A fiscal model may initialize a missing ledger. Pass only an explicit, isolated snapshot.
+  const snapshot={d:g.d,R:g.R,im:g.im,fiscal:{[side]:base}};
+  const model=fiscalModel(side,snapshot);
+  if(model.cash===cash)values=[
+   [tr('Kassenbestand','Cash balance'),fiscalCredits(model.cash)],
+   [tr('Verfügbar','Available'),fiscalCredits(model.available)],
+   [tr('Kreditspielraum','Credit headroom'),fiscalCredits(model.headroom)],
+   [tr('Krisenstufe','Crisis stage'),String(model.stage)]
+  ];
+ }
+ if(id==='power-guide'&&g.pn?.length&&(!g.im.on||g.im.c?.rebels)){
+  const share=controlBalance();
+  values=[
+   [g.im.on?tr('Imperium','Empire'):tr('Republik','Republic'),localizedPercent(share)],
+   [g.im.on?tr('Rebellenallianz','Rebel Alliance'):tr('Separatisten','Separatists'),localizedPercent(100-share)]
+  ];
+ }
+ if(['senate-live','live-majority','help-trust','opposition-guide'].includes(id)&&!g.im.on){
+  values=[
+   [tr('Senatsvertrauen','Senate trust'),String(g.R.sen)],
+   [tr('Absetzung bei Senatsvertrauen','Removal at Senate trust'),String(chancellorControlLimits.confidence)]
+  ];
+ }
+ if(!values.length)return '';
+ return '<section class="kc-example kc-live-values" data-kc-live-values><h4>'+knowledgeHtml('Werte deiner Kampagne','Your campaign values')+
+  '</h4><dl class="kc-lab-results">'+values.map(([label,value])=>'<div><dt>'+guideEscape(label)+'</dt><dd>'+
+  guideEscape(value)+'</dd></div>').join('')+'</dl></section>';
+}
+function knowledgeRuleFacts(id){
+ const fiscal=['treasury-guide','liquidity-guide','help-credits','loan-guide'];
+ if(fiscal.includes(id))return fiscalThresholdDetails();
+ const rules={
+  'help-trust':'rep.sen', 'identity-guide':'rep.ver', 'opposition-guide':'rep.threat',
+  'relations-guide':'sep.doo'
+ };
+ const help=rules[id]?statThresholdHelp(rules[id]):'';
+ if(!help)return '';
+ return '<aside class="guide-note"><strong>'+knowledgeHtml('Regelgrenze','Rule threshold')+'</strong><p>'+guideEscape(help)+'</p></aside>';
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('[data-knowledge-topic]');
+ if(button)knowledgeOpenContext(button);
+});
+
+
+const knowledgeFAQ=[
+ ['start','first-start','Wie beginne ich eine neue Kampagne?','How do I start a new campaign?','Wähle im Hauptmenü „Neues Spiel“ und anschließend den gewünschten Einstieg.','Choose New Game in the main menu, then select your starting option.'],
+ ['rules','round-loop','Wie komme ich zur nächsten Runde?','How do I advance to the next round?','Bearbeite die anstehenden Entscheidungen und gehe zum Rundenbericht. Dort führt „Nächste Runde“ den Zug weiter.','Resolve the pending decisions and continue to the turn report. Use Next Turn there to advance.'],
+ ['rules','decisions','Wo sehe ich die Folgen meiner Antwort?','Where can I see the consequences of my answer?','Nach der Entscheidung zeigt das Spiel die erfassten Folgen. Spätere Änderungen können im Ereignisprotokoll erscheinen.','The game displays recorded effects after the decision. Delayed changes may appear in the event log.'],
+ ['politics','senate-live','Was passiert, wenn ich im Senat keine Antwort auswähle?','What happens if I do not answer in the Senate?','Die Frist läuft ab und die Sitzung verarbeitet die unbeantwortete Frage. Die Hilfe lässt die Frist weiterlaufen.','When the timer expires, the session processes the unanswered question. Opening help leaves the timer running.'],
+ ['people','help-contact','Warum ist ein Charakter nicht erreichbar?','Why can I not reach a character?','Prüfe den sichtbaren Status im Profil. Aufgaben, Reisen oder fehlender Kontakt können Aktionen einschränken.','Check the visible status in the profile. Assignments, travel or unavailable contact can restrict actions.'],
+ ['military','help-attack','Warum ist mein Angriff gesperrt?','Why is my attack unavailable?','Öffne die Einsatzplanung und lies die angezeigte Freigabe. Prüfe Ziel, Aufklärung, Abkommen und Mittel.','Open the operation planner and read the authorization message. Check the target, intelligence, treaties and funds.'],
+ ['military','help-build','Warum kann ich kein Schiff bauen?','Why can I not build a ship?','Prüfe im Werftauftrag Klasse, Platz und Kosten. Bereits belegte Plätze können weitere Aufträge sperren.','Check the class, capacity and cost in the shipyard. Occupied slots may block further orders.'],
+ ['economy','help-credits','Wohin sind meine Credits verschwunden?','Where did my credits go?','Vergleiche die Ausgaben im Finanzbericht und die Buchungen im Ereignisprotokoll. Prüfe die ausgewählte Fraktion.','Compare expenditure in the fiscal report with the ledger in the event log. Check which faction is selected.'],
+ ['politics','diplomacy-guide','Wo prüfe ich gültige Abkommen?','Where can I review active treaties?','Wähle im Fraktionsbereich die passende Perspektive und das Vertragsregister.','In the Factions panel, select the appropriate perspective and open the treaty register.'],
+ ['intelligence','covert-guide','Warum ändert sich die geschätzte Chance einer Operation?','Why does the estimated chance of an operation change?','Die Vorschau kann sich mit Finanzierung, Leitung, verfügbaren Erkenntnissen und Schwierigkeitsgrad ändern.','The estimate may change with funding, leadership, available intelligence and difficulty.'],
+ ['era','help-order','Wo sehe ich die Voraussetzungen für Order 66?','Where are the requirements for Order 66?','Öffne in der Republik den Bereich Klonarmee und prüfe dort die tatsächlichen Voraussetzungen.','In the Republic, open the Clone Army panel and review the current requirements.'],
+ ['era','imperial-rule','Wo finde ich die Ziele für die imperiale Phase?','Where are the objectives for the Imperial phase?','Öffne im Imperium die Übersicht der Kampagnenziele. Der Fortschritt richtet sich nach dem Spielstand.','In the Empire, open the campaign objectives overview. Progress is determined by the current campaign.'],
+ ['ui','saves-guide','Wie lade ich eine exportierte Datei?','How do I load an exported file?','Wähle „Spielstand importieren“, prüfe die Dateivorschau und bestätige „Datei direkt laden“.','Choose Import Save, review the file and confirm Load File Directly.'],
+ ['ui','settings-guide','Wie übernehme ich die Live-Vorschau?','How do I apply the live preview?','Die Vorschau zeigt den Entwurf. Speichere ihn mit „Übernehmen“.','The preview displays the draft. Select Apply to save it.'],
+ ['ui','ui-training','Wo kann ich eine Lektion wiederholen?','Where can I replay a lesson?','Öffne das Ausbildungszentrum und wähle eine verfügbare Lektion.','Open the Training Center and select an available lesson.'],
+ ['ui','holonet-guide','Wie wechsle ich den HoloNet-Sender?','How do I change the HoloNet station?','Stelle den Frequenzregler auf den gewünschten Sender ein. Wähle anschließend im Karussell ein Programm.','Tune the frequency control to the desired station, then choose a program in the carousel.'],
+ ['ui','crossword-guide','Wo finde ich mein Kreuzworträtsel?','Where do I find my crossword?','Öffne Seite vier der Papierzeitung oder das Kreuzworträtselprogramm im HoloNet.','Open page four of the paper newspaper or the crossword program in HoloNet.'],
+ ['ui','keyboard-guide','Wie öffne ich die globale Suche?','How do I open global search?','Nutze in der Kommandozentrale die Schaltfläche „Suche“ oder Strg+K.','In the command center, use the Search button or Ctrl+K.']
+];
+function knowledgeFAQMarkup(selected){
+ return '<section class="kc-example"><h4>'+knowledgeHtml('Antworten nach Spielbereich','Answers by game area')+'</h4>'+
+  knowledgeGroups.map(([group,de,en])=>{
+   const questions=knowledgeFAQ.map((row,index)=>({row,index})).filter(({row})=>row[0]===group&&knowledgeVisible(row[1]));
+   if(!questions.length)return '';
+   return '<section><h5>'+knowledgeHtml(de,en)+'</h5>'+questions.map(({row,index})=>{
+    const [,article,questionDe,questionEn,answerDe,answerEn]=row;
+    return '<details data-kc-faq="'+index+'"'+(String(index)===selected?' open':'')+'><summary>'+
+     knowledgeHtml(questionDe,questionEn)+'</summary><p>'+knowledgeHtml(answerDe,answerEn)+'</p>'+
+     knowledgeLink(article,guideLabel(knowledgeTopics.get(article).title))+'</details>';
+   }).join('')+'</section>';
+  }).join('')+'</section>';
+}
 
 
 registerKnowledgeCenter();
