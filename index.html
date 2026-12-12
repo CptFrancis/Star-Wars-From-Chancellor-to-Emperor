@@ -96782,9 +96782,9 @@ const orderStages=[
   ['Die neue Ordnung mit Sondervollmachten begründen.',1,'inf+8 vol-5 sup+4','edict'],
   ['Den Senat offen unter militärische Aufsicht stellen.',0,'sen-8 klo+5 sup+7','occupation']]]
 ];
-function orderStageAt(step){
+function orderStageAt(step,anakinLost=g.shadow?.anakinLost){
  const stage=orderStages[step];
- if(!g.shadow?.anakinLost||!stage)return stage;
+ if(!anakinLost||!stage)return stage;
  if(step===0)return [
   tr('Eine veränderte Befehlslage','A changed chain of command'),
   tr('Anakin ist tot. Der Kanzler muss die verbleibenden Befehlshaber ohne ihn koordinieren.','Anakin is dead. The Chancellor must coordinate the remaining commanders without him.'),
@@ -135628,6 +135628,28 @@ function knowledgeJournalWorkflow(){
   '<p>'+knowledgeHtml('„Alle Fraktionen“ zeigt öffentlich sichtbare Einträge. Ein Fraktionsfilter zeigt die dieser Fraktion zugänglichen Einträge. Geheimberichte werden durch die Gesamtauswahl nicht offengelegt. Bei alten übernommenen Notizen können Zeit und Fraktion fehlen.',
    'All factions shows publicly visible entries. A faction filter shows the entries accessible to that faction. Selecting all factions does not disclose classified reports. Older imported notes may lack a time and faction.')+'</p></section>';
 }
+function knowledgeOrderChoiceTables(){
+ const headers=[['Antwort','Answer'],['Punkte','Points'],['Grundänderungen','Base changes']];
+ const effectLabels={
+  eg:['Hinweise zur Befehlskette der Klone','Evidence about the clone chain of command'],
+  kas:['Kasse der Republik (Credits)','Republic treasury (credits)'],
+  res:['Kasse der Separatisten (Credits)','Separatist treasury (credits)']
+ };
+ const makeTable=choices=>knowledgeRuleTable(headers,choices.map(([label,points,effect])=>{
+  const changes=[...effect.matchAll(/([a-z]+)([+-][0-9]+)/g)].map(([,key,delta])=>
+   (effectLabels[key]?tr(...effectLabels[key]):journalMetricLabel(key))+' '+(Number(delta)>=0?'+':'−')+localizedNumber(Math.abs(Number(delta))));
+  return [localizeText(label),localizedNumber(points),changes.join(', ')];
+ }));
+ const alternative=orderStageAt(2,true)[2][1];
+ return '<details data-kc-order-choices><summary>'+knowledgeHtml('Punkte und Folgen aller Antworten','Points and effects of every answer')+'</summary><p>'+
+  knowledgeHtml('Die Tabellen zeigen die Grundwerte für Antworten in den fünf Schritten. Die Schwierigkeit skaliert einzelne Änderungen und Kosten. Spielwerte mit einer Skala von 0 bis 100 bleiben innerhalb dieser Grenzen. Die Punkte gehen unabhängig davon in die abschließende Auswertung ein.',
+   'These tables give the base values for answers at each stage. Difficulty scales some changes and costs. Values on a 0 to 100 scale stay within those limits. The points count separately toward the final outcome.')+'</p>'+
+  orderStages.map(([title,,choices])=>'<h5>'+guideEscape(localizeText(title))+'</h5>'+makeTable(choices)).join('')+
+  '<h5>'+knowledgeHtml('Variante ohne Anakin','Variant without Anakin')+'</h5><p>'+
+  knowledgeHtml('Die ersten drei Antworten ersetzen den ersten Schritt. Die Antwort mit militärischen Reserven ersetzt Anakins Unterstützung im dritten Schritt.',
+   'The first three answers replace the opening stage. The military-reserves answer replaces Anakin’s support in the third stage.')+'</p>'+
+  makeTable([...orderStageAt(0,true)[2],alternative])+'</details>';
+}
 function knowledgeOrderTransition(){
  const limits=orderOutcomeLimits;
  const describeOutcomes=handbookMode==='full'||Boolean(inG&&g?.campaign?.epoch>=2);
@@ -135655,6 +135677,7 @@ function knowledgeOrderTransition(){
     ['Senat. Wähle ein Übergangsmandat, Sondervollmachten oder militärische Aufsicht. Die Wahl beeinflusst politische Werte und das Gründungsprotokoll.',
      'Senate. Choose a transitional mandate, emergency powers or military oversight. The choice affects political values and the founding record.']
    ].map(([de,en])=>'<li>'+knowledgeHtml(de,en)+'</li>').join('')+'</ol></details>':'')+
+  (handbookMode==='full'?knowledgeOrderChoiceTables():'')+
   (describeOutcomes?'<details data-kc-order-scores><summary>'+knowledgeHtml('Mögliche Ergebnisse und ihre Grenzen','Possible outcomes and thresholds')+'</summary><p>'+
    knowledgeHtml(`Die Antworten geben Punkte. Dazu kommen die beim Start gespeicherte Ausgangslage, multipliziert mit ${limits.baselineWeight}, und ein Punkt, falls Anakins Loyalität bei der Auswertung mindestens ${limits.anakinLoyalty} beträgt. Der angezeigte Prozentwert zur Ausgangslage ist kein separater Würfelwurf.`,
     `Answers award points. The opening estimate is multiplied by ${limits.baselineWeight}, and one point is added if Anakin’s loyalty is at least ${limits.anakinLoyalty} at resolution. The opening percentage does not represent a separate random roll.`)+'</p>'+
