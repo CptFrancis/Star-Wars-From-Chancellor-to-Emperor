@@ -94777,7 +94777,7 @@ function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  if(R.sen<=limit.confidence||(thr()>=limit.opposition&&R.sen<limit.oppositionConfidence))k='abs';else if(S.doo<=limit.loyalty)k='dok';else if(g.ver>=limit.identity)k='jed';else if(R.wir<=15&&S.wirs<=15)k='kri';else if(R.wir<=0||S.wirs<=0)k='eco';else if(g.fro>=95)k='rep';else if(g.fro<=5)k='sep';
  if(k){g.ov=k;over();return 1}return 0}
 function over(){clearInterval(debateTimer);recordFinalStatistics();const autosave=playSaveKey('a',g.testMode);if(!statSaveFailed&&activeSaveKey!==statArchiveViewKey&&activeSaveKey!==statFinalKey(g.testMode)&&(saveData(autosave)?.saveId===g.saveId||statExtendedWrites.get(autosave)?.saveId===g.saveId))clearStatGameSlot(autosave);inG=1;if(g.im.on){document.body.classList.add('imperial');return campaignEnding();}const e=EN[g.ov];
- A.innerHTML=`<div class="mid" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${e[0]}</h1><p>${e[1]}</p><h3>Zusammenfassung</h3>${difficultyCampaignBadge(g.d)}<p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="finalStatistics()">Kampagnenstatistik</button> <button onclick="home()">Hauptmenü</button></div>`}
+ A.innerHTML=`<div class="mid kc-end-republic" style="max-width:640px;margin:5vh auto;text-align:left"><h1>${guideEscape(localizeText(e[0]))}</h1><p>${guideEscape(localizeText(e[1]))}</p><h3>${tr('Zusammenfassung','Summary')}</h3>${difficultyCampaignBadge(g.d)}<p>Runden: ${g.r} · Entscheidungen: ${g.n}<br>Republik: Senat ${g.R.sen}, Wirtschaft ${g.R.wir}<br>Separatisten: Dooku ${g.S.doo}, Wirtschaft ${g.S.wirs}<br>Verdacht der Jedi: ${g.ver}</p><h3>Letzte Entscheidungen</h3><ol>${g.h.slice(-8).map(x=>`<li>Runde ${x.r}: ${x.e} – <i>${x.c}</i></li>`).join('')}</ol><button onclick="finalStatistics()">Kampagnenstatistik</button> ${knowledgeHelpButton('help-campaign','Kampagnenende erklären','Explain campaign ending')} <button onclick="home()">Hauptmenü</button></div>`}
 
 /* ===== OBERFLÄCHE ===== */
 const bars=(l,o,c)=>l.map(([k,n])=>`<div class="st"><span>${n}</span><b>${Math.round(o[k])}</b></div><div class="bar"><i style="width:${o[k]}%;background:${o[k]<25?'#d33':c}"></i></div>`).join('');
@@ -96870,7 +96870,7 @@ function campaignEnding(){
  <p>Vader: ${f.vader.status} · Luke: ${f.luke.status} · Leia: ${f.leia.status}. Verbliebene Rebellenzellen: ${r.cells.length}. Stützpunkte: ${r.bases.length}.</p>
  <h2>Epochen der Kampagne</h2><ol>${g.campaign.timeline.map(h=>`<li>${h.date} · Runde ${h.r}: ${epochs[h.epoch-1]}</li>`).join('')}</ol>
  <h2>Letzte Entscheidungen</h2><ol>${g.campaign.history.slice(-14).map(h=>`<li>Runde ${h.r}: ${h.title} · ${h.choice}</li>`).join('')}</ol>
- <button onclick="finalStatistics()">Kampagnenstatistik</button> <button onclick="saveTransfer()">Kampagne exportieren</button> <button onclick="home()">Hauptmenü</button></main>`;
+ <button onclick="finalStatistics()">Kampagnenstatistik</button> ${knowledgeHelpButton('help-campaign','Kampagnenende erklären','Explain campaign ending')} <button onclick="saveTransfer()">Kampagne exportieren</button> <button onclick="home()">Hauptmenü</button></main>`;
 }
 
 const imperialTabs=[
@@ -114157,6 +114157,7 @@ function warPlanner(world,faction,type,planId=0,formation=-1,practice=false,pref
   '<label>'+warL('Budget in Credits','Budget in credits')+warNum('budget',0,999999,d.budget)+'</label>'+
   '<label>'+warL('Priorität','Priority')+warSelect('priority',[[1,warL('Hoch','High')],[2,warL('Normal','Normal')],[3,warL('Niedrig','Low')]],d.priority)+'</label><label>'+warL('Vorausgehender Auftrag','Preceding operation')+warSelect('after',[[0,warL('Keine Voraussetzung','No prerequisite')],...prerequisites.map(o=>[o.id,'#'+o.id+' · '+guideEscape(tr(...warTitle(o)))])],d.after??0)+'</label></div>'+
   '<div data-preview></div><div data-advice></div><p data-error role="status"></p><footer>'+
+  knowledgeHelpButton(warTaking(type)?'help-attack':'operations-guide','Einsatzvoraussetzungen erklären','Explain operation requirements')+
   '<button type="button" data-consult>'+warL('Beratung einholen','Consult advisers')+'</button>'+
   (practice?'':'<button type="button" data-save>'+warL('Plan speichern','Save plan')+'</button>')+
   '<button type="submit">'+(practice?warL('Übungsbefehl prüfen','Review practice order'):warL('Befehl erteilen','Issue order'))+'</button></footer></form>';
@@ -115433,12 +115434,12 @@ function warDiagnosticHistory(ship){
     (row.entry.world==null?'':' · '+warName(row.entry.world))+'</li>').join('')+'</ol></details>'
  };
 }
-function warShipDiagnostic({ship,status},view,repairCompletion){
+function warShipDiagnostic({ship,status},view,repairCompletion,{referenceOnly=false}={}){
  const condition=warDiagnosticCondition(ship);
  const band=condition===null?null:warDiagnosticBands.find(([minimum])=>condition>=minimum);
  const name=band?warL(band[3],band[4]):warL('Zustand unbekannt','Condition unknown');
  const count=condition===null?0:Math.round(condition*warDiagnosticCount/100);
- const previous=$('#mn .shipyard-diagnostic'),sameView=view.diagnostic?.id===ship.id&&
+ const previous=referenceOnly?null:$('#mn .shipyard-diagnostic'),sameView=view.diagnostic?.id===ship.id&&
   previous?.dataset.diagnosticId===String(ship.id);
  const prior=condition!==null&&sameView?view.diagnostic.count:null;
  const validId=Number.isSafeInteger(ship.id)&&ship.id>0;
@@ -115446,7 +115447,7 @@ function warShipDiagnostic({ship,status},view,repairCompletion){
  view.diagnostic={id:ship.id,count:condition===null?null:count};
  const pathMarkup=paths.map((path,i)=>path?'<path data-light="'+i+'" opacity="'+warDiagnosticIntensity[i]+'" d="'+path+'"/>':'').join('');
  const diagnosis=warL('Strukturelle Integrität','Structural Integrity');
- const history=warDiagnosticHistory(ship);
+ const history=referenceOnly?{latest:warL('Beispielzustand','Example condition'),details:''}:warDiagnosticHistory(ship);
  const pattern='<defs><pattern id="yard-diagnostic-grid" width="5" height="5" patternUnits="userSpaceOnUse">'+
   '<rect x=".5" y=".5" width="4" height="4" fill="#223444"/></pattern></defs>';
  const matrix='<div class="shipyard-diagnostic-scan"><svg viewBox="0 0 '+warDiagnosticColumns*5+' '+warDiagnosticRows*5+
@@ -115734,7 +115735,8 @@ function warShipyardBuild(view,rows,active){
      ...spec.eligible.map(site=>[site,warName(site)])
     ],'auto')+'</label> ':'')+
     '<button type="submit" data-yard-build="'+spec.index+'" '+(!spec.available?'disabled':'')+'>'+
-    warL('Bauauftrag prüfen','Review construction order')+'</button><output data-yard-quote aria-live="polite">'+
+    warL('Bauauftrag prüfen','Review construction order')+'</button>'+knowledgeHelpButton('help-build','Werftvoraussetzungen erklären','Explain shipyard requirements')+
+    '<output data-yard-quote aria-live="polite">'+
     warBuildPreview(spec)+'</output></form></article>';
   }).join('')+
   '</div><h3>'+warL('Laufende Bauaufträge','Current construction orders')+'</h3>'+
@@ -132925,7 +132927,7 @@ function commandSplitWorldResults(p,side){
   warWorldActions(world,side)+
   '<button type="button" data-split-open-map>'+commandText('Auf Karte zentrieren','Center on galaxy map')+'</button>';
 }
-function commandSplitMap(world,matches,operations){
+function commandSplitMap(world,matches,operations,ownerOf=atlasOwner){
  const location=atlasLocations[world],distance=i=>Math.hypot(atlasLocations[i].x-location.x,atlasLocations[i].y-location.y);
  const nearby=[world,...matches.filter(i=>i!==world).sort((a,b)=>distance(a)-distance(b)).slice(0,8)];
  const extent=Math.max(55,...nearby.map(distance));
@@ -132934,7 +132936,7 @@ function commandSplitMap(world,matches,operations){
   nearby.map(i=>{
    const point=atlasLocations[i],x=50+38*(point.x-location.x)/extent,y=50+38*(point.y-location.y)/extent;
    return '<button type="button" data-split-world="'+i+'" title="'+warName(i)+'" aria-label="'+warName(i)+'" aria-pressed="'+(i===world)+
-    '" style="--sx:'+x.toFixed(2)+'%;--sy:'+y.toFixed(2)+'%;--system-color:'+atlasColors[atlasOwner(i)]+'">'+(active.has(i)?'◉':'●')+'</button>';
+    '" style="--sx:'+x.toFixed(2)+'%;--sy:'+y.toFixed(2)+'%;--system-color:'+atlasColors[ownerOf(i)]+'">'+(active.has(i)?'◉':'●')+'</button>';
   }).join('')+'</div>';
 }
 function commandSplitMilitary(p,side){
@@ -134303,7 +134305,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   const base=(id==='intro'||id==='ui-training')?'<section class="kc-example"><h4>'+knowledgeHtml('Ausbildungszentrum','Training Center')+'</h4>'+
    '<button type="button" data-kc-action="training">'+knowledgeHtml('Ausbildungszentrum öffnen','Open Training Center')+'</button></section>':'';
   const details='<div class="kc-related">'+links.map(key=>knowledgeLink(key,guideLabel(knowledgeTopics.get(key).title))).join('')+'</div>';
-  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+
+  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+knowledgeDiagnosticMarkup(id)+knowledgeDecisionWarningMarkup(id)+
    (id==='intro'?menuHandbookMarkup():'')+
    sections.map((section,i)=>{
     const heading=guideEscape(guideLabel(section[0])),content=guideContent(section);
@@ -134687,11 +134689,7 @@ function knowledgeHelpButton(id,de='Im Wissenszentrum nachschlagen',en='Look up 
 function knowledgeOpenContext(button){
  const id=button.dataset.knowledgeTopic;
  if(!knowledgeVisible(id))return;
- const surrounding=button.closest('.command-notice');
- const snapshot=surrounding?[
-  tr('Aktuelle Warnmeldung','Current warning'),
-  (surrounding.querySelector('strong')?.textContent||'')+' · '+(surrounding.querySelector('p')?.textContent||'')
- ]:null;
+ const snapshot=knowledgeVisibleContext(button);
  openHandbook(id,snapshot,null,button.dataset.knowledgeEntry||'',Boolean(button.closest('dialog[open]')));
 }
 function knowledgeLiveValues(id){
@@ -134788,7 +134786,7 @@ function knowledgeFAQMarkup(selected){
 
 const knowledgePreviewViews={
  command:{
-  articles:['command-center','status-cards','split-view'],
+  articles:['command-center','status-cards'],
   render(){
    const dashboard=document.createElement('template');
    dashboard.innerHTML=commandRepublicDashboard(null);
@@ -134851,7 +134849,8 @@ function knowledgeDrawPreview(panel,index){
     'html,body{margin:0;min-height:0}body{pointer-events:none}.cinematic-menu{min-height:440px!important}'+
     '#knowledge-visual{padding:10px;overflow:hidden}.command-dashboard{--cc-status:190px;--cc-gap:8px}'+
     '@media(max-width:520px){.command-dashboard{display:block}.command-status-rail{margin-top:8px}}'+
-    '[data-kc-highlighted]{outline:2px solid #efc479!important;outline-offset:-2px}';
+    '[data-kc-highlighted]{outline:2px solid #efc479!important;outline-offset:-2px}'+
+    '.kc-demo-grand,.kc-demo-budget{display:grid;gap:12px}.kc-map-legend,.kc-map-modes,.kc-demo-fleet>header{margin:.75rem 0}.kc-demo-fleet .guide-table{overflow:auto}';
    preview.head.append(style);
    root=preview.createElement('div');
    root.id='knowledge-visual';
@@ -134950,6 +134949,8 @@ function knowledgeFormulaArticle(){
   [['Dauer eines Militäreinsatzes','Military operation duration'],['Die Dauer verwendet die Grundrunden der Einsatzart plus Vorbereitung und Entfernung. Die Entfernung trägt höchstens drei Runden bei, berechnet als Abrunden(Entfernung ÷ 245). Das Ergebnis wird durch die Tempofaktoren der Strategie und Einsatzregel geteilt, gerundet und auf mindestens vier Runden bei Eroberungen oder zwei bei anderen Einsätzen begrenzt.','Duration starts with the operation type’s base turns, plus preparation and distance. Distance contributes at most three turns as floor(distance ÷ 245). Divide by the plan and rules-of-engagement speed factors, round, then apply a minimum of four turns for conquest or two for other operations.'],'modifiers-reference'],
   [['Schätzung verdeckter Aktionen','Covert action estimate'],['Zur Grundchance addiert das Spiel den Mittelbeitrag (verfügbare Mittel nach Kosten ÷ 6000, begrenzt auf −6 bis +7 Prozentpunkte), die Bilanz vergangener Einsätze (1,2 Prozentpunkte je Nettoerfolg, begrenzt auf ±9), Amtshilfe und den Vorteil der Leitung. Das Resultat wird auf 5–95 % begrenzt.','The game adds the resource contribution (funds after costs ÷ 6000, capped at −6 to +7 percentage points), track record (1.2 points per net success, capped at ±9), office support and command modifiers to the base chance. The result is capped at 5–95%.'],'covert-guide'],
   [['Militärische Erfolgsspanne','Military forecast range'],['Die Planung startet bei 48 und addiert unter anderem Kräfte, Führung, Verteidigung, Planung und Versorgung. Spezialisierte Schiffe können die Schätzung erhöhen. Der Zentralwert liegt zwischen 6 und 91. Die Bandbreite richtet sich nach der Aufklärung und ist kein garantierter Ausgang.','Planning starts at 48 and adds forces, command, defense, planning and supply, among other factors. Specialist ships may improve the estimate. The central value is capped at 6–91. The range reflects intelligence quality and does not guarantee an outcome.'],'operations-guide'],
+  [['Politische Bedrohung','Political threat'],['Der Grundwert addiert 30 % des Senatsrückhalts, 20 % der Glaubwürdigkeit, 15 % der Informationen der Opposition, 20 % der Allianzen und 11 % der Ermittlungen. Der Zusatz beträgt 4 % der Summe aus Senatsrückhalt und Allianzen oberhalb von 35, höchstens vier Punkte. Das Spiel begrenzt das Ergebnis auf 0–100 und rundet es.','Add 30% of Senate support, 20% of credibility, 15% of opposition intelligence, 20% of alliances and 11% of investigations. Add 4% of combined Senate support and alliances above 35, capped at four points. The game caps the result at 0–100 and rounds it.'],'help-threat'],
+  [['Auswertung eines Militäreinsatzes','Military operation resolution'],['Bei der Auswertung liegt die Erfolgsschwelle zwischen 6 und 94. Vereinbarte Bedingungen erhöhen den Ausgangswert um zwölf Punkte. Ein Ergebnis bis 13 Punkte unter der Schwelle kann als Teilerfolg oder Pattsituation enden. Der individuelle Ausgang steht in der Planung noch nicht fest.','Resolution caps the success threshold at 6–94. Agreed terms add twelve points before that cap. A result up to thirteen points below the threshold can yield a partial result or stalemate. Planning does not determine the individual outcome.'],'operations-guide'],
   [['Machtverhältnis der Klonkriege','Clone Wars power balance'],['Der Grundwert 20 erhält 0,6 × Frontlage, 0,13 × Differenz der Militärstärken, 0,08 × Differenz der Wirtschaftsstärken und 12 × Differenz der kontrollierten Kernsysteme ÷ Gesamtzahl der Kernsysteme. Das Spiel begrenzt den Anteil auf 0–100 und rundet ihn.','The baseline 20 receives 0.6 × front balance, 0.13 × military difference, 0.08 × economic difference, and 12 × difference in controlled core systems ÷ total core systems. The result is capped at 0–100 and rounded.'],'power-guide']
  ];
  return formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
@@ -135342,6 +135343,197 @@ function knowledgeInstallCausalNotes(){
  }
 }
 knowledgeInstallCausalNotes();
+const knowledgeScenarioWorlds=[0,1,6,8,15,23,29,60,90].filter(id=>atlasLocations[id]&&PD[id]);
+function knowledgeExampleMap(){
+ const side=Object.fromEntries(knowledgeScenarioWorlds.map((id,i)=>[id,i<3?'Republik':i<6?'Separatisten':'Neutral']));
+ return commandSplitMap(knowledgeScenarioWorlds[0],knowledgeScenarioWorlds,[{world:knowledgeScenarioWorlds[1]}],id=>side[id]);
+}
+function knowledgePreviewTable(title,rows){
+ return '<section class="pan"><h3>'+knowledgeHtml(...title)+'</h3>'+rows+'</section>';
+}
+Object.assign(knowledgePreviewViews,{
+ atlas:{
+  articles:['map-guide','territory-guide','planet-reference'],
+  render(){
+   const modes=Object.entries(galacticModes).map(([id,label])=>[id,tr(...label)]);
+   return '<div class="kc-map-modes">'+commandSplitSelect('map-mode','Kartenmodus','Map mode',modes,'political')+
+    '</div>'+knowledgeExampleMap()+'<section class="kc-map-legend">'+knowledgeColorKey('map-guide')+'</section>';
+  },
+  parts:[
+   ['.command-sector-map','Planeten auswählen','Select a planet','Wähle einen sichtbaren Planeten, um seine Zugehörigkeit und bekannten Daten zu öffnen. Ein Kreis mit Markierung zeigt im Ausschnitt einen erfassten Einsatz.','Select a visible planet to open its affiliation and known details. A marked circle in this map shows a recorded operation.','planet-reference'],
+   ['.kc-map-modes','Kartenmodi','Map modes','Der Kartenmodus bestimmt, welche Ebene sichtbar ist. Die politische Ansicht zeigt Gebiete. Andere Modi verwenden ihre eigenen Legenden.','Map mode selects the visible layer. The political view shows territorial control. Other modes have their own legends.','territory-guide'],
+   ['.kc-map-legend','Legende','Legend','In der politischen Legende ordnen Farben die Gebiete Fraktionen und besonderen Zuständen zu.','The political legend maps colors to factions and special territorial states.','map-guide']
+  ]
+ },
+ grand:{
+  articles:['strategy','split-view'],
+  render(){
+   return '<div class="kc-demo-grand"><aside>'+commandSplitSelect('mode','Zusatzansicht','Secondary view',
+    [['map',tr('Karte','Map')],['fleet',tr('Militär','Military')],['finance',tr('Finanzen','Finance')]],'map')+
+    '</aside><main>'+knowledgeExampleMap()+'</main><footer>'+
+    statGrid([[tr('Runde','Round'),'12'],[tr('Staatskasse','Treasury'),fiscalCredits(860)],[tr('Offene Aufträge','Pending orders'),'2']])+'</footer></div>';
+  },
+  parts:[
+   ['.kc-demo-grand aside','Zusatzansicht wechseln','Switch the secondary view','Wähle im geteilten Modus den gewünschten Zusatzbereich. Die Hauptansicht bleibt gleichzeitig sichtbar.','Select a secondary pane in split view. The main view remains visible at the same time.','split-view'],
+   ['.kc-demo-grand main','Kartenblick','Map view','Nutze die Karte für Auswahl und Lagevergleich. Aufträge bestätigst du in der regulären Einsatzplanung.','Use the map to select and compare systems. Confirm orders in the normal operation planner.','operations-guide'],
+   ['.kc-demo-grand footer','Übersichtswerte','Summary values','Vergleiche bei der Planung Runde, Kasse und gebundene Aufträge.','Compare turn, treasury and committed orders while planning.','systems-reference']
+  ]
+ },
+ characters:{
+  articles:['relations-guide','personnel-guide','ranks-guide','authority-guide'],
+  render(){
+   return '<div class="kc-demo-people">'+commandSplitSelect('profile','Charakter','Character',
+    [['one',tr('Beispielperson','Example character')],['two',tr('Beispielkontakt','Example contact')]],'one')+
+    '<div class="cc-person-metrics">'+[['loyal',63],['trust',58],['influence',44]].map(([key,value])=>characterCenterMeter(key,value)).join('')+
+    '</div><div class="kc-demo-roles">'+statGrid([[tr('Organisation','Organization'),tr('Galaktischer Senat','Galactic Senate')],
+    [tr('Aufgabe','Assignment'),tr('Verfügbar','Available')]])+'</div></div>';
+  },
+  parts:[
+   ['[data-split-field=profile]','Profil auswählen','Select a profile','Öffne aus den sichtbaren Treffern die gewünschte Person. Auswahl und Filter bleiben beim Schließen der Hilfe bestehen.','Open the person you want from the visible results. Selection and filters are retained when help closes.','personnel-guide'],
+   ['.cc-person-metrics','Loyalität, Vertrauen und Einfluss','Loyalty, trust and influence','Drei getrennte Kennwerte. Im Spiel erscheint ein fehlender oder unbekannter Wert als Strich.','Three separate metrics. The game uses a dash for a missing or unknown value.','relations-guide'],
+   ['.kc-demo-roles','Zuständigkeit','Authority','Prüfe Organisation, Rang und aktuelle Verfügbarkeit, bevor du jemanden für einen Auftrag auswählst.','Check organization, rank and availability before assigning someone.','authority-guide']
+  ]
+ },
+ fleet:{
+  articles:['fleet-guide','shipbuilding-guide','ship-reference','reserve-guide'],
+  render(){
+   const classes=Object.entries(warCloneFleets.rep).map(([kind,row])=>({kind,price:row[3],duration:warCloneBuildSchedule(row[3],1,0,false).duration}));
+   return '<div class="kc-demo-fleet"><header>'+commandSplitSelect('formation','Formation','Formation',
+    [['-1',tr('Reserve','Reserve')],['0',tr('Erste Formation','First formation')],['1',tr('Zweite Formation','Second formation')]],'-1')+'</header>'+
+    '<section class="kc-demo-fleet-register">'+warShipyardClassComparison('rep',classes).replace('<details>','<details open>')+'</section>'+
+    '<section class="kc-demo-fleet-status">'+statGrid([[tr('Strukturelle Integrität','Structural integrity'),localizedPercent(82)],
+    [tr('Zustand','Status'),tr(...warShipyardStatus.ready)]])+'</section></div>';
+  },
+  parts:[
+   ['.kc-demo-fleet header','Flotte und Reserve','Fleet and reserve','Wähle die Reserve oder eine Formation. Gebundene Schiffe und laufende Reparaturen beeinflussen die verfügbare Auswahl.','Select the reserve or a formation. Committed ships and ongoing repairs affect available choices.','reserve-guide'],
+   ['.kc-demo-fleet-register','Schiffsklassen vergleichen','Compare ship classes','Die Werft zeigt unter anderem Preis, Dauer und Einsatzrolle. Die Vorschau verwendet die reguläre Dauer der vorhandenen Klassen.','The yard shows price, duration and role. This example uses the standard duration of the listed classes.','cost-reference'],
+   ['.kc-demo-fleet-status','Schiffszustand','Ship condition','Die Integrität und der Einsatzstatus sind getrennte Informationen. Prüfe beides, bevor du ein Schiff zuweist.','Integrity and deployment status are separate. Check both before assigning a ship.','repair-guide']
+  ]
+ },
+ diagnostics:{
+  articles:['repair-guide','ship-register'],
+  render(){
+   const layout=warDiagnosticLayout;
+   try{return warShipDiagnostic({ship:{id:0,damage:24},status:'repair'},{faction:'rep'},null,{referenceOnly:true});}
+   finally{warDiagnosticLayout=layout;}
+  },
+  parts:[
+   ['.shipyard-diagnostic-readout','Strukturelle Integrität','Structural integrity','Die Prozentangabe zeigt den verbleibenden Strukturzustand. Der Schaden wird ergänzend als Gegenwert angezeigt.','The percentage gives remaining structural integrity. Damage is shown as its complement.','ship-register'],
+   ['.shipyard-diagnostic-state','Zustandsfarbe','Condition color','Die Farbstufe folgt der diagnostischen Spanne. Der Text benennt den Zustand zusätzlich.','The color band follows the diagnostic interval. The text also names the condition.','repair-guide'],
+   ['.shipyard-diagnostic-repair','Reparaturprognose','Repair forecast','Der Abschluss wird angezeigt, wenn für das Schiff eine gültige Prognose vorliegt.','Completion appears when a valid forecast exists for the ship.','time-reference']
+  ]
+ },
+ finance:{
+  articles:['treasury-guide','liquidity-guide','banking-role','loan-guide'],
+  render(){
+   const account=bankingValues([['Kassenbestand','Cash balance',fiscalCredits(1300)],['Verfügbar','Available',fiscalCredits(1020)],['Rücklagen','Reserve',fiscalCredits(280)]]);
+   const loan=bankingValues([['Kapital','Principal',fiscalCredits(480)],['Zinsen bei Fälligkeit','Interest due',fiscalCredits(fiscalLoanInterest({principal:480,rate:.03}))]]);
+   return '<div class="kc-demo-budget"><div class="kc-demo-account">'+knowledgePreviewTable(['Staatsfinanzen','Public finances'],account)+'</div>'+
+    '<div class="kc-demo-loan">'+knowledgePreviewTable(['Bankenkredit','Bank loan'],loan)+'</div>'+fiscalThresholdDetails()+'</div>';
+  },
+  parts:[
+   ['.kc-demo-account','Kasse und Rücklagen','Cash and reserves','Die Staatsfinanzansicht unterscheidet verfügbare Mittel, Reserven und Verbindlichkeiten. Prüfe vor einem Auftrag die zuständige Kasse.','The fiscal view distinguishes available funds, reserves and liabilities. Verify the treasury that funds the order.','treasury-guide'],
+   ['.kc-demo-loan','Kreditangebot','Loan offer','Vergleiche Kapital, Zinssatz und Fälligkeit. Die Beispielrechnung verwendet gerundete Zinsen aus dem Finanzmodell.','Compare principal, rate and maturity. The example uses rounded interest from the fiscal model.','loan-guide'],
+   ['[data-fiscal-thresholds]','Krisenschwellen','Crisis thresholds','Die Finanzkrise berücksichtigt unter anderem Rückstände, Kasse und Krisendruck. Die Stufen hängen von mehreren Voraussetzungen ab.','A fiscal crisis takes account of arrears, cash and pressure. Stages depend on several conditions.','liquidity-guide']
+  ]
+ },
+ intelligence:{
+  articles:['covert-guide','missions-guide','holo-comms','investigation-guide'],
+  render(){
+   const [id,duration]=Object.entries(covertDurations)[0],task=AC[id];
+   return '<div class="kc-demo-intel">'+knowledgePreviewTable(['Auftragsdaten','Assignment data'],
+    statGrid([[tr('Auftrag','Assignment'),guideEscape(localizeText(task.n))],[tr('Standardkosten','Base cost'),fiscalCredits(task.c)],
+     [tr('Dauer','Duration'),localizedRounds(duration)]]))+'<section class="kc-demo-contact">'+
+    knowledgePreviewTable(['Kommunikationsoptionen','Communication options'],settingsDecisionMarkup(tr('Beispielkontakt','Example contact'),
+    tr('Kontakt ist erreichbar','Contact available'),tr('Wähle einen Gesprächsweg.','Choose a contact method.'),
+    [tr('Persönlich','In person'),tr('Hologrammanruf','Hologram call')]))+'</section></div>';
+  },
+  parts:[
+   ['.kc-demo-intel>.pan','Auftragsdetails','Assignment details','Die Einsatzansicht zeigt die ausgewählte Aktion und ihre Voraussetzungen. Eine Erfolgsschätzung kann sich mit Finanzierung und Lage ändern.','The operation view shows the selected action and its requirements. A success estimate can change with funding and conditions.','formula-reference'],
+   ['.kc-demo-contact','Gesprächswege','Communication methods','Verfügbare Gesprächswege hängen vom Kontakt und von seinem bekannten Status ab. Informationen aus einem Gespräch fließen in sichtbare Berichte ein, wenn das Spiel sie erfasst.','Contact methods depend on the person and their known status. Information from a conversation enters visible reports when the game records it.','holo-comms']
+  ]
+ },
+ crossword:{
+  articles:['crossword-guide'],
+  render(){
+   const words=gameLanguage==='de'?
+    [{id:'general-99990',start:31,axis:1,prompt:'Material vieler Strände',answer:'SAND'},
+     {id:'general-99991',start:31,axis:2,prompt:'Berühmte Person',answer:'STAR'}]:
+    [{id:'general-99990',start:31,axis:1,prompt:'Material on many beaches',answer:'SAND'},
+     {id:'general-99991',start:31,axis:2,prompt:'Famous person',answer:'STAR'}];
+   const record={grid:{size:10,type:'classic',words},fill:'.'.repeat(100),revealed:[],status:'playing'};
+   return '<div class="press-reader" data-press-theme="classic"><div class="press-paper">'+pressPuzzleGridMarkup(record,'interactive')+'</div></div>';
+  },
+  parts:[
+   ['.press-grid','Raster','Grid','Wähle ein freies Feld. Die Zahlen verbinden Startfelder und Hinweise. Dieses Beispiel verwendet ein eigenes Rätsel.','Select an open square. Numbers connect starting squares and clues. This example has its own crossword.','crossword-guide'],
+   ['.press-clue-lists','Hinweise','Clues','Die Hinweise sind nach waagerechten und senkrechten Einträgen gegliedert. Wähle im Spiel einen Hinweis oder das zugehörige Feld.','Clues are grouped into across and down. In the campaign, select a clue or its corresponding square.','crossword-guide']
+  ]
+ },
+ statistics:{
+  articles:['stats-guide','analysis-guide','metric-reference'],
+  render(){
+   return '<div class="kc-demo-statistics">'+statWidgetFrame('cash',statGrid([[tr('Republik','Republic'),fiscalCredits(1300)],
+    [tr('Separatisten','Separatists'),fiscalCredits(840)]]))+statWidgetFrame('progress','<progress value="2" max="6"></progress>')+
+    '<div data-kc-stat-help>'+statMetricInfo(statDefinitions.get('rep.kas'))+'</div></div>';
+  },
+  parts:[
+   ['[data-stat-widget=cash]','Kassenvergleich','Treasury comparison','Die Statistik zeigt getrennte Konten. Achte beim Vergleich auf Fraktionsfilter und ausgewählten Zeitraum.','Statistics display separate accounts. Check the faction filter and selected period before comparing.','treasury-guide'],
+   ['[data-stat-widget=progress]','Fortschritt','Progress','Eine Anzeige mit „erfüllt“ zählt erfüllte Bedingungen für die aktuelle Auswahl. Für das nächste Ziel prüfst du die Details.','A progress indicator counts completed conditions for the current selection. Open details for the next objective.','phases-guide'],
+   ['[data-kc-stat-help]','Kennzahl erklären','Explain a metric','Die Kennzahlinformationen beschreiben Einheit und Bedeutung des ausgewählten Werts.','Metric information explains the unit and meaning of the selected value.','metric-reference']
+  ]
+ }
+});
+
+
+const knowledgeDiagnosticTopics={
+ 'help-credits':['treasury'],'liquidity-guide':['treasury'],
+ 'help-trust':['senate'],'identity-guide':['jedi'],'help-threat':['shadow','rebels','front','stability'],
+ 'help-campaign':['shadow','stability','rebels','treasury','jedi','senate','front'],'power-guide':['front']
+};
+function knowledgeDiagnosticMarkup(id){
+ if(!inG||!g||!g.im)return '';
+ if(id==='help-campaign'&&g.ov&&Object.hasOwn(EN,g.ov)){
+  const [title,reason]=EN[g.ov];
+  return '<aside class="guide-note" data-kc-ending><h4>'+knowledgeHtml('Erfasstes Kampagnenende','Recorded campaign ending')+
+   '</h4><strong>'+guideEscape(localizeText(title))+'</strong><p>'+guideEscape(localizeText(reason))+'</p></aside>';
+ }
+ const keys=knowledgeDiagnosticTopics[id];
+ if(!keys||g.ov||!g.R||!g.S||!g.o)return '';
+ const warnings=commandWarnings().filter(warning=>keys.includes(warning.key));
+ if(!warnings.length)return '';
+ return '<aside class="guide-note" data-kc-diagnosis><h4>'+knowledgeHtml('Aktive Warnungen zu diesem Thema','Active alerts on this topic')+'</h4><ul>'+
+  warnings.map(warning=>'<li>'+guideEscape(warning.title)+(warning.value==null?'':' · '+guideEscape(warning.value))+'</li>').join('')+
+  '</ul></aside>';
+}
+function knowledgeVisibleContext(button){
+ const alert=button.closest('.command-notice');
+ if(alert)return [
+  tr('Aktuelle Warnmeldung','Current warning'),
+  (alert.querySelector('strong')?.textContent||'')+' · '+(alert.querySelector('p')?.textContent||'')
+ ];
+ const nearby=button.closest('.war-form,[data-yard-order],.end-campaign,.kc-end-republic');
+ if(!nearby)return null;
+ const explanation=nearby.querySelector('[data-error],[data-yard-quote],h1+p');
+ if(!explanation||explanation.closest('[hidden]')||!explanation.getClientRects().length)return null;
+ const message=explanation.innerText.trim().slice(0,480);
+ if(!message)return null;
+ return [tr('Anzeige aus dem Spiel','Shown in the game'),message];
+}
+const knowledgeDecisionWarnings={
+ 'saves-guide':['Schreibaktion prüfen','Review save changes','Prüfe vor dem endgültigen Überschreiben oder Löschen den betroffenen Speicherplatz. Ein Dateiexport außerhalb des Browsers bleibt als Sicherung erhalten.',
+  'Verify the targeted slot before permanently overwriting or deleting it. A file export outside the browser remains available as a backup.'],
+ 'help-order':['Übergang bestätigen','Confirm the transition','Ein bewusst gestarteter Übergang führt in eine Folge von Entscheidungen. Prüfe vorher die aktuell angezeigten Voraussetzungen und den ausgewählten Spielstand.',
+  'Starting the transition leads into a sequence of decisions. Review the current requirements and selected save first.'],
+ 'senate-live':['Antwortfrist','Response deadline','Die bestätigte Antwort wird für die aktuelle Frage verarbeitet. Nach dem Fristablauf führt die Sitzung die vorgesehene Folge einer unbeantworteten Frage aus.',
+  'A confirmed answer is processed for the current question. When the deadline expires, the session applies the designated consequence for an unanswered question.']
+};
+function knowledgeDecisionWarningMarkup(id){
+ const row=knowledgeDecisionWarnings[id];
+ if(!row)return '';
+ const [de,en,bodyDe,bodyEn]=row;
+ return '<aside class="guide-note kc-decision-warning" data-kc-decision-warning><strong>'+knowledgeHtml(de,en)+'</strong><p>'+knowledgeHtml(bodyDe,bodyEn)+'</p></aside>';
+}
+
 
 
 
