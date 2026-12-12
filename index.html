@@ -135851,10 +135851,20 @@ function knowledgeCrosswordScoring(){
   '<li>'+knowledgeHtml('Hinweise zählt die verwendeten Hilfen. Wenn du eine begonnene Konfiguration ersetzt oder ein Archivrätsel startest, zählt dieser Versuch weder für Serien noch für Bestzeiten.',
     'Hints counts the assistance used. Replacing a started configuration or starting an archived crossword excludes that attempt from streaks and personal bests.')+'</li></ul></details></div>';
 }
+const knowledgeStatChartDetails={
+ line:['Verbindet aufeinanderfolgende Messpunkte derselben Reihe. Ein einzelner Messpunkt erscheint als Punkt.', 'Connects consecutive observations in each series. A single observation is drawn as a point.'],
+ area:['Füllt den Abstand zwischen der Reihe und der Nulllinie. Die Füllung endet bei einer ausdrücklich fehlenden Messung.', 'Shades between each series and the zero line. The fill stops at an explicitly missing observation.'],
+ bar:['Zeigt für jede Reihe den letzten gültigen Wert im Ausschnitt. Negative Balken laufen von der Mitte nach links.', 'Shows each series’ latest valid value in the displayed window. Negative bars extend left from the middle.'],
+ column:['Zeichnet die Werte jeder Runde nebeneinander ab der Nulllinie.', 'Draws each turn’s values side by side from the zero line.'],
+ donut:['Verwendet den letzten gültigen Wert je Reihe und zeigt nur positive Werte als Anteile. Die Mitte zeigt deren Summe.', 'Uses each series’ latest valid value and displays only positive values as shares. The center shows their sum.'],
+ compare:['Legt mehrere Linien mit derselben Einheit auf gemeinsame Runden- und Wertachsen.', 'Overlays lines of the same unit on shared turn and value axes.'],
+ stack:['Stapelt Werte derselben Runde. Positive und negative Werte werden getrennt oberhalb und unterhalb von null addiert.', 'Stacks values from the same turn. Positive and negative values accumulate separately above and below zero.']
+};
 function knowledgeStatisticsWorkflow(){
  const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
  const categories=statCategoryKeys(imperial);
- const charts=Object.values(statChartKinds).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('');
+ const charts=Object.entries(statChartKinds).map(([id,label])=>'<dt data-kc-stat-chart="'+id+'"><strong>'+
+  knowledgeHtml(...label)+'</strong></dt><dd>'+knowledgeHtml(...knowledgeStatChartDetails[id])+'</dd>').join('');
  return '<section data-kc-stat-workflow><h4>'+knowledgeHtml('Statistiken lesen und vergleichen','Read and compare statistics')+'</h4><ol>'+
   '<li>'+knowledgeHtml('Wähle einen Bereich und nutze Fraktion, Epoche sowie Zeitraum. Wenn der Zeitraum individuell ist, gib die erste und letzte Runde ein. Die Anzeige lässt sich nach einer Kennzahl durchsuchen.',
    'Choose a section, faction, era and range. For a custom range, enter the first and last turn. Use search to find a metric.')+'</li>'+
@@ -135864,9 +135874,17 @@ function knowledgeStatisticsWorkflow(){
    'Zoom and pan change the visible chart range. Gaps represent missing observations. Event markers and trends help identify changes. Use round comparison for two fixed turns.')+'</li>'+
   '<li>'+knowledgeHtml('Das Statistikzentrum kann Ergebnisse als CSV oder JSON exportieren. Der Export übernimmt Kategorie, Fraktion, Epoche und Zeitraum. Einen ladbaren Spielstand exportierst du in der Spielstandverwaltung.',
    'The statistics center exports results as CSV or JSON using the selected category, faction, era and period. To export a loadable campaign, open save management.')+'</li></ol>'+
+  '<p>'+knowledgeHtml('Das Infofeld jeder Kennzahl nennt ihre Quelle, Einheit und die Bedeutung einer Änderung. Bei Werten mit dokumentierter Warnschwelle steht auch diese dort. Die Spalte „Aktuell“ erscheint mit einem Wert, wenn der gewählte Zeitraum und die Epoche die laufende Runde umfassen. „Letzter Messpunkt“ nutzt die letzte verfügbare abgeschlossene Runde im gewählten Zeitraum.',
+   'Each metric’s information panel gives its source, unit, and the significance of a change, along with any documented warning threshold. Current shows a value when the selected period and era include the current round. Last observation uses the most recent available settled round in that period.')+'</p>'+
+  '<p>'+knowledgeHtml('Der Rundenvergleich bietet gespeicherte Rundenabschlüsse für die gewählte Epoche an. Absolut bedeutet Vergleichswert minus Ausgangswert. Relativ teilt diese Differenz durch den Betrag des Ausgangswerts. Wenn der Ausgangswert null ist oder ein Messwert fehlt, bleibt die relative Veränderung leer. Differenzen von Prozentwerten werden in Prozentpunkten angegeben.',
+   'Round comparison offers recorded end-of-round snapshots for the selected era. Absolute change is the comparison value minus the base value. Relative change divides that difference by the magnitude of the base value. A zero baseline or missing observation leaves relative change blank. Differences between percentage values are expressed in percentage points.')+'</p>'+
   '<details data-kc-stat-categories><summary>'+knowledgeHtml('Statistikbereiche','Statistics sections')+'</summary><ul>'+
    categories.map(id=>'<li>'+guideEscape(statText(id))+'</li>').join('')+'</ul></details>'+
-  '<details data-kc-stat-charts><summary>'+knowledgeHtml('Diagrammtypen','Chart types')+'</summary><ul>'+charts+'</ul></details>'+
+  '<details data-kc-stat-charts><summary>'+knowledgeHtml('Diagrammtypen','Chart types')+'</summary><dl>'+charts+'</dl><p>'+
+   knowledgeHtml('Balken und Ring zeigen keine Rundenachse. In Ansichten mit Rundenachse führen Pfeil links und rechts durch den Ausschnitt, Escape blendet den Messcursor aus. Ein Diagramm unterstützt bis zu vier zusätzliche Reihen derselben Einheit.',
+    'Bars and donuts have no turn axis. On charts with a turn axis, Left and Right move the cursor and Escape hides it. A chart accepts up to four additional series in the same unit.')+'</p><p>'+
+   knowledgeHtml('Trendlinien verwenden gültige Messwerte im Ausschnitt. Neben dem Mittelwert gibt es einen gleitenden Durchschnitt über bis zu fünf Messwerte, einen linearen Trend, Minimum und Maximum sowie den ersten Messwert als Referenz.',
+    'Trend lines use valid observations in the displayed window. Choose the mean, a moving average of up to five observations, a linear trend, the minimum and maximum, or the first observation as a reference.')+'</p></details>'+
   '<p>'+knowledgeHtml('Verfügbare Fraktionen','Available factions')+' · '+statFactionKeys(imperial).map(id=>guideEscape(statFaction(id))).join(' · ')+'</p>'+
   '<p>'+knowledgeHtml('Der aktuelle Wert kommt aus der laufenden Kampagne. Historische Werte stammen aus aufgezeichneten Messpunkten. Ein Durchschnitt fasst Messpunkte im gewählten Zeitraum zusammen. Kumulierte Beträge summieren passende Buchungen oder Ereignisse. Eine Prognose schätzt künftige Werte und ist kein protokolliertes Ereignis.',
    'Current values come from the active campaign. Historical values come from recorded observations. An average summarizes observations in the selected range. Cumulative figures add matching transactions or events. A forecast estimates future values and is not a recorded event.')+'</p></section>';
