@@ -2832,6 +2832,11 @@ details[data-suite-forecast]>summary{cursor:pointer}details[data-suite-forecast]
 .kc-diagram h5 { color:#efc479; font-size:1em; margin:.6em 0; }
 .kc-context-button { margin:.25em .35em .25em 0; align-self:start; }
 .kc-live-values { border-color:#6e8aa9; }
+.kc-preview-display { display:block; width:100%; min-height:340px; border:1px solid #53667c; border-radius:6px; background:#101824; }
+.kc-ui-preview [aria-pressed=true] { border-color:#efc479; color:#ffe3a7; }
+.kc-color-key { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:.5em; padding:0; list-style:none; }
+.kc-color-key li { display:flex; align-items:center; gap:.45em; }
+.kc-color-key li span { flex:none; width:.9em; height:.9em; border:1px solid #e4ecf7; border-radius:50%; background:var(--kc-color); }
 </style>
 </head><body><div id="app"></div>
 <script type="application/octet-stream" id="cinematic-intro-music">
@@ -134274,7 +134279,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
     const heading=guideEscape(guideLabel(section[0])),content=guideContent(section);
     if(i>0&&!prefs.expert&&i!==state.section)return '<details data-kc-part="'+i+'"><summary>'+heading+'</summary>'+content+'</details>';
     return '<section data-kc-part="'+i+'"><h4>'+heading+'</h4>'+content+'</section>';
-   }).join('')+knowledgeExtras(id,state)+knowledgeInteractiveMarkup(id)+base+
+   }).join('')+knowledgeExtras(id,state)+knowledgeInteractiveMarkup(id)+knowledgePreviewMarkup(id)+knowledgeColorKey(id)+base+
    (links.length?'<section><h4>'+knowledgeHtml('Weiterlesen','Related topics')+'</h4>'+details+'</section>':'');
  }
  function updateVotes(){
@@ -134313,6 +134318,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   }else renderArticle(topic);
   updateVotes();
   reading.querySelectorAll('[data-kc-lab]').forEach(knowledgeUpdateExample);
+  reading.querySelectorAll('[data-kc-preview]').forEach(panel=>knowledgeDrawPreview(panel,0));
   reading.querySelectorAll('[data-kc-diagram]').forEach(panel=>knowledgeDrawDiagram(panel,0));
   reading.scrollTop=state.y;
   if(state.section!==null&&state.view==='article')reading.querySelector('[data-kc-part="'+state.section+'"]')?.scrollIntoView({block:'start'});
@@ -134355,6 +134361,8 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   remember();store();render();
  });
  dialog.addEventListener('click',event=>{
+  const annotation=event.target.closest('[data-kc-preview-part]');
+  if(annotation){knowledgeDrawPreview(annotation.closest('[data-kc-preview]'),Number(annotation.dataset.kcPreviewPart));return;}
   const step=event.target.closest('[data-kc-diagram-step]');
   if(step){knowledgeDrawDiagram(step.closest('[data-kc-diagram]'),Number(step.dataset.kcDiagramStep));return;}
   const reset=event.target.closest('[data-kc-reset]');
@@ -134733,6 +134741,107 @@ function knowledgeFAQMarkup(selected){
    }).join('')+'</section>';
   }).join('')+'</section>';
 }
+
+
+const knowledgePreviewViews={
+ command:{
+  articles:['command-center','status-cards','split-view'],
+  render(){
+   const dashboard=document.createElement('template');
+   dashboard.innerHTML=commandRepublicDashboard(null);
+   dashboard.content.querySelector('.command-event').innerHTML=settingsPreviewDecision(null,false);
+   for(const node of dashboard.content.querySelectorAll('[data-command-card]')){
+    const card=node.dataset.commandCard;
+    node.innerHTML=commandStatusMarkup('rep',card,{values:{}},false,true,false,null);
+   }
+   return dashboard.innerHTML;
+  },
+  parts:[
+   ['.command-event','Frage und Antworten','Question and answers','Lies die Frage und prüfe die verfügbaren Antworten. Im Spiel kann eine Wahl sofort Folgen auslösen.','Read the question and review the available responses. In the campaign a selection may take effect immediately.','decisions'],
+   ['[data-command-card=primary]','Statuskarten','Status cards','Die Karten zeigen erfasste Kampagnenwerte. Ihre Reihenfolge lässt sich über die Kommandozentrale anpassen.','The cards display campaign values. You can reorder them from the command center.','status-cards'],
+   ['.command-scene','Kampagnenszene','Campaign scene','Der Schauplatz richtet sich nach der Epoche. Die Entscheidungen stehen im Textbereich.','The scene depends on the era. Use the text panel to make decisions.','phases-guide']
+  ]
+ },
+ menu:{
+  articles:['first-start','saves-guide'],
+  render:()=>menuMarkup(null,null,menuPreferences(),false,true),
+  parts:[
+   ['[data-menu-action=new]','Neues Spiel','New game','Öffnet die Einrichtung für eine neue Kampagne. Dort wählst du den Einstieg.','Opens campaign setup, where you choose a starting option.','first-start'],
+   ['[data-menu-action=import]','Spielstand importieren','Import save','Öffnet die Dateivorschau und die Auswahl zum Laden oder Speichern.','Opens the file review and lets you choose whether to load or save it.','saves-guide'],
+   ['[data-menu-action=settings]','Einstellungen','Settings','Öffnet die Einstellungen für Anzeige, Sprache und weitere Spieloptionen.','Opens display, language, and other game settings.','settings-guide']
+  ]
+ },
+ senate:{
+  articles:['senate-live','live-majority'],
+  render(){
+   const question=EVM.sen1;
+   return '<section class="kc-demo-senate"><p>'+knowledgeHtml('Antwortzeit beim normalen Schwierigkeitsgrad','Response time on Normal')+
+    ' · '+DF[1].seconds+' '+knowledgeHtml('Sekunden','seconds')+'</p>'+
+    settingsDecisionMarkup(tr('Senatsdebatte','Senate debate'),question.t,question.x,question.ch.map(choice=>choice.t))+'</section>';
+  },
+  parts:[
+   ['.kc-demo-senate>p:first-child','Antwortzeit','Response time','Die verfügbare Zeit richtet sich nach dem Schwierigkeitsgrad. Bei Ablauf verarbeitet die Sitzung eine unbeantwortete Frage.','Time depends on difficulty. On timeout, the session processes the unanswered question.','difficulty-guide'],
+   ['.ch','Antwortmöglichkeiten','Answer choices','Im Spiel bestätigst du mit einer Antwort deine Auswahl. Das Sitzungsprotokoll hält das Ergebnis fest.','In the campaign, selecting a response confirms it. The session record contains the result.','live-majority']
+  ]
+ }
+};
+function knowledgePreviewMarkup(id){
+ const found=Object.entries(knowledgePreviewViews).find(([,view])=>view.articles.includes(id));
+ if(!found)return '';
+ const [key,view]=found;
+ return '<section class="kc-example kc-ui-preview" data-kc-preview="'+key+'"><h4>'+
+  knowledgeHtml('Beschriftete Spielvorschau','Annotated game preview')+'</h4><p>'+
+  knowledgeHtml('Beispieldaten. Wähle eine Beschriftung für die Erklärung.','Example data. Select a label to read its explanation.')+'</p>'+
+  '<div class="kc-related">'+view.parts.map(([,de,en],i)=>'<button type="button" aria-pressed="'+(i===0)+
+  '" data-kc-preview-part="'+i+'">'+knowledgeHtml(de,en)+'</button>').join('')+'</div>'+
+  '<div data-kc-preview-description aria-live="polite"></div>'+
+  '<iframe class="kc-preview-display" data-kc-preview-display sandbox="allow-same-origin" tabindex="-1" aria-hidden="true" title="'+knowledgeHtml('Spielvorschau','Game preview')+'"></iframe></section>';
+}
+function knowledgeDrawPreview(panel,index){
+ const view=knowledgePreviewViews[panel.dataset.kcPreview],display=panel.querySelector('[data-kc-preview-display]');
+ const preview=display.contentDocument;
+ if(preview?.body){
+  let root=preview.getElementById('knowledge-visual');
+  if(!root){
+   const style=preview.createElement('style');
+   style.textContent=document.querySelector('head style').textContent+
+    'html,body{margin:0;min-height:0}body{pointer-events:none}.cinematic-menu{min-height:440px!important}'+
+    '#knowledge-visual{padding:10px;overflow:hidden}.command-dashboard{--cc-status:190px;--cc-gap:8px}'+
+    '@media(max-width:520px){.command-dashboard{display:block}.command-status-rail{margin-top:8px}}'+
+    '[data-kc-highlighted]{outline:2px solid #efc479!important;outline-offset:-2px}';
+   preview.head.append(style);
+   root=preview.createElement('div');
+   root.id='knowledge-visual';
+   root.inert=true;
+   preview.body.append(root);
+   root.innerHTML=view.render();
+  }
+  for(const item of root.querySelectorAll('[data-kc-highlighted]'))item.removeAttribute('data-kc-highlighted');
+  const targets=[...root.querySelectorAll(view.parts[index][0])];
+  for(const item of targets)item.setAttribute('data-kc-highlighted','');
+  const first=targets[0],scroll=preview.scrollingElement;
+  if(first&&scroll){
+   const offset=first.getBoundingClientRect().top+scroll.scrollTop;
+   scroll.scrollTop=Math.max(0,offset-12);
+  }
+ }else display.addEventListener('load',()=>knowledgeDrawPreview(panel,index),{once:true});
+ const [,de,en,bodyDe,bodyEn,article]=view.parts[index];
+ panel.querySelectorAll('[data-kc-preview-part]').forEach((button,i)=>button.setAttribute('aria-pressed',String(index===i)));
+ panel.querySelector('[data-kc-preview-description]').innerHTML='<p><strong>'+knowledgeHtml(de,en)+'</strong> · '+knowledgeHtml(bodyDe,bodyEn)+'</p>'+
+  (knowledgeVisible(article)?knowledgeLink(article,guideLabel(knowledgeTopics.get(article).title)):'');
+}
+function knowledgeColorKey(id){
+ const factions=id==='map-guide'||id==='territory-guide';
+ const ships=id==='repair-guide'||id==='ship-register';
+ if(!factions&&!ships)return '';
+ let rows;
+ if(factions)rows=Object.entries(atlasColors).map(([name,color])=>[localizeText(name),color,'']);
+ else rows=warDiagnosticBands.map(([condition,,color,de,en])=>[tr(de,en),color,localizedPercent(condition)]);
+ return '<section class="kc-example"><h4>'+knowledgeHtml(factions?'Farblegende der Karte':'Farben der Schiffsdiagnostik',
+  factions?'Atlas color legend':'Ship diagnostics colors')+'</h4><ul class="kc-color-key">'+rows.map(([label,color,threshold])=>
+  '<li><span aria-hidden="true" style="--kc-color:'+guideEscape(color)+'"></span>'+guideEscape(label)+(threshold?' · '+guideEscape(threshold):'')+'</li>').join('')+'</ul></section>';
+}
+
 
 
 registerKnowledgeCenter();
