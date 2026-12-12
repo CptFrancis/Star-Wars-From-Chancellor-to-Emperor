@@ -129116,6 +129116,7 @@ function expansionTransferDialog(id){
  const {dialog}=modal;
  const campaign=g;
  dialog.dataset.untranslated='';
+ dialog.dataset.kcTransferReview='';
  const render=(rejected=false)=>{
   const review=expansionTransferAssessment(id);
   const memories=characterVisibleMemories(id),hidden=characterStandingPrivateFields(id,memories);
@@ -129142,7 +129143,8 @@ function expansionTransferDialog(id){
    tr('Der Wechsel beendet die bisherige Zugehörigkeit. Ein Einsatzauftrag braucht eine separate Genehmigung.',
     'Transfer ends the previous affiliation. Any mission requires separate authorization.')+'</p>'+
    (measures?'<ul>'+measures+'</ul>':'')+
-   (reasons.length?'<p role="status">'+reasons.join(' ')+'</p>':'')+
+   (reasons.length?'<p role="status" data-kc-transfer-status>'+reasons.join(' ')+'</p>':'')+
+   knowledgeHelpButton('authority-guide','Fraktionswechsel erklären','Explain faction transfers')+
    (review?.destinations.map(f=>'<button type="button" data-side="'+f+'" '+(publiclyBlocked?'disabled':'')+'>'+
     tr('Aufnahme genehmigen','Authorize transfer')+' · '+hierarchySideLabel(f)+'</button>').join('')??'')+
    '<button type="button" data-cancel>'+tr('Schließen','Close')+'</button>';
@@ -129811,8 +129813,9 @@ function shadowRecord(s,title,notes,{faction=shadowSide(),...details}={}){
  if(notes)notes.push(tr(...title));
  journalEntry('decisions',{title,actors:details.characterId?[characterName(details.characterId)]:['Maul'],planetId:shadowWorld(),...details},faction);
 }
+const shadowMandaloreRestrictedTypes=['capture','retake','blockade','fleet','base'];
 function shadowMandaloreReason(world,faction,type){
- if(world!==shadowWorld()||g.im.on||!['capture','retake','blockade','fleet','base'].includes(type))return null;
+ if(world!==shadowWorld()||g.im.on||!shadowMandaloreRestrictedTypes.includes(type))return null;
  if(faction==='sep')return warReason('Sidious hat separatistische Angriffe auf Mandalore untersagt.','Sidious forbids Separatist attacks on Mandalore.');
  if(faction==='rep'&&!shadowInterventionAuthorized(shadowState()))return warReason('Mandalore ist neutral. Die Republik benötigt ein Hilfeersuchen und ein Interventionsmandat.','Mandalore is neutral. The Republic needs an appeal for aid and an intervention mandate.');
  return null;
@@ -135336,7 +135339,29 @@ function knowledgeContactDirectory(){
   knowledgeHtml('Auch Standort, Einsatz, Erholung und Signalqualität können die Gesprächswege einschränken. Vergleiche die freigeschalteten Schaltflächen im Profil.',
    'Location, assignments, recovery and signal quality can also limit contact methods. Compare the enabled buttons in the profile.')+'</p></section>';
 }
+function knowledgeTransferGuide(){
+ return '<section data-kc-transfer-guide><h4>'+knowledgeHtml('Fraktionswechsel prüfen und genehmigen','Review and authorize a faction transfer')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Öffne das Profil der Figur und prüfe, ob das Spiel einen Wechsel anbietet. Mögliche Zielfraktionen hängen von Figur, aktiver Fraktion und Kampagnenphase ab.',
+   'Open the character profile and check whether it offers a transfer. Destination factions depend on the character, active sides and campaign phase.')+'</li>'+
+  '<li>'+knowledgeHtml('Lies die öffentlichen Anforderungen und den sichtbaren Dienststatus. Bei vertraulichen Voraussetzungen zeigt die Prüfung nur den freigegebenen Hinweis.',
+   'Review public requirements and visible duty status. The review shows only authorized information for classified requirements.')+'</li>'+
+  '<li>'+knowledgeHtml('Genehmige die Aufnahme im Spiel. Sie beendet die bisherige Zugehörigkeit. Dienstgrad und Zuständigkeit werden für die neue Fraktion neu bewertet. Einen Einsatzauftrag genehmigst du separat.',
+   'Authorize the transfer in the campaign. It ends the previous affiliation. Grade and authority are reassessed for the new faction. Mission assignment requires separate authorization.')+'</li></ol></section>';
+}
+function knowledgeMandaloreRules(){
+ const missions=shadowMandaloreRestrictedTypes.map(id=>tr(...warTypes[id].slice(0,2)));
+ return '<section data-kc-mandalore-rules><h4>'+knowledgeHtml('Mandat und Aufklärung in der Mandalore-Krise','Mandate and intelligence in the Mandalore crisis')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Prüfe den bestätigten Bericht und sein Erfassungsdatum. Kontakte und Belege können weitere Reaktionen im Krisenmenü verfügbar machen.',
+   'Review the confirmed report and its observation date. Contacts and evidence may make more responses available in the crisis menu.')+'</li>'+
+  '<li>'+knowledgeHtml('In der republikanischen Phase benötigt eine Intervention ein offizielles Hilfeersuchen und ein Senatsmandat. Für die Separatisten gelten die in der Einsatzplanung angezeigten Beschränkungen.',
+   'In the Republic phase, intervention requires an official appeal for aid and a Senate mandate. Separatist operations follow the restrictions shown in the planner.')+'</li>'+
+  '<li>'+knowledgeHtml('Bei einem Wechsel der militärischen Kontrolle wird das Mandat zurückgesetzt. Vergleiche anschließend die öffentliche Lage und die verfügbaren Verwaltungsoptionen.',
+   'A change in military control resets the mandate. Review the public situation and available administrative options afterward.')+'</li></ol>'+
+  '<details><summary>'+knowledgeHtml('Aufträge mit besonderer Freigabeprüfung','Missions with a special authorization check')+'</summary><ul>'+
+  missions.map(name=>'<li>'+guideEscape(name)+'</li>').join('')+'</ul></details></section>';
+}
 function knowledgePersonnelRules(id){
+ if(id==='authority-guide')return knowledgeTransferGuide();
  if(id==='help-contact'||id==='holo-comms')return knowledgeContactDirectory();
  if(id==='relations-guide')return '<section data-kc-relationship-rules><h4>'+knowledgeHtml('Werte im Profil','Profile metrics')+'</h4><dl>'+
   [['loyal','Loyalität','Loyalty'],['trust','Vertrauen','Trust'],['influence','Einfluss','Influence'],
@@ -135391,6 +135416,7 @@ function knowledgeCovertDirectory(){
    Object.entries(covertDurations).map(([id,turns])=>[localizeText(AC[id].n),AC[id].c,turns,tr(...warRoles[covertLeadRoles[id]])]))+'</details></section>';
 }
 function knowledgeRuleMarkup(id,entry){
+ if(id==='mandalore-guide'||id==='shadow-collective')return knowledgeMandaloreRules();
  if(id==='covert-guide')return knowledgeCovertDirectory();
  if(['help-contact','holo-comms','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['help-campaign','victory','defeat','phases-guide'].includes(id))return knowledgeEndingRules();
@@ -135987,9 +136013,9 @@ function knowledgeVisibleContext(button){
   tr('Aktuelle Warnmeldung','Current warning'),
   (alert.querySelector('strong')?.textContent||'')+' · '+(alert.querySelector('p')?.textContent||'')
  ];
- const nearby=button.closest('.war-form,[data-yard-order],[data-kc-contact-context],.end-campaign,.kc-end-republic');
+ const nearby=button.closest('.war-form,[data-yard-order],[data-kc-contact-context],[data-kc-transfer-review],.end-campaign,.kc-end-republic');
  if(!nearby)return null;
- const explanation=nearby.querySelector('[data-error],[data-yard-quote],[data-kc-contact-status],h1+p');
+ const explanation=nearby.querySelector('[data-error],[data-yard-quote],[data-kc-contact-status],[data-kc-transfer-status],h1+p');
  if(!explanation||explanation.closest('[hidden]')||!explanation.getClientRects().length)return null;
  const message=explanation.innerText.trim().slice(0,480);
  if(!message)return null;
