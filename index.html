@@ -113760,8 +113760,11 @@ function warFleetCandidates(faction,slot){
  return ids.sort((a,b)=>a===current?-1:b===current?1:characterName(a).localeCompare(characterName(b),gameLanguage));
 }
 function warCloneFormationPower(faction,slot,damaged){
- return Math.floor(warFleetShips(slot,faction).reduce((total,ship)=>{
-  if(ship.repairAt>g.r&&!ship.damage||ship.damage&&!damaged)return total;
+ return warCloneHullPower(warFleetShips(slot,faction),g.r,damaged);
+}
+function warCloneHullPower(ships,round,damaged){
+ return Math.floor(ships.reduce((total,ship)=>{
+  if(ship.repairAt>round&&!ship.damage||ship.damage&&!damaged)return total;
   return total+(warCloneCapital(ship)?4:2)*(1-ship.damage/100);
  },0));
 }
@@ -136644,7 +136647,60 @@ const knowledgeBlockedActionGuides={
    `For each batch the game checks research level, shipyard units, and materials. Up to ${warConstructionLimits.imperialOrders} production orders can be open, with one new order per turn. The stock limit is checked by ship class.`,true]
  ]
 };
+function knowledgeFleetManagement(){
+ const example=[{kind:'venator',damage:25,repairAt:4},{kind:'v19',damage:0,repairAt:0}];
+ const ready=warCloneHullPower(example,1,false),estimated=warCloneHullPower(example,1,true);
+ const imperial=knowledgeVisible('imperial-rule');
+ return '<section data-kc-fleet-management><h4>'+knowledgeHtml('Verband, Einsatzstärke und Reserve','Formation, combat strength and reserve')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Öffne unter Militär die Flottenverwaltung. Wähle die Fraktion und einen Verband. Dort kannst du geeignete Kommandanten einsetzen, das Flaggschiff ansehen und die Zusammensetzung prüfen. Im Schiffsregister zeigen die einzelnen Rümpfe Klasse, Verband, Zustand und gegebenenfalls die geplante Reparaturrunde.',
+   'Open Fleet Command under Military. Select a faction and formation. Appoint eligible commanders, view the flagship and review the composition there. The Ship Registry identifies each hull, its class, formation, condition and estimated repair turn where available.')+'</li>'+
+  '<li>'+knowledgeHtml('Im Klonkrieg zählen einsatzbereite Großkampfschiffe vier Punkte je Rumpf, V-19 und Geier-Droiden zwei. Unfertige und beschädigte Rümpfe erhöhen die freigegebene Einsatzstärke nicht. Für die Verbandsbewertung mit Schäden verwendet das Spiel den verbleibenden Anteil des Rumpfs. Es rundet die Summe ab.',
+   'During the Clone Wars, operational capital ships contribute four points per hull, and V-19s and vulture droids contribute two. Unfinished and damaged hulls do not increase strength available for authorization. The formation estimate that includes damage weights each hull by its remaining condition. The sum is rounded down.')+
+  '<p data-kc-fleet-example>'+knowledgeHtml('Beispiel mit einem Venator mit 25 % Schaden und einem einsatzbereiten V-19. Einsatzstärke '+ready+', Verbandsbewertung einschließlich Schaden '+estimated+'.',
+   'Example with a Venator at 25% damage and an operational V-19. Available strength '+ready+', formation estimate including damage '+estimated+'.')+'</p></li>'+
+  (imperial?'<li>'+knowledgeHtml('Im Imperium beginnt die angezeigte Einsatzstärke mit 40 % des strategischen Flottenwerts. Dazu kommen die Einsatzwerte verfügbarer zugeteilter Schiffe geteilt durch 2,5, begrenzt auf 46, und der Beitrag des verfügbaren Kommandanten. Unfertige, beschädigte und modernisierte Schiffe im Umbau werden abgezogen. Der Endwert wird gerundet. Der angezeigte Wert und der Bonus im einzelnen Gefecht folgen getrennten Berechnungen.',
+   'Displayed Imperial strength starts at 40% of the strategic fleet index. Add the available assigned hulls’ values divided by 2.5, capped at 46, and the available commander’s contribution. Unfinished, damaged and refitting hulls are deducted. The total is rounded. Displayed strength and the individual battle bonus use separate calculations.')+
+  knowledgeRuleTable([['Imperiale Klasse','Imperial class'],['Einsatzwert je Rumpf','Strength value per hull']],fleetUnits.map(kind=>[warShipyardClass('imp',kind),unitPlans.find(plan=>plan[0]===kind)[5]]))+'</li>':'')+
+  '<li>'+knowledgeHtml('Die Reserve enthält Rümpfe ohne Verbandszuordnung. Eine Zuteilung braucht freie Plätze und einen verfügbaren, unbeschädigten Rumpf. Im Einsatz gebundene Reserveschiffe können nicht noch einmal zugeteilt werden. Prüfe bei einem Einsatz das Zielsystem und den Missionsstatus im Planer sowie den Nachschub im Einsatzbericht.',
+   'The reserve holds hulls with no formation assignment. Assignment needs free berths and an operational, undamaged hull. Reserve ships committed to an operation cannot be assigned again. During an operation, check the target and mission status in the planner and supplies in the operation report.')+'</li></ol></section>';
+}
+function knowledgeFleetCommitments(){
+ return '<section data-kc-fleet-commitments><h4>'+knowledgeHtml('Kräfte binden, erholen und ersetzen','Commit, recover and replace forces')+'</h4><p>'+
+  knowledgeHtml('Freie Flotten- und Bodenkräfte entsprechen der Kapazität samt strategischer Reserve abzüglich gebundener, erschöpfter und beschädigter Kräfte, jeweils mindestens null. Laufende Operationen binden ihre zugeteilten Kräfte, und stationierte Garnisonen binden Bodenkräfte. Die Einsatzplanung prüft verfügbare Kräfte und die Befugnisse des Kommandanten. Ein bereits eingesetzter Verband ist gesperrt.',
+   'Free fleet and ground forces equal capacity including strategic reserves minus committed, resting and damaged forces, floored at zero. Active operations commit assigned forces, and stationed garrisons commit ground forces. The planner checks available forces and the commander’s authority. A deployed formation is unavailable.')+'</p><p>'+
+  knowledgeHtml('Verluste senken die eingesetzten Kräfte und werden im Operationsbericht erfasst. Republikanische und separatistische Militärstärke sinken um aufgerundet 58 % der gesamten eingesetzten Verluste. Im Imperium sinken Flotten- und Sturmtruppenstärke jeweils um die aufgerundete Hälfte ihrer eigenen Verluste. Flottenverluste können zugeteilte oder eingesetzte Reserveschiffe beschädigen. Erreicht ein Rumpf 100 % Schaden, scheidet er aus dem verfügbaren Bestand aus.',
+   'Losses reduce the forces deployed and appear in the operation report. Republic and Separatist military strength falls by 58% of losses in both categories, rounded up. Imperial fleet and stormtrooper strength decline by half their respective losses, rounded up. Naval losses can damage assigned or committed reserve hulls. A hull at 100% damage leaves the available inventory.')+'</p><p>'+
+  knowledgeHtml('Gemeldete Verluste können den politischen Rückhalt belasten. In öffentlichen Gefechten braucht es dafür mindestens '+warLossPressureMinCasualties+' Verluste und mindestens '+localizedPercent(Math.round(warLossPressureMinShare*100))+' der eingesetzten Kräfte. Der Abzug ist je Fraktion und Runde begrenzt.',
+   'Reported losses can weaken political support. In public battles, this requires at least '+warLossPressureMinCasualties+' losses amounting to at least '+localizedPercent(Math.round(warLossPressureMinShare*100))+' of deployed forces. The deduction is capped for each faction and turn.')+'</p></section>';
+}
+function knowledgeShipyardOverview(){
+ const purpose={
+  overview:['Bestand nach Zustand sowie Bau- und Reparaturstand','Inventory by status, construction and repairs'],
+  registry:['Einzelne Schiffe suchen, filtern und ihre Profile öffnen','Search and filter ships and open individual profiles'],
+  building:['Bauangebote, Klasse, Kosten, Standort und laufende Aufträge prüfen','Review construction offers, class, cost, location and active orders'],
+  repairs:['Beschädigte Schiffe und den voraussichtlichen Abschluss prüfen','Review damaged ships and estimated completion'],
+  reserve:['Einsatzbereite Rümpfe auswählen und einem Verband zuteilen','Select operational hulls and assign them to formations'],
+  maintenance:['Für geeignete Rümpfe eine Modernisierung prüfen','Review retrofits for eligible hulls'],
+  sites:['Verfügbare Standorte, Zustand und unterstützte Klassen vergleichen','Compare available yards, condition and supported classes'],
+  history:['Erfasste Vorgänge und Schiffsdienstchroniken nachschlagen','Look up recorded events and ship service history']
+ };
+ return '<section data-kc-yard-overview><h4>'+knowledgeHtml('Bereiche der Werft','Shipyard areas')+'</h4><p>'+
+  knowledgeHtml('Öffne Militär und dort Werft. Die verfügbaren Bestände richten sich nach Fraktion und Epoche. Historische Bestände können eingesehen werden, ohne dort neue Aufträge anzulegen.',
+   'Open Military, then Shipyard. Available fleets depend on faction and era. Historical inventories can be reviewed without placing new orders for them.')+'</p>'+
+  knowledgeRuleTable([['Ansicht','View'],['Verwendung','Use']],Object.entries(warShipyardTabs).map(([id,label])=>[tr(...label),tr(...purpose[id])]))+
+  '</section>';
+}
+function knowledgeShipDiagnosticRules(){
+ return '<details data-kc-ship-diagnostics><summary>'+knowledgeHtml('Segmentmatrix, Farben und Reparaturstatus','Segment matrix, colors and repair status')+'</summary><p>'+
+  knowledgeHtml('Die Anzeige hat '+warDiagnosticColumns+' Spalten und '+warDiagnosticRows+' Zeilen mit insgesamt '+warDiagnosticCount+' Segmenten. Integrität ist 100 minus Strukturschaden. Aktive Segmente sind die gerundete Zahl aus Integrität mal '+warDiagnosticCount+' geteilt durch 100. Inaktive Segmente bleiben dunkel. Bei unbekanntem Zustand leuchtet kein Segment und der Prozentwert bleibt unbekannt.',
+   'The display has '+warDiagnosticColumns+' columns and '+warDiagnosticRows+' rows, for '+warDiagnosticCount+' segments in total. Integrity is 100 minus structural damage. The number of active segments is integrity times '+warDiagnosticCount+' divided by 100, rounded. Inactive segments stay dark. If condition is unknown, no segment lights up and no percentage is given.')+'</p>'+
+  knowledgeRuleTable([['Integrität','Integrity'],['Anzeigestufe','Display band']],warDiagnosticBands.map(([,id,tone,de,en,range])=>[range,tr(de,en)]))+
+  '<p>'+knowledgeHtml('Die Farben sind Anzeigegrenzen. Maßgeblich für Zuteilung und Reparatur sind der tatsächliche Schaden, der Bau- oder Reparaturtermin, ein laufender Umbau und die Bindung an einen Einsatz. Der Reparaturstatus zeigt den erwarteten Abschluss, sobald eine gültige Prognose vorliegt.',
+   'Colors are display thresholds. Assignment and repair depend on actual damage, the construction or repair date, any ongoing retrofit and whether the hull is committed to an operation. Repair status shows expected completion when a valid forecast is available.')+'</p></details>';
+}
 function knowledgeShipyardRules(id){
+ if(id==='fleet-guide')return knowledgeFleetManagement()+knowledgeFleetCommitments();
+ if(id==='shipyard-guide')return knowledgeShipyardOverview();
  if(id==='help-build'||id==='shipbuilding-guide'){
   const l=warConstructionLimits;
   const imperial=knowledgeVisible('imperial-rule');
@@ -136676,7 +136732,7 @@ function knowledgeShipyardRules(id){
    'Decommissioning permanently removes a hull. The preview shows any salvage. A deployed or damaged hull cannot be removed this way.')+'</p></section>';
  if(id==='ship-register')return '<section data-kc-shipyard-rules><h4>'+knowledgeHtml('Diagnostik und Schiffschronik','Diagnostics and ship history')+'</h4><p>'+
   knowledgeHtml('Die Diagnose zeigt Integrität und aktuellen Status. Öffne die Schiffschronik für erfasste Ereignisse. Eine fehlende Chronik bedeutet, dass dafür kein sichtbarer Eintrag vorliegt.',
-   'Diagnostics show integrity and current status. Open the ship history to review recorded events. An empty history means no visible record is available.')+'</p><ul>'+
+   'Diagnostics show integrity and current status. Open the ship history to review recorded events. An empty history means no visible record is available.')+'</p>'+knowledgeShipDiagnosticRules()+'<ul>'+
   Object.entries(warShipServiceLabels).filter(([id])=>!['inherited','construction-ended'].includes(id)||knowledgeVisible('imperial-rule')).
    map(([,label])=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ul></section>';
  return '';
