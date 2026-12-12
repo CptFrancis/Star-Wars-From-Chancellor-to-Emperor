@@ -97812,21 +97812,22 @@ const missions=[
  ['isb','Sicherheit des Todesstern-Projekts prüfen',290,2,70,'isb+7 infiltration-8','intel-4 stealth+6',()=>{
   const d=g.im.c.death;if(d.damage<100)d.damage=Math.max(0,d.damage-15);},()=>g.im.c.death.phase>0]
 ];
+const familySearchRules={age:18,evidencePerTrace:38,captureEvidence:72};
 function skySearchable(id){
  const p=g.im.c.figures[id];
- return imperialAge(g)>=18&&alive(p)&&!['captured','dead'].includes(characterFieldStatus(id))&&
+ return imperialAge(g)>=familySearchRules.age&&alive(p)&&!['captured','dead'].includes(characterFieldStatus(id))&&
   ['Untergetaucht','Aufgespürt','Feindlich','Unbekannt'].includes(p.status)&&p.discovery<100;
 }
 function skyCapturable(id){
  const p=g.im.c.figures[id];
- return alive(p)&&imperialAge(g)>=18&&characterFieldStatus(id)!=='captured'&&p.discovery>=72&&
+ return alive(p)&&imperialAge(g)>=familySearchRules.age&&characterFieldStatus(id)!=='captured'&&p.discovery>=familySearchRules.captureEvidence&&
   ['Aufgespürt','Feindlich'].includes(p.status)&&galacticCommandSeat('imp')>=0;
 }
 function traceSky(id){
  if(!skySearchable(id))return;
  const p=g.im.c.figures[id];
- p.discovery=C(p.discovery+38,0,100);
- if(p.discovery>=38){p.status='Aufgespürt';p.where=id==='luke'?'Äußerer Rand':'Diplomatische Route';}
+ p.discovery=C(p.discovery+familySearchRules.evidencePerTrace,0,100);
+ if(p.discovery>=familySearchRules.evidencePerTrace){p.status='Aufgespürt';p.where=id==='luke'?'Äußerer Rand':'Diplomatische Route';}
  figureMemory(id,'Der imperiale Geheimdienst hat eine glaubhafte Spur gefunden.');
 }
 function imperialDetain(id,seat=galacticCommandSeat('imp')){
@@ -135575,8 +135576,10 @@ function knowledgeSenateSession(){
   '<details><summary>'+knowledgeHtml('Sitzungstermine und Antragstypen','Scheduling and types of motions')+'</summary><p>'+
   knowledgeHtml(`Eine abgeschlossene Abstimmung setzt den nächsten regulären Termin ${senateScheduling.minDelay} bis ${senateScheduling.minDelay+senateScheduling.delayVariants-1} Runden später an. Ob die Sitzung dann auf die Tagesordnung kommt, hängt auch von verfügbaren Meldungen und Sonderanlässen ab. Eine fällige Finanzanhörung kann unabhängig vom Termin auf die Tagesordnung gelangen. Eine bereits bestätigte Antwort lässt sich in der Sitzung nicht nachträglich ändern.`,
    `A completed vote schedules the next regular session ${senateScheduling.minDelay} to ${senateScheduling.minDelay+senateScheduling.delayVariants-1} turns later. Available briefings and special events affect whether it appears on the agenda. A fiscal hearing can be added independently when it is due. Once confirmed, an answer cannot be changed during the session.`)+'</p>'+
-  knowledgeRuleTable([['Sitzung','Session'],['Antrag','Motion']],sessionTypes.filter((_,index)=>index!==shadowSenateType||handbookMode==='full')
-   .map(([title,,,motion])=>[localizeText(title),localizeText(motion)]))+'</details>'+
+  knowledgeRuleTable([['Sitzung','Session'],['Antrag','Motion']],sessionTypes.flatMap(([title,,,motion],index)=>{
+   if(index===shadowSenateType)return handbookMode==='full'?[[tr(...shadowSenateTitle),tr(...shadowSenateMotion)]]:[];
+   return [[localizeText(title),localizeText(motion)]];
+  }))+'</details>'+
   '<h4>'+knowledgeHtml('Misstrauensantrag','Motion of no confidence')+'</h4><p>'+
   knowledgeHtml(`Eine regulär ausgewählte Sitzung wird zum Misstrauensantrag, wenn das Senatsvertrauen unter ${limits.trustBelow} und die politische Bedrohung über ${limits.threatAbove} liegt. Verlierst du diese Abstimmung, endet dein Kanzleramt.`,
    `A regularly selected session becomes a no-confidence vote when Senate trust is below ${limits.trustBelow} and political threat is above ${limits.threatAbove}. Losing that vote ends your chancellorship.`)+'</p></section>';
@@ -135892,6 +135895,13 @@ function knowledgeMandaloreRules(){
   '<details><summary>'+knowledgeHtml('Aufträge mit besonderer Freigabeprüfung','Missions with a special authorization check')+'</summary><ul>'+
   missions.map(name=>'<li>'+guideEscape(name)+'</li>').join('')+'</ul></details></section>';
 }
+function knowledgeRelationshipReading(){
+ return '<section data-kc-relationship-reading><h4>'+knowledgeHtml('Beziehungswerte und Verlauf','Relationship scores and history')+'</h4><p>'+
+  knowledgeHtml('Die Linie im Figurenprofil beschreibt die Stärke der bekannten Verbindung. Der daneben genannte Verbindungstyp bezeichnet beispielsweise eine politische oder berufliche Beziehung. Der Wert der Beziehung ist getrennt von persönlicher Loyalität.',
+   'The line in a profile represents the strength of the known relationship. Its type identifies links such as political or professional relationships. The relationship score is separate from personal loyalty.')+'</p>'+
+  '<p>'+knowledgeHtml('„Bekannte Entwicklung“ führt gespeicherte Änderungen mit Runde und, soweit erfasst, auslösendem Ereignis auf. Ein historischer Hintergrundhinweis im Profil beschreibt den Anlass einer Verbindung.',
+   'Known developments lists recorded changes with the turn and, when recorded, the event that caused them. A historical note in the profile describes the origin of a relationship.')+'</p></section>';
+}
 function knowledgeRelationshipExamples(){
  const networks=[
   ['chuchi',['amedda','farr'],['Senat','Senate']],
@@ -136058,7 +136068,7 @@ function knowledgePersonnelRules(id){
   characterLinkBands.map(([minimum,label,color],index)=>'<li data-kc-link-band="'+minimum+'"><span aria-hidden="true" style="--kc-color:'+color+'"></span>'+
    knowledgeHtml(...label)+' · '+minimum+'–'+(index===0?100:characterLinkBands[index-1][0]-1)+'</li>').join('')+'</ul>'+
   '<p>'+knowledgeHtml('Der Verbindungstyp steht am Eintrag und im Diagramm. Nur bekannte Beziehungen werden angezeigt. Eine hohe Zahl beschreibt die Verbindung innerhalb ihres Typs, auch bei einer Rivalität.',
-   'The relationship type appears on the entry and in the diagram. Only known relationships appear. A high number reflects the strength of the link within its type, including a rivalry.')+'</p>'+knowledgeRelationshipExamples()+
+   'The relationship type appears on the entry and in the diagram. Only known relationships appear. A high number reflects the strength of the link within its type, including a rivalry.')+'</p>'+knowledgeRelationshipReading()+knowledgeRelationshipExamples()+
   '<ul>'+Object.values(castLinkLabels).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ul></section>';
  if(id==='promotion-guide')return '<section data-kc-personnel-rules><h4>'+knowledgeHtml('Rangänderung und Dienststatus','Rank changes and service status')+'</h4><ul>'+
   '<li>'+knowledgeHtml('Eine Beförderung führt in die nächste zulässige Stufe der eigenen Laufbahn. Erfahrung, Zeit im Rang, verfügbares Vertrauen und Kosten werden im Personalangebot einzeln ausgewiesen.',
@@ -136575,7 +136585,21 @@ function knowledgeDependencyGuide(){
    '<dt>'+knowledgeHtml('Weitere Folge','Subsequent consequence')+'</dt><dd>'+knowledgeHtml(...subsequent)+'</dd></dl>'+
    knowledgeLink(id,guideLabel(knowledgeTopics.get(id).title))+'</details>').join('')+'</section>';
 }
+function knowledgeSkywalkerGuide(){
+ if(!knowledgeVisible('skywalkers-guide'))return '';
+ const rule=familySearchRules;
+ return '<section data-kc-family-guide><h4>'+knowledgeHtml('Spuren, Begegnungen und Entscheidungen','Leads, encounters, and decisions')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Die imperialen Suchmissionen für Luke und Leia sind frühestens '+rule.age+' Jahre nach der Reichsgründung verfügbar. Eine bestätigte Spur erhöht die Aufklärung um '+rule.evidencePerTrace+' Punkte.',
+   'Imperial search missions for Luke and Leia become available no earlier than '+rule.age+' years after the Empire is founded. A confirmed lead adds '+rule.evidencePerTrace+' intelligence points.')+'</li>'+
+  '<li>'+knowledgeHtml('Eine Gefangennahme setzt mindestens '+rule.captureEvidence+' Aufklärungspunkte, einen passenden Status und einen gültigen imperialen Gewahrsamsort voraus. Prüfe, welche Aktion in der Kampagne freigegeben ist.',
+   'Detention requires at least '+rule.captureEvidence+' intelligence points, an eligible status, and a valid Imperial detention location. Check which action the current campaign makes available.')+'</li>'+
+  '<li>'+knowledgeHtml('Vertrauliche Gespräche, Familiengeschichte und Angebote verändern je nach Figur Vertrauen, Bindung und andere Werte. Je nach Verlauf sind Gefangenschaft, eine Änderung der Loyalität oder endgültige Schicksale möglich.',
+   'Private conversations, family history, and offers can change trust, attachment, and other traits. Depending on the campaign, outcomes include detention, a change in allegiance, or a permanent fate.')+'</li></ol>'+
+  '<p>'+knowledgeHtml('Die Regeln beschreiben mögliche Schritte. Den für deine Seite bestätigten Stand findest du im betreffenden Charakterprofil oder im Protokoll.',
+   'These rules describe possible steps. The relevant character profile or journal shows what your side has confirmed.')+'</p></section>';
+}
 function knowledgeRuleMarkup(id,entry){
+ if(id==='skywalkers-guide'||id==='family')return knowledgeSkywalkerGuide();
  if(id==='systems-reference')return knowledgeStrategyPractice(id)+knowledgeDependencyGuide();
  if(id==='background-reference')return knowledgeBackgroundGuide();
  if(knowledgeInterfaceTopics.has(id))return knowledgeInterfaceMarkup(id);
