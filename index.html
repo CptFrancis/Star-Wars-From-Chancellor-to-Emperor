@@ -145008,6 +145008,31 @@ const cinematicIntro=(()=>{
    c.restore();c.restore();
   }
 
+  const wreckage=Array.from({length:42},(_,i)=>({
+   x:rnd(i+2430)*2-1,y:rnd(i+2520)*2-1,z:170+rnd(i+2610)*670,
+   size:2.5+rnd(i+2700)*13,spin:(rnd(i+2790)-.5)*2,
+   phase:rnd(i+2880)*pi,plate:i%3===0
+  }));
+  function debrisFlythrough(age,col){
+   const presence=ease((age+.06)/.70)*(1-ease((age-3.16)/1.44));
+   if(!presence)return;
+   for(let i=0;i<Math.floor(wreckage.length*quality);i++){
+    const fragment=wreckage[i],advance=Math.max(0,age)*(reduced?18:86);
+    const depth=fragment.z-advance;
+    if(depth<72)continue;
+    const lens=320/depth,angle=fragment.phase+(reduced?0:age*fragment.spin);
+    const X=624+(fragment.x*(166+advance*.24)-advance*.28)*lens;
+    const Y=184+(fragment.y*(112+advance*.18)+advance*.15)*lens;
+    const size=fragment.size*lens;
+    c.save();c.translate(X,Y);c.rotate(angle);
+    c.globalAlpha=presence*ease((depth-72)/160)*(reduced?.65:.92);
+    polygon([[-size,-size*.30],[size*.22,-size*.58],[size*.94,size*.15],
+      [size*.38,size*.55],[-size*.8,size*.32]],fragment.plate?'#667686':'#344555',col+'6a');
+    if(fragment.plate)line(-size*.37,-size*.26,size*.38,size*.26,'#d7ad87aa',Math.max(.5,size*.085));
+    c.restore();
+   }
+  }
+
   function battle(x,col,imperial=false){
    const sunX=912-x*9,planetX=765-x*8;
    glow(sunX,84,190,imperial?'#e98a4f64':'#6aaac85c');
@@ -145061,6 +145086,19 @@ const cinematicIntro=(()=>{
     }
    }
    const flightTime=slowMoment(x,4.1,1.7);
+   if(!reduced&&quality>=.68){
+    const glass=ease((x-1.10)/.60)*(1-ease((x-2.95)/.71));
+    if(glass>0){
+     c.save();c.globalAlpha=glass*.76;
+     const imperialSide=imperial?x>=2.15:x<2.15;
+     const tone=imperialSide?'#e4a095':'#9bc7e6';
+     const frame=c.createLinearGradient(0,0,0,137);
+     frame.addColorStop(0,'#060915');frame.addColorStop(1,'#172d4091');
+     polygon([[0,0],[1000,0],[1000,86],[932,43],[734,26],[539,43],[329,26],[125,43],[0,86]],frame,tone+'68');
+     line(326,26,249,117,tone+'8f',3);line(733,26,815,113,tone+'8f',3);
+     c.restore();
+    }
+   }
    const fly=ease((flightTime-2.8)/2.6);
    if(!reduced&&fly>0&&fly<1){
     const shipX=-300+fly*1660,shipY=329-fly*148,scale=3.8-2.7*fly,color=imperial?'#db7868':'#8accff';
@@ -145075,6 +145113,7 @@ const cinematicIntro=(()=>{
    if(!imperial){
     c.save();c.globalAlpha=ease((x-8.5)/1.2);surfaceFront(x,col);c.restore();
    }
+   debrisFlythrough(x-localCue,col);
   }
   function tacticalOverview(time,col){
    const visibility=ease((time-6)/1.8);
