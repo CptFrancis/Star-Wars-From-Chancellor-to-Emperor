@@ -144552,7 +144552,6 @@ const cinematicIntro=(()=>{
     }
     for(let i=0;i<light.length;i++){
      if(light[i]<55)data[i*4+3]=0;
-     data[i*4]=data[i*4+1]=data[i*4+2]=255;
     }
     ctx.putImageData(pixels,0,0);
     marks.set(kind,mask);
@@ -144590,6 +144589,26 @@ const cinematicIntro=(()=>{
   ];
   const say=(g,e)=>de?g:e;
   const cl=x=>Math.max(0,Math.min(1,x)),ease=x=>cl(x)*cl(x)*(3-2*cl(x));
+  // These cuts use the same picture-space center, zoom and roll on both sides.
+  const cameraLinks={
+   2:[-9,3,1.19],3:[4,-4,1.09],4:[45,11,1.19],
+   8:[15,7,1.12],14:[-7,1,1.21],15:[3,-7,1.17],19:[0,0,1.06]
+  };
+  function cameraFraming(index,travel,progress){
+   const path=camera[index];
+   const incoming=cameraLinks[index],outgoing=cameraLinks[index+1];
+   const arrive=incoming?1-ease(travel/.27):0;
+   const depart=outgoing?ease((travel-.72)/.28):0;
+   const framing=[0,1,2].map(axis=>{
+    const from=path[axis],to=path[axis+3];
+    let value=from+(to-from)*progress;
+    if(incoming)value+=(incoming[axis]-value)*arrive;
+    if(outgoing)value+=(outgoing[axis]-value)*depart;
+    return value;
+   });
+   const roll=(index%2?1:-1)*(progress-.5)*.022*(1-arrive)*(1-depart);
+   return [...framing,roll];
+  }
   const rnd=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v);};
   const stars=Array.from({length:650},(_,i)=>[rnd(i)*frameWidth,rnd(i+500)*H,.25+rnd(i+900)*1.55,rnd(i+1300)]);
   const haze=Array.from({length:22},(_,i)=>[125+rnd(i+11)*1090,50+rnd(i+31)*384,65+rnd(i+51)*220]);
@@ -145033,6 +145052,13 @@ const cinematicIntro=(()=>{
    }
   }
 
+  // Capital ship dimensions in meters; relative size remains calibrated when camera depth changes.
+  const capitalLengths={0:1155,1:3356.9,2:1600,4:1200};
+  const hullSpans={0:140,1:138,2:127,4:109};
+  function projectedCapitalScale(kind,depth){
+   return 440*capitalLengths[kind]/(depth*hullSpans[kind]);
+  }
+
   function battle(x,col,imperial=false){
    const sunX=912-x*9,planetX=765-x*8;
    glow(sunX,84,190,imperial?'#e98a4f64':'#6aaac85c');
@@ -145058,9 +145084,12 @@ const cinematicIntro=(()=>{
     ship(1125-p,50+j*29,.23+(j%3)*.125,pi+.13,imperial?'#eec582':'#e6956e',imperial?4:1);
    }
    const reveal=ease((x-localCue+.24)/.78);
+   const leadKind=imperial?2:0,opposingKind=imperial?4:1;
+   const leadDepth=(imperial?3450:2550)-220*reveal,opposingDepth=imperial?4550:8500;
    c.save();c.globalAlpha*=.38+.62*reveal;
-   ship(105+x*40+51*reveal,322-17*reveal,1.42+.13*reveal,.09,imperial?'#f29a82':'#89dfff',imperial?2:0);
-   ship(900-x*23,174,1.05,pi+.12,'#ffc397',imperial?4:1);
+   ship(105+x*40+51*reveal,322-17*reveal,projectedCapitalScale(leadKind,leadDepth),.09,
+    imperial?'#f29a82':'#89dfff',leadKind);
+   ship(900-x*23,174,projectedCapitalScale(opposingKind,opposingDepth),pi+.12,'#ffc397',opposingKind);
    c.restore();
    for(let j=0;j<32*quality;j++){
     const X=((x*(.58+rnd(j+18))+rnd(j))%1)*W,Y=64+rnd(j+499)*324;
@@ -145232,56 +145261,13 @@ const cinematicIntro=(()=>{
     line(X,Y-v,X,Y+v,co);c.fillStyle=co;c.fillRect(X-2,Y-6,5,12);
    }
   }
-  function emblem(x,y,r,col,n=6){
-   c.save();c.translate(x,y);c.rotate(t*.018);
-   glow(0,0,r*1.42,col+'3b');circ(0,0,r,col);circ(0,0,r*.86,col);
-   for(let i=0;i<n;i++){
-    c.save();c.rotate(i*2*pi/n);
-    polygon([[-r*.105,-r*.87],[r*.105,-r*.87],[r*.19,-r*.39],[r*.12,-r*.22],[-r*.12,-r*.22],[-r*.19,-r*.39]],col);
-    c.restore();
-   }
-   circ(0,0,r*.33,col,true);circ(0,0,r*.22,'#1b2431',true);c.restore();
-  }
-
-  const insignia={
-   separatists:[
-    [[-.7,-.34],[-.37,-.69],[.37,-.69],[.7,-.34],[.39,-.23],[.21,-.43],[-.21,-.43],[-.39,-.23]],
-    [[-.7,-.23],[-.4,-.12],[-.4,.23],[-.17,.46],[-.24,.72],[-.7,.47]],
-    [[.7,-.23],[.7,.47],[.24,.72],[.17,.46],[.4,.23],[.4,-.12]],
-    [[0,-.26],[.22,-.12],[.22,.13],[0,.27],[-.22,.13],[-.22,-.12]]
-   ],
-   banking:[
+  const bankPictogram=[
     [[-.7,.45],[.7,.45],[.7,.58],[-.7,.58]],
     [[-.67,-.32],[0,-.63],[.67,-.32],[.67,-.21],[-.67,-.21]],
     [[-.53,-.13],[-.36,-.13],[-.36,.38],[-.53,.38]],
     [[-.08,-.13],[.08,-.13],[.08,.38],[-.08,.38]],
     [[.36,-.13],[.53,-.13],[.53,.38],[.36,.38]]
-   ],
-   mandalore:[
-    [[-.72,-.44],[-.35,-.25],[-.3,-.48],[0,-.58],[.3,-.48],[.35,-.25],[.72,-.44],[.64,-.05],[.45,.31],[.22,.55],[.29,.19],
-     [.14,.18],[.13,.53],[0,.72],[-.13,.53],[-.14,.18],[-.29,.19],[-.22,.55],[-.45,.31],[-.64,-.05]]
-   ],
-   shadow:[
-    [[-.7,-.32],[-.49,-.54],[-.27,-.28],[0,-.56],[.27,-.28],[.49,-.54],[.7,-.32],[.45,.27],[.26,.32],[.23,.57],[-.23,.57],[-.26,.32],[-.45,.27]],
-    [[-.44,-.18],[-.12,.02],[-.37,.1]],[[.44,-.18],[.37,.1],[.12,.02]]
-   ],
-   hutt:[
-    [[-.75,.45],[-.38,.25],[.1,.22],[.47,.05],[.48,-.17],[.24,-.26],[-.04,-.16],[-.3,-.2],[-.32,-.41],[.02,-.58],[.4,-.54],[.68,-.29],[.71,.11],[.49,.4],[.08,.58],[-.55,.59]]
-   ],
-   jedi:[
-    [[-.71,-.51],[-.53,-.15],[-.35,.04],[-.16,.11],[0,.5],[.16,.11],[.35,.04],[.53,-.15],[.71,-.51],[.69,-.04],[.5,.27],[.25,.51],[0,.65],[-.25,.51],[-.5,.27],[-.69,-.04]],
-    [[0,-.67],[.08,-.35],[.27,-.27],[.09,-.19],[0,.22],[-.09,-.19],[-.27,-.27],[-.08,-.35]]
-   ],
-   sith:[
-    [[0,-.72],[.58,-.35],[.58,.36],[0,.72],[-.58,.36],[-.58,-.35]],
-    [[0,-.51],[.35,-.24],[.35,.24],[0,.53],[-.35,.24],[-.35,-.24]],
-    [[0,-.31],[.19,0],[0,.37],[-.19,0]]
-   ],
-   rebellion:[
-    [[0,-.69],[.19,-.45],[.11,-.23],[.28,-.18],[.43,-.29],[.5,-.51],[.61,-.3],[.66,.08],[.48,.41],[.19,.58],[0,.61],
-     [-.19,.58],[-.48,.41],[-.66,.08],[-.61,-.3],[-.5,-.51],[-.43,-.29],[-.28,-.18],[-.11,-.23],[-.19,-.45]]
-   ]
-  };
+  ];
   const tintedMarks=new Map();
   function drawIntroMark(x,y,r,col,kind){
    const mask=marks.get(kind);
@@ -145293,7 +145279,8 @@ const cinematicIntro=(()=>{
     tinted.width=mask.width;tinted.height=mask.height;
     const tint=tinted.getContext('2d');
     tint.drawImage(mask,0,0);
-    tint.globalCompositeOperation='source-in';
+    tint.globalCompositeOperation='source-atop';
+    tint.globalAlpha=.27;
     tint.fillStyle=col;tint.fillRect(0,0,tinted.width,tinted.height);
     tintedMarks.set(key,tinted);
    }
@@ -145307,17 +145294,11 @@ const cinematicIntro=(()=>{
     drawIntroMark(x,y,r,col,kind);
     return;
    }
-   if(kind==='senate')return;
-   if(kind==='republic'||kind==='empire'){
-    emblem(x,y,r,col,kind==='republic'?8:6);return;
-   }
+   if(kind!=='banking')return;
    c.save();c.translate(x,y);
    glow(0,0,r*1.35,col+'45');circ(0,0,r,col+'b1');circ(0,0,r*.88,col+'66');
    c.scale(r,r);
-   for(const [index,points] of insignia[kind].entries()){
-    const cutout=kind==='shadow'&&index>0||kind==='sith'&&index===1;
-    polygon(points,cutout?'#0c1323':col);
-   }
+   for(const points of bankPictogram)polygon(points,col);
    c.restore();
   }
 
@@ -145929,19 +145910,20 @@ const cinematicIntro=(()=>{
    localCue=(at-start)*animationRate;
    cuePhase=ease((age+.28)/.88);
    const travel=local/length;
-   const movement=reduced?.12:1,direction=i%2?1:-1;
+   const movement=reduced?.12:1;
    let progress=ease(travel);
    if(dramaticPeaks.has(i)&&i!==19){
     const hinge=(at-start)/length;
     progress=travel<hinge?.63*ease(travel/hinge):.63+.37*ease((travel-hinge)/(1-hinge));
    }
-   const [fromX,fromY,fromZoom,toX,toY,toZoom]=camera[i];
-   c.save();c.translate(W/2+movement*(fromX+(toX-fromX)*progress),232+movement*(fromY+(toY-fromY)*progress));
-   const shake=[1,10,13,14,17].includes(i)?impact*movement:0;
+   const [frameX,frameY,frameZoom,roll]=cameraFraming(i,travel,progress);
+   c.save();c.translate(W/2+movement*frameX,232+movement*frameY);
+   const clearEdge=ease(travel/.035)*ease((1-travel)/.035);
+   const shake=[1,10,13,14,17].includes(i)?impact*movement*clearEdge:0;
    c.translate(Math.sin(age*40)*4*shake,Math.cos(age*34)*2*shake);
-   const cuePush=[0,1,4,11,15,17].includes(i)?impact*.033:0;
-   const zoom=1+movement*(fromZoom-1+(toZoom-fromZoom)*progress+cuePush);
-   c.scale(zoom,zoom);c.rotate(direction*(progress-.5)*.022*movement);c.translate(-W/2,-232);
+   const cuePush=[0,1,4,11,15,17].includes(i)?impact*.033*clearEdge:0;
+   const zoom=1+movement*(frameZoom-1+cuePush);
+   c.scale(zoom,zoom);c.rotate(roll*movement);c.translate(-W/2,-232);
    const stagedTime=local*animationRate;
    paintShot(i,i===19?local:reduced?stagedTime*.42+.6:stagedTime,col);
    additionalShots(i,travel,col);
