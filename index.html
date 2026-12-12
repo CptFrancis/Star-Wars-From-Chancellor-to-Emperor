@@ -118744,6 +118744,10 @@ function fiscalArrears(a){return Object.values(a.arrears).reduce((sum,n)=>sum+fi
 function fiscalPrincipal(a){return a.loans.reduce((sum,d)=>sum+fiscalAmount(d.principal),0)}
 const fiscalCrisisThresholds={severe:2,insolvency:4,collapse:7,collapseStability:25};
 function fiscalLoanInterest({principal,rate}){return Math.ceil(principal*rate);}
+const fiscalRatingGrades=['D','CCC','B','BB','BBB','A','AA','AAA'];
+const fiscalRatingCutoffs=[12,25,38,51,64,76,88];
+const fiscalRatingFor=score=>fiscalRatingGrades[fiscalRatingCutoffs.filter(min=>score>=min).length];
+const fiscalLimitFactors={baseline:.3,scoreDivisor:55};
 function fiscalModel(f,s=g){
  const a=fiscalLedger(f,s),cash=f==='rep'?s.R.kas:f==='sep'?s.S.res:f==='imp'?s.im.ik:a.cash||0;
  const overdraft=Math.max(0,-cash),principal=fiscalPrincipal(a),arrears=fiscalArrears(a),debt=overdraft+principal+arrears;
@@ -118758,8 +118762,8 @@ function fiscalModel(f,s=g){
   C((forces-50)*.05,-2.5,2.5),Math.min(3,assets/Math.max(40,revenue)*6),
   -Math.min(4,interest/Math.max(40,revenue)*12)];
  const score=C(Math.round(ratingFactors.reduce((sum,n)=>sum+n,0)),0,100);
- const rating=['D','CCC','B','BB','BBB','A','AA','AAA'][[12,25,38,51,64,76,88].filter(min=>score>=min).length];
- const limit=Math.round(Math.max(0,revenue*(.3+score/55)/(DF[s.d]?.m||1)));
+ const rating=fiscalRatingFor(score);
+ const limit=Math.round(Math.max(0,revenue*(fiscalLimitFactors.baseline+score/fiscalLimitFactors.scoreDivisor)/(DF[s.d]?.m||1)));
  const headroom=a.insolvency?.status==='open'?0:Math.max(0,limit-debt);
  let stage=cash<=0?2:cash<Math.max(100,revenue*.25)||expenses>revenue*1.1?1:0;
  if(debt>0)stage=Math.max(stage,3);
@@ -135137,6 +135141,28 @@ function knowledgeWarChanceRules(){
   '<p>'+knowledgeHtml(`Bei der Auswertung liegt die Erfolgsschwelle zwischen ${r.minimum} und ${r.maximum}. Vereinbarte Bedingungen erhöhen den Ausgangswert vor der Begrenzung um ${r.termsBonus} Punkte. Bis ${warPartialOutcomeMargin} Punkte darunter kann es zu einem Teilerfolg oder einer Pattsituation kommen.`,
    `Resolution bounds the success threshold to ${r.minimum}–${r.maximum}. Agreed terms add ${r.termsBonus} points before the bound. A result up to ${warPartialOutcomeMargin} points below the threshold may yield a partial outcome or stalemate.`)+'</p></section>';
 }
+function knowledgeFiscalCreditFormula(){
+ const factors=fiscalLimitFactors;
+ return '<section data-kc-credit-formula><h4>'+knowledgeHtml('Bonität, Kreditlimit und Spielraum','Credit rating, limit and headroom')+'</h4><p>'+
+  knowledgeHtml(`Das Kreditlimit lautet Runden auf ganze Credits(Einnahmen × (${localizedNumber(factors.baseline)} + Bonitätspunktzahl ÷ ${factors.scoreDivisor}) ÷ Schwierigkeitsfaktor). Das Limit ist mindestens null. Die Bonitätspunktzahl entsteht aus Wirtschaft, Stabilität, Einnahmen und Ausgaben, liquiden Mitteln, Verbindlichkeiten, Krisendruck, militärischen Werten, Erträgen aus Gebieten und Zinsen.`,
+   `The credit limit is round(revenue × (${localizedNumber(factors.baseline)} + credit score ÷ ${factors.scoreDivisor}) ÷ difficulty factor), floored at zero. The credit score incorporates economy, stability, revenue and expenses, liquid assets, debt, crisis pressure, military conditions, territorial income and interest.`)+'</p>'+
+  knowledgeRuleTable([['Bonität','Rating'],['Punktzahl ab','Score from']],[0,...fiscalRatingCutoffs].map((minimum,index)=>[fiscalRatingGrades[index],minimum]))+
+  '<p>'+knowledgeHtml('Der freie Kreditspielraum zieht die Gesamtschuld vom Limit ab und bleibt mindestens null. Bei einem offenen Insolvenzverfahren ist er null.',
+   'Headroom subtracts total debt from the limit, floored at zero. It is zero during open insolvency.')+'</p></section>';
+}
+function knowledgeImperialPowerFormula(){
+ if(!knowledgeVisible('rebellion'))return '';
+ const world={imperial:{control:'Imperium'}},empty={imperial:{control:''}};
+ const neutral={
+  im:{on:true,fl:50,ss:50,st:50,c:{authority:50,rebels:{fleet:50,forces:50,politics:50}}},
+  pn:Array.from({length:atlasCoreCount},(_,index)=>index<Math.round(atlasCoreCount/2)?world:empty)
+ };
+ const {rows}=powerBreakdown(neutral);
+ return '<section data-kc-imperial-weights><h4>'+knowledgeHtml('Machtverhältnis im Imperium','Imperial power balance')+'</h4>'+
+  '<p>'+knowledgeHtml('Zum Grundwert 50 kommen die gewichteten Beiträge der Tabelle. Bei Stabilität und Anteil imperial kontrollierter Kernsysteme wird vorher der jeweilige Neutralwert abgezogen. Der Endwert wird auf 0 bis 100 begrenzt und gerundet.',
+   'Add the weighted contributions below to a baseline of 50. Subtract the respective neutral point before weighting stability and the Imperial share of core systems. Cap the final value at 0–100 and round.')+'</p>'+
+  knowledgeRuleTable([['Beitrag','Contribution'],['Gewicht','Weight']],rows.map(row=>[row.label,localizedNumber(row.weight)]))+'</section>';
+}
 function knowledgeWarCostRules(){
  const rate=warPriceRates;
  return '<section data-kc-war-costs><h4>'+knowledgeHtml('Militärische Kosten und Sonderfälle','Military costs and exceptions')+'</h4><ul>'+
@@ -135169,7 +135195,7 @@ function knowledgeFormulaArticle(){
   [['Politische Bedrohung','Political threat'],['Der Grundwert addiert 30 % des Senatsrückhalts, 20 % der Glaubwürdigkeit, 15 % der Informationen der Opposition, 20 % der Allianzen und 11 % der Ermittlungen. Der Zusatz beträgt 4 % der Summe aus Senatsrückhalt und Allianzen oberhalb von 35, höchstens vier Punkte. Das Spiel begrenzt das Ergebnis auf 0–100 und rundet es.','Add 30% of Senate support, 20% of credibility, 15% of opposition intelligence, 20% of alliances and 11% of investigations. Add 4% of combined Senate support and alliances above 35, capped at four points. The game caps the result at 0–100 and rounds it.'],'help-threat'],
   [['Machtverhältnis der Klonkriege','Clone Wars power balance'],['Der Grundwert 20 erhält 0,6 × Frontlage, 0,13 × Differenz der Militärstärken, 0,08 × Differenz der Wirtschaftsstärken und 12 × Differenz der kontrollierten Kernsysteme ÷ Gesamtzahl der Kernsysteme. Das Spiel begrenzt den Anteil auf 0–100 und rundet ihn.','The baseline 20 receives 0.6 × front balance, 0.13 × military difference, 0.08 × economic difference, and 12 × difference in controlled core systems ÷ total core systems. The result is capped at 0–100 and rounded.'],'power-guide']
  ];
- return knowledgeWarCostRules()+knowledgeWarChanceRules()+formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
+ return knowledgeWarCostRules()+knowledgeWarChanceRules()+knowledgeFiscalCreditFormula()+knowledgeImperialPowerFormula()+formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
   knowledgeLink(id,guideLabel(knowledgeTopics.get(id).title))+'</details>').join('');
 }
 function knowledgeEncyclopediaTable(id){
@@ -135351,6 +135377,8 @@ function knowledgeRuleMarkup(id,entry){
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
  if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
+ if(id==='loan-guide')return knowledgeFiscalCreditFormula();
+ if(id==='power-guide')return knowledgeImperialPowerFormula();
  if(id==='settings-guide')return knowledgeSettingsDirectory();
  if(id==='keyboard-guide')return knowledgeKeyboardDirectory();
  if(id==='map-guide'||id==='territory-guide')return knowledgeTerritoryDirectory();
