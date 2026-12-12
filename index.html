@@ -134212,7 +134212,9 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   [90,100,115,130].map(value=>'<option>'+value+'%</option>').join('')+'</select></label>'+
   '<label>'+knowledgeHtml('Sprache im Handbuch','Handbook language')+'<select data-kc-language><option value="game">'+knowledgeHtml('Spiel','Game')+
   '</option><option value="de" lang="de">Deutsch</option><option value="en" lang="en">English</option></select></label>'+
-  '<button type="button" data-kc-action="expand" aria-pressed="false">'+knowledgeHtml('Großansicht','Expanded view')+'</button></div>'+
+  '<button type="button" data-kc-action="expand" aria-pressed="false">'+knowledgeHtml('Großansicht','Expanded view')+'</button>'+
+  (document.fullscreenEnabled&&document.documentElement.requestFullscreen?
+   '<button type="button" data-kc-action="fullscreen">'+knowledgeHtml('Vollbild','Fullscreen')+'</button>':'')+'</div>'+
   '<div class="kc-content"><details class="kc-sidebar" open><summary>'+knowledgeHtml('Inhalt','Contents')+'</summary><nav aria-label="'+
   knowledgeHtml('Themenbereiche','Topics')+'"></nav></details>'+
   '<section class="kc-page"><div class="kc-crumbs"></div><main class="kc-reading" tabindex="0" aria-label="'+
@@ -134443,6 +134445,14 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   const button=event.target.closest('[data-kc-action],[data-guide-training]');
   const action=button?.dataset.kcAction||(button?.hasAttribute('data-guide-training')?'training':'');
   if(action==='close'){saveReading();modal.close();return;}
+  if(action==='fullscreen'){
+   const toggle=document.fullscreenElement?()=>document.exitFullscreen():()=>document.documentElement.requestFullscreen();
+   toggle().catch(()=>{
+    dialog.classList.add('kc-expanded');
+    find('[data-kc-action=expand]').setAttribute('aria-pressed','true');
+   });
+   return;
+  }
   if(action==='expand'){
    const expanded=dialog.classList.toggle('kc-expanded');
    button.setAttribute('aria-pressed',String(expanded));return;
@@ -135001,7 +135011,65 @@ function knowledgeEncyclopediaTable(id){
  }
  return '';
 }
+function knowledgeSettingsDirectory(){
+ return '<section data-kc-settings-directory><h4>'+knowledgeHtml('Alle registrierten Einstellungen','All registered settings')+'</h4>'+
+  settingsCategories.map(([group,,de,en])=>{
+   const rows=settingsRows(group);
+   if(!rows.length)return '';
+   return '<details data-kc-settings-group="'+guideEscape(group)+'"><summary>'+knowledgeHtml(de,en)+'</summary><dl>'+
+    rows.map(row=>'<dt data-kc-setting="'+guideEscape(row.id)+'"><strong>'+knowledgeHtml(...row.label)+'</strong></dt><dd>'+
+     knowledgeHtml(...row.description)+' · '+knowledgeHtml('Standard','Default')+' '+guideEscape(settingsLabel(row,row.def))+'</dd>').join('')+
+    '</dl></details>';
+  }).join('')+'<details><summary>'+knowledgeHtml('Strategieansicht','Strategy view')+'</summary><dl>'+
+  Object.entries(suiteFields).map(([id,[de,en,type,initial,choices]])=>{
+   const label=type==='check'?tr(...(initial?['Ein','On']:['Aus','Off'])):
+    type==='select'?tr(...choices.find(([value])=>value===initial).slice(1)):
+    initial==='none'?tr('Keine','None'):String(initial);
+   return '<dt data-kc-strategy-setting="'+guideEscape(id)+'"><strong>'+knowledgeHtml(de,en)+'</strong></dt><dd>'+
+    knowledgeHtml('Standard','Default')+' '+guideEscape(label)+'</dd>';
+  }).join('')+'</dl></details></section>';
+}
+const knowledgeMapLayers={
+ political:['Farbe und Symbol kennzeichnen den erfassten Gebietsstatus.','Color and symbol show recorded ownership status.'],
+ military:['Zeigt bekannte Verteidigungsstärke und hebt sichtbare laufende Operationen hervor.','Shows known defenses and highlights visible active operations.'],
+ economy:['Zeigt eigene Wirtschaftswerte und das öffentliche Gewicht anderer Systeme.','Shows your economic figures and the public economic weight of other systems.'],
+ diplomacy:['Zeigt die Beziehungen zum bekannten Besitzer aus der gewählten Perspektive.','Shows relations with the known owner from the selected perspective.'],
+ intel:['Unterscheidet eigene Systeme, aktuelle Aufklärung und Systeme ohne aktuelle Informationen.','Distinguishes own systems, current intelligence, and systems without current information.'],
+ stability:['Zeigt bekannte Stabilität. Die Strategieansicht kann die einstellbaren Farbschwellen verwenden.','Shows known stability. Strategy view can use configurable color thresholds.'],
+ supply:['Zeigt bekannte Versorgung aus laufenden Einsätzen und die Versorgungsrouten in der Strategieansicht.','Shows known supply from ongoing operations and supply routes in strategy view.'],
+ crime:['Zeigt kriminellen Einfluss aus einer aktuellen bestätigten Aufklärung.','Shows criminal influence from current confirmed intelligence.']
+};
+function knowledgeTerritoryDirectory(){
+ const statuses=Object.entries(galacticFactions).filter(([id])=>!Object.hasOwn(galacticKinds,id));
+ return '<section data-kc-territory-key><h4>'+knowledgeHtml('Gebietsstatus','Territorial status')+'</h4><ul class="kc-color-key">'+
+  statuses.map(([id,[,de,en,marker,color]])=>'<li data-kc-territory="'+guideEscape(id)+'"><span aria-hidden="true" style="--kc-color:'+
+   guideEscape(color)+'"></span>'+guideEscape(marker)+' '+knowledgeHtml(de,en)+'</li>').join('')+'</ul>'+
+  '<p>'+knowledgeHtml('Diese Einträge bezeichnen den Gebietsstatus auf der Karte. Fraktionen stehen im eigenen Register.',
+   'These entries identify territorial status on the map. Factions are listed in their own directory.')+'</p>'+
+  '<h4>'+knowledgeHtml('Kartenmodi','Map modes')+'</h4><dl>'+
+  Object.entries(galacticModes).map(([id,label])=>'<dt data-kc-map-mode="'+guideEscape(id)+'"><strong>'+knowledgeHtml(...label)+
+   '</strong></dt><dd>'+knowledgeHtml(...(knowledgeMapLayers[id]??['','']))+'</dd>').join('')+'</dl>'+
+  '<p>'+knowledgeHtml('Unbekannte Werte erscheinen grau. Ein farbiger Balken oder Ring zeigt die jeweilige Kartenebene. Die politische Ansicht behält ihre eigene Gebietslegende.',
+   'Unknown values appear gray. A colored bar or ring shows the selected layer. Political view keeps its own territorial legend.')+'</p></section>';
+}
+function knowledgeKeyboardDirectory(){
+ return '<section data-kc-shortcuts><h4>'+knowledgeHtml('Feste und optionale Tasten','Standard and optional keys')+'</h4>'+
+  knowledgeRuleTable([['Tasten','Keys'],['Funktion','Action']],[
+   [tr('Strg+K / ⌘K','Ctrl+K / ⌘K'),tr('Suche öffnen, wenn die Ansicht es zulässt','Open search when the current view allows it')],
+   ['1–4',tr('Antwort auswählen, wenn die Option aktiviert ist und kein Dialog geöffnet ist','Select an answer when enabled and no dialog is open')],
+   [tr('Pfeil nach unten, Enter','Down Arrow, Enter'),tr('Suchvorschlag im Handbuch erreichen und übernehmen','Reach and accept a handbook search suggestion')],
+   [tr('Pfeiltasten, Enter','Arrow keys, Enter'),tr('Im Kreuzworträtsel das Feld wechseln und die Schreibrichtung umschalten','Move between crossword cells and switch writing direction')],
+   [tr('Bild auf / Bild ab','Page Up / Page Down'),tr('Zum vorherigen oder nächsten Kreuzworträtselwort wechseln','Move to the previous or next crossword word')],
+   ['Escape',tr('Den aktiven Dialog schließen, sofern er das Schließen erlaubt','Close the active dialog when closing is allowed')]
+  ])+'<h4>'+knowledgeHtml('Eigene Kürzel in der Strategieansicht','Custom strategy shortcuts')+'</h4>'+
+  '<p>'+knowledgeHtml('Unter Steuerung lässt sich je Aktion eine Taste von A–Z oder 0–9 festlegen. Beim Tippen in einem Eingabefeld sind diese Kürzel inaktiv.',
+   'Under Controls, assign one A–Z or 0–9 key per action. These shortcuts are inactive while typing in an input.')+'</p><ul>'+
+  suiteActionKeys.map(id=>'<li data-kc-shortcut="'+guideEscape(id)+'">'+guideEscape(suiteT(id))+'</li>').join('')+'</ul></section>';
+}
 function knowledgeRuleMarkup(id,entry){
+ if(id==='settings-guide')return knowledgeSettingsDirectory();
+ if(id==='keyboard-guide')return knowledgeKeyboardDirectory();
+ if(id==='map-guide'||id==='territory-guide')return knowledgeTerritoryDirectory();
  if(id==='ship-reference'||id==='rank-reference')return knowledgeEncyclopediaTable(id);
  if(id==='formula-reference')return knowledgeFormulaArticle();
  if(id==='short-form-reference')return knowledgeRuleTable([['Kurzform','Short form'],['Bedeutung','Meaning']],
@@ -135042,7 +135110,7 @@ function knowledgeRuleMarkup(id,entry){
  }
  if(id==='era-timeline'){
   const links=['clone-guide','help-order','imperial-rule','rebellion','civil-war','victory'];
-  const last=handbookMode==='full'?statEpochs.length:2;
+  const last=handbookMode==='full'?statEpochs.length:Math.min(statEpochs.length,Math.max(2,inG&&g?.campaign?.epoch||0));
   const current=inG&&g?.campaign?.epoch;
   return '<ol class="kc-epoch-list">'+statEpochs.slice(0,last).map((label,i)=>
    '<li'+(i+1===current?' aria-current="step"':'')+'>'+knowledgeLink(links[i],tr(...label))+
@@ -135053,8 +135121,10 @@ function knowledgeRuleMarkup(id,entry){
   const formatClock=seconds=>String(Math.floor(seconds/60))+':'+String(seconds%60).padStart(2,'0');
   return '<h4>'+knowledgeHtml('Laufzeit und Kapitel','Duration and chapters')+'</h4><p>'+
    guideEscape(formatClock(info.duration))+' · '+guideEscape(info.scenes.length)+' '+knowledgeHtml('Kapitel','chapters')+'</p>'+
-   '<p>'+knowledgeHtml('Beim ersten Start öffnet sich die Introansicht. Die Wiedergabe beginnt nach dem Startknopf und der Vorbereitung. Je nach Audioeinstellung heißt der Knopf „Start“ oder „Intro starten“. Escape schließt die Ansicht. Reduzierte Bewegung folgt der Systemeinstellung und den Animationsoptionen des Spiels.',
-   'The intro view opens on the first launch. Playback begins after you select start and preparation completes. Depending on the audio setting, the button reads Start or Start Intro. Escape closes the view. Reduced motion follows the system preference and the game’s animation options.')+'</p>'+
+   '<p>'+knowledgeHtml('Bei einem frischen Start öffnet sich die Introansicht automatisch. Erkennt das Spiel bereits vorhandene Daten, führt es beim nächsten regulären Start ins Hauptmenü. Die Wiedergabe beginnt nach „Start“ und der Vorbereitung. Wenn das Intro-Audio ausgeschaltet ist, heißt die Schaltfläche „Intro starten“. Escape schließt das Intro. Beim Neuladen während eines unterbrochenen Intros erscheint die Startansicht erneut.',
+   'On a fresh launch, the intro opens automatically. If existing data is recognized, a regular return opens the main menu. Playback begins after Start and preparation. With intro audio off, the button reads Start Intro. Escape closes the intro. Reloading during an interrupted intro shows its start screen again.')+'</p>'+
+   '<p>'+knowledgeHtml('Erneut abspielen unter Einstellungen → Hauptmenü → Intro abspielen. Die Option Intro-Audio gilt für Musik und Effekte der Einleitung.',
+   'To replay, open Settings → Main menu → Play Intro. Intro audio controls the introduction’s music and effects.')+'</p>'+
    '<details><summary>'+knowledgeHtml('Kapitelübersicht','Chapter list')+'</summary><ol>'+
    info.scenes.slice(0,handbookMode==='full'?info.scenes.length:12).map(([time,de,en])=>
     '<li>'+guideEscape(formatClock(time))+' · '+knowledgeHtml(de,en)+'</li>').join('')+'</ol></details>';
