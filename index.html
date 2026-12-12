@@ -102815,9 +102815,10 @@ function audienceReplyMarkup(reply){
  if(!validAudienceReply(reply))return '';
  return '<p class="audience-reply"><strong>'+safeText(reply.speaker)+'</strong> '+journalText(reply.text)+'</p>';
 }
+const journalFactionKeys=imperial=>imperial?['all','imp','rep','sep']:['all','rep','sep'];
 function journalPanel(){
  const {type,filters,limit}=journalUI;
- const options=g.im.on?['all','imp','rep','sep']:['all','rep','sep'];
+ const options=journalFactionKeys(g.im.on);
  const filter=options.includes(filters[type])?filters[type]:'all';
  const old=type==='decisions'?(g.journal.legacy||[]).map(row=>({round:row.r,title:row.title,answer:row.answer})):[]; 
  const source=type==='communications'?holoJournalItems(g.journal.decisions.filter(item=>item.communicationId)):g.journal[type];
@@ -108719,6 +108720,8 @@ function statConnectPreviews(root,range){
 
 
 
+const statCategoryKeys=imperial=>Object.keys(statCategories).filter(key=>imperial||!['empire','rebels','sky'].includes(key));
+const statFactionKeys=imperial=>['all','rep','sep',...(imperial?['imp','reb']:[])];
 function renderStats(root){
  if(!g||!root?.isConnected)return;
  syncCharacterFieldLinkStatistics();
@@ -108727,13 +108730,13 @@ function renderStats(root){
  const navOpen=priorNavigation?priorNavigation.open:innerWidth>=800;
  const customizeOpen=Boolean(root.querySelector('.stat-customize')?.open);
  statRenderTarget=root;
- const allowed=Object.keys(statCategories).filter(key=>g.im.on||!['empire','rebels','sky'].includes(key));
+ const allowed=statCategoryKeys(g.im.on);
  const visible=allowed.filter(key=>!view.sort.includes(key)||key==='overview');
  const ordered=[...new Set([...view.sections,...visible])].filter(key=>visible.includes(key));
  if(!visible.includes(view.category))view.category='overview';
  const category=view.category,range=statRange(view),chartRange=statRange(view,true);
  const defs=[...statDefinitions.values()].filter(def=>statAvailable(def,view));
- const categoryDefs=defs.filter(def=>def.category===category),factions=['all','rep','sep',...(g.im.on?['imp','reb']:[])];
+ const categoryDefs=defs.filter(def=>def.category===category),factions=statFactionKeys(g.im.on);
  const epochs=[...new Set([g.campaign.epoch,...g.campaign.timeline.map(e=>e.epoch),...(g.analytics?.samples||[]).map(row=>row[1])])].sort((a,b)=>a-b);
  const filters=statInput('search',tr('Statistiken suchen','Search statistics'),view.search,'search')+
   statSelect('faction',tr('Fraktion','Faction'),factions.map(id=>[id,statFaction(id)]),view.faction)+
@@ -135545,6 +135548,40 @@ function knowledgeCrosswordScoring(){
   '<li>'+knowledgeHtml('Hinweise zählt die verwendeten Hilfen. Wenn du eine begonnene Konfiguration ersetzt oder ein Archivrätsel startest, zählt dieser Versuch weder für Serien noch für Bestzeiten.',
     'Hints counts the assistance used. Replacing a started configuration or starting an archived crossword excludes that attempt from streaks and personal bests.')+'</li></ul></details></div>';
 }
+function knowledgeStatisticsWorkflow(){
+ const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ const categories=statCategoryKeys(imperial);
+ const charts=Object.values(statChartKinds).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('');
+ return '<section data-kc-stat-workflow><h4>'+knowledgeHtml('Statistiken lesen und vergleichen','Read and compare statistics')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Wähle einen Bereich und nutze Fraktion, Epoche sowie Zeitraum. Wenn der Zeitraum individuell ist, gib die erste und letzte Runde ein. Die Anzeige lässt sich nach einer Kennzahl durchsuchen.',
+   'Choose a section, faction, era and range. For a custom range, enter the first and last turn. Use search to find a metric.')+'</li>'+
+  '<li>'+knowledgeHtml('Wähle bei einem Diagramm zuerst die Kennzahl. Vergleichsreihen haben dieselbe Einheit. Die Legende blendet einzelne Reihen ein oder aus. Mit dem Zeiger über dem Diagramm siehst du die Werte an der nächstliegenden erfassten Runde.',
+   'Select the metric first. Comparison series have the same unit. The legend toggles individual series. Point at the chart to see values near the selected turn.')+'</li>'+
+  '<li>'+knowledgeHtml('Zoom und Verschieben ändern den betrachteten Diagrammausschnitt. Datenlücken stehen für fehlende Messwerte. Ereignismarker und Verlauf helfen dabei, Änderungen zuzuordnen. Vergleiche bei Bedarf zwei fest gewählte Runden.',
+   'Zoom and pan change the visible chart range. Gaps represent missing observations. Event markers and trends help identify changes. Use round comparison for two fixed turns.')+'</li>'+
+  '<li>'+knowledgeHtml('Das Statistikzentrum kann Ergebnisse als CSV oder JSON exportieren. Der Export übernimmt Kategorie, Fraktion, Epoche und Zeitraum. Einen ladbaren Spielstand exportierst du in der Spielstandverwaltung.',
+   'The statistics center exports results as CSV or JSON using the selected category, faction, era and period. To export a loadable campaign, open save management.')+'</li></ol>'+
+  '<details data-kc-stat-categories><summary>'+knowledgeHtml('Statistikbereiche','Statistics sections')+'</summary><ul>'+
+   categories.map(id=>'<li>'+guideEscape(statText(id))+'</li>').join('')+'</ul></details>'+
+  '<details data-kc-stat-charts><summary>'+knowledgeHtml('Diagrammtypen','Chart types')+'</summary><ul>'+charts+'</ul></details>'+
+  '<p>'+knowledgeHtml('Verfügbare Fraktionen','Available factions')+' · '+statFactionKeys(imperial).map(id=>guideEscape(statFaction(id))).join(' · ')+'</p>'+
+  '<p>'+knowledgeHtml('Der aktuelle Wert kommt aus der laufenden Kampagne. Historische Werte stammen aus aufgezeichneten Messpunkten. Ein Durchschnitt fasst Messpunkte im gewählten Zeitraum zusammen. Kumulierte Beträge summieren passende Buchungen oder Ereignisse. Eine Prognose schätzt künftige Werte und ist kein protokolliertes Ereignis.',
+   'Current values come from the active campaign. Historical values come from recorded observations. An average summarizes observations in the selected range. Cumulative figures add matching transactions or events. A forecast estimates future values and is not a recorded event.')+'</p></section>';
+}
+function knowledgeJournalWorkflow(){
+ const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ return '<section data-kc-journal-workflow><h4>'+knowledgeHtml('Einträge und Folgen wiederfinden','Find entries and follow-ups')+'</h4>'+
+  '<p>'+knowledgeHtml('Wähle die Rubrik, öffne einen Eintrag und prüfe Runde, Fraktion und erfasste Folgen. Bei Entscheidungen können belegte Nachwirkungen als eigene Einträge unter der ursprünglichen Wahl stehen.',
+   'Choose a section, expand an entry and review its turn, faction and recorded effects. Decisions can list confirmed follow-ups under the original choice.')+'</p><ul>'+
+  Object.keys(journalNames).map(id=>'<li>'+guideEscape(journalLabel(id,imperial))+'</li>').join('')+'</ul>'+
+  '<p>'+knowledgeHtml('Entscheidungen enthalten erfasste Spielerwahlen und Ereignisse aus Politik, Militär, Charakteren, Fraktionen und Geheimoperationen. Sitzungen und Ausgaben führen ihre eigenen Einträge. Kommunikation zeigt erfasste Gespräche und ihre Ergebnisse. Das Protokoll zeigt die jüngsten passenden Einträge zuerst. Über „Ältere Einträge anzeigen“ lädst du weitere.',
+   'Decisions contains recorded choices and events from politics, the military, characters, factions and intelligence operations. Sessions and spending have their own entries. Communications shows logged contacts and outcomes. The newest matching entries are first. Show older entries loads further results.')+'</p>'+
+  '<p>'+knowledgeHtml('Die Kampagnenchronik im Statistikzentrum bietet zusätzlich Epochenwechsel, Zeitraum und Eintragstyp. Dort kannst du für einen anderen historischen Ausschnitt die Epoche oder den Zeitraum wechseln.',
+   'The campaign chronicle in the statistics center also offers era changes, a date range and an entry type. Select a different era or range to review another period.')+'</p>'+
+  '<p>'+knowledgeHtml('Verfügbare Fraktionsfilter','Available faction filters')+' · '+journalFactionKeys(imperial).map(id=>guideEscape(statFaction(id))).join(' · ')+'</p>'+
+  '<p>'+knowledgeHtml('„Alle Fraktionen“ zeigt öffentlich sichtbare Einträge. Ein Fraktionsfilter zeigt die dieser Fraktion zugänglichen Einträge. Geheimberichte werden durch die Gesamtauswahl nicht offengelegt. Bei alten übernommenen Notizen können Zeit und Fraktion fehlen.',
+   'All factions shows publicly visible entries. A faction filter shows the entries accessible to that faction. Selecting all factions does not disclose classified reports. Older imported notes may lack a time and faction.')+'</p></section>';
+}
 function knowledgeEndingRules(){
  const canDescribeImperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
  const available=inG&&g?.campaign&&g?.im;
@@ -135594,6 +135631,8 @@ function knowledgeSaveWorkflow(){
   tasks.map(([de,en,bodyDe,bodyEn])=>'<dt>'+knowledgeHtml(de,en)+'</dt><dd>'+knowledgeHtml(bodyDe,bodyEn)+'</dd>').join('')+'</dl></section>';
 }
 function knowledgeRuleMarkup(id,entry){
+ if(id==='stats-guide'||id==='analysis-guide')return knowledgeStatisticsWorkflow();
+ if(id==='log-guide')return knowledgeJournalWorkflow();
  if(id==='saves-guide')return knowledgeSaveWorkflow();
  if(id==='mandalore-guide'||id==='shadow-collective')return knowledgeMandaloreRules();
  if(id==='covert-guide')return knowledgeCovertDirectory();
