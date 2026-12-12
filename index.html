@@ -112829,10 +112829,11 @@ function warFinishStaffRelationships(order,status,era){
   changeCharacterLink(first,second,gain,{title:warTitle(order),secret,establish:status==='won'&&(lead||rounds>=2)});
  }
 }
+const warConquestMinimumTurns=4;
 function warFinish(o,status,result,{era=false,reason=null}={}){
  if(!warActive(o))return false;
  if(status==='won'&&(warOperationRestriction(o)||shadowConquest(o)&&!shadowConquestEligible(o,false)))return false;
- if(status==='won'&&warTaking(o.type)&&(g.r<o.started+4||o.counted<4||o.progress<100||warTargetOwner(o)!==o.previousOwner))return false;
+ if(status==='won'&&warTaking(o.type)&&(g.r<o.started+warConquestMinimumTurns||o.counted<warConquestMinimumTurns||o.progress<100||warTargetOwner(o)!==o.previousOwner))return false;
  const before=ledgerStats(),enemy=g.im.c?.rebels,owner=warOwner(o.world);
  const visibleEnemy=o.faction==='imp'&&['fleet','base'].includes(o.type)?[enemy.fleet,enemy.forces]:null;
  const custody=visibleEnemy?'reb':owner;
@@ -135869,6 +135870,28 @@ function knowledgePersonnelAdvancement(){
   '<p>'+knowledgeHtml('Die bestätigte Beförderung oder Degradierung wird im Rangverlauf erfasst. Eine Degradierung hat keine einmalige Gebühr und bleibt innerhalb der unteren Laufbahngrenze. Das bisherige Amt entfällt, wenn der neue Rang dafür nicht ausreicht. Figuren können auf Personalentscheidungen mit Änderungen bei Zusammenarbeit und Anspannung reagieren. Eine erstmals erreichte Stufe kann eine bestehende Rivalität verändern. Erneute Beförderung auf dieselbe bereits erreichte Stufe vergibt die einmalige Reaktion nicht erneut.',
    'A confirmed promotion or demotion is recorded in grade history. Demotion has no one-time fee and respects the lower career limit. An existing office is lost if the new grade no longer qualifies. Personnel decisions can change cooperation and pressure. A newly reached grade may affect an existing rivalry. Regaining the same previously reached grade does not repeat the one-time reaction.')+'</p></section>';
 }
+function knowledgeWarLogistics(){
+ return '<section data-kc-war-logistics><h4>'+knowledgeHtml('Versorgung, Verluste und Einsatzfolgen','Supply, casualties, and aftermath')+'</h4>'+
+  '<p>'+knowledgeHtml('Größere Verbände verbrauchen mehr Vorrat. Bei einer Belagerung erhöht sich der Grundbedarf. Logistikpersonal kann den Eigenbedarf senken. Finanzlage, Korruption und Routenstörungen können zusätzlichen Verbrauch verursachen. Die Versorgung im Einsatz und das freie Budget der Staatskasse sind getrennte Größen.',
+   'Larger forces use more supply. Siege increases base demand. Logistics staff can reduce operating demand. Financial strain, corruption, and disrupted routes can add to consumption. Operation supply and available treasury funds are separate.')+'</p>'+
+  '<p>'+knowledgeHtml('Der Verlust einer eingesetzten Kraft wird höchstens bis zur noch vorhandenen Einsatzstärke berechnet. Verluste im Einsatzbericht und Abzüge von der strategischen Stärke können sich unterscheiden. Im Imperium sinken Flotte und Sturmtruppen jeweils um die aufgerundete Hälfte ihrer Einsatzverluste. Die Allianz zieht ihre tatsächlichen Verluste einzeln von Flotte und Bodentruppen ab. Bei offen geführten republikanischen oder separatistischen Einsätzen wird für den Strategiewert die Summe der Verluste mit 0,58 multipliziert und aufgerundet.',
+   'Losses are capped at the remaining force in the operation. Casualties in the operation report and reductions in strategic strength may differ. The Empire loses half its operational fleet and ground losses, rounded up separately, from fleet and stormtrooper strength. The Alliance subtracts its actual fleet and ground losses separately. In openly conducted Republic or Separatist operations, the strategic strength reduction is the sum of losses multiplied by 0.58 and rounded up.')+'</p>'+
+  '<p>'+knowledgeHtml('Wenn Flottenverluste einzelne Schiffe betreffen, zeigt die Werft Rumpfschäden und Reparaturzeit. Überlebende Kräfte können nach Abschluss noch gebunden sein. Beschädigte Kräfte erholen sich regulär vier Runden, nach einer Niederlage sechs. Übrige Kräfte brauchen zwei beziehungsweise vier Runden. Gemeldete Verluste öffentlicher Schlachten können zusätzlich politischen Rückhalt kosten.',
+   'If fleet losses affect individual ships, the shipyard shows hull damage and repair time. Surviving forces may remain committed after resolution. Damaged forces recover in four turns normally or six after defeat. Other forces take two or four turns respectively. Publicly reported battle losses can also reduce political support.')+'</p></section>';
+}
+function knowledgeConquestWorkflow(){
+ return '<section data-kc-conquest-workflow><h4>'+knowledgeHtml('Vom Einsatz zur Gebietskontrolle','From operation to territorial control')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Wähle ein fremdes Zielsystem, Eroberung oder Rückeroberung, Kräfte und einen passenden Plan. Prüfe Aufklärung, Kommandostruktur, Budget und geltende Abkommen im Planer. Ein abhängiger Auftrag darf erst nach erfolgreichem Abschluss des Vorgängers beginnen.',
+   'Select a foreign system, a conquest or recapture order, forces, and an eligible plan. Review reconnaissance, command, budget, and current agreements in the planner. A dependent operation can only start after its predecessor succeeds.')+'</li>'+
+  '<li>'+knowledgeHtml('Verfolge die tatsächlichen Einsatzphasen über laufende Einsätze. Mobilisierung und Anreise gehen der Ausführung voraus. Eroberungen können Orbitalkampf, Bodenoffensive und Sicherung durchlaufen. Eine Unterbrechung oder ein offener Entscheidungspunkt kann den Fortschritt anhalten.',
+   'Follow actual phases through active operations. Mobilization and travel precede execution. Conquests can progress through orbital battle, ground offensive, and securing. Suspension or a pending decision can halt progress.')+'</li>'+
+  '<li>'+knowledgeHtml(`Eine erfolgreiche Eroberung erfordert mindestens ${warConquestMinimumTurns} vergangene Runden seit dem Start, mindestens ${warConquestMinimumTurns} gezählte Einsatzrunden und 100 Fortschritt. Der bisherige Besitzer muss bis zum Abschluss derselbe bleiben. Ein neuer Waffenstillstand oder eine geänderte politische Lage kann auch einen laufenden Auftrag sperren.`,
+   `Successful conquest requires at least ${warConquestMinimumTurns} turns since the start, at least ${warConquestMinimumTurns} counted operation turns, and 100 progress. The original owner must remain in control until resolution. A new ceasefire or changed political conditions can block an ongoing operation.`)+'</li>'+
+  '<li>'+knowledgeHtml('Bei erfolgreichem Abschluss wechselt die militärische Kontrolle. Die frühere zivile Zugehörigkeit kann im Profil bestehen bleiben. Besatzung und Amtsinhaber werden neu erfasst. Befestigung, Schild und Infrastruktur können Schaden nehmen. Prüfe danach Unruhen, Stabilität und die Einträge im Kartenverlauf.',
+   'On success, military control changes. The previous civilian affiliation can remain on the profile. Occupation and officeholders are recorded anew. Fortifications, shields, and infrastructure can take damage. Check unrest, stability, and the map history afterward.')+'</li></ol>'+
+  '<p>'+knowledgeHtml('Aufklärung, Verteidigung, Blockade und humanitäre Hilfe haben eigene Wirkungen. Ein Teilerfolg oder eine erfolgreiche Blockade überträgt keinen Planeten. Nach einem Einsatz können Kräfte für Erholung oder Reparaturen vorübergehend gebunden bleiben.',
+   'Reconnaissance, defense, blockade, and humanitarian aid have their own effects. A partial success or successful blockade does not transfer a world. Forces can remain committed for recovery or repairs after an operation.')+'</p></section>';
+}
 function knowledgeMissionWorkflow(){
  const imperial=knowledgeVisible('imperial-rule');
  const roles=Object.entries(warTypes).filter(([id])=>id!=='raid'&&(imperial||id!=='jedi'));
@@ -136320,6 +136343,8 @@ function knowledgeRuleMarkup(id,entry){
   (id==='help-credits'?knowledgeCreditLossWorkflow():'');
  if(id==='faction-reference')return knowledgeFactionWorkflow();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
+ if(id==='conquest-guide'||id==='operations-guide')return knowledgeConquestWorkflow()+knowledgeMissionWorkflow()+knowledgeWarLogistics();
+ if(id==='military-strategy')return knowledgeWarLogistics()+knowledgeWarChanceRules()+knowledgeWarCostRules();
  if(id==='identity-guide'||id==='investigation-guide')return knowledgeIdentityInvestigations();
  if(id==='loan-guide')return knowledgeFiscalCreditFormula()+knowledgeLoanContracts()+knowledgeDebtSettlement();
  if(id==='power-guide')return knowledgeImperialPowerFormula();
@@ -136940,6 +136965,10 @@ const knowledgeBlockedActionGuides={
  'help-attack':[
   ['Ziel und Abkommen','Target and agreements','Ein erfasstes eigenes System kann nicht erobert werden. Ein geltender Waffenstillstand sperrt Eroberungsaufträge. Je nach Auftrag gelten weitere territoriale Beschränkungen, die der Planer anzeigt.',
    'A system you already control cannot be conquered. An active ceasefire blocks conquest orders. Other territorial restrictions depend on the mission and appear in the planner.'],
+  ['Laufende Sperren','Restrictions during an operation','Nichtangriffspakte, Waffenstillstand und entmilitarisierte Zonen können weitere Befehle sperren. Wechselt der Zielbesitzer oder entfällt die zuständige Leitung, prüft das Spiel die Fortsetzung neu. Informationen prüfen, unterbrechen und zurückziehen bleiben je nach gültiger Einsatzansicht möglich.',
+   'Non-aggression pacts, ceasefires, and demilitarized zones can block further orders. If the owner changes or leadership becomes unavailable, the game checks continuation again. Reviewing information, suspension, and withdrawal can remain available in the active operation panel.'],
+  ['Vorgängerauftrag und Einsatzplan','Preceding operation and strategy','Ein abhängiger Auftrag setzt einen erfolgreichen Vorgänger voraus. Ungültige oder zyklische Abhängigkeiten sowie ungeeignete Pläne und Streitkräfte werden abgelehnt.',
+   'A dependent operation needs a successful predecessor. Invalid or circular dependencies and unsuitable strategies or forces are rejected.'],
   ['Personal und Kräfte','Personnel and forces','Prüfe, ob Führung und Unterstützung für den Auftrag verfügbar sind. Der Planer prüft außerdem Ranggrenzen, freie Streitkräfte und bereits eingesetzte Flotten.',
    'Check whether commanders and support officers are available. The planner also checks rank limits, uncommitted forces, and already deployed fleets.'],
   ['Freigabe und Budget','Authorization and budget','Das Budget muss mindestens die Kalkulation abdecken und darf die verfügbaren Mittel der Fraktion nicht überschreiten. Ein gleichartiger laufender Auftrag am selben Ziel sperrt eine weitere Freigabe.',
