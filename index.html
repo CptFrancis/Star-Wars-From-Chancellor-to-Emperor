@@ -110642,15 +110642,18 @@ const characterLinkBands=[
  [0,['Schwache Verbindung','Weak connection'],'#c8807b']
 ];
 const characterLinkBand=value=>characterLinkBands.find(([minimum])=>value>=minimum)??characterLinkBands.at(-1);
+function characterRelationshipGraphic(name,links){
+ const width=400,height=Math.max(155,links.length*34+35),middle=height/2;
+ const paths=links.map(({value},i)=>'<path d="M92 '+middle+' Q135 '+middle+' 165 '+(25+i*34)+' H193" stroke="'+characterLinkBand(value)[2]+'" fill="none"/>').join('');
+ const names=links.map(({name,value,type},i)=>'<text x="202" y="'+(29+i*34)+'"><title>'+safeText(tr(...castLinkLabels[type])+': '+value+'/100')+'</title>'+
+  safeText(name)+' · '+value+'</text>').join('');
+ return '<svg class="character-network" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+tr('Beziehungsnetzwerk','Relationship network')+'">'+
+  paths+'<circle cx="92" cy="'+middle+'" r="7" fill="#c6a363"/><text x="10" y="'+(middle+25)+'">'+safeText(name)+'</text>'+names+'</svg>';
+}
 function characterRelationshipNetwork(id){
  const links=characterLinks(id);
  if(!links.length)return '<p>'+tr('Keine bekannten Beziehungen in dieser Phase.','No known relationships in this phase.')+'</p>';
- const width=400,height=Math.max(155,links.length*34+35),middle=height/2;
- const paths=links.map(({value},i)=>'<path d="M92 '+middle+' Q135 '+middle+' 165 '+(25+i*34)+' H193" stroke="'+characterLinkBand(value)[2]+'" fill="none"/>').join('');
- const names=links.map(({other,value,type},i)=>'<text x="202" y="'+(29+i*34)+'"><title>'+safeText(tr(...castLinkLabels[type])+': '+value+'/100')+'</title>'+
-  safeText(characterName(other))+' · '+value+'</text>').join('');
- const graphic='<svg class="character-network" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+tr('Beziehungsnetzwerk','Relationship network')+'">'+
-  paths+'<circle cx="92" cy="'+middle+'" r="7" fill="#c6a363"/><text x="10" y="'+(middle+25)+'">'+safeText(characterName(id))+'</text>'+names+'</svg>';
+ const graphic=characterRelationshipGraphic(characterName(id),links.map(link=>({...link,name:characterName(link.other)})));
  const list=links.map(({other,value,type})=>{
   const [, , , ,origin,source]=characterLinkDefinition(id,other)??[];
   return '<li><strong>'+safeText(characterName(other))+'</strong> · '+tr(...castLinkLabels[type])+' · '+value+'/100'+
@@ -135504,6 +135507,28 @@ function knowledgeMandaloreRules(){
   '<details><summary>'+knowledgeHtml('Aufträge mit besonderer Freigabeprüfung','Missions with a special authorization check')+'</summary><ul>'+
   missions.map(name=>'<li>'+guideEscape(name)+'</li>').join('')+'</ul></details></section>';
 }
+function knowledgeRelationshipExamples(){
+ const networks=[
+  ['chuchi',['amedda','farr'],['Senat','Senate']],
+  ['anakin',['obi','rex','windu'],['Jedi und Klonarmee','Jedi and clone army']],
+  ['padme',['bail','mon'],['Politische Zusammenarbeit','Political cooperation']]
+ ];
+ return '<section data-kc-relationship-examples><h4>'+knowledgeHtml('Beziehungsdiagramme','Relationship diagrams')+'</h4><p>'+
+  knowledgeHtml('Die Beispiele verwenden öffentliche, feste Ausgangswerte der Spielprofile. Im laufenden Spiel können sich Werte und sichtbare Beziehungen ändern. Die Verbindung zu einem Klonoffizier beschreibt beispielsweise die berufliche Beziehung. Amt und Rang stehen in der Rangpyramide.',
+   'These examples use public, fixed starting values from the game profiles. Values and visible relationships can change during play. A link to a clone officer, for instance, describes their professional relationship. Offices and grades are shown in the rank pyramid.')+'</p>'+
+  networks.map(([center,contacts,heading])=>{
+   const links=contacts.flatMap(target=>{
+    const key=linkKey(center,target);
+    const entry=castLinks.find(([a,b])=>linkKey(a,b)===key);
+    if(!entry||characterPrivateLinks.has(key))return [];
+    return [{name:castNames.get(target),value:entry[2],type:entry[3]}];
+   });
+   return '<details data-kc-relationship-example="'+center+'"><summary>'+knowledgeHtml(...heading)+' · '+guideEscape(castNames.get(center))+'</summary>'+
+    characterRelationshipGraphic(castNames.get(center),links)+'<ul>'+
+    links.map(({name,value,type})=>'<li>'+guideEscape(name)+' · '+knowledgeHtml(...castLinkLabels[type])+' · '+localizedNumber(value)+'/100</li>').join('')+
+    '</ul></details>';
+  }).join('')+'</section>';
+}
 function knowledgePersonnelRules(id){
  if(id==='authority-guide')return knowledgeTransferGuide();
  if(id==='help-contact'||id==='holo-comms')return knowledgeContactDirectory();
@@ -135515,7 +135540,7 @@ function knowledgePersonnelRules(id){
   characterLinkBands.map(([minimum,label,color],index)=>'<li data-kc-link-band="'+minimum+'"><span aria-hidden="true" style="--kc-color:'+color+'"></span>'+
    knowledgeHtml(...label)+' · '+minimum+'–'+(index===0?100:characterLinkBands[index-1][0]-1)+'</li>').join('')+'</ul>'+
   '<p>'+knowledgeHtml('Der Verbindungstyp steht am Eintrag und im Diagramm. Nur bekannte Beziehungen werden angezeigt. Eine hohe Zahl beschreibt die Verbindung innerhalb ihres Typs, auch bei einer Rivalität.',
-   'The relationship type appears on the entry and in the diagram. Only known relationships appear. A high number reflects the strength of the link within its type, including a rivalry.')+'</p>'+
+   'The relationship type appears on the entry and in the diagram. Only known relationships appear. A high number reflects the strength of the link within its type, including a rivalry.')+'</p>'+knowledgeRelationshipExamples()+
   '<ul>'+Object.values(castLinkLabels).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ul></section>';
  if(id==='promotion-guide')return '<section data-kc-personnel-rules><h4>'+knowledgeHtml('Rangänderung und Dienststatus','Rank changes and service status')+'</h4><ul>'+
   '<li>'+knowledgeHtml('Eine Beförderung führt in die nächste zulässige Stufe der eigenen Laufbahn. Erfahrung, Zeit im Rang, verfügbares Vertrauen und Kosten werden im Personalangebot einzeln ausgewiesen.',
