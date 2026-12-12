@@ -135592,6 +135592,15 @@ function knowledgeOppositionDevelopment(){
   knowledgeHtml(`Jedi-Verdacht über ${p.credibilitySuspicion} und ein vermerkter Anschlag erhöhen die Glaubwürdigkeit jeweils um eins. Rückhalt der Bevölkerung über ${p.credibilityPublic} senkt sie um eins. Die Opposition sammelt null oder einen Informationspunkt pro Runde und einen weiteren bei Jedi-Verdacht über ${p.intelligenceSuspicion}. Rückhalt über ${p.allianceSupport} stärkt ihre Allianzen um eins. Einfluss über ${p.allianceInfluence} schwächt sie um eins. Ermittlungen steigen um eins, wenn Informationen über ${p.investigationIntelligence} und Glaubwürdigkeit über ${p.investigationCredibility} liegen.`,
    `Jedi suspicion above ${p.credibilitySuspicion} and a recorded attack each add one credibility point. Public support above ${p.credibilityPublic} subtracts one. The opposition gathers zero or one intelligence point each turn and one more with Jedi suspicion above ${p.intelligenceSuspicion}. Support above ${p.allianceSupport} adds one alliance point. Influence above ${p.allianceInfluence} subtracts one. Investigations gain one point when intelligence exceeds ${p.investigationIntelligence} and credibility exceeds ${p.investigationCredibility}.`)+'</p>';
 }
+function knowledgePoliticalConsequences(){
+ if(handbookMode!=='full')return '';
+ const examples=Object.values(republicPressureEvents).map(({event})=>EV.find(row=>row.id===event)).filter(Boolean);
+ return '<section data-kc-political-consequences><h4>'+knowledgeHtml('Beispiele aus politischen Begegnungen','Examples from political encounters')+'</h4><p>'+
+  knowledgeHtml('Die Beispiele stammen aus möglichen Begegnungen. Die Antwortzeilen zeigen ihre Grundänderungen. Je nach Spielwert und Schwierigkeit kann die tatsächliche Wirkung abweichen. Eine Antwort kann mehrere Personen und Werte zugleich betreffen.',
+   'These examples come from possible encounters. The answer rows show their base changes. Actual effects can vary with campaign metrics and difficulty. A single answer can affect several people and metrics.')+'</p>'+
+  examples.map(({id,t,ch})=>'<details data-kc-political-event="'+guideEscape(id)+'"><summary>'+guideEscape(localizeText(t))+'</summary>'+
+   knowledgeRuleTable([['Antwort','Answer'],['Grundänderungen','Base changes']],ch.map(({t,e})=>[localizeText(t),knowledgeBaseChanges(e)]))+'</details>').join('')+'</section>';
+}
 function knowledgePoliticalInfluence(){
  return '<section data-kc-political-influence><h4>'+knowledgeHtml('Politischer Einfluss und Delegationen','Political influence and delegations')+'</h4>'+
   '<p>'+knowledgeHtml('Politischer Einfluss ist ein eigener Spielwert. Einfluss verbessert die Erfolgsaussicht bei mehreren persönlichen Senatsaktionen und stützt die Haltung von Delegationen mit Interesse an Macht. Andere Delegationen reagieren etwa auf Versorgung, Frieden oder militärische Stärke. Prüfe deshalb Interesse, persönliche Haltung und Freigabe der gewählten Delegation.',
@@ -135647,7 +135656,7 @@ function knowledgeSenateRules(id){
    `A regular end check removes the Chancellor if Senate trust is at most ${limit.confidence}. With political threat at ${limit.opposition} or above, Senate trust below ${limit.oppositionConfidence} is sufficient.`)+'</p>'+
   '<p>'+knowledgeHtml('Die Meldungszentrale kann schon vor dem Ende eine Warnung anzeigen. Prüfe deshalb gleichzeitig Senatsvertrauen und politische Bedrohung.',
    'The notification center may warn you before the campaign ends. Review Senate trust and political threat together.')+'</p>'+knowledgeOppositionThreat()+'</section>'+
-  (id==='help-trust'?knowledgeSenateTrustWorkflow():knowledgeOppositionDevelopment()+knowledgePoliticalInfluence());
+  (id==='help-trust'?knowledgeSenateTrustWorkflow():knowledgeOppositionDevelopment()+knowledgePoliticalInfluence()+knowledgePoliticalConsequences());
 }
 function knowledgeCreditLossWorkflow(){
  return '<section data-kc-credit-loss><h4>'+knowledgeHtml('Einen Creditverlust zuordnen','Trace a credit loss')+'</h4><ol>'+
@@ -136056,6 +136065,21 @@ function knowledgeIndependentActions(){
   knowledgeHtml('Erholung, Rückkehr und laufende Verwaltung können mit der Runde fortschreiten. Die verfügbare Hilfe erklärt Auswirkungen und Grenzen. Sie löst keine Aktion und keine Rollenänderung aus.',
    'Recovery, return travel, and routine administration can advance with the turn. The handbook explains their effects and limits without triggering an action or a change of role.')+'</dd></dl></section>';
 }
+function knowledgeCommandStructure(){
+ const full=knowledgeVisible('imperial-rule');
+ const roles=Object.entries(warSupportingRoles).map(([role,types])=>[
+  tr(...warRoles[role]),
+  types.filter(id=>warTypes[id]&&(full||id!=='jedi')).map(id=>tr(...warTypes[id].slice(0,2))).join(' · ')
+ ]).filter(([,types])=>types);
+ return '<section data-kc-command-structure><h4>'+knowledgeHtml('Einsatzleitung und Stab','Command and staff')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Die Fraktion bestimmt, welche Personen du für einen Einsatz einplanen kannst. Die Einsatzart bestimmt die Leitungsrolle. Eignung und Rang geben Rollen und Verbandsgröße frei.',
+   'Faction determines which people you can assign. The mission type determines the command role. Aptitude and grade authorize roles and the size of the force.')+'</li>'+
+  '<li>'+knowledgeHtml('Leitung, Flottenverband und Stab können sich gegenseitig binden. Für eine Ablösung müssen Rolle, Größe, Fraktion und Verfügbarkeit weiterhin passen. Für einen Flottenverband kann eine bereits anderweitig eingesetzte Führung gesperrt sein.',
+   'Command, fleet formation, and staff can reserve personnel. A replacement must still match role, force size, faction, and availability. A commander assigned to another formation may be blocked.')+'</li>'+
+  '<li>'+knowledgeHtml('Zusatzrollen helfen bei passenden Einsatzarten. Beurteile ihren Beitrag anhand der sichtbaren Vorschau. Die Berechnung verwendet die bestätigte Besetzung und die tatsächlich verfügbaren Fähigkeiten.',
+   'Support roles contribute when suited to the assignment. Review their contribution in the visible forecast. Resolution uses the confirmed staff and the abilities that are actually available.')+'</li></ol>'+
+  knowledgeRuleTable([['Unterstützungsrolle','Support role'],['Passende Einsatzarten','Matching mission types']],roles)+'</section>';
+}
 function knowledgePersonnelRules(id){
  if(id==='authority-guide')return knowledgePlayerAuthority()+knowledgeTransferGuide()+knowledgeIndependentActions();
  if(id==='help-contact'||id==='holo-comms')return knowledgeContactDirectory()+knowledgeHologramWorkflow();
@@ -136083,7 +136107,7 @@ function knowledgePersonnelRules(id){
   '<li>'+knowledgeHtml('Wähle die Einsatzleitung vor dem Stab. Jede Person kann eine Stelle besetzen und Unterstützungsrollen müssen verschieden sein.',
    'Choose the commander before assigning staff. Each officer may fill one position, and support roles must be distinct.')+'</li>'+
   '<li>'+knowledgeHtml('Rückreise, Erholung und weitere Bindungen können einen sofortigen Wechsel verhindern. Im Spiel prüfen Personalprofil und Planer die Verfügbarkeit für den konkreten Auftrag.',
-   'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>'+(id==='missions-guide'?knowledgeMissionWorkflow()+knowledgeAgencyMissionGuide():'');
+   'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>'+(id==='missions-guide'?knowledgeMissionWorkflow()+knowledgeAgencyMissionGuide():id==='command-guide'?knowledgeCommandStructure():'');
 }
 function knowledgeCampaignStart(){
  return '<section data-kc-campaign-start><h4>'+knowledgeHtml('Rolle und Spielziel','Your role and objective')+'</h4><ol>'+
@@ -136613,7 +136637,8 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='covert-guide')return knowledgeCovertDirectory()+knowledgeAgencyMissionGuide();
  if(['help-contact','holo-comms','audiences-guide','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['basics','first-start','first-turn'].includes(id))return knowledgeCampaignStart();
- if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
+ if(id==='round-loop')return knowledgeTurnSequence();
+ if(id==='decisions')return knowledgeTurnSequence()+knowledgePoliticalConsequences();
  if(id==='clone-guide')return knowledgeCloneArmyGuide()+knowledgeOrderTransition();
  if(id==='order')return knowledgeOrderTransition();
  if(id==='imperial-rule')return knowledgeEraTransitions()+knowledgeImperialFounding();
