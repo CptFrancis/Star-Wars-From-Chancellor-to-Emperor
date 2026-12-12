@@ -134433,7 +134433,7 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
   const base=(id==='intro'||id==='ui-training')?'<section class="kc-example"><h4>'+knowledgeHtml('Ausbildungszentrum','Training Center')+'</h4>'+
    '<button type="button" data-kc-action="training">'+knowledgeHtml('Ausbildungszentrum öffnen','Open Training Center')+'</button></section>':'';
   const details='<div class="kc-related">'+links.map(key=>knowledgeLink(key,guideLabel(knowledgeTopics.get(key).title))).join('')+'</div>';
-  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+knowledgeDiagnosticMarkup(id)+knowledgeBlockedActionGuide(id)+knowledgeShipyardRules(id)+knowledgeDecisionWarningMarkup(id)+
+  reading.innerHTML='<h3 tabindex="-1">'+guideEscape(guideLabel(topic.title))+'</h3>'+note+knowledgeSystemSummary(id)+knowledgeLiveValues(id)+knowledgeRuleFacts(id)+knowledgeDiagnosticMarkup(id)+knowledgeBlockedActionGuide(id)+knowledgeShipyardRules(id)+knowledgeDecisionWarningMarkup(id)+
    (id==='intro'?menuHandbookMarkup():'')+
    sections.map((section,i)=>{
     const heading=guideEscape(guideLabel(section[0])),content=guideContent(section);
@@ -136621,6 +136621,58 @@ function knowledgeSkywalkerGuide(){
    'Private conversations, family history, and offers can change trust, attachment, and other traits. Depending on the campaign, outcomes include detention, a change in allegiance, or a permanent fate.')+'</li></ol>'+
   '<p>'+knowledgeHtml('Die Regeln beschreiben mögliche Schritte. Den für deine Seite bestätigten Stand findest du im betreffenden Charakterprofil oder im Protokoll.',
    'These rules describe possible steps. The relevant character profile or journal shows what your side has confirmed.')+'</p></section>';
+}
+const knowledgeSystemOverview={
+ 'senate-live':{
+  purpose:['Der Senat entscheidet über politische Anträge und bewertet Antworten innerhalb einer Sitzung.','The Senate votes on political motions and accounts for answers during a session.'],
+  access:['Öffne den Senat während einer angesetzten Sitzung. Beginne am Rednerpult.','Open the Senate during a scheduled session and start at the podium.'],
+  risk:['Die Antwortfrist läuft auch bei geöffneter Kurzhilfe. Prüfe, welche Antworten finanzierbar sind.','The response timer runs while quick help is open. Check which answers are affordable.'],
+  topics:['live-majority','help-trust','opposition-guide']
+ },
+ 'treasury-guide':{
+  purpose:['Die Kasse bezahlt bestätigte Aufträge. Die Rundenabrechnung verarbeitet Einnahmen, Ausgaben und fällige Verpflichtungen.','The treasury funds confirmed orders. Turn settlement processes revenue, expenses, and due obligations.'],
+  access:['Wähle die zuständige Fraktion im Wirtschaftsbereich und öffne den Finanzbericht.','In the Economy panel, select the responsible faction and open the fiscal report.'],
+  risk:['Eine freie Kreditlinie ist erst nach der Auszahlung als Bargeld in der Kasse verfügbar.','A credit line adds cash to the treasury only after funds are drawn.'],
+  topics:['liquidity-guide','loan-guide','help-credits']
+ },
+ 'operations-guide':{
+  purpose:['Der Einsatzplaner verknüpft Auftrag, Ziel, Leitung, Personal und Kräfte.','The operation planner connects the assignment, target, commander, staff, and forces.'],
+  access:['Öffne die Einsatzplanung, wähle Fraktion und Ziel und prüfe die sichtbare Freigabe.','Open operation planning, select the faction and target, and check the displayed eligibility.'],
+  risk:['Die Bestätigung bindet Personal und Kräfte. Prüfe die Kosten und die geplante Laufzeit.','Authorization commits personnel and forces. Check the cost and projected duration.'],
+  topics:['command-guide','military-strategy','conquest-guide']
+ },
+ 'covert-guide':{
+  purpose:['Verdeckte Aufträge verbinden verfügbare Leitung, Finanzierung, Fälligkeit und Aufdeckungsrisiko.','Covert assignments connect eligible leadership, funding, due turns, and exposure risk.'],
+  access:['Öffne die Geheimoperationen, wähle eine verfügbare Aufgabe und prüfe die Freigabe.','Open Covert Operations, select an available assignment, and check its requirements.'],
+  risk:['Eine gelungene Mission kann trotzdem aufgedeckt werden. Ein Wechsel der Leitung kann die Ausführung verhindern.','A successful mission can still be exposed. A change in leadership can stop it from going ahead.'],
+  topics:['missions-guide','investigation-guide','time-reference']
+ },
+ 'shipbuilding-guide':{
+  purpose:['In der Werft entstehen neue Schiffe. Fertige Schiffe können verfügbaren Verbänden zugeteilt werden.','Shipyards construct new vessels. Completed ships can be assigned to available formations.'],
+  access:['Wähle Fraktion, Klasse, Menge und einen passenden Standort im Werftauftrag.','Select the faction, class, quantity, and a suitable location in the shipyard order.'],
+  risk:['Prüfe Preis und Kapazität vor der Bestätigung. Der Auftrag bindet Bauzeit und Credits.','Check capacity and cost before confirming. The order commits build time and credits.'],
+  topics:['shipyard-guide','cost-reference','ship-reference']
+ },
+ 'imperial-rule':{
+  purpose:['Nach der Reichsgründung verwaltest du Sektoren, imperiale Flotten und die Ziele der neuen Epoche.','After founding the Empire, you manage sectors, Imperial fleets, and the objectives of the new era.'],
+  access:['Nach erfolgreichem Übergang öffnet sich der Thronsaal. Dort findest du die aktuellen Aufgaben der imperialen Kampagne.','The throne room opens after a successful transition. It provides access to the Imperial campaign’s current objectives.'],
+  risk:['Prüfe Stabilität, Loyalität und Versorgung gemeinsam. Die Machtverteilung allein entscheidet den Ausgang nicht.','Review stability, loyalty, and supply together. The balance of power alone does not determine the outcome.'],
+  topics:['power-guide','phases-guide','rebellion']
+ }
+};
+function knowledgeSystemSummary(id){
+ const overview=Object.hasOwn(knowledgeSystemOverview,id)?knowledgeSystemOverview[id]:null;
+ if(!overview)return '';
+ const columns=[
+  ['Zweck','Purpose',overview.purpose],
+  ['Zugang und Bedienung','Access and controls',overview.access],
+  ['Kosten und Risiken','Costs and risks',overview.risk]
+ ];
+ const routes=overview.topics.filter(knowledgeVisible);
+ return '<section data-kc-system-overview><h4>'+knowledgeHtml('Kurzübersicht','At a glance')+'</h4><dl>'+
+  columns.map(([de,en,body])=>'<dt><strong>'+knowledgeHtml(de,en)+'</strong></dt><dd>'+knowledgeHtml(...body)+'</dd>').join('')+
+  '</dl>'+(routes.length?'<p>'+knowledgeHtml('Abhängigkeiten im Spiel','Related game systems')+'</p><div class="kc-related">'+
+   routes.map(key=>knowledgeLink(key,guideLabel(knowledgeTopics.get(key).title))).join('')+'</div>':'')+'</section>';
 }
 function knowledgeRuleMarkup(id,entry){
  if(id==='skywalkers-guide'||id==='family')return knowledgeSkywalkerGuide();
