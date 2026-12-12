@@ -94837,13 +94837,15 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  bankingNormalizeTerritory(x);
  if(x.im.on)restorePlanets(x);
  campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyRestoreRoster(x);hierarchyMigrate(x);migrateShadow(x);galacticMigrateTerritoryLedger(x);return x}
-const oppositionRoundPressure={trustAbove:45,additionalAbove:70};
-function opp(){const o=g.o,R=g.R;
- o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
- o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
- o.oi=C(o.oi+RI(2)+(g.ver>20?1:0),0,100);
- o.al=C(o.al+(o.sup>35?1:0)-(R.inf>70?1:0),0,100);
- o.inv=C(o.inv+(o.oi>30&&o.cr>40?1:0),0,100);
+const oppositionRoundPressure={trustAbove:45,additionalAbove:70,allianceInfluence:70,
+ supportTrust:65,supportPublic:50,recoveryTrust:78,recoveryPublic:60,credibilitySuspicion:25,credibilityPublic:65,
+ intelligenceSuspicion:20,allianceSupport:35,investigationIntelligence:30,investigationCredibility:40};
+function opp(){const o=g.o,R=g.R,p=oppositionRoundPressure;
+ o.sup=C(o.sup+(R.sen<p.supportTrust?1:0)+(R.vol<p.supportPublic?1:0)+(g.f.nots?1:0)-(R.sen>p.recoveryTrust&&R.vol>p.recoveryPublic?1:0),0,100);
+ o.cr=C(o.cr+(g.ver>p.credibilitySuspicion?1:0)+(g.f.anschlag?1:0)-(R.vol>p.credibilityPublic?1:0),0,100);
+ o.oi=C(o.oi+RI(2)+(g.ver>p.intelligenceSuspicion?1:0),0,100);
+ o.al=C(o.al+(o.sup>p.allianceSupport?1:0)-(R.inf>p.allianceInfluence?1:0),0,100);
+ o.inv=C(o.inv+(o.oi>p.investigationIntelligence&&o.cr>p.investigationCredibility?1:0),0,100);
  const t=thr();if(t>oppositionRoundPressure.trustAbove)ap('sen-1');if(t>oppositionRoundPressure.additionalAbove)ap('sen-1 ver+1');return t}
 EV.push(
 {id:'pb1',c:'Opposition',t:'Padmé stellt die Vollmachten infrage',x:'Vor laufenden Holokameras fragt Senatorin Amidala, wann die Notstandsvollmachten enden – und wem der Krieg nützt.',w:g=>thr()>=18,ch:[
@@ -95352,12 +95354,13 @@ XT.ops=()=>Q2('<h3 data-untranslated>'+tr('Geheimoperationen','Covert operations
  '</p><h4 data-untranslated>'+tr('Laufende Operationen','Ongoing operations')+'</h4>'+activeOperations()+acl('op'));
 XT.sen=()=>senatePanel();
 XT.ivs=()=>Q2(`<h3>Ermittlungen</h3><p>Die Jedi ermitteln unabhängig, Padmé und Bail treiben die politische Untersuchung voran. Je mehr Beweise sich häufen, desto näher rückt die Entlarvung.</p>${bars([['ij','Ermittlung der Jedi'],['inv','Politische Ermittlung (Padmé &amp; Bail)']],g.o,'#c33')}<h3>Beweislage</h3>${bars(EVI.map((n,i)=>['e'+'abcdefg'[i],n]),g.o,'#c33')}${g.dl>0?`<p><i>Der Aufschub der Senatskommission wirkt noch ${g.dl} Runden.</i></p>`:''}${acl('iv')}`);
-function ivr(L){const o=g.o,R=g.R;if(g.dl>0){g.dl--;ap("inv-1");}
+const identityInvestigation={jediEvidence:100,commission:95,commissionEvidence:35,firstEvidence:40,secondEvidence:70,step:25};
+function ivr(L){const o=g.o,R=g.R,i=identityInvestigation;if(g.dl>0){g.dl--;ap("inv-1");}
  const up=(k,c)=>{if(c)o[k]=C(o[k]+1,0,100)};
  up('ea',g.S.doo<30||g.f.sd);up('eb',g.ver>25);up('ec',g.f.anschlag);up('ed',R.inf>70);up('ee',g.dt>0&&RI(2));up('ef',g.mis>50);up('eg',g.f.chip||R.klo>85);
  const av=['ea','eb','ec','ed','ee','ef','eg'].reduce((a,k)=>a+o[k],0)/7;
- o.ij=C(o.ij+Math.floor(av/25)+(g.ver>30?1:0)+(R.jed<50?RI(2):0),0,100);
- if(av>40)ap('ver+1');if(av>70)ap('ver+2');if(o.ij>=100||(o.inv>=95&&av>=35)){g.ver=100;L.push(o.ij>=100?'Die Jedi haben genug Beweise gesammelt.':'Die Senatskommission hat Sidious’ Identität aufgedeckt.');}}
+ o.ij=C(o.ij+Math.floor(av/i.step)+(g.ver>30?1:0)+(R.jed<50?RI(2):0),0,100);
+ if(av>i.firstEvidence)ap('ver+1');if(av>i.secondEvidence)ap('ver+2');if(o.ij>=i.jediEvidence||(o.inv>=i.commission&&av>=i.commissionEvidence)){g.ver=chancellorControlLimits.identity;L.push(o.ij>=i.jediEvidence?'Die Jedi haben genug Beweise gesammelt.':'Die Senatskommission hat Sidious’ Identität aufgedeckt.');}}
 /* Charaktere: Loyalität einiger Figuren liegt in g.cv, andere sind aus dem Spielstand abgeleitet */
 function oppositionCharacterLoyaltyFactors(save,id){
  const factors=[[['Gemeinsame politische Lage','Shared political position'],100-thr(save)]];
@@ -135543,6 +135546,31 @@ function knowledgeSenateSession(){
   knowledgeHtml(`Eine regulär ausgewählte Sitzung wird zum Misstrauensantrag, wenn das Senatsvertrauen unter ${limits.trustBelow} und die politische Bedrohung über ${limits.threatAbove} liegt. Verlierst du diese Abstimmung, endet dein Kanzleramt.`,
    `A regularly selected session becomes a no-confidence vote when Senate trust is below ${limits.trustBelow} and political threat is above ${limits.threatAbove}. Losing that vote ends your chancellorship.`)+'</p></section>';
 }
+function knowledgeOppositionDevelopment(){
+ const p=oppositionRoundPressure;
+ return '<p data-kc-opposition-round>'+knowledgeHtml(
+  `Bei der Rundenabrechnung gewinnt die Opposition je einen Punkt Rückhalt durch Vertrauen unter ${p.supportTrust}, Rückhalt der Bevölkerung unter ${p.supportPublic} oder aktive Notstandsvollmachten. Vertrauen über ${p.recoveryTrust} zusammen mit Rückhalt über ${p.recoveryPublic} zieht einen Punkt ab. Der Rückhalt im Senat ist eine Eigenschaft der Opposition. Die Sitzverteilung einer Abstimmung ergibt sich aus den einzelnen Delegationen.`,
+  `During settlement, opposition support gains one point for each of the following: Senate trust below ${p.supportTrust}, public support below ${p.supportPublic}, and active emergency powers. Senate trust above ${p.recoveryTrust} together with public support above ${p.recoveryPublic} subtracts one. Opposition support is a faction metric. Vote totals come from individual delegations.`)+'</p><p>'+
+  knowledgeHtml(`Jedi-Verdacht über ${p.credibilitySuspicion} und ein vermerkter Anschlag erhöhen die Glaubwürdigkeit jeweils um eins. Rückhalt der Bevölkerung über ${p.credibilityPublic} senkt sie um eins. Die Opposition sammelt null oder einen Informationspunkt pro Runde und einen weiteren bei Jedi-Verdacht über ${p.intelligenceSuspicion}. Rückhalt über ${p.allianceSupport} stärkt ihre Allianzen um eins. Einfluss über ${p.allianceInfluence} schwächt sie um eins. Ermittlungen steigen um eins, wenn Informationen über ${p.investigationIntelligence} und Glaubwürdigkeit über ${p.investigationCredibility} liegen.`,
+   `Jedi suspicion above ${p.credibilitySuspicion} and a recorded attack each add one credibility point. Public support above ${p.credibilityPublic} subtracts one. The opposition gathers zero or one intelligence point each turn and one more with Jedi suspicion above ${p.intelligenceSuspicion}. Support above ${p.allianceSupport} adds one alliance point. Influence above ${p.allianceInfluence} subtracts one. Investigations gain one point when intelligence exceeds ${p.investigationIntelligence} and credibility exceeds ${p.investigationCredibility}.`)+'</p>';
+}
+function knowledgePoliticalInfluence(){
+ return '<section data-kc-political-influence><h4>'+knowledgeHtml('Politischer Einfluss und Delegationen','Political influence and delegations')+'</h4>'+
+  '<p>'+knowledgeHtml('Politischer Einfluss ist ein eigener Spielwert. Einfluss verbessert die Erfolgsaussicht bei mehreren persönlichen Senatsaktionen und stützt die Haltung von Delegationen mit Interesse an Macht. Andere Delegationen reagieren etwa auf Versorgung, Frieden oder militärische Stärke. Prüfe deshalb Interesse, persönliche Haltung und Freigabe der gewählten Delegation.',
+   'Political influence is a separate metric. Influence improves the chances of several personal Senate actions and shifts delegates interested in power toward support. Other delegations respond to factors such as relief, peace, or military strength. Check the selected delegation’s interests, personal stance, and eligibility.')+'</p>'+
+  '<p>'+knowledgeHtml(`Einfluss über ${oppositionRoundPressure.allianceInfluence} senkt bei der Abrechnung die Allianzen der Opposition um einen Punkt und erhöht gleichzeitig die einschlägige Beweisspur. Einfluss kann also helfen, Stimmen zu gewinnen und zugleich die Ermittlungen belasten. Auch die Freigabe von Order 66 prüft den politischen Einfluss.`,
+   `Influence above ${oppositionRoundPressure.allianceInfluence} subtracts one opposition alliance point at settlement and increases the corresponding evidence trail. Influence can therefore help win votes while increasing investigative pressure. Order 66 also checks political influence.`)+'</p></section>';
+}
+function knowledgeIdentityInvestigations(){
+ const i=identityInvestigation;
+ return '<section data-kc-identity-investigations><h4>'+knowledgeHtml('Ermittlungen und Enttarnung','Investigation and exposure')+'</h4>'+
+  '<p>'+knowledgeHtml('Jedi-Ermittlung, politische Ermittlung und Jedi-Verdacht sind getrennte Werte. Das Spiel führt sieben Beweisspuren, etwa Verbindungen zu den Separatisten, verdächtige Vorfälle, politische Macht und die Kontrolle über die Klonarmee. Die Ermittlung der Jedi verwendet den Durchschnitt dieser Spuren, den aktuellen Verdacht und das Vertrauen der Jedi.',
+   'Jedi investigation, political investigation, and Jedi suspicion are separate metrics. The game tracks seven lines of evidence, including ties to the Separatists, suspicious incidents, political power, and control of the clone army. Jedi investigation uses the average of these trails, current suspicion, and Jedi trust.')+'</p>'+
+  '<p>'+knowledgeHtml(`Pro ${i.step} durchschnittlichen Beweispunkten steigt die Jedi-Ermittlung um einen Punkt. Ein Beweisdurchschnitt über ${i.firstEvidence} erhöht den Verdacht zusätzlich um eins, über ${i.secondEvidence} kommen zwei weitere Punkte hinzu. Die Identität wird bei ${i.jediEvidence} Jedi-Ermittlung oder bei mindestens ${i.commission} politischer Ermittlung zusammen mit mindestens ${i.commissionEvidence} durchschnittlichen Beweispunkten aufgedeckt. Bei Enttarnung setzt die Kampagne den Verdacht auf ${chancellorControlLimits.identity}. `,
+   `Every ${i.step} points of average evidence adds one Jedi investigation point. Average evidence above ${i.firstEvidence} adds one suspicion point and above ${i.secondEvidence} adds two more. Exposure occurs at ${i.jediEvidence} Jedi investigation or when political investigation reaches at least ${i.commission} with average evidence at least ${i.commissionEvidence}. Exposure sets suspicion to ${chancellorControlLimits.identity}.`)+'</p>'+
+  '<p>'+knowledgeHtml('Eine vorübergehend gebremste Kommission verliert pro Runde einen politischen Ermittlungspunkt. Die eigenständige Jedi-Prüfung läuft weiter. Vergleiche die öffentlich sichtbaren Werte im Ermittlungsbildschirm und die Folgen einer bereits ausgewerteten Aktion im Protokoll.',
+   'A delayed commission loses one point of political investigation per turn. The independent Jedi check continues. Compare visible metrics on the Investigations screen and recorded outcomes in the log.')+'</p></section>';
+}
 function knowledgeOppositionThreat(){
  const b=oppositionCoalitionBonus;
  const names={
@@ -135581,7 +135609,7 @@ function knowledgeSenateRules(id){
    `A regular end check removes the Chancellor if Senate trust is at most ${limit.confidence}. With political threat at ${limit.opposition} or above, Senate trust below ${limit.oppositionConfidence} is sufficient.`)+'</p>'+
   '<p>'+knowledgeHtml('Die Meldungszentrale kann schon vor dem Ende eine Warnung anzeigen. Prüfe deshalb gleichzeitig Senatsvertrauen und politische Bedrohung.',
    'The notification center may warn you before the campaign ends. Review Senate trust and political threat together.')+'</p>'+knowledgeOppositionThreat()+'</section>'+
-  (id==='help-trust'?knowledgeSenateTrustWorkflow():'');
+  (id==='help-trust'?knowledgeSenateTrustWorkflow():knowledgeOppositionDevelopment()+knowledgePoliticalInfluence());
 }
 function knowledgeCreditLossWorkflow(){
  return '<section data-kc-credit-loss><h4>'+knowledgeHtml('Einen Creditverlust zuordnen','Trace a credit loss')+'</h4><ol>'+
@@ -136292,6 +136320,7 @@ function knowledgeRuleMarkup(id,entry){
   (id==='help-credits'?knowledgeCreditLossWorkflow():'');
  if(id==='faction-reference')return knowledgeFactionWorkflow();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
+ if(id==='identity-guide'||id==='investigation-guide')return knowledgeIdentityInvestigations();
  if(id==='loan-guide')return knowledgeFiscalCreditFormula()+knowledgeLoanContracts()+knowledgeDebtSettlement();
  if(id==='power-guide')return knowledgeImperialPowerFormula();
  if(id==='settings-guide')return knowledgeSettingsDirectory();
