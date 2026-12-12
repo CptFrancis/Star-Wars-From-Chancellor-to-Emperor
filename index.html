@@ -118749,6 +118749,7 @@ function fiscalLedger(f,s=g){
 function fiscalArrears(a){return Object.values(a.arrears).reduce((sum,n)=>sum+fiscalAmount(n),0)}
 function fiscalPrincipal(a){return a.loans.reduce((sum,d)=>sum+fiscalAmount(d.principal),0)}
 const fiscalCrisisThresholds={severe:2,insolvency:4,collapse:7,collapseStability:25};
+const fiscalStressLimits={cashFloor:100,cashShare:.25,expenseFactor:1.1,recoveryTurns:3};
 function fiscalLoanInterest({principal,rate}){return Math.ceil(principal*rate);}
 const fiscalRatingGrades=['D','CCC','B','BB','BBB','A','AA','AAA'];
 const fiscalRatingCutoffs=[12,25,38,51,64,76,88];
@@ -118771,12 +118772,12 @@ function fiscalModel(f,s=g){
  const rating=fiscalRatingFor(score);
  const limit=Math.round(Math.max(0,revenue*(fiscalLimitFactors.baseline+score/fiscalLimitFactors.scoreDivisor)/(DF[s.d]?.m||1)));
  const headroom=a.insolvency?.status==='open'?0:Math.max(0,limit-debt);
- let stage=cash<=0?2:cash<Math.max(100,revenue*.25)||expenses>revenue*1.1?1:0;
+ let stage=cash<=0?2:cash<Math.max(fiscalStressLimits.cashFloor,revenue*fiscalStressLimits.cashShare)||expenses>revenue*fiscalStressLimits.expenseFactor?1:0;
  if(debt>0)stage=Math.max(stage,3);
  if(a.pressure>=fiscalCrisisThresholds.severe&&(arrears>0||debt>revenue||cash<=0))stage=Math.max(stage,4);
  if(a.pressure>=fiscalCrisisThresholds.insolvency&&arrears>0&&cash<=0)stage=5;
  if(a.pressure>=fiscalCrisisThresholds.collapse&&stage===5&&stability<=fiscalCrisisThresholds.collapseStability)stage=6;
- if(a.recovery>0&&a.recovery<3&&stage<4)stage=Math.max(stage,1);
+ if(a.recovery>0&&a.recovery<fiscalStressLimits.recoveryTurns&&stage<4)stage=Math.max(stage,1);
  return {cash,available:Math.max(0,cash),overdraft,principal,arrears,debt,revenue,expenses,stability,score,rating,ratingFactors,limit,headroom,stage};
 }
 function fiscalRecord(f,title,details={}){
@@ -134011,7 +134012,8 @@ const knowledgeReference={
  units:['people',['Verbände und Organisationen','Units and organizations'],expansionGuide],
  hierarchy:['people',['Rangpyramiden','Rank pyramids'],hierarchyGuide],
  factions:['galaxy',['Galaktische Fraktionen','Galactic factions'],galacticHandbook],
- banking:['economy',bankingTitle,bankingHandbook],finance:['economy',fiscalHeading,fiscalHandbook],
+ banking:['economy',bankingTitle,root=>{bankingHandbook(root);root.insertAdjacentHTML('beforeend',knowledgeBankingSites());}],
+ finance:['economy',fiscalHeading,root=>{fiscalHandbook(root);root.insertAdjacentHTML('beforeend',knowledgeBudgetCycle()+knowledgeFiscalCrisis());}],
  communications:['people',['Kommunikation','Communications'],holoHandbook],
  'military-command':['military',['Militärisches Oberkommando','Military High Command'],warHandbook],
  characters:['reference',['Charakterdossiers','Character dossiers'],root=>renderEncyclopedia(root,true)],
@@ -135312,6 +135314,55 @@ function knowledgeTreasuryRules(){
   '</dl><p>'+knowledgeHtml('Die Kasse und freie Kreditlinie sind getrennte Größen. Eine verfügbare Finanzierung erhöht die Kasse erst, wenn sie im Spiel abgeschlossen wird.',
    'Cash and unused credit are separate. Available financing increases cash only after the financing is completed in the game.')+'</p></section>';
 }
+function knowledgeBudgetCycle(){
+ const categories=Object.values(fiscalCategories).map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('');
+ const imperial=handbookMode==='full'||Boolean(inG&&g?.im?.on);
+ return '<section data-kc-budget-cycle><h4>'+knowledgeHtml('Wie eine Abrechnung zustande kommt','How settlement is calculated')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Im republikanischen Teil kommt das Grundeinkommen beider Seiten aus Wirtschaftskraft und Bevölkerung beziehungsweise den kontrollierten Systemen. Dazu kommen Gebietseinnahmen sowie gegebenenfalls Steuerzuschlag und Handelsbonus.',
+   'In the Republic era, base revenue for both sides comes from economic strength and population support or system control, respectively. Territorial revenue and any tax and trade bonuses are added.')+'</li>'+
+  (imperial?'<li>'+knowledgeHtml('Im Imperium setzt sich das Grundeinkommen aus Steuern, planetarer Produktion und Handel zusammen. Korruption erscheint auf der Kostenseite.',
+   'Imperial base revenue comes from taxes, planetary production and trade. Corruption appears on the expense side.')+'</li>':'')+
+  '<li>'+knowledgeHtml('Die Abrechnung rechnet jede Ausgabe mit Budgetvorgaben, Prüfung und Beschaffungsunterstützung hoch oder herunter. Danach sortiert sie Verpflichtungen nach Zahlungspriorität und ordnet den Schuldendienst entsprechend ein.',
+   'Settlement adjusts each expense for budget rules, audits and procurement support. It then sorts obligations by payment priority and schedules debt service accordingly.')+'</li>'+
+  '<li>'+knowledgeHtml('Geplant, fällig und bezahlt können verschiedene Beträge sein. Bei einer Finanzkrise können Ausgaben zurückgestellt werden. Nicht gedeckte fällige Zahlungen erscheinen als Rückstand. Die Vorhersage nutzt die aktuelle Grundlage für die nächste Runde.',
+   'Planned, due and paid amounts can differ. In a financial crisis, some spending may be suspended. Unpaid amounts that are already due become arrears. The forecast uses current information for the next turn.')+'</li></ol>'+
+  '<details><summary>'+knowledgeHtml('Ausgabengruppen des Spiels','Expense categories used by the game')+'</summary><ul>'+categories+'</ul></details></section>';
+}
+function knowledgeFiscalCrisis(){
+ const t=fiscalCrisisThresholds,s=fiscalStressLimits;
+ const conditions=[
+  ['Keine der schlechteren Bedingungen greift.','None of the more severe conditions applies.'],
+  [`Liquidität unter dem größeren Wert aus ${s.cashFloor} Credits und ${localizedPercent(Math.round(s.cashShare*100))} der Einnahmen, Ausgaben über ${localizedPercent(Math.round(s.expenseFactor*100))} der Einnahmen oder eine laufende Erholung unter ${s.recoveryTurns} Runden.`,
+   `Cash below the greater of ${s.cashFloor} credits or ${localizedPercent(Math.round(s.cashShare*100))} of revenue, expenses above ${localizedPercent(Math.round(s.expenseFactor*100))} of revenue, or an ongoing recovery of fewer than ${s.recoveryTurns} turns.`],
+  ['Der Saldo ist höchstens null.','The balance is zero or lower.'],
+  ['Offene Kredite, Rückstände oder Überziehung.','Outstanding loans, arrears or overdraft.'],
+  [`Finanzdruck mindestens ${t.severe}, außerdem Rückstände, Gesamtschulden über den Einnahmen oder ein Saldo von höchstens null.`,
+   `Fiscal pressure of at least ${t.severe}, plus arrears, total debt greater than revenue or a balance of zero or lower.`],
+  [`Finanzdruck mindestens ${t.insolvency}, Rückstände und ein Saldo von höchstens null.`,
+   `Fiscal pressure of at least ${t.insolvency}, arrears and a balance of zero or lower.`],
+  [`Zahlungsunfähig, Finanzdruck mindestens ${t.collapse} und Stabilität höchstens ${t.collapseStability}.`,
+   `Insolvency, fiscal pressure of at least ${t.collapse}, and stability of ${t.collapseStability} or lower.`]
+ ];
+ const options=[
+  ['release',['Gibt vorhandene Rücklagen als Credits in derselben Kasse frei.','Releases existing reserves as credits in the same treasury.']],
+  ['priority',['Verschiebt die Reihenfolge der Zahlungen bei der nächsten Abrechnung.','Reorders payments for the next settlement.']],
+  ['defer',['Kann eine geeignete Rate verschieben und erhöht die späteren Zinsen.','Can postpone an eligible instalment and increases future interest.']],
+  ['insolvency',['Eröffnet die Aufsicht nach Freigabe. Der Kreditspielraum fällt auf null.','Opens supervision after approval. Available credit headroom drops to zero.']]
+ ];
+ return '<section data-kc-fiscal-crisis><h4>'+knowledgeHtml('Finanzdruck und Krisenstufen','Fiscal pressure and crisis stages')+'</h4>'+
+  '<p>'+knowledgeHtml('Die Abrechnung erhöht den Finanzdruck bei Rückständen, leerer Kasse mit Schulden oder übermäßiger Verschuldung. Ohne anhaltende Belastung sinkt er. Bei mehreren passenden Bedingungen gilt die schwerste Stufe.',
+   'Settlement raises fiscal pressure when there are arrears, an empty treasury with debt, or excessive debt. Pressure falls when the strain clears. The most severe applicable stage takes precedence.')+'</p>'+
+  knowledgeRuleTable([['Stufe','Stage'],['Bedingung','Condition']],fiscalStages.map((label,i)=>[tr(...label),tr(...conditions[i])]))+
+  '<h4>'+knowledgeHtml('Verfügbare Maßnahmen prüfen','Review available responses')+'</h4>'+
+  knowledgeRuleTable([['Maßnahme','Response'],['Auswirkung','Effect']],options.map(([id,text])=>[tr(...fiscalNames[id]),tr(...text)]))+'</section>';
+}
+function knowledgeBankingSites(){
+ return '<section data-kc-banking-sites><h4>'+knowledgeHtml('Standorte des Bankenclans','Banking Clan facilities')+'</h4>'+
+  knowledgeRuleTable([['Standort','Facility'],['Aufgabe','Role'],['Basisgebühr','Base fees'],['Grundunterhalt','Base upkeep']],
+   bankingSites.map(([,name,role,fees,upkeep])=>[name,tr(...role),fees,upkeep]))+
+  '<p>'+knowledgeHtml('Integrität, Schließung und Bedrohung verändern die tatsächlichen Einnahmen. Wachen und Finanzaufsicht beeinflussen die laufenden Ausgaben. Die Tabelle zeigt Grundwerte aus dem Standortregister.',
+   'Integrity, closure and local threats affect actual revenue. Guards and financial oversight affect operating costs. The table shows base values from the facility register.')+'</p></section>';
+}
 function knowledgeTreatyDirectory(){
  const publicTypes=Object.entries(galacticPactLabels).filter(([id])=>handbookMode==='full'||!galacticPactSecret('rep',id));
  const credibilityLabel=kind=>galacticCommitmentKinds.has(kind)?tr('Vertragstreue wird erfasst','Commitment is tracked'):tr('Je nach Angebot','Depends on the offer');
@@ -135510,7 +135561,7 @@ function knowledgeRuleMarkup(id,entry){
  if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
  if(['help-campaign','victory','defeat','phases-guide'].includes(id))return knowledgeEndingRules();
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
- if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules();
+ if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
  if(id==='loan-guide')return knowledgeFiscalCreditFormula();
  if(id==='power-guide')return knowledgeImperialPowerFormula();
