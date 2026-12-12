@@ -112250,7 +112250,13 @@ function warCommandContribution(o,actual,explain=false){
  const team=expansionTeamBonus(o,actual);
  return {lead,staff,assistance,team,value:Math.round((lead?.points??0)+assistance+team)};
 }
+const warForecastRules={
+ baseline:48, minimum:6, maximum:91, specialtyLimit:82,
+ exactError:4, freshError:7, oldError:15, unknownError:23,
+ lowMinimum:4, lowMaximum:94, highMinimum:7, highMaximum:96
+};
 function warEstimate(o,actual=false,explain=false){
+ const forecast=warForecastRules;
  const [fleet,ground]=warMetrics(o.faction),type=o.type, plan=warPlans[o.plan], rules=warRules[o.rules];
  const intel=warIntel(o);
  const separateBase=o.faction==='imp'&&type==='base';
@@ -112285,13 +112291,15 @@ function warEstimate(o,actual=false,explain=false){
    (type==='raid'?(warRegionalRules[o.doctrine??warRegionalDoctrine(o.faction)]?.attack??0):0)),
   ...(coordination?{coordination}:{}),...(assessment?{assessment}:{}),...(funding?{funding}:{}),...(interference?{interference:-interference}:{}), situation:Math.round(deployment+(o.momentum??0))
  };
- const estimate=48+Object.values(factors).reduce((a,b)=>a+b,0);
+ const estimate=forecast.baseline+Object.values(factors).reduce((a,b)=>a+b,0);
  // Class roles help a contestable operation without crowding out command close to the success cap.
- const specialty=Math.min(Math.round(warShipCombatBonus(o)),Math.max(0,82-estimate));
+ const specialty=Math.min(Math.round(warShipCombatBonus(o)),Math.max(0,forecast.specialtyLimit-estimate));
  factors.strength+=specialty;
- const value=C(estimate+specialty,6,91);
- const degree=separateBase?(baseKnown?7:23):intel.exact?4:intel.fresh?7:intel.found?15:23;
- return {value,low:Math.round(C(value-degree,4,94)),high:Math.round(C(value+degree,7,96)),factors,...(explain?{command}:{}),defender,defenderRank:defenderGrade?.id,degree,defense,known:separateBase?baseKnown:intel.exact||intel.fresh};
+ const value=C(estimate+specialty,forecast.minimum,forecast.maximum);
+ const degree=separateBase?(baseKnown?forecast.freshError:forecast.unknownError):
+  intel.exact?forecast.exactError:intel.fresh?forecast.freshError:intel.found?forecast.oldError:forecast.unknownError;
+ return {value,low:Math.round(C(value-degree,forecast.lowMinimum,forecast.lowMaximum)),
+  high:Math.round(C(value+degree,forecast.highMinimum,forecast.highMaximum)),factors,...(explain?{command}:{}),defender,defenderRank:defenderGrade?.id,degree,defense,known:separateBase?baseKnown:intel.exact||intel.fresh};
 }
 const warDurationRules={
  conquestBase:4, importanceWeight:.56, majorThreshold:9, majorExtra:2,
@@ -112919,7 +112927,9 @@ function warFundingAttrition(stock,budgetPenalty){
  return stock<warSupplyThresholds.slow?budgetPenalty*.025:0;
 }
 const warIsBattle=o=>warTaking(o.type)&&o.plan!=='diplomacy'||['defend','fleet','base','blockade','unrest','jedi','raid'].includes(o.type);
-const warResolutionChance=(chance,terms=false)=>C(chance+(terms?12:0),6,94);
+const warResolutionRules={minimum:6,maximum:94,termsBonus:12};
+const warResolutionChance=(chance,terms=false)=>C(chance+(terms?warResolutionRules.termsBonus:0),
+ warResolutionRules.minimum,warResolutionRules.maximum);
 const warPartialOutcomeMargin=13;
 const warEstimatedFailure=chance=>Math.max(0,100-warPartialOutcomeMargin-warResolutionChance(chance));
 function warResupplyQuote(o){
@@ -134507,6 +134517,27 @@ function openHandbook(id=handbookChapter,context=null,onDismiss=null,entry='',al
 
 
 const knowledgeExamples={
+ 'operation-resolution':{
+  articles:['operations-guide','formula-reference'],
+  title:['Militärauswertung nachvollziehen','Explore military resolution'],
+  presets:[
+   [['Mittlere Erfolgsschwelle','Mid-range success threshold'],[50,'no']],
+   [['Vereinbarte Bedingungen','Agreed terms'],[50,'yes']],
+   [['Am oberen Limit','At the upper limit'],[91,'yes']]
+  ],
+  fields:()=>[['Vorgegebener Chancenwert','Example chance value',0,100],['Vereinbarte Bedingungen','Agreed terms',[
+   ['no',tr('Nein','No')],['yes',tr('Ja','Yes')]
+  ]]],
+  calculate([chance,terms]){
+   const success=warResolutionChance(chance,terms==='yes');
+   const partial=Math.min(warPartialOutcomeMargin,100-success);
+   return [[['Erfolgsschwelle','Success threshold'],success+' %'],
+    [['Spanne für Teilerfolg oder Patt','Partial or stalemate range'],partial+' %'],
+    [['Unterhalb der Teilerfolgsspanne','Below the partial range'],(100-success-partial)+' %']];
+  },
+  details:['Der Schätzwert dient hier als fiktive Eingabe. In der Kampagne arbeitet die Auswertung mit der tatsächlichen Lage und einem Zufallswert. Eine Pattsituation kann eine weitere Entscheidung öffnen.',
+   'The estimate here is fictional input. Campaign resolution uses the actual situation and a random draw. A stalemate may open another decision.']
+ },
  'operation-cost':{
   articles:['operations-guide','cost-reference'],
   title:['Militärauftrag kalkulieren','Estimate an operation cost'],
@@ -135089,6 +135120,23 @@ function knowledgeRuleTable(headers,rows){
   rows.map(row=>'<tr><th scope="row">'+guideEscape(row[0])+'</th>'+row.slice(1).map(value=>'<td>'+guideEscape(value)+'</td>').join('')+
    '</tr>').join('')+'</tbody></table></div>';
 }
+function knowledgeWarChanceRules(){
+ const f=warForecastRules,r=warResolutionRules;
+ const uncertainty=[
+  [['Genau bekannt','Exactly known'],f.exactError],
+  [['Aktuelle Aufklärung oder bekannter Stützpunkt','Current intelligence or known base'],f.freshError],
+  [['Älterer Bericht','Older report'],f.oldError],
+  [['Unbekannt','Unknown'],f.unknownError]
+ ];
+ return '<section data-kc-war-probability><h4>'+knowledgeHtml('Planung und Auswertung','Planning and resolution')+'</h4><p>'+
+  knowledgeHtml(`Der Planer startet bei ${f.baseline} und addiert die Beiträge aus Kräften, Führung, Verteidigung, Planung und der sichtbaren Lage. Der Zentralwert liegt zwischen ${f.minimum} und ${f.maximum}. Der zusätzliche Beitrag von Schiffsklassen ist begrenzt und entfällt ab dem Ausgangswert ${f.specialtyLimit}.`,
+   `The planner starts at ${f.baseline} and adds contributions from forces, command, defense, planning and the visible situation. The central value ranges from ${f.minimum} to ${f.maximum}. The additional ship-class contribution is capped and stops at a starting estimate of ${f.specialtyLimit}.`)+'</p>'+
+  knowledgeRuleTable([['Aufklärung','Intelligence'],['Abweichung je Seite','Variation per side']],uncertainty.map(([label,value])=>[tr(...label),'±'+value]))+
+  '<p>'+knowledgeHtml(`Die Untergrenze der angezeigten Spanne liegt zwischen ${f.lowMinimum} und ${f.lowMaximum}, die Obergrenze zwischen ${f.highMinimum} und ${f.highMaximum}.`,
+   `The bottom of the display range is bounded to ${f.lowMinimum}–${f.lowMaximum}; the top is bounded to ${f.highMinimum}–${f.highMaximum}.`)+'</p>'+
+  '<p>'+knowledgeHtml(`Bei der Auswertung liegt die Erfolgsschwelle zwischen ${r.minimum} und ${r.maximum}. Vereinbarte Bedingungen erhöhen den Ausgangswert vor der Begrenzung um ${r.termsBonus} Punkte. Bis ${warPartialOutcomeMargin} Punkte darunter kann es zu einem Teilerfolg oder einer Pattsituation kommen.`,
+   `Resolution bounds the success threshold to ${r.minimum}–${r.maximum}. Agreed terms add ${r.termsBonus} points before the bound. A result up to ${warPartialOutcomeMargin} points below the threshold may yield a partial outcome or stalemate.`)+'</p></section>';
+}
 function knowledgeWarCostRules(){
  const rate=warPriceRates;
  return '<section data-kc-war-costs><h4>'+knowledgeHtml('Militärische Kosten und Sonderfälle','Military costs and exceptions')+'</h4><ul>'+
@@ -135118,12 +135166,10 @@ function knowledgeFormulaArticle(){
   [['Aufdeckungsrisiko verdeckter Aktionen','Covert action exposure risk'],['Das Spiel addiert den Risikobeitrag der Einsatzleitung zum Grundrisiko und begrenzt das Ergebnis auf 0 bis 90 %. Erfolg und Entdeckung werden getrennt ausgewertet.','The game adds the commander’s risk modifier to base exposure risk, then caps it at 0–90%. Success and discovery are resolved separately.'],'covert-guide'],
   [['Zahlungsbetrag und Überziehung','Payment and authorized overdraft'],['Eine Abrechnung zahlt höchstens den fälligen Betrag. Wirklich zahlbar ist der Kassenbestand plus gegebenenfalls erlaubter Überziehungsrahmen, mindestens null. Ein unbeglichener Teil kann als Rückstand verbleiben.','A settlement pays at most the amount due. The amount payable is cash plus any permitted overdraft allowance, floored at zero. An unpaid portion can remain in arrears.'],'liquidity-guide'],
   [['Schätzung verdeckter Aktionen','Covert action estimate'],['Zur Grundchance addiert das Spiel den Mittelbeitrag (verfügbare Mittel nach Kosten ÷ 6000, begrenzt auf −6 bis +7 Prozentpunkte), die Bilanz vergangener Einsätze (1,2 Prozentpunkte je Nettoerfolg, begrenzt auf ±9), Amtshilfe und den Vorteil der Leitung. Das Resultat wird auf 5–95 % begrenzt.','The game adds the resource contribution (funds after costs ÷ 6000, capped at −6 to +7 percentage points), track record (1.2 points per net success, capped at ±9), office support and command modifiers to the base chance. The result is capped at 5–95%.'],'covert-guide'],
-  [['Militärische Erfolgsspanne','Military forecast range'],['Die Planung startet bei 48 und addiert unter anderem Kräfte, Führung, Verteidigung, Planung und Versorgung. Spezialisierte Schiffe können die Schätzung erhöhen. Der Zentralwert liegt zwischen 6 und 91. Die Bandbreite richtet sich nach der Aufklärung und ist kein garantierter Ausgang.','Planning starts at 48 and adds forces, command, defense, planning and supply, among other factors. Specialist ships may improve the estimate. The central value is capped at 6–91. The range reflects intelligence quality and does not guarantee an outcome.'],'operations-guide'],
   [['Politische Bedrohung','Political threat'],['Der Grundwert addiert 30 % des Senatsrückhalts, 20 % der Glaubwürdigkeit, 15 % der Informationen der Opposition, 20 % der Allianzen und 11 % der Ermittlungen. Der Zusatz beträgt 4 % der Summe aus Senatsrückhalt und Allianzen oberhalb von 35, höchstens vier Punkte. Das Spiel begrenzt das Ergebnis auf 0–100 und rundet es.','Add 30% of Senate support, 20% of credibility, 15% of opposition intelligence, 20% of alliances and 11% of investigations. Add 4% of combined Senate support and alliances above 35, capped at four points. The game caps the result at 0–100 and rounds it.'],'help-threat'],
-  [['Auswertung eines Militäreinsatzes','Military operation resolution'],['Bei der Auswertung liegt die Erfolgsschwelle zwischen 6 und 94. Vereinbarte Bedingungen erhöhen den Ausgangswert um zwölf Punkte. Ein Ergebnis bis 13 Punkte unter der Schwelle kann als Teilerfolg oder Pattsituation enden. Der individuelle Ausgang steht in der Planung noch nicht fest.','Resolution caps the success threshold at 6–94. Agreed terms add twelve points before that cap. A result up to thirteen points below the threshold can yield a partial result or stalemate. Planning does not determine the individual outcome.'],'operations-guide'],
   [['Machtverhältnis der Klonkriege','Clone Wars power balance'],['Der Grundwert 20 erhält 0,6 × Frontlage, 0,13 × Differenz der Militärstärken, 0,08 × Differenz der Wirtschaftsstärken und 12 × Differenz der kontrollierten Kernsysteme ÷ Gesamtzahl der Kernsysteme. Das Spiel begrenzt den Anteil auf 0–100 und rundet ihn.','The baseline 20 receives 0.6 × front balance, 0.13 × military difference, 0.08 × economic difference, and 12 × difference in controlled core systems ÷ total core systems. The result is capped at 0–100 and rounded.'],'power-guide']
  ];
- return knowledgeWarCostRules()+formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
+ return knowledgeWarCostRules()+knowledgeWarChanceRules()+formulas.map(([label,body,id])=>'<details><summary>'+knowledgeHtml(...label)+'</summary><p>'+knowledgeHtml(...body)+'</p>'+
   knowledgeLink(id,guideLabel(knowledgeTopics.get(id).title))+'</details>').join('');
 }
 function knowledgeEncyclopediaTable(id){
