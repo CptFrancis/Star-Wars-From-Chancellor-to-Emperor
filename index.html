@@ -117262,6 +117262,7 @@ function holoLocation(id){
  const where=atlasSystemIds.get(atlasNameKey(f.where||''));
  return where??({vader:holoSeat(),krennic:atlasSystemIds.get(atlasNameKey('Scarif')),grand:atlasSystemIds.get(atlasNameKey('Nur')),pryce:atlasSystemIds.get(atlasNameKey('Lothal'))})[id]??null;
 }
+const holoSignalThresholds={remote:20,commands:45,stable:68};
 function holoContact(id,viewer=activeFaction()){
  const f=warAllegiance(id),p=g.warfare?.people?.[id],figure=g.im.c?.figures[id];
  const operation=g.warfare?.operations.find(o=>o.faction===f&&warActive(o)&&warTeam(o).includes(id));
@@ -117299,7 +117300,8 @@ function holoContact(id,viewer=activeFaction()){
  const signal=denied?0:C(100+relay-Math.round(warBetween(holoSeat(),world)/35)-(local?.b?29:0)-
   (support>=65?17:0)-(reason==='battle'?39:0)-(reason==='secret'?30:0)-(reason==='travel'||reason==='returning'?22:0)-
   (reason==='injured'?40:0)-(g.im.on&&g.im.c.rebels.infiltration>=70?14:0),0,100);
- const connection=signal<20?'blocked':signal<45?'interference':signal<68?'weak':'ready';
+ const limits=holoSignalThresholds;
+ const connection=signal<limits.remote?'blocked':signal<limits.commands?'interference':signal<limits.stable?'weak':'ready';
  const left=operation?.status==='retreat'?Math.max(0,operation.returnAt-g.r):operation?.handover&&operation.lead===id?Math.max(0,operation.handover.until-g.r):
   reason==='travel'&&operation?Math.max(1,warArrivalStep(operation)-operation.counted):
   operation?Math.max(1,operation.duration-operation.counted):
@@ -117308,7 +117310,7 @@ function holoContact(id,viewer=activeFaction()){
  const sector=office?.side===viewer&&galacticAvailableSectorOffice(office)?office:null;
  return {id,f,figure,world,rank,reason,connection,signal,operation,legacy,job,sector,advisor:hiddenAdvisor?null:advisor,target,left,security,heldBy,viewer,visible:identity,
   profileRestricted:affiliationRestricted,
-  personal:reason==='local',remote:!denied&&signal>=20,commands:!denied&&!covert&&reason!=='injured'&&signal>=45};
+  personal:reason==='local',remote:!denied&&signal>=limits.remote,commands:!denied&&!covert&&reason!=='injured'&&signal>=limits.commands};
 }
 function holoAudienceAllowed(row){
  if(!row?.[1])return true;
@@ -117828,7 +117830,7 @@ function holoOpen(id,kind='holo',callId=0,resume=false){
   if(holoPending?.contact.id===id)return;
   if(!c.visible||holoAccessLost(c,c.f))return;
   holoStartDial(c,()=>holoCallContact(id),()=>holoConnect(id,kind),()=>holoOpen(id,kind));
-  if(!c.remote&&holoPending?.contact.id===id)holoDialFailure(holoPending,c.signal<20&&!['dead','captured','missing'].includes(c.reason)?c.connection:c.reason);
+  if(!c.remote&&holoPending?.contact.id===id)holoDialFailure(holoPending,c.signal<holoSignalThresholds.remote&&!['dead','captured','missing'].includes(c.reason)?c.connection:c.reason);
   return;
  }
  if(holoPending)holoCancelDial(holoPending);
@@ -135610,6 +135612,37 @@ function knowledgeContactDirectory(){
   knowledgeHtml('Auch Standort, Einsatz, Erholung und Signalqualität können die Gesprächswege einschränken. Vergleiche die freigeschalteten Schaltflächen im Profil.',
    'Location, assignments, recovery and signal quality can also limit contact methods. Compare the enabled buttons in the profile.')+'</p></section>';
 }
+function knowledgeHologramWorkflow(){
+ const levels=holoSignalThresholds;
+ const minimums=[0,levels.remote,levels.commands,levels.stable,101];
+ const statuses=['blocked','interference','weak','ready'];
+ const rows=statuses.map((id,index)=>[holoText(id),minimums[index]+'–'+(minimums[index+1]-1)]);
+ return '<section data-kc-hologram-workflow><h4>'+knowledgeHtml('Anrufen, antworten und Gespräch beenden','Placing, answering and ending calls')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Öffne Kommunikation oder das Charakterprofil. Wähle einen verfügbaren Kontakt deiner spielbaren Fraktionen. Prüfe den sichtbaren Aufenthaltsort und ob ein persönliches Gespräch oder ein Hologramm angeboten wird. Vertrauliche Kanäle können Orts- und Auftragsangaben begrenzen.',
+   'Open Communications or the character profile. Choose an available contact from your playable factions. Check the visible location and whether an in-person meeting or hologram is offered. Secure channels can restrict location and assignment details.')+'</li>'+
+  '<li>'+knowledgeHtml('Ein ausgehender Hologrammanruf zeigt während des Verbindungsaufbaus eine Warteanzeige. Bei aktivierten Effekten ist sie animiert. Die normale Wartezeit beträgt '+localizedNumber(holoDialDuration/1000)+' Sekunden. Zu Beginn und am Ende prüft das Spiel die Erreichbarkeit. Du kannst abbrechen oder nach einem Fehler erneut anrufen. Während einer laufenden Antwortfrist stehen neue Anrufe nicht zur Verfügung.',
+   'An outgoing hologram call shows a waiting screen during connection. It is animated when effects are enabled. The normal connection delay is '+localizedNumber(holoDialDuration/1000)+' seconds. The game checks availability at the beginning and again at the end. You can cancel or retry after a failure. New calls are unavailable during a live response deadline.')+'</li>'+
+  '<li>'+knowledgeHtml('Eingehende Berichte und Anfragen findest du in der Kommunikationsübersicht. Nimm sie an oder lehne sie ab. Meldungen und Anfragen niedriger Dringlichkeit kannst du zurückstellen. Wenn die Frist abläuft oder der Anlass entfällt, kann der Anruf geschlossen werden.',
+   'Find incoming reports and requests in Communications. Accept or decline them, or defer low-urgency information and requests. A call may close when its deadline expires or the underlying issue is resolved.')+'</li>'+
+  '<li>'+knowledgeHtml('Das Hologramm zeigt die Figur, ihre Aussage und verfügbare Gesprächsoptionen. Einfache Berichte lösen keinen Auftrag aus. Angebotene Beratungen, Rückrufe und Eingriffe hängen von Rolle, Signal und Lage ab. Bestätige eine Maßnahme gesondert. Die Kommunikation erfasst Gesprächsverlauf, Aktionen und Verbindungsstatus für die sichtberechtigte Seite.',
+   'The hologram shows the character, their statement and available conversation options. A report alone does not issue an order. Advice, recalls and interventions depend on the role, signal and situation. Confirm any action separately. Communications records the transcript, actions and connection status for the authorized side.')+'</li></ol>'+
+  '<details data-kc-holo-thresholds><summary>'+knowledgeHtml('Signalbereiche und Freigabe','Signal ranges and access')+'</summary>'+
+  knowledgeRuleTable([['Verbindung','Connection'],['Signal','Signal']],rows)+'<p>'+
+  knowledgeHtml('Ein Fernkontakt braucht mindestens '+levels.remote+' Signalpunkte und einen zulässigen Kontaktstatus. Für Befehle braucht es mindestens '+levels.commands+' Signalpunkte. Verletzung oder ein laufender verdeckter Auftrag kann Befehle weiterhin sperren. Entfernung, Relais, Blockaden, Unruhe, Kampf, Reise und weitere Lagemerkmale beeinflussen das Signal.',
+   'A remote call needs at least '+levels.remote+' signal and an eligible contact status. Orders require at least '+levels.commands+' signal. Injury or an active covert assignment can still block orders. Distance, relays, blockades, unrest, combat, travel and other campaign conditions affect signal quality.')+'</p></details></section>';
+}
+function knowledgeAudienceWorkflow(){
+ return '<section data-kc-audience-workflow><h4>'+knowledgeHtml('Persönliche Gespräche und imperiale Audienzen','In-person meetings and Imperial audiences')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Öffne das Profil einer erreichbaren Figur. Eine persönliche Unterredung ist bei einem lokalen, verfügbaren Kontakt am Regierungssitz möglich. Bei Abwesenheit, Reise oder Einsatz kann ein Hologramm verfügbar sein. Prüfe den öffentlichen Status statt einen unbekannten Standort aus einer gesperrten Aktion abzuleiten.',
+   'Open the profile of an available character. An in-person meeting is possible when the contact is local and available at the seat of government. An absent, traveling or deployed contact may still be reachable by hologram. Check public status rather than inferring an unknown location from a blocked action.')+'</li>'+
+  '<li>'+knowledgeHtml('Eine Rückkehr bindet die Figur bis zur Ankunft. Die Rückreise dauert mindestens zwei Runden. Das Spiel rundet die Entfernung geteilt durch 200 auf, setzt mindestens eine Runde an und addiert eine weitere Runde. Nach Ankunft wird die Verfügbarkeit erneut geprüft.',
+   'A return journey keeps the character assigned until arrival. It takes at least two turns. The game divides distance by 200 and rounds up, with a minimum of one turn, then adds one turn. Availability is checked again after arrival.')+'</li>'+
+  '<li>'+knowledgeHtml('Das persönliche Kontaktfenster öffnet direkt. Lies den Bericht und die verfügbaren Gesprächsoptionen. Du kannst die Unterredung beenden und zur vorherigen Ansicht zurückkehren. Bestätigte Maßnahmen bleiben gebucht und im Gespräch vermerkt.',
+   'The in-person contact window opens directly. Review the report and available choices. You can end the meeting and return to the previous view. Confirmed actions remain recorded and take effect.')+'</li>'+
+  (knowledgeVisible('imperial-rule')?'<li>'+knowledgeHtml('Eine einberufene imperiale Audienz ist eine eigene Kampagnenentscheidung. Die Ansicht zeigt die nächste fällige Sitzung. Der Spielablauf kann eine Audienz auch als fälligen Lagepunkt öffnen. Das Spiel prüft die Voraussetzungen vor der Frage erneut. Bei einer Sperre wird die Audienz beendet. Antworten sind zeitgebunden und zeigen ihre Folgen. „Weiter“ führt zur Folgefrage oder schließt die Sitzung ab und setzt den Kampagnenablauf fort.',
+   'A convened Imperial audience is a separate campaign decision. The panel shows when the next session is due. It may also appear as a scheduled briefing item. The game rechecks eligibility before the question and closes the audience if it is blocked. Answers are timed and display their consequences. Continue moves to the follow-up or closes the session and resumes the campaign.')+'</li>':'')+
+  '</ol>'+knowledgeLink('holo-comms',tr('Hologrammverbindungen nachschlagen','Look up hologram connections'))+'</section>';
+}
 function knowledgeTransferGuide(){
  return '<section data-kc-transfer-guide><h4>'+knowledgeHtml('Fraktionswechsel prüfen und genehmigen','Review and authorize a faction transfer')+'</h4><ol>'+
   '<li>'+knowledgeHtml('Öffne das Profil der Figur und prüfe, ob das Spiel einen Wechsel anbietet. Mögliche Zielfraktionen hängen von Figur, aktiver Fraktion und Kampagnenphase ab.',
@@ -135685,9 +135718,27 @@ function knowledgePersonnelAdvancement(){
   '<p>'+knowledgeHtml('Die bestätigte Beförderung oder Degradierung wird im Rangverlauf erfasst. Eine Degradierung hat keine einmalige Gebühr und bleibt innerhalb der unteren Laufbahngrenze. Das bisherige Amt entfällt, wenn der neue Rang dafür nicht ausreicht. Figuren können auf Personalentscheidungen mit Änderungen bei Zusammenarbeit und Anspannung reagieren. Eine erstmals erreichte Stufe kann eine bestehende Rivalität verändern. Erneute Beförderung auf dieselbe bereits erreichte Stufe vergibt die einmalige Reaktion nicht erneut.',
    'A confirmed promotion or demotion is recorded in grade history. Demotion has no one-time fee and respects the lower career limit. An existing office is lost if the new grade no longer qualifies. Personnel decisions can change cooperation and pressure. A newly reached grade may affect an existing rivalry. Regaining the same previously reached grade does not repeat the one-time reaction.')+'</p></section>';
 }
+function knowledgeMissionWorkflow(){
+ const imperial=knowledgeVisible('imperial-rule');
+ const roles=Object.entries(warTypes).filter(([id])=>id!=='raid'&&(imperial||id!=='jedi'));
+ return '<section data-kc-mission-workflow><h4>'+knowledgeHtml('Entsendung, Reise und Rückkehr','Assignment, travel and return')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Wähle im Einsatzplaner Aufgabe, Zielsystem und Fraktion. Der Planer begrenzt Leitung und Stab auf zulässige Rollen, Dienstgrade und verfügbare Personen. Jede Person kann pro Auftrag nur eine Aufgabe übernehmen. Bereits gebundene Personen sind für unvereinbare Aufträge gesperrt. Prüfe Besetzung, Kosten, Kräfte und die bekannte Aussicht auf Erfolg vor der verbindlichen Freigabe.',
+   'In the planner, choose a mission, target system and faction. Commanders and staff need eligible roles, grades and current availability. Each person can fill only one role in an order. Personnel already committed are unavailable for incompatible orders. Review staff, cost, forces and known prospects before confirming.')+'</li>'+
+  '<li>'+knowledgeHtml('Vorbereitung, Einsatzart, Entfernung, Bedeutung der Zielwelt, Strategie und Einsatzregel bestimmen die vorgesehene Dauer. Bei einem Stab zählt die längste Anreise der Beteiligten. Die Ankunftsstufe im Ablauf ist Vorbereitung plus zwei und bis zu drei weitere Schritte nach Entfernung. Versorgung, Widerstand und Folgeentscheidungen können den Ablauf ändern. Der Planer zeigt die Vorschau, der Einsatzbericht den tatsächlichen Fortschritt.',
+   'Preparation, mission type, distance, target importance, plan and rules determine the projected duration. With staff, the longest journey among participants counts. The arrival stage is preparation plus two and up to three additional steps based on distance. Supplies, resistance and follow-up decisions can change progress. The planner provides the forecast and the operation report shows actual progress.')+'</li>'+
+  '<li>'+knowledgeHtml('Nach einem ausgeführten Einsatz kann der Standort zur Zielwelt wechseln. Bei einem abgebrochenen Einsatz nach der Anreise wird die Rückfahrt zum Ausgangsort eingetragen. Unter normalen Bedingungen bleibt Personal nach Abschluss noch zwei Runden gebunden. Verletzung, Gefangenschaft, Vermissen oder eine umgeleitete Rückreise können eine andere Wartezeit ergeben. Der Status im Profil und die Freigabeprüfung des nächsten Auftrags zeigen die verfügbare Auskunft.',
+   'After a completed operation, personnel may be located on the target world. If an operation is canceled after deployment, a return journey to the original location is scheduled. Under ordinary conditions, personnel remain committed for two turns after resolution. Injury, custody, missing status or rerouting can change the wait. The profile and the next order’s eligibility review show the information available to you.')+'</li>'+
+  '<li>'+knowledgeHtml('Ein Rückruf muss erlaubt und bestätigt sein. Bei einem laufenden Einsatz folgt der Rückruf dem Rückzug. Außerhalb eines Einsatzes führt ein zulässiger Rückruf zum Regierungssitz und kann die bisherige Aufgabe beenden. Ist die Figur im Rückweg, bleibt sie bis zur Ankunft gebunden.',
+   'Recall must be available and confirmed. During an operation it follows the withdrawal process. Outside an operation, an eligible recall sends the officer to the seat of government and can end their previous task. An officer on the way back remains assigned until arrival.')+'</li></ol>'+
+  '<details data-kc-mission-roles><summary>'+knowledgeHtml('Auftragsarten und Leitungsrollen','Mission types and lead roles')+'</summary>'+
+  knowledgeRuleTable([['Auftrag','Mission'],['Übliche Leitungsrolle','Standard lead role']],roles.map(([,row])=>[tr(row[0],row[1]),tr(...warRoles[row[2]])]))+
+  '<p>'+knowledgeHtml('Die Liste beschreibt die Grundrolle. Fraktion, Epoche, Ziel, Strategie und Rang entscheiden über die konkrete Freigabe. Bei einer diplomatischen Übernahme gilt die diplomatische Leitungsrolle.',
+   'The list gives the default role. Faction, era, target, strategy and grade determine actual eligibility. A diplomatic takeover uses the diplomacy lead role.')+'</p></details></section>';
+}
 function knowledgePersonnelRules(id){
  if(id==='authority-guide')return knowledgePlayerAuthority()+knowledgeTransferGuide();
- if(id==='help-contact'||id==='holo-comms')return knowledgeContactDirectory();
+ if(id==='help-contact'||id==='holo-comms')return knowledgeContactDirectory()+knowledgeHologramWorkflow();
+ if(id==='audiences-guide')return knowledgeContactDirectory()+knowledgeAudienceWorkflow();
  if(id==='relations-guide')return '<section data-kc-relationship-rules><h4>'+knowledgeHtml('Werte im Profil','Profile metrics')+'</h4><dl>'+
   [['loyal','Loyalität','Loyalty'],['trust','Vertrauen','Trust'],['influence','Einfluss','Influence'],
    ['favor','Zusammenarbeit','Cooperation'],['expertise','Erfahrung','Experience'],['pressure','Anspannung','Pressure']].map(([key,de,en])=>
@@ -135711,7 +135762,7 @@ function knowledgePersonnelRules(id){
   '<li>'+knowledgeHtml('Wähle die Einsatzleitung vor dem Stab. Jede Person kann eine Stelle besetzen und Unterstützungsrollen müssen verschieden sein.',
    'Choose the commander before assigning staff. Each officer may fill one position, and support roles must be distinct.')+'</li>'+
   '<li>'+knowledgeHtml('Rückreise, Erholung und weitere Bindungen können einen sofortigen Wechsel verhindern. Im Spiel prüfen Personalprofil und Planer die Verfügbarkeit für den konkreten Auftrag.',
-   'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>';
+   'Return travel, recovery, and other commitments may prevent immediate reassignment. The personnel profile and planner check availability for the specific assignment.')+'</li></ul></section>'+(id==='missions-guide'?knowledgeMissionWorkflow():'');
 }
 function knowledgeTurnSequence(){
  const opening=knowledgeHtml('Rundenbeginn','Start of turn'), briefing=knowledgeHtml('Lage und Entscheidungen','Briefing and decisions');
@@ -136036,7 +136087,7 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='saves-guide')return knowledgeSaveWorkflow();
  if(id==='mandalore-guide'||id==='shadow-collective')return knowledgeMandaloreRules();
  if(id==='covert-guide')return knowledgeCovertDirectory();
- if(['help-contact','holo-comms','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
+ if(['help-contact','holo-comms','audiences-guide','command-guide','promotion-guide','missions-guide','authority-guide','relations-guide'].includes(id))return knowledgePersonnelRules(id);
  if(['round-loop','decisions'].includes(id))return knowledgeTurnSequence();
  if(id==='order'||id==='clone-guide')return knowledgeOrderTransition();
  if(id==='imperial-rule')return knowledgeEraTransitions()+knowledgeImperialFounding();
