@@ -95241,6 +95241,11 @@ function dans(i){
  if(chkEnd())return;
  auto();deb();window.scrollTo(0,0);
 }
+const senateVoteEffects={
+ won:'sen+5 inf+4 sup-8 cr-4 oi-3 al-3 vol+2 cm+4 cc+3',
+ lost:'sen-7 inf-8 sup+7 al+6 cr+4 ver+2 cm-5 cc-4',
+ motion:{1:['','vol-4 wir-3'],2:['','inf-5'],3:['','inv+8'],5:['','ij+6'],6:['mil+4 kas-180','mil-5']}
+};
 function vote(){
  const s=g.sitting;
  if(!s||s.stage!=='answer'||s.step!==4)return;
@@ -95249,15 +95254,13 @@ function vote(){
  const seatArchitecture=s.seatArchitecture===1?1:2;
  const silent=s.unanswered>0&&s.answered===0;
  if(s.shadow)shadowVoteResult(win&&!silent);
- if(win&&!silent)ap('sen+5 inf+4 sup-8 cr-4 oi-3 al-3 vol+2 cm+4 cc+3');
- else if(!win)ap('sen-7 inf-8 sup+7 al+6 cr+4 ver+2 cm-5 cc-4');
- if(s.type===2){g.f.nots=win?1:0;if(!win)ap('inf-5');}
- if(s.type===3&&!win)ap('inv+8');
- if(s.type===5&&!win)ap('ij+6');
- if(s.type===6)ap(win?'mil+4 kas-180':'mil-5');
+ if(win&&!silent)ap(senateVoteEffects.won);
+ else if(!win)ap(senateVoteEffects.lost);
+ if(s.type===2)g.f.nots=win?1:0;
+ const motionEffect=senateVoteEffects.motion[s.type]?.[win?0:1];
+ if(motionEffect)ap(motionEffect);
  if(s.type===4&&!win)g.ov='abs';
  if(!win&&s.type===7)g.f.independentCommission=1;
- if(!win&&s.type===1)ap('vol-4 wir-3');
  const title=sessionTypes[s.type][0];
  g.h.push({r:g.r,e:'Senatssitzung: '+title,c:win?'Abstimmung gewonnen':'Abstimmung verloren'});
  if(g.h.length>100)g.h.shift();
@@ -135347,6 +135350,52 @@ function knowledgeKeyboardDirectory(){
    'Under Controls, assign one A–Z or 0–9 key per action. These shortcuts are inactive while typing in an input.')+'</p><ul>'+
   suiteActionKeys.map(id=>'<li data-kc-shortcut="'+guideEscape(id)+'">'+guideEscape(suiteT(id))+'</li>').join('')+'</ul></section>';
 }
+function knowledgeSenateDirectory(){
+ const allTopics=handbookMode==='full';
+ const sessions=[...Object.entries(DQ),...[bankHearingId,bankMandateId].map(id=>[id,bankingSenateQuestion(id)])];
+ if(allTopics)shadowSenateItems.forEach((_,index)=>{
+  const id='shadow-senate-'+index;
+  sessions.push([id,shadowSenateQuestion(id)]);
+ });
+ const questionTables=sessions.map(([id,question])=>'<details data-kc-senate-question="'+id+'"><summary>'+
+  guideEscape(localizeText(question.w)+' · '+localizeText(question.t))+'</summary>'+
+  knowledgeRuleTable([['Antwort','Answer'],['Ton','Tone'],['Grundänderungen','Base changes']],question.a.map(([answer,effect,tone])=>
+   [localizeText(answer),tone==='h'?tr('Hart','Hardline'):tr('Gemäßigt','Measured'),knowledgeBaseChanges(effect)||'—']))+'</details>').join('');
+ const outcomeRows=[
+  [tr('Gewonnen und mindestens eine Frage beantwortet','Won with at least one question answered'),knowledgeBaseChanges(senateVoteEffects.won)],
+  [tr('Verloren','Lost'),knowledgeBaseChanges(senateVoteEffects.lost)],
+  ...Object.entries(senateVoteEffects.motion).flatMap(([index,effects])=>effects.flatMap((effect,result)=>effect?
+   [[localizeText(sessionTypes[index][0])+' · '+(result?tr('Verloren','Lost'):tr('Gewonnen','Won')),knowledgeBaseChanges(effect)]]:[]))
+ ];
+ return '<section data-kc-senate-directory><h4>'+knowledgeHtml('Fragen, Sonderanhörungen und Folgen','Questions, special hearings and consequences')+'</h4><p>'+
+  knowledgeHtml('Die normale Abfolge nutzt die zur Sitzung passende Eröffnungsfrage, Bails Folgefrage nach dem bisherigen Ton, eine Frage zum Antrag und eine Schlussfrage. Eine bereits verwendete Frage kann durch eine aktuelle Meldung ersetzt werden. Steht kein Ersatz zur Verfügung, kann die Sitzung direkt zur Abstimmung wechseln. Die Antwortpositionen werden neu gemischt.',
+   'A regular session uses its opening question, Bail’s follow-up according to the preceding tone, a question about the motion and a closing question. A question already used can be replaced by a current briefing. If there is no replacement, the session can proceed directly to the vote. The answer positions are shuffled.')+'</p>'+
+  '<details><summary>'+knowledgeHtml('Wann Sonderfragen erscheinen','When special questions appear')+'</summary><ul>'+
+  '<li>'+knowledgeHtml('Eine fällige Haushaltskrise kann die Eröffnungsfrage ersetzen. Diese Sonderanhörung setzt mindestens Finanzkrisenstufe vier und sechs Runden Abstand zur letzten voraus. Ihre Antworten stammen aus der aktuellen Freigabeprüfung für Rücklagen, Zahlungspriorität, Budget oder andere Krisenmaßnahmen. Fortfahren ohne Beschluss ist verfügbar.',
+   'A fiscal crisis hearing can replace the opening question. It requires fiscal crisis stage four or higher and at least six turns since the previous hearing. Answers depend on current eligibility for reserves, payment priority, the budget and other emergency measures. Continuing without a decision is available.')+'</li>'+
+  '<li>'+knowledgeHtml('Die dritte Frage kann den Bankenclan betreffen. Ein offener Mandatsantrag hat Vorrang vor der regulären Bankprüfung. Die Bankprüfung setzt mindestens 20 Beweispunkte voraus und ändert je nach Antwort Beweise, Legitimität, Vertrauen, Finanzdruck oder Aufsichtsfortschritt.',
+   'The third question can concern the Banking Clan. A pending mandate application takes priority over an ordinary bank audit. The bank audit requires at least 20 evidence and can affect evidence, legitimacy, trust, pressure or oversight progress.')+'</li>'+
+  '<li>'+knowledgeHtml('Beim Mandat führen vollständige Übernahme oder Aufsicht zur Abschlussprüfung in zwei Runden. Eine Nachprüfung erhöht die Beweise um sechs und verschiebt die Entscheidung um 18 Runden. Rückzug beendet den Antrag.',
+   'For the mandate, requesting full control or oversight schedules final review in two turns. A further review adds six evidence and postpones the decision for 18 turns. Withdrawal closes the application.')+'</li>'+
+  (allTopics?'<li>'+knowledgeHtml('Die Mandalore-Sitzung verwendet eigene Fragen. Ein Sieg ohne Antworten erteilt kein Mandat. Bei einem genehmigten Mandat sinkt Senatsvertrauen um fünf und politischer Einfluss um zwei Grundpunkte. Das nächste Gesuch ist frühestens vier Runden später möglich.',
+   'The Mandalore session uses its own questions. Winning without answering does not grant a mandate. Approval reduces Senate trust by five and political influence by two base points. The next request can be made no sooner than four turns later.')+'</li>':'')+'</ul></details>'+
+  '<details><summary>'+knowledgeHtml('Antworten und Grundänderungen nachschlagen','Look up answers and base changes')+'</summary><p>'+
+  knowledgeHtml('Schwierigkeit, Wertebereiche und finanzielle Freigaben können die tatsächliche Änderung beeinflussen. Bei Fristablauf gilt die Auswirkung für die betreffende Person oder die Standardstrafe. Krisen-, Finanz-, Jedi- und Militärsitzungen können zusätzliche Fristfolgen auslösen.',
+   'Difficulty, value limits and treasury eligibility can affect the actual result. A timeout uses the speaker’s penalty or the default. Crisis, finance, Jedi and military sessions can add timeout penalties.')+'</p>'+questionTables+'</details>'+
+  '<details><summary>'+knowledgeHtml('Folgen der Abstimmung','Voting consequences')+'</summary><p>'+
+  knowledgeHtml('Bei einem Sieg ohne Antworten entfallen die allgemeinen Erfolgsboni. Das Ergebnis der Abstimmung steuert weiterhin die Folgen des Antragstyps. In den Fällen der Notstandsvollmachten entscheidet das Ergebnis über deren Fortbestand. Eine Niederlage gegen die gemeinsame Initiative führt zur unabhängigen Kommission. Bei einem verlorenen Misstrauensantrag endet das Kanzleramt.',
+   'Winning without answering removes the general success bonuses. The result still determines the consequences of the motion. An emergency powers vote decides whether they continue. Losing against the joint initiative establishes an independent commission. A lost no-confidence vote ends the chancellorship.')+'</p>'+
+  knowledgeRuleTable([['Ergebnis','Result'],['Grundänderungen','Base changes']],outcomeRows)+'</details></section>';
+}
+function knowledgeSenateStructure(){
+ return '<details data-kc-senate-structure><summary>'+knowledgeHtml('Delegationen und Stimmverhalten','Delegations and voting behavior')+'</summary><p>'+
+  knowledgeHtml('Die Stimmgewichte der Delegationen werden proportional auf die Sitzanzahl verteilt. Zuerst zählt der ganzzahlige Anteil, dann gehen freie Sitze an die größten Reste. Bei gleichen Resten entscheidet die Reihenfolge im Register.',
+   'Delegation voting weights are scaled to the chamber capacity. Each receives its whole-seat share first, then remaining seats go to the largest remainders. Ties follow register order.')+'</p><p>'+
+  knowledgeHtml('Die Haltung einer Delegation berücksichtigt unter anderem Senatsvertrauen, politische Bedrohung, ihr politisches Interesse, persönlichen Rückhalt, Bündnisse und den Ton der Debatte. Ein Wert über drei zählt als Zustimmung. Unter minus fünf stimmt die Delegation dagegen. Dazwischen und während eines ruhenden Mandats enthält sie sich.',
+   'A delegation’s position considers Senate trust, political threat, its policy interest, personal support, alliances and the tone of the debate. A score above three votes in favor. Below minus five it votes against. Otherwise, or while suspended, it abstains.')+'</p>'+
+  knowledgeRuleTable([['Delegation','Delegation'],['System','System'],['Sitze','Seats'],['Interesse','Interest']],
+   delegates.map(([name,world,interest],index)=>[localizeText(name),localizeText(world),localizedNumber(senateDelegationCapacity[index]),localizeText(interest)]))+'</details>';
+}
 function knowledgeSenateSession(){
  const limits=senateNoConfidenceLimits;
  return '<section data-kc-senate-session><h4>'+knowledgeHtml('Ablauf einer Live-Sitzung','Live session sequence')+'</h4><ol>'+
@@ -135387,7 +135436,7 @@ function knowledgeSenateRules(id){
    '<li>'+knowledgeHtml('Absolute Mehrheit aller Sitze','Absolute majority of all seats')+' <strong data-kc-senate-absolute>'+localizedNumber(absolute)+'</strong></li>'+
    '<li>'+knowledgeHtml('Die einfache Mehrheit in einer Abstimmung zählt nur Ja und Nein. Enthaltungen erhöhen die erforderliche Mehrheit nicht.',
     'A simple majority in a vote counts only votes for and against. Abstentions do not raise the required majority.')+'</li></ul>'+
-    (id==='live-majority'?'':knowledgeSenateSession())+'</section>';
+    knowledgeSenateStructure()+(id==='live-majority'?'':knowledgeSenateSession()+knowledgeSenateDirectory())+'</section>';
  }
  return '<section data-kc-removal-rules><h4>'+knowledgeHtml('Wann das Kanzleramt gefährdet ist','When the chancellorship is at risk')+'</h4>'+
   '<p>'+knowledgeHtml(`Eine reguläre Endprüfung führt zur Absetzung, wenn das Senatsvertrauen höchstens ${limit.confidence} beträgt. Bei politischer Bedrohung ab ${limit.opposition} genügt Senatsvertrauen unter ${limit.oppositionConfidence}.`,
@@ -135656,18 +135705,20 @@ function knowledgeJournalWorkflow(){
   '<p>'+knowledgeHtml('„Alle Fraktionen“ zeigt öffentlich sichtbare Einträge. Ein Fraktionsfilter zeigt die dieser Fraktion zugänglichen Einträge. Geheimberichte werden durch die Gesamtauswahl nicht offengelegt. Bei alten übernommenen Notizen können Zeit und Fraktion fehlen.',
    'All factions shows publicly visible entries. A faction filter shows the entries accessible to that faction. Selecting all factions does not disclose classified reports. Older imported notes may lack a time and faction.')+'</p></section>';
 }
-function knowledgeOrderChoiceTables(){
- const headers=[['Antwort','Answer'],['Punkte','Points'],['Grundänderungen','Base changes']];
- const effectLabels={
+function knowledgeBaseChanges(effect){
+ const labels={
+  ea:['Hinweise auf Separatistenverbindungen','Evidence of Separatist connections'],
   eg:['Hinweise zur Befehlskette der Klone','Evidence about the clone chain of command'],
   kas:['Kasse der Republik (Credits)','Republic treasury (credits)'],
   res:['Kasse der Separatisten (Credits)','Separatist treasury (credits)']
  };
- const makeTable=choices=>knowledgeRuleTable(headers,choices.map(([label,points,effect])=>{
-  const changes=[...effect.matchAll(/([a-z]+)([+-][0-9]+)/g)].map(([,key,delta])=>
-   (effectLabels[key]?tr(...effectLabels[key]):journalMetricLabel(key))+' '+(Number(delta)>=0?'+':'−')+localizedNumber(Math.abs(Number(delta))));
-  return [localizeText(label),localizedNumber(points),changes.join(', ')];
- }));
+ return [...effect.matchAll(/([a-z]+)([+-][0-9]+)/g)].map(([,key,delta])=>
+  (labels[key]?tr(...labels[key]):journalMetricLabel(key))+' '+(Number(delta)>=0?'+':'−')+localizedNumber(Math.abs(Number(delta)))).join(', ');
+}
+function knowledgeOrderChoiceTables(){
+ const headers=[['Antwort','Answer'],['Punkte','Points'],['Grundänderungen','Base changes']];
+ const makeTable=choices=>knowledgeRuleTable(headers,choices.map(([label,points,effect])=>
+  [localizeText(label),localizedNumber(points),knowledgeBaseChanges(effect)]));
  const alternative=orderStageAt(2,true)[2][1];
  return '<details data-kc-order-choices><summary>'+knowledgeHtml('Punkte und Folgen aller Antworten','Points and effects of every answer')+'</summary><p>'+
   knowledgeHtml('Die Tabellen zeigen die Grundwerte für Antworten in den fünf Schritten. Die Schwierigkeit skaliert einzelne Änderungen und Kosten. Spielwerte mit einer Skala von 0 bis 100 bleiben innerhalb dieser Grenzen. Die Punkte gehen unabhängig davon in die abschließende Auswertung ein.',
