@@ -94773,6 +94773,7 @@ function endRound(){
   [['Republik',g.st.inc,re,R.kas],['Separatisten',g.st.si,se,S.res]],
   [['Warnungen',finance],['Front und Systeme',[...battle,...border]],['Politik und Charaktere',[...dooku,...politics]]],causes.rows);g.m='rep';galacticCaptureHistory();statCampaignData().republicBudget=[ri,g.st.inc-ri,si,g.st.si-si];statsSnapshot('end');if(chkEnd())return;auto();view(roundReportView(g.rep)+NB)}
 const chancellorControlLimits={confidence:0,opposition:95,oppositionConfidence:30,loyalty:0,identity:100};
+const senateWarningConfidence=35;
 const republicWarEndingLimits={jointCollapse:15,collapse:0,republicVictory:95,separatistVictory:5};
 function chkEnd(){if(g.im.on)return iChk();const R=g.R,S=g.S;let k='';
  const limit=chancellorControlLimits;
@@ -94836,13 +94837,14 @@ function mig(x){x.v=4;x.o=Object.assign({sup:20,cr:30,oi:10,al:15,inv:0,ij:5,ea:
  bankingNormalizeTerritory(x);
  if(x.im.on)restorePlanets(x);
  campaignMigrate(x);migrateGuideTraining(x);migrateManagement(x);initCharacterState(x);migrateWar(x);migrateHolo(x);hierarchyRestoreRoster(x);hierarchyMigrate(x);migrateShadow(x);galacticMigrateTerritoryLedger(x);return x}
+const oppositionRoundPressure={trustAbove:45,additionalAbove:70};
 function opp(){const o=g.o,R=g.R;
  o.sup=C(o.sup+(R.sen<65?1:0)+(R.vol<50?1:0)+(g.f.nots?1:0)-(R.sen>78&&R.vol>60?1:0),0,100);
  o.cr=C(o.cr+(g.ver>25?1:0)+(g.f.anschlag?1:0)-(R.vol>65?1:0),0,100);
  o.oi=C(o.oi+RI(2)+(g.ver>20?1:0),0,100);
  o.al=C(o.al+(o.sup>35?1:0)-(R.inf>70?1:0),0,100);
  o.inv=C(o.inv+(o.oi>30&&o.cr>40?1:0),0,100);
- const t=thr();if(t>45)ap('sen-1');if(t>70)ap('sen-1 ver+1');return t}
+ const t=thr();if(t>oppositionRoundPressure.trustAbove)ap('sen-1');if(t>oppositionRoundPressure.additionalAbove)ap('sen-1 ver+1');return t}
 EV.push(
 {id:'pb1',c:'Opposition',t:'Padmé stellt die Vollmachten infrage',x:'Vor laufenden Holokameras fragt Senatorin Amidala, wann die Notstandsvollmachten enden – und wem der Krieg nützt.',w:g=>thr()>=18,ch:[
 {t:'Ruhig antworten und ein Ende der Vollmachten andeuten.',e:'sen+3 sup-3 cr-3 inf-3'},
@@ -132644,7 +132646,7 @@ function commandWarnings(){
   if(g.im.ik<0)push('treasury','Imperiale Staatskasse im Minus','Imperial treasury in deficit',g.im.ik.toLocaleString(gameLanguage)+' Credits','economy');
  }else{
   if(g.ver>=95)push('jedi','Jedi-Verdacht kritisch','Jedi suspicion critical',g.ver,'ivs');
-  if(thr()>=95&&g.R.sen<35)push('senate','Mandat im Senat gefährdet','Senate mandate at risk',thr(),'sen');
+  if(thr()>=chancellorControlLimits.opposition&&g.R.sen<senateWarningConfidence)push('senate','Mandat im Senat gefährdet','Senate mandate at risk',thr(),'sen');
   if(g.R.kas<0)push('treasury','Republikanische Staatskasse im Minus','Republic treasury in deficit',g.R.kas.toLocaleString(gameLanguage)+' Credits','wirt');
   if(g.fro>=90||g.fro<=10)push('front','Kritische Frontlage','Critical front line',g.fro,'mil',g.fro>=90?'upper':'lower');
  }
@@ -135510,6 +135512,16 @@ function knowledgeOppositionThreat(){
   '<p>'+knowledgeHtml(`Zum gewichteten Wert kommt die Summe aus Rückhalt und Allianzen abzüglich ${b.baseline}, multipliziert mit ${localizedPercent(Math.round(b.factor*100))}. Dieser Bonus liegt zwischen 0 und ${b.cap}. Anschließend begrenzt das Spiel den Gesamtwert auf 0 bis 100 und rundet auf ganze Punkte. Senatsvertrauen ist ein eigener Wert.`,
    `The weighted score also adds the sum of support and alliances minus ${b.baseline}, multiplied by ${localizedPercent(Math.round(b.factor*100))}. This bonus ranges from 0 to ${b.cap}. The game then clamps the total to 0–100 and rounds it to a whole point. Senate trust is a separate metric.`)+'</p></section>';
 }
+function knowledgeSenateTrustWorkflow(){
+ const pressure=oppositionRoundPressure,ending=chancellorControlLimits,motion=senateNoConfidenceLimits;
+ return '<section data-kc-senate-trust><h4>'+knowledgeHtml('Rückgänge im Senatsvertrauen untersuchen','Investigate drops in Senate trust')+'</h4>'+
+  '<p>'+knowledgeHtml('Vergleiche zuerst den letzten Rundenabschluss unter Statistik mit dem aktuellen Wert im Senat. Prüfe im Ereignisprotokoll in derselben Runde die Sitzungen und Entscheidungen. Eine Antwort kann Vertrauen kosten und politischen Einfluss erhöhen. Die Sitzungsbilanz zeigt die erfassten Änderungen aus Antworten und Abstimmung.',
+   'First compare the last settled round in Statistics with the current value in the Senate. Check sessions and decisions from the same turn in the event log. An answer can cost trust while increasing political influence. The session summary shows recorded changes from answers and the vote.')+'</p>'+
+  '<p>'+knowledgeHtml(`Eine politische Bedrohung über ${pressure.trustAbove} kostet bei der Rundenabrechnung einen Vertrauenspunkt. Über ${pressure.additionalAbove} kostet sie einen weiteren und erhöht den Jedi-Verdacht um einen Punkt. Eine republikanische Kasse im Minus verursacht bei der Rundenabrechnung zusätzlich einen Vertrauensverlust von zwei Punkten. Auch angekündigte Spätfolgen können eintreten.`,
+   `Political threat above ${pressure.trustAbove} costs one point of trust during round settlement. Above ${pressure.additionalAbove}, it costs another point and increases Jedi suspicion by one. A Republic treasury in deficit also costs two trust points during settlement. Delayed consequences can apply as well.`)+'</p>'+
+  '<p>'+knowledgeHtml(`Die Mandatswarnung erscheint ab ${ending.opposition} Bedrohung und unter ${senateWarningConfidence} Vertrauen. Bei derselben Bedrohung greift die reguläre Absetzung unter ${ending.oppositionConfidence} Vertrauen. Ein Misstrauensantrag kann schon unter ${motion.trustBelow} Vertrauen und über ${motion.threatAbove} Bedrohung bei der nächsten regulären Sitzung anstehen.`,
+   `The mandate warning appears at threat ${ending.opposition} or above and trust below ${senateWarningConfidence}. At that threat level, the normal removal rule applies below trust ${ending.oppositionConfidence}. A no-confidence motion can appear at the next regularly scheduled session with trust below ${motion.trustBelow} and threat above ${motion.threatAbove}.`)+'</p></section>';
+}
 function knowledgeSenateRules(id){
  const limit=chancellorControlLimits;
  if(id==='senate'||id==='senate-live'||id==='live-majority'){
@@ -135525,7 +135537,17 @@ function knowledgeSenateRules(id){
   '<p>'+knowledgeHtml(`Eine reguläre Endprüfung führt zur Absetzung, wenn das Senatsvertrauen höchstens ${limit.confidence} beträgt. Bei politischer Bedrohung ab ${limit.opposition} genügt Senatsvertrauen unter ${limit.oppositionConfidence}.`,
    `A regular end check removes the Chancellor if Senate trust is at most ${limit.confidence}. With political threat at ${limit.opposition} or above, Senate trust below ${limit.oppositionConfidence} is sufficient.`)+'</p>'+
   '<p>'+knowledgeHtml('Die Meldungszentrale kann schon vor dem Ende eine Warnung anzeigen. Prüfe deshalb gleichzeitig Senatsvertrauen und politische Bedrohung.',
-   'The notification center may warn you before the campaign ends. Review Senate trust and political threat together.')+'</p>'+knowledgeOppositionThreat()+'</section>';
+   'The notification center may warn you before the campaign ends. Review Senate trust and political threat together.')+'</p>'+knowledgeOppositionThreat()+'</section>'+
+  (id==='help-trust'?knowledgeSenateTrustWorkflow():'');
+}
+function knowledgeCreditLossWorkflow(){
+ return '<section data-kc-credit-loss><h4>'+knowledgeHtml('Einen Creditverlust zuordnen','Trace a credit loss')+'</h4><ol>'+
+  '<li>'+knowledgeHtml('Wähle im Statistikzentrum unter Finanzen die betroffene Fraktion und Runde. Vergleiche die erfassten Rundenabrechnungen mit den erfassten Ausgaben und den separat gezeigten Transfers. Die rundenbezogene Abrechnung und der aktuelle Kassenstand erfassen unterschiedliche Zeitpunkte.',
+   'Under Finance in Statistics, select the affected faction and turn. Compare recorded round budgets with recorded spending and the separate transfer list. Round budgets and the current balance reflect different points in time.')+'</li>'+
+  '<li>'+knowledgeHtml('Öffne im Ereignisprotokoll den Credits-Bereich. Ein einzelner Ausgabeneintrag enthält den belasteten Betrag und die Stände davor und danach. Prüfe bei einem Transfer die Gegenpartei und den tatsächlich erhaltenen Betrag. Bei verdeckten Aktionen zählt die gewählte Perspektive.',
+   'Open Credits in the event log. An individual expense shows the amount charged and the balances before and after. For a transfer, check the counterparty and amount actually received. The selected perspective determines access to classified actions.')+'</li>'+
+  '<li>'+knowledgeHtml('Kann eine automatische Belastung nicht vollständig bezahlt werden, erscheint der offene Teil als Rückstand. Die Ausgabenaufzeichnung zeigt, was tatsächlich aus der Kasse abgeflossen ist. Prüfe im Finanzbericht auch Rückstände und Kreditspielraum, bevor du den fehlenden Betrag einordnest.',
+   'If an automatic charge cannot be paid in full, the unpaid part becomes arrears. The spending record shows the amount actually deducted from the treasury. Check arrears and credit headroom in the financial report when reconciling the balance.')+'</li></ol></section>';
 }
 function knowledgeTreasuryRules(){
  const statuses=[
@@ -136171,7 +136193,8 @@ function knowledgeRuleMarkup(id,entry){
  if(id==='phases-guide')return knowledgeEraTransitions()+knowledgeEndingRules();
  if(['help-campaign','victory','defeat'].includes(id))return knowledgeEndingRules();
  if(['senate','senate-live','live-majority','help-trust','opposition-guide'].includes(id))return knowledgeSenateRules(id);
- if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis();
+ if(['help-credits','liquidity-guide','treasury-guide'].includes(id))return knowledgeTreasuryRules()+knowledgeBudgetCycle()+knowledgeFiscalCrisis()+
+  (id==='help-credits'?knowledgeCreditLossWorkflow():'');
  if(id==='faction-reference')return knowledgeFactionWorkflow();
  if(id==='diplomacy-guide')return knowledgeTreatyDirectory();
  if(id==='loan-guide')return knowledgeFiscalCreditFormula()+knowledgeLoanContracts()+knowledgeDebtSettlement();
