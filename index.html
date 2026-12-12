@@ -150008,10 +150008,17 @@ initializeLanguage();uiControlsInit();strategyInit();bindPowerInfo();registerDyn
  const changing=()=>restoring||pending||expected!=null;
  function seek(offset){
   if(changing()||!validContext()||!Number.isSafeInteger(offset)||!offset||!neighbor(offset))return false;
-  expected=pos+offset;
+  const origin=active,destination=pos+offset;
+  expected=destination;
   clearTimeout(recovery);
-  recovery=setTimeout(()=>{expected=null;sync()},800);
-  try{history.go(offset);return true}catch{expected=null;return false}
+  recovery=setTimeout(()=>{
+   if(expected!==destination||active!==origin)return;
+   expected=null;
+   // The browser may still deliver the original traversal. Never retry
+   // against a cursor that could already be on the preceding entry.
+   if(resolve(history.state)===origin)refresh();
+  },800);
+  try{history.go(offset);return true}catch{clearTimeout(recovery);expected=null;return false}
  }
  function inspect(){
   const menu=!inG||!g,parts={};
@@ -150079,16 +150086,26 @@ initializeLanguage();uiControlsInit();strategyInit();bindPowerInfo();registerDyn
   }
   return result;
  }
- function markDetail(d,index){
-  const s=d.id||d.getAttribute('data-id')||d.querySelector(':scope>summary')?.textContent?.trim()||'';
-  let h=0;for(let i=0;i<Math.min(s.length,150);i++)h=Math.imul(h,31)+s.charCodeAt(i)|0;
-  return index+'.'+h;
+ function disclosureEntries(){
+  const nodes=[...document.querySelectorAll('#mn details,dialog[open] details')]
+   .filter(d=>!d.closest('.war-card[data-war-report],.shipyard-detail,.press-reader,.knowledge-center,.settings-window')).slice(0,400);
+  const dialogs=[...document.querySelectorAll('dialog[open]')];
+  const keys=new Map(),occurrences=new Map();
+  return nodes.map(node=>{
+   const label=node.id||node.getAttribute('data-id')||node.querySelector(':scope>summary')?.textContent?.trim()||'';
+   let hash=0;for(let i=0;i<Math.min(label.length,150);i++)hash=Math.imul(hash,31)+label.charCodeAt(i)|0;
+   const parent=keys.get(node.parentElement?.closest('details'))??('root'+dialogs.indexOf(node.closest('dialog')));
+   const stem=parent+'/'+hash,ordinal=occurrences.get(stem)??0;
+   occurrences.set(stem,ordinal+1);
+   const key=stem+'.'+ordinal;
+   keys.set(node,key);
+   return [key,node];
+  });
  }
- const disclosureNodes=()=>Array.from(document.querySelectorAll('#mn details,dialog[open] details')).filter(d=>!d.closest('.war-card[data-war-report],.shipyard-detail,.press-reader,.knowledge-center,.settings-window')).slice(0,400);
  function position(view){
   view.xy=[scrollX,scrollY];view.scroll=[];
   for(const [key,node] of regions())if(node.scrollTop||node.scrollLeft)view.scroll.push([key,node.scrollLeft,node.scrollTop]);
-  view.expanded=disclosureNodes().flatMap((node,i)=>node.open?[markDetail(node,i)]:[]).slice(0,80);
+  view.expanded=disclosureEntries().map(([key,node])=>[key,node.open]);
  }
  function capturePrior(full=true){
   if(!active||changing()||!validContext())return;
@@ -151179,8 +151196,8 @@ register('training',{
    }
    for(const [id,a] of sections)if((redraw||a.dialog)&&next[id]&&a.restore)attempt(()=>a.restore(next[id],old[id],to,from),id);
    if(to.expanded){
-    const open=new Set(to.expanded);
-    disclosureNodes().forEach((node,i)=>{node.open=open.has(markDetail(node,i))});
+    const recorded=new Map(to.expanded);
+    for(const [key,node] of disclosureEntries())if(recorded.has(key))node.open=recorded.get(key);
    }
    const actual=inspect();
    active.view=snapshot({...actual,xy:to.xy,scroll:to.scroll,expanded:to.expanded});
