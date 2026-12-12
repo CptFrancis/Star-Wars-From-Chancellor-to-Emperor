@@ -135253,13 +135253,40 @@ function knowledgeRuleMarkup(id,entry){
  }
  if(id==='holonet-guide'||id==='news-guide'){
   const names=Object.values(pressReceiverPrograms).map(([de,en])=>tr(de,en));
-  const feeds=Object.entries(pressFeeds).filter(([key])=>handbookMode==='full'||!['imperial','rebel'].includes(key));
-  return '<h4>'+knowledgeHtml('Programme','Programs')+'</h4><ol>'+names.map(name=>'<li>'+guideEscape(name)+'</li>').join('')+'</ol>'+
-   '<h4>'+knowledgeHtml('Nachrichtendienste','News services')+'</h4>'+knowledgeRuleTable([['Sender','Station'],['Ausrichtung','Focus']],
-    feeds.map(([,row])=>[row[0],tr(...row[1])]));
+  const active=inG&&g?.im&&g?.pn?pressActiveFeeds():['times','markets','republic','separatists'];
+  const feeds=Object.entries(pressFeeds).filter(([key])=>handbookMode==='full'||active.includes(key));
+  const holonet='<section data-kc-holonet-controls><h4>'+knowledgeHtml('Empfänger bedienen','Using the receiver')+'</h4><ul>'+
+   '<li>'+knowledgeHtml('Der senkrechte Frequenzregler wählt den Sender. Ziehe ihn, nutze das Mausrad oder stelle ihn mit den Pfeiltasten ein. Ein einfacher Klick stellt die Frequenz nicht um.',
+    'The vertical frequency tuner selects the station. Drag it, use the mouse wheel, or tune with the arrow keys. A click alone does not change frequency.')+'</li>'+
+   '<li>'+knowledgeHtml('Das waagerechte Karussell wechselt das Programm des eingestellten Senders. Nutze eine horizontale Ziehbewegung oder die Pfeiltasten. Der Empfänger merkt sich die Programmauswahl je Sender.',
+    'The horizontal carousel switches programs on the tuned station. Drag horizontally or use the arrow keys. The receiver remembers the program for each station.')+'</li>'+
+   '<li>'+knowledgeHtml('Über die Einschalttaste steuerst du die Projektion. Ein Senderwechsel kann hörbare und sichtbare Störungen auslösen. Im HoloNet-Menü findest du die Regler für diese Effekte.',
+    'The power button controls the projection. Tuning can cause visible and audible interference. The HoloNet menu contains the settings for these effects.')+'</li></ul></section>';
+  return holonet+'<h4>'+knowledgeHtml('Programme','Programs')+'</h4><ol>'+names.map(name=>'<li>'+guideEscape(name)+'</li>').join('')+'</ol>'+
+   '<h4>'+knowledgeHtml('Nachrichtendienste','News services')+'</h4>'+knowledgeRuleTable([['Sender','Station'],['Kanal','Channel'],['Ausrichtung','Focus']],
+    feeds.map(([id,row])=>[row[0],pressReceiverChannels[id],tr(...row[1])]))+
+   '<details><summary>'+knowledgeHtml('HoloNet-Standardeinstellungen','HoloNet defaults')+'</summary>'+
+   knowledgeRuleTable([['Anzeige oder Effekt','Display or effect'],['Standard','Default']],[
+    ...Object.values(pressHoloLevels).map(([value,de,en])=>[tr(de,en),localizedPercent(value)]),
+    ...Object.values(pressHoloSwitches).map(([value,de,en])=>[tr(de,en),value?tr('Ein','On'):tr('Aus','Off')])
+   ])+'</details>';
  }
- if(id==='newspaper-guide')return '<h4>'+knowledgeHtml('Seiten der Zeitung','Newspaper pages')+'</h4><ol>'+
-  pressPageNames.map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ol>';
+ if(id==='newspaper-guide')return '<section data-kc-paper-controls><h4>'+knowledgeHtml('Seiten der Zeitung','Newspaper pages')+'</h4><ol>'+
+  pressPageNames.map(label=>'<li>'+knowledgeHtml(...label)+'</li>').join('')+'</ol>'+
+  '<p>'+knowledgeHtml('Ziehe eine obere oder untere Papierecke zur Gegenseite, um umzublättern. Mit der Tastatur erreichst du die obere Ecke per Tab und blätterst mit Enter oder Leertaste.',
+   'Drag a top or bottom corner toward the opposite edge to turn a page. With the keyboard, use Tab to reach the upper corner and Enter or Space to turn.')+'</p>'+
+  '<p>'+knowledgeHtml('Die Papierdarstellungen kannst du unter Darstellung wechseln. Im Leseoptionsmenü stellst du Papierqualität, Ablagegeschwindigkeit und Geräusche ein. Seite vier bleibt auch mit geöffneten Rätseloptionen scrollbar.',
+   'Use Display style to switch paper editions. Reading options control paper quality, settling speed, and sounds. Page four remains scrollable with the crossword options open.')+'</p></section>';
+ if(id==='crossword-guide')return '<section data-kc-crossword-config><h4>'+knowledgeHtml('Konfiguration und Statistik','Configuration and statistics')+'</h4>'+
+  knowledgeRuleTable([['Einstellung','Setting'],['Verfügbare Werte','Available values']],[
+   [tr('Thema','Theme'),Object.values(pressPuzzleThemes).map(pair=>tr(...pair)).join(' · ')],
+   [tr('Rätselart','Crossword type'),Object.values(pressPuzzleTypes).map(pair=>tr(...pair)).join(' · ')],
+   [tr('Schwierigkeit','Difficulty'),pressPuzzleLevels.map(pair=>tr(...pair)).join(' · ')],
+   [tr('Rastergröße','Grid size'),pressPuzzleSizes.map(size=>size+' × '+size).join(' · ')]
+  ])+'<p>'+knowledgeHtml('Das Tagesrätsel folgt dem lokalen Kalendertag. Kalender und Archiv öffnen frühere Rätsel. Die Stoppuhr ist optional.',
+   'The daily crossword follows the local calendar day. The calendar and archive open earlier crosswords. The stopwatch is optional.')+'</p>'+
+  '<p>'+knowledgeHtml('Die Rätselstatistik und ihre Datei sind vom Kampagnenspielstand getrennt. „Nur Statistik zurücksetzen“ und „Rätselprofil zurücksetzen“ betreffen jeweils den in der Schaltfläche genannten Umfang.',
+   'Crossword statistics and their file are separate from campaign saves. Reset Statistics Only and Reset Crossword Profile affect the scope indicated by each button.')+'</p></section>';
  if(id==='difficulty-guide')return difficultyRowsFor(true,inG&&g?g.d:difficultyNormal,false);
  if(id==='help-order'&&inG&&!g?.im?.on&&g?.o6&&g?.campaign&&g.pn?.[1]){
   return knowledgeOrderReadiness();
